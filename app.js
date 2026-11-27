@@ -1,0 +1,442 @@
+/* myTODOs – Renderer */
+'use strict';
+
+/* ---------- State ---------- */
+let data = { tasks: [], days: {} };
+let view = { type: 'list', list: 'inbox' };
+let saveTimer = null;
+
+const LISTS = [
+  { id: 'inbox',   name: 'INBOX',   icon: '📥' },
+  { id: 'backlog', name: 'BACKLOG', icon: '🗂️' },
+  { id: 'waiting', name: 'WAITING', icon: '⏳' },
+  { id: 'diary',   name: 'DIARY',   icon: '📅' },
+];
+
+const $ = (sel) => document.querySelector(sel);
+const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const todayStr = () => localDateStr(new Date());
+function localDateStr(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function fmtDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+}
+function fmtTime(isoTs) {
+  const d = new Date(isoTs);
+  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' +
+         d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+}
+
+/* ---------- Persistenz ---------- */
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => window.api.save(JSON.stringify(data, null, 2)), 300);
+}
+
+/* ---------- Aufgaben ---------- */
+function addTask(title, list) {
+  const t = {
+    id: uid(),
+    title,
+    list,
+    done: false,
+    createdAt: new Date().toISOString(),
+    completedAt: null,
+    waitingFor: '',
+    due: '',
+    note: '',
+  };
+  data.tasks.unshift(t);
+  scheduleSave();
+  return t;
+}
+function getTask(id) { return data.tasks.find((t) => t.id === id); }
+function tasksIn(list) { return data.tasks.filter((t) => t.list === list && !t.done); }
+function doneCount(list) { return data.tasks.filter((t) => t.list === list && t.done).length; }
+
+function dayTasks(dateStr) {
+  return {
+    done: data.tasks.filter((t) => t.completedAt && t.completedAt.startsWith(dateStr))
+      .sort((a, b) => a.completedAt.localeCompare(b.completedAt)),
+    created: data.tasks.filter((t) => t.createdAt.startsWith(dateStr)),
+  };
+}
+
+/* ---------- Rendering ---------- */
+function render() {
+  renderNav();
+  const main = $('#main');
+  if (view.type === 'list') renderList(main, view.list);
+  else if (view.type === 'detail') renderDetail(main, view.id);
+  else if (view.type === 'diary') renderDiary(main);
+  else if (view.type === 'day') renderDay(main, view.date);
+}
+
+function renderNav() {
+  const nav = $('#nav');
+  nav.innerHTML = '';
+  for (const l of LISTS) {
+    const el = document.createElement('div');
+    const isActive = (view.type === 'list' && view.list === l.id) ||
+                     (view.type === 'diary' && l.id === 'diary') ||
+                     (view.type === 'day' && l.id === 'diary');
+    el.className = 'nav-item' + (isActive ? ' active' : '');
+    const count = l.id === 'diary' ? '' :
+      `<span class="count">${tasksIn(l.id).length}</span>`;
+    el.innerHTML = `<span class="icon">${l.icon}</span>${l.name}${count}`;
+    el.onclick = () => { view = l.id === 'diary' ? { type: 'diary' } : { type: 'list', list: l.id }; render(); };
+    nav.appendChild(el);
+  }
+}
+
+/* ----- Listenansicht ----- */
+function renderList(main, listId) {
+  const meta = LISTS.find((l) => l.id === listId);
+  const tasks = tasksIn(listId);
+  main.innerHTML = `
+    <h1>${meta.icon} ${meta.name}</h1>
+    <div class="subtitle">${tasks.length} offene ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}</div>
+    <div class="quickadd">
+      <input id="qa" placeholder="Neue Aufgabe … (Enter)" autofocus />
+      <button id="qa-btn">Hinzufügen</button>
+    </div>
+    <div class="task-list" id="task-list"></div>
+    <div class="empty" style="display:none">Nichts offen. 🎉</div>
+  `;
+  const listEl = $('#task-list');
+  const add = () => {
+    const v = $('#qa').value.trim();
+    if (!v) return;
+    addTask(v, listId);
+    render();
+    $('#qa')?.focus();
+  };
+  $('#qa-btn').onclick = add;
+  $('#qa').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+
+  if (!tasks.length) { main.querySelector('.empty').style.display = ''; return; }
+
+  for (const t of tasks) listEl.appendChild(taskRow(t));
+}
+
+function taskRow(t) {
+  const el = document.createElement('div');
+  el.className = 'task' + (t.done ? ' done' : '');
+  let meta = `angelegt ${fmtTime(t.createdAt)}`;
+  if (t.waitingFor) meta += ` · wartet auf ${t.waitingFor}`;
+  if (t.due) meta += ` · fällig ${fmtDate(t.due)}`;
+  const badge = t.list !== 'inbox' && view.type === 'diary'
+    ? `<span class="badge">${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>` : '';
+  el.innerHTML = `
+    <div class="check" title="Erledigt"></div>
+    <span class="title"></span>
+    ${badge}
+    <span class="meta">${meta}</span>
+    <button class="del" title="Löschen">🗑</button>
+  `;
+  el.querySelector('.title').textContent = t.title;
+  el.querySelector('.check').onclick = (e) => {
+    e.stopPropagation();
+    t.done = !t.done;
+    t.completedAt = t.done ? new Date().toISOString() : null;
+    scheduleSave(); render();
+  };
+  el.querySelector('.del').onclick = (e) => {
+    e.stopPropagation();
+    data.tasks = data.tasks.filter((x) => x.id !== t.id);
+    scheduleSave(); render();
+  };
+  el.onclick = () => { view = { type: 'detail', id: t.id }; render(); };
+  return el;
+}
+
+/* ----- Detailansicht ----- */
+function renderDetail(main, id) {
+  const t = getTask(id);
+  if (!t) { view = { type: 'list', list: 'inbox' }; render(); return; }
+
+  main.innerHTML = `
+    <div class="detail-head">
+      <button class="back-btn">← Zurück</button>
+      <span class="spacer"></span>
+      <button class="danger-btn">Löschen</button>
+    </div>
+    <div class="detail-card">
+      <input id="detail-title" placeholder="Titel" />
+      <div class="fields">
+        <label class="field">Liste
+          <select id="f-list">
+            <option value="inbox">INBOX</option>
+            <option value="backlog">BACKLOG</option>
+            <option value="waiting">WAITING</option>
+          </select>
+        </label>
+        <label class="field" id="f-waiting-wrap" style="display:none">Warte auf
+          <input id="f-waiting" placeholder="Person / Firma" />
+        </label>
+        <label class="field">Fällig
+          <input type="date" id="f-due" />
+        </label>
+        <label class="field">Erledigt
+          <input type="checkbox" id="f-done" />
+        </label>
+        <span class="field">angelegt: ${fmtTime(t.createdAt)}</span>
+        ${t.completedAt ? `<span class="field">erledigt: ${fmtTime(t.completedAt)}</span>` : ''}
+      </div>
+      <div id="editor-wrap"></div>
+      <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
+    </div>
+  `;
+
+  const title = $('#detail-title');
+  title.value = t.title;
+  title.oninput = () => { t.title = title.value; scheduleSave(); };
+
+  const listSel = $('#f-list');
+  listSel.value = t.list;
+  listSel.onchange = () => { t.list = listSel.value; scheduleSave(); renderNav(); syncFields(); };
+
+  const waitingWrap = $('#f-waiting-wrap');
+  const waiting = $('#f-waiting');
+  waiting.value = t.waitingFor || '';
+  waiting.oninput = () => { t.waitingFor = waiting.value; scheduleSave(); };
+  function syncFields() { waitingWrap.style.display = listSel.value === 'waiting' ? '' : 'none'; }
+  syncFields();
+
+  const due = $('#f-due');
+  due.value = t.due || '';
+  due.onchange = () => { t.due = due.value; scheduleSave(); };
+
+  const done = $('#f-done');
+  done.checked = !!t.done;
+  done.onchange = () => {
+    t.done = done.checked;
+    t.completedAt = t.done ? new Date().toISOString() : null;
+    scheduleSave();
+    render(); // stamp neu anzeigen
+  };
+
+  main.querySelector('.back-btn').onclick = () => {
+    view = t.list === 'diary' ? { type: 'diary' } : { type: 'list', list: t.list };
+    render();
+  };
+  main.querySelector('.danger-btn').onclick = () => {
+    if (!confirm('Aufgabe wirklich löschen?')) return;
+    data.tasks = data.tasks.filter((x) => x.id !== t.id);
+    scheduleSave();
+    view = { type: 'list', list: 'inbox' };
+    render();
+  };
+
+  buildEditor($('#editor-wrap'), () => t.note, (html) => { t.note = html; scheduleSave(); });
+}
+
+/* ----- Diary ----- */
+function renderDiary(main) {
+  main.innerHTML = `
+    <h1>📅 DIARY</h1>
+    <div class="subtitle">Was habe ich wann gemacht – pro Tag gespeichert</div>
+    <div class="day-grid" id="day-grid"></div>
+  `;
+  const grid = $('#day-grid');
+  const today = todayStr();
+  const days = new Set([today]);
+  for (const t of data.tasks) {
+    if (t.completedAt) days.add(t.completedAt.slice(0, 10));
+    days.add(t.createdAt.slice(0, 10));
+  }
+  for (const d of Object.keys(data.days)) days.add(d);
+  const sorted = [...days].sort().reverse().slice(0, 60);
+
+  for (const d of sorted) {
+    const { done, created } = dayTasks(d);
+    if (d !== today && !done.length && !created.length && !(data.days[d]?.notes || '').trim()) continue;
+    const row = document.createElement('div');
+    row.className = 'day-row' + (d === today ? ' today' : '');
+    const label = d === today ? 'Heute · ' + fmtDate(d) : fmtDate(d);
+    const wochentag = new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long' });
+    row.innerHTML = `
+      <span class="d-name">${label}</span>
+      <span class="d-info">${wochentag}</span>
+      ${done.length ? `<span class="d-chip">✓ ${done.length} erledigt</span>` : ''}
+      ${created.length ? `<span class="d-chip" style="background:#e8edff;color:#3459c0">+ ${created.length} angelegt</span>` : ''}
+      ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip" style="background:#fdf1e2;color:#9a6a1a">Notiz</span>` : ''}
+    `;
+    row.onclick = () => { view = { type: 'day', date: d }; render(); };
+    grid.appendChild(row);
+  }
+}
+
+function renderDay(main, dateStr) {
+  const { done, created } = dayTasks(dateStr);
+  const d = new Date(dateStr + 'T12:00:00');
+  const prev = localDateStr(new Date(d.getTime() - 864e5));
+  const next = localDateStr(new Date(d.getTime() + 864e5));
+
+  main.innerHTML = `
+    <div class="day-head">
+      <button class="day-nav" id="d-prev">‹</button>
+      <div>
+        <h1>${d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</h1>
+        <div class="subtitle">${done.length} erledigt · ${created.length} angelegt</div>
+      </div>
+      <button class="day-nav" id="d-next">›</button>
+    </div>
+
+    <div class="day-section">
+      <h3>✓ Erledigt an diesem Tag</h3>
+      <div id="sec-done"></div>
+    </div>
+    <div class="day-section">
+      <h3>+ An diesem Tag angelegt</h3>
+      <div id="sec-created"></div>
+    </div>
+    <div class="day-section">
+      <h3>📝 Notizen zum Tag</h3>
+      <div id="day-editor"></div>
+    </div>
+  `;
+
+  const fill = (elId, arr, isDone) => {
+    const el = $(elId);
+    if (!arr.length) {
+      el.innerHTML = '<div class="empty" style="padding:16px 0">—</div>';
+      return;
+    }
+    for (const t of arr) {
+      const row = document.createElement('div');
+      row.className = 'mini-task' + (t.done ? ' done' : '');
+      const stamp = isDone && t.completedAt ? `<span class="stamp">${fmtTime(t.completedAt)}</span>`
+        : `<span class="stamp">${fmtTime(t.createdAt)}</span>`;
+      row.innerHTML = `<span class="t"></span>${stamp}`;
+      row.querySelector('.t').textContent = t.title;
+      row.onclick = () => { view = { type: 'detail', id: t.id }; render(); };
+      el.appendChild(row);
+    }
+  };
+  fill('#sec-done', done, true);
+  fill('#sec-created', created, false);
+
+  $('#d-prev').onclick = () => { view = { type: 'day', date: prev }; render(); };
+  $('#d-next').onclick = () => { view = { type: 'day', date: next }; render(); };
+
+  const day = data.days[dateStr] || (data.days[dateStr] = { notes: '' });
+  buildEditor($('#day-editor'), () => day.notes, (html) => { day.notes = html; scheduleSave(); });
+}
+
+/* ---------- Editor (contenteditable) ---------- */
+function buildEditor(wrap, getHtml, setHtml) {
+  wrap.innerHTML = `
+    <div class="toolbar">
+      <button data-cmd="bold" title="Fett"><b>B</b></button>
+      <button data-cmd="italic" title="Kursiv"><i>I</i></button>
+      <button data-cmd="underline" title="Unterstrichen"><u>U</u></button>
+      <button data-cmd="insertUnorderedList" title="Aufzählung">• Liste</button>
+      <button data-cmd="insertOrderedList" title="nummerierte Liste">1. Liste</button>
+      <button data-block="checklist" title="Checkliste">☑ Check</button>
+      <button data-cmd="formatBlock" data-value="h2" title="Überschrift">H2</button>
+      <button data-act="image" title="Bild einfügen">🖼 Bild</button>
+    </div>
+    <div class="editor" contenteditable="true"></div>
+    <input type="file" accept="image/*" style="display:none" />
+  `;
+  const ed = wrap.querySelector('.editor');
+  ed.innerHTML = getHtml() || '';
+
+  let savedRange = null;
+  const saveSel = () => {
+    const s = window.getSelection();
+    if (s.rangeCount && ed.contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange();
+  };
+  const restoreSel = () => {
+    if (savedRange) { const s = window.getSelection(); s.removeAllRanges(); s.addRange(savedRange); }
+  };
+
+  ed.oninput = () => { setHtml(ed.innerHTML); };
+  ed.onkeyup = saveSel;
+  ed.onmouseup = saveSel;
+
+  // Checkliste: Klick auf Punkt toggelt
+  ed.addEventListener('click', (e) => {
+    const li = e.target.closest('li');
+    if (li && li.parentElement.classList.contains('checklist')) {
+      li.classList.toggle('checked');
+      setHtml(ed.innerHTML);
+    }
+  });
+
+  // Toolbar
+  for (const btn of wrap.querySelectorAll('.toolbar button')) {
+    btn.onmousedown = (e) => e.preventDefault(); // Selection nicht verlieren
+    btn.onclick = () => {
+      ed.focus();
+      restoreSel();
+      if (btn.dataset.cmd) {
+        document.execCommand(btn.dataset.cmd, false, btn.dataset.value || null);
+      } else if (btn.dataset.block === 'checklist') {
+        document.execCommand('insertUnorderedList');
+        const sel = window.getSelection();
+        let li = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest('li') : null;
+        if (li) {
+          const ul = li.parentElement;
+          ul.classList.add('checklist');
+          setHtml(ed.innerHTML);
+        }
+      } else if (btn.dataset.act === 'image') {
+        const file = wrap.querySelector('input[type=file]');
+        file.onchange = () => {
+          if (file.files[0]) insertImageFile(file.files[0], () => { setHtml(ed.innerHTML); });
+          file.value = '';
+        };
+        file.click();
+      }
+      setHtml(ed.innerHTML);
+    };
+  }
+
+  // Bilder einfügen (Paste & Drop)
+  ed.addEventListener('paste', async (e) => {
+    const items = [...(e.clipboardData?.items || [])].filter((i) => i.type.startsWith('image/'));
+    if (!items.length) return;
+    e.preventDefault();
+    saveSel();
+    for (const item of items) {
+      const file = item.getAsFile();
+      if (file) await insertImageFile(file, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
+    }
+  });
+
+  ed.addEventListener('dragover', (e) => { e.preventDefault(); ed.classList.add('drop-active'); });
+  ed.addEventListener('dragleave', () => ed.classList.remove('drop-active'));
+  ed.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    ed.classList.remove('drop-active');
+    saveSel();
+    const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
+    for (const f of files) {
+      await insertImageFile(f, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
+    }
+  });
+}
+
+async function insertImageFile(file, insert) {
+  const dataUrl = await new Promise((res) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.readAsDataURL(file);
+  });
+  const [meta, b64] = dataUrl.split(',');
+  const mime = meta.match(/data:(.*?);/)[1];
+  const name = await window.api.saveImage(mime, b64);
+  insert(`<img src="appimg:///${name}"><br>`);
+}
+
+/* ---------- Start ---------- */
+(async function init() {
+  data = JSON.parse(await window.api.load());
+  if (!data.days) data.days = {};
+  render();
+})();
