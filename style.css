@@ -246,16 +246,18 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 .editor {
   min-height: 260px;
   border: 1px solid var(--border); border-radius: 0 0 10px 10px;
-  padding: 16px; font-size: 14px; line-height: 1.55;
+  padding: 16px; font-size: 14px; line-height: 1.4;
   outline: none; background: #fff;
   overflow-y: auto;
 }
 .editor:focus { border-color: var(--accent); }
 .editor img { max-width: 100%; border-radius: 8px; margin: 6px 0; box-shadow: 0 1px 5px rgba(0,0,0,.15); }
-.editor ul, .editor ol { padding-left: 24px; margin: 6px 0; }
-.editor p { margin: 4px 0; }
+.editor ul, .editor ol { padding-left: 24px; margin: 3px 0; }
+.editor li { margin: 1px 0; }
+.editor p { margin: 2px 0; }
+.editor div { margin: 0; }
 .editor.drop-active { outline: 2px dashed var(--accent); outline-offset: -4px; }
-.editor h1, .editor h2, .editor h3 { margin: 10px 0 6px; line-height: 1.25; }
+.editor h1, .editor h2, .editor h3 { margin: 8px 0 4px; line-height: 1.2; }
 
 /* Checklisten in contenteditable */
 .checklist { list-style: none; padding-left: 4px !important; }
