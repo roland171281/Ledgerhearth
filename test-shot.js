@@ -37,6 +37,25 @@ app.whenReady().then(async () => {
     })()
   `);
   await snap('1-inbox');
+
+  // Drag&Drop-Test: Aufgabe per DragEvent auf den BACKLOG-Navi-Eintrag ziehen
+  const dndResult = await win.webContents.executeJavaScript(`
+    (function(){
+      view = {type:'list', list:'backlog'}; render();
+      const t = data.tasks.find(x => x.title.includes('Steuer'));
+      const row = [...document.querySelectorAll('.task')].find(r => r.textContent.includes('Steuer'));
+      const dt = new DataTransfer();
+      row.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      const target = [...document.querySelectorAll('.nav-item')].find(n => n.textContent.includes('BACKLOG'));
+      target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      const hadHighlight = target.classList.contains('drag-over');
+      target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      row.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+      return 'list nach Drop: ' + t.list + ', Highlight war: ' + hadHighlight;
+    })()
+  `);
+  console.log('dnd:', dndResult);
+  await snap('1b-after-drop');
   await win.webContents.executeJavaScript(`view={type:'list',list:'backlog'}; render()`);
   await snap('2-backlog');
   await win.webContents.executeJavaScript(`view={type:'list',list:'waiting'}; render()`);

@@ -60,6 +60,33 @@ body {
   padding: 1px 7px;
 }
 .nav-item.active .count { background: rgba(255,255,255,.25); }
+.nav-item .caret {
+  margin-left: auto;
+  font-size: 10px;
+  opacity: .7;
+  padding: 2px 4px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.nav-item .caret:hover { opacity: 1; background: rgba(255,255,255,.15); }
+.nav-item .caret + .count { margin-left: 4px; }
+.nav-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 1px 0 1px 26px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+  color: #9aa0aa;
+}
+.nav-sub:hover { background: rgba(255,255,255,.07); color: #e6e8ec; }
+.nav-sub.active { background: var(--accent); color: #fff; }
+.nav-sub .d { width: 52px; font-weight: 600; color: inherit; }
+.nav-sub .n { margin-left: auto; font-size: 10.5px; opacity: .8; }
+.nav-item.drag-over { outline: 2px dashed rgba(255,255,255,.7); outline-offset: -3px; background: rgba(255,255,255,.12); }
+.task.dragging { opacity: .35; }
 .sidebar-footer { font-size: 11px; color: #6b7078; padding: 10px; }
 
 /* ---------- Main ---------- */

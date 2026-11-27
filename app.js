@@ -5,6 +5,7 @@
 let data = { tasks: [], days: {} };
 let view = { type: 'list', list: 'inbox' };
 let filterTags = [];
+let diaryOpen = localStorage.getItem('diaryOpen') !== '0';
 let saveTimer = null;
 
 const LISTS = [
@@ -89,9 +90,55 @@ function renderNav() {
     el.className = 'nav-item' + (isActive ? ' active' : '');
     const count = l.id === 'diary' ? '' :
       `<span class="count">${tasksIn(l.id).length}</span>`;
-    el.innerHTML = `<span class="icon">${l.icon}</span>${l.name}${count}`;
-    el.onclick = () => { view = l.id === 'diary' ? { type: 'diary' } : { type: 'list', list: l.id }; filterTags = []; render(); };
+    const caret = l.id === 'diary'
+      ? `<span class="caret" title="Ein-/Ausklappen">${diaryOpen ? '▾' : '▸'}</span>` : '';
+    el.innerHTML = `<span class="icon">${l.icon}</span>${l.name}${caret}${count}`;
+    el.onclick = () => {
+      if (l.id === 'diary') { diaryOpen = true; view = { type: 'diary' }; }
+      else { view = { type: 'list', list: l.id }; filterTags = []; }
+      render();
+    };
+    if (l.id === 'diary') {
+      el.querySelector('.caret').onclick = (e) => {
+        e.stopPropagation();
+        diaryOpen = !diaryOpen;
+        localStorage.setItem('diaryOpen', diaryOpen ? '1' : '0');
+        render();
+      };
+    } else {
+      // Drag&Drop-Ziel: Aufgabe hierher ziehen verschiebt sie in die Liste
+      el.ondragover = (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('drag-over'); };
+      el.ondragleave = () => el.classList.remove('drag-over');
+      el.ondrop = (e) => {
+        e.preventDefault();
+        el.classList.remove('drag-over');
+        const id = e.dataTransfer.getData('text/task-id');
+        const t = getTask(id);
+        if (t && t.list !== l.id) {
+          t.list = l.id;
+          scheduleSave();
+          render();
+        }
+      };
+    }
     nav.appendChild(el);
+
+    if (l.id === 'diary' && diaryOpen) {
+      for (let i = 0; i < 10; i++) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const dateStr = localDateStr(d);
+        const { done } = dayTasks(dateStr);
+        const sub = document.createElement('div');
+        sub.className = 'nav-sub' + (view.type === 'day' && view.date === dateStr ? ' active' : '');
+        const label = i === 0 ? 'Heute' : i === 1 ? 'Gestern' :
+          d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+        const wd = d.toLocaleDateString('de-DE', { weekday: 'short' });
+        sub.innerHTML = `<span class="d">${label}</span><span>${i < 2 ? wd : ''}</span>` +
+          (done.length ? `<span class="n">✓ ${done.length}</span>` : '');
+        sub.onclick = () => { view = { type: 'day', date: dateStr }; render(); };
+        nav.appendChild(sub);
+      }
+    }
   }
 }
 
@@ -194,6 +241,14 @@ function taskRow(t) {
     scheduleSave(); render();
   };
   el.onclick = () => { view = { type: 'detail', id: t.id }; render(); };
+  // Drag&Drop: Aufgabe zum Verschieben greifen (Ziel: Sidebar-Listen)
+  el.draggable = true;
+  el.ondragstart = (e) => {
+    e.dataTransfer.setData('text/task-id', t.id);
+    e.dataTransfer.effectAllowed = 'move';
+    el.classList.add('dragging');
+  };
+  el.ondragend = () => el.classList.remove('dragging');
   return el;
 }
 
