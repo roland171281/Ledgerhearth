@@ -6,6 +6,7 @@ let data = { tasks: [], days: {} };
 let view = { type: 'list', list: 'inbox' };
 let filterTags = [];
 let diaryOpen = localStorage.getItem('diaryOpen') !== '0';
+let selHandler = null; // selectionchange-Listener des aktiven Editors
 let saveTimer = null;
 
 const LISTS = [
@@ -676,12 +677,23 @@ function buildEditor(wrap, getHtml, setHtml) {
   }
 
   let savedRange = null;
+  const selValid = (r) => r && r.startContainer && r.startContainer.isConnected && ed.contains(r.startContainer);
+  // Selektion immer aktuell mitschneiden (auch nach DOM-Tausch im Toggle)
+  if (selHandler) document.removeEventListener('selectionchange', selHandler);
+  selHandler = () => {
+    const s = window.getSelection();
+    if (s.rangeCount && selValid(s.getRangeAt(0))) savedRange = s.getRangeAt(0).cloneRange();
+  };
+  document.addEventListener('selectionchange', selHandler);
   const saveSel = () => {
     const s = window.getSelection();
-    if (s.rangeCount && ed.contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange();
+    if (s.rangeCount && selValid(s.getRangeAt(0))) savedRange = s.getRangeAt(0).cloneRange();
   };
   const restoreSel = () => {
-    if (savedRange) { const s = window.getSelection(); s.removeAllRanges(); s.addRange(savedRange); }
+    const s = window.getSelection();
+    const cur = s.rangeCount ? s.getRangeAt(0) : null;
+    if (selValid(cur)) return; // aktuelle Selektion ist brauchbar, nichts restaurieren
+    if (selValid(savedRange)) { s.removeAllRanges(); s.addRange(savedRange); }
   };
 
   ed.oninput = () => { setHtml(ed.innerHTML); };
@@ -709,7 +721,8 @@ function buildEditor(wrap, getHtml, setHtml) {
         // Toggle ohne execCommand (Chromium hinterlässt sonst leere Überschriftenreste)
         const sel = window.getSelection();
         const node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
-        const block = node ? node.closest('h1, h2, h3, h4, h5, h6, p, div') : null;
+        const block0 = node ? node.closest('h1, h2, h3, h4, h5, h6, p, div') : null;
+        const block = (block0 === ed) ? null : block0; // Editor-Container selbst niemals verschlucken!
         if (block && /^H[1-6]$/.test(block.tagName)) {
           const p = document.createElement('p');
           p.innerHTML = block.innerHTML;
