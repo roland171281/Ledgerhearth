@@ -581,9 +581,9 @@ function renderDiary(main) {
       <span class="d-name">${label}</span>
       <span class="d-info">${wochentag}</span>
       ${done.length ? `<span class="d-chip">✓ ${done.length} erledigt</span>` : ''}
-      ${worked.length ? `<span class="d-chip" style="background:#fdf1e2;color:#9a6a1a">🔧 ${worked.length}</span>` : ''}
-      ${dayHours(d) > 0 ? `<span class="d-chip" style="background:#e2f0fd;color:#1a5a9a">⏱ ${fmtHours(dayHours(d))}</span>` : ''}
-      ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip" style="background:#e8edff;color:#3459c0">Notiz</span>` : ''}
+      ${worked.length ? `<span class="d-chip worked">🔧 ${worked.length}</span>` : ''}
+      ${dayHours(d) > 0 ? `<span class="d-chip hours">⏱ ${fmtHours(dayHours(d))}</span>` : ''}
+      ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip note">Notiz</span>` : ''}
     `;
     row.onclick = () => { view = { type: 'day', date: d }; render(); };
     grid.appendChild(row);
@@ -1028,6 +1028,15 @@ function renderKanban(main) {
     }
   }
   $('#new-task-btn').onclick = newTask;
+
+  // Theme: hell/dunkel, Auswahl wird gemerkt
+  const applyTheme = (dark) => {
+    document.body.classList.toggle('dark', dark);
+    $('#theme-btn').textContent = dark ? '☀️ Hell' : '🌙 Dark';
+    localStorage.setItem('theme', dark ? 'dark' : 'light');
+  };
+  applyTheme(localStorage.getItem('theme') === 'dark');
+  $('#theme-btn').onclick = () => applyTheme(!document.body.classList.contains('dark'));
 
   // Esc schließt das Overlay
   document.addEventListener('keydown', (e) => {
