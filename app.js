@@ -74,8 +74,22 @@ function toggleWorkDay(t, dateStr, on) {
   t.workDays = t.workDays || [];
   const has = t.workDays.includes(dateStr);
   if (on && !has) t.workDays.push(dateStr);
-  if (!on && has) t.workDays = t.workDays.filter((d) => d !== dateStr);
+  if (!on && has) {
+    t.workDays = t.workDays.filter((d) => d !== dateStr);
+    if (t.workHours) delete t.workHours[dateStr]; // Stunden mit entfernen
+  }
   scheduleSave();
+}
+function getHours(t, dateStr) {
+  return (t.workHours && t.workHours[dateStr]) || 0;
+}
+// Summe der Stunden eines Tages über alle Aufgaben
+function dayHours(dateStr) {
+  return data.tasks.reduce((sum, t) =>
+    sum + ((t.workDays || []).includes(dateStr) ? getHours(t, dateStr) : 0), 0);
+}
+function fmtHours(h) {
+  return String(h).replace('.', ',') + 'h';
 }
 function startWork(t) {
   if (t.list !== 'working') {
@@ -558,6 +572,7 @@ function renderDiary(main) {
       <span class="d-info">${wochentag}</span>
       ${done.length ? `<span class="d-chip">✓ ${done.length} erledigt</span>` : ''}
       ${worked.length ? `<span class="d-chip" style="background:#fdf1e2;color:#9a6a1a">🔧 ${worked.length}</span>` : ''}
+      ${dayHours(d) > 0 ? `<span class="d-chip" style="background:#e2f0fd;color:#1a5a9a">⏱ ${fmtHours(dayHours(d))}</span>` : ''}
       ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip" style="background:#e8edff;color:#3459c0">Notiz</span>` : ''}
     `;
     row.onclick = () => { view = { type: 'day', date: d }; render(); };
@@ -586,7 +601,7 @@ function renderDay(main, dateStr) {
       <div id="sec-done"></div>
     </div>
     <div class="day-section">
-      <h3>🔧 Daran gearbeitet</h3>
+      <h3>🔧 Daran gearbeitet <span class="kcount" id="worked-total"></span></h3>
       <div id="sec-worked"></div>
       <div class="add-work-row">
         <select id="add-work">
@@ -611,13 +626,19 @@ function renderDay(main, dateStr) {
       row.className = 'mini-task' + (t.done ? ' done' : '');
       const stamp = isDone && t.completedAt ? `<span class="stamp">${fmtTime(t.completedAt)}</span>`
         : `<span class="stamp">in ${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
-      row.innerHTML = `<span class="t"></span>${stamp}<button class="mini-x" title="Aus diesem Tag ausblenden">✕</button>`;
+      const hours = isDone ? '' : `<span class="hours-wrap" title="Stunden an diesem Tag (Mausrad = ±0,5h)">
+        <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
+               value="${String(getHours(t, dateStr)).replace('.', ',')}" /> h</span>`;
+      row.innerHTML = `<span class="t"></span>${stamp}${hours}<button class="mini-x" title="Aus diesem Tag ausblenden">✕</button>`;
       row.querySelector('.t').textContent = t.title;
       row.querySelector('.mini-x').onclick = (e) => {
         e.stopPropagation();
         toggleWorkDay(t, dateStr, false);
         render();
       };
+      // Eingabefelder in der Zeile nicht als Drag/Klick auf die Aufgabe werten
+      row.querySelector('.hours-input')?.addEventListener('mousedown', (e) => e.stopPropagation());
+      row.querySelector('.hours-input')?.addEventListener('click', (e) => e.stopPropagation());
       row.onclick = () => {
         if (suppressNextClick) { suppressNextClick = false; return; }
         view = { type: 'detail', id: t.id, from: 'diary' };
@@ -629,6 +650,33 @@ function renderDay(main, dateStr) {
   };
   fill('#sec-done', done, true);
   fill('#sec-worked', worked, false);
+
+  // Zeiterfassung: Mausrad = ±0,5h, Tippen frei (auf 0,25h gerundet)
+  const updateHoursTotal = () => {
+    const el = $('#worked-total');
+    if (el) el.textContent = dayHours(dateStr) > 0 ? 'Σ ' + fmtHours(dayHours(dateStr)) : '';
+  };
+  for (const inp of document.querySelectorAll('#sec-worked .hours-input')) {
+    const t = getTask(inp.dataset.id);
+    if (!t) continue;
+    const setHours = (v) => {
+      v = Math.max(0, Math.min(24, Math.round(v * 4) / 4));
+      t.workHours = t.workHours || {};
+      if (v > 0) t.workHours[dateStr] = v; else delete t.workHours[dateStr];
+      inp.value = fmtHours(v).slice(0, -1);
+      updateHoursTotal();
+      scheduleSave();
+    };
+    inp.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const cur = parseFloat(inp.value.replace(',', '.')) || 0;
+      setHours(cur + (e.deltaY < 0 ? 0.5 : -0.5));
+    }, { passive: false });
+    inp.addEventListener('change', () => {
+      setHours(parseFloat(inp.value.replace(',', '.')) || 0);
+    });
+  }
+  updateHoursTotal();
 
   // Auswahl: beliebige Aufgabe zu diesem Tag hinzufügen (einblenden)
   const sel = $('#add-work');

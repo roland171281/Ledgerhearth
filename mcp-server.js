@@ -122,12 +122,13 @@ const TOOLS = [
   },
   {
     name: 'log_work',
-    description: 'Arbeitstag einer Aufgabe hinzufügen oder entfernen (Diary-Verknüpfung).',
+    description: 'Arbeitstag einer Aufgabe hinzufügen oder entfernen (Diary-Verknüpfung), optional mit Stunden (Zeiterfassung).',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string' },
         date: { type: 'string', description: 'YYYY-MM-DD, Standard: heute' },
+        hours: { type: 'number', description: 'Stunden an diesem Tag (0,25er-Schritte, z.B. 1.5). Nur beim Hinzufügen/SETZEN.' },
         remove: { type: 'boolean', description: 'true = Tag entfernen' },
       },
       required: ['id'],
@@ -274,26 +275,43 @@ function handleToolCall(name, args) {
       if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
       const date = args.date || todayStr();
       t.workDays = t.workDays || [];
-      if (args.remove) t.workDays = t.workDays.filter((x) => x !== date);
-      else if (!t.workDays.includes(date)) t.workDays.push(date);
+      if (args.remove) {
+        t.workDays = t.workDays.filter((x) => x !== date);
+        if (t.workHours) delete t.workHours[date];
+      } else {
+        if (!t.workDays.includes(date)) t.workDays.push(date);
+        if (args.hours !== undefined) {
+          t.workHours = t.workHours || {};
+          const h = Math.max(0, Math.min(24, Math.round(Number(args.hours) * 4) / 4));
+          if (h > 0) t.workHours[date] = h; else delete t.workHours[date];
+        }
+      }
       save(d);
-      return out(`Arbeitstage von "${t.title}": ${t.workDays.join(', ') || '—'}`);
+      const hrs = t.workHours && t.workHours[date] !== undefined ? ', ' + String(t.workHours[date]).replace('.', ',') + 'h' : '';
+      return out(`Arbeitstage von "${t.title}": ${t.workDays.join(', ') || '—'} (am ${date}${hrs})`);
     }
 
     case 'list_days': {
       const n = args.days || 10;
       const lines = [];
+      let totalAll = 0;
       for (let i = 0; i < n; i++) {
         const dt = new Date(); dt.setDate(dt.getDate() - i);
         const date = localDateStr(dt);
         const done = d.tasks.filter((t) => t.completedAt && t.completedAt.startsWith(date));
         const worked = d.tasks.filter((t) => (t.workDays || []).includes(date));
+        const hours = worked.reduce((s, t) => s + ((t.workHours && t.workHours[date]) || 0), 0);
+        totalAll += hours;
         const notes = (d.days[date] && d.days[date].notes || '').trim();
         const label = i === 0 ? date + ' (heute)' : date;
-        lines.push(`${label}: erledigt=${done.length}, gearbeitet=${worked.length}${notes ? ', Notiz ✓' : ''}`);
+        lines.push(`${label}: erledigt=${done.length}, gearbeitet=${worked.length}, stunden=${String(hours).replace('.', ',')}${notes ? ', Notiz ✓' : ''}`);
         for (const t of done) lines.push(`   ✓ ${t.title}`);
-        for (const t of worked) if (!done.includes(t)) lines.push(`   🔧 ${t.title}`);
+        for (const t of worked) if (!done.includes(t)) {
+          const h = (t.workHours && t.workHours[date]) || 0;
+          lines.push(`   🔧 ${t.title} (${String(h).replace('.', ',')}h)`);
+        }
       }
+      lines.push('', `Summe der ${n} Tage: ${String(totalAll).replace('.', ',')}h`);
       return out(lines.join('\n'));
     }
 
