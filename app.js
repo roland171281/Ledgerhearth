@@ -4,6 +4,7 @@
 /* ---------- State ---------- */
 let data = { tasks: [], days: {} };
 let view = { type: 'list', list: 'inbox' };
+let filterTags = [];
 let saveTimer = null;
 
 const LISTS = [
@@ -48,6 +49,8 @@ function addTask(title, list) {
     waitingFor: '',
     due: '',
     note: '',
+    tags: [],
+    priority: 0,
   };
   data.tasks.unshift(t);
   scheduleSave();
@@ -87,15 +90,38 @@ function renderNav() {
     const count = l.id === 'diary' ? '' :
       `<span class="count">${tasksIn(l.id).length}</span>`;
     el.innerHTML = `<span class="icon">${l.icon}</span>${l.name}${count}`;
-    el.onclick = () => { view = l.id === 'diary' ? { type: 'diary' } : { type: 'list', list: l.id }; render(); };
+    el.onclick = () => { view = l.id === 'diary' ? { type: 'diary' } : { type: 'list', list: l.id }; filterTags = []; render(); };
     nav.appendChild(el);
   }
 }
 
 /* ----- Listenansicht ----- */
+function prioClass(p) {
+  if (p >= 8) return 'p-high';
+  if (p >= 5) return 'p-medium';
+  if (p >= 1) return 'p-low';
+  return '';
+}
+
 function renderList(main, listId) {
   const meta = LISTS.find((l) => l.id === listId);
-  const tasks = tasksIn(listId);
+  let tasks = tasksIn(listId);
+
+  // Sortierung: Priorität (hoch zuerst), dann Alter
+  tasks.sort((a, b) => (b.priority || 0) - (a.priority || 0) ||
+                      a.createdAt.localeCompare(b.createdAt));
+
+  // Tag-Filter
+  const allTags = [...new Set(tasks.flatMap((t) => t.tags || []))].sort();
+  filterTags = filterTags.filter((g) => allTags.includes(g));
+  if (filterTags.length) tasks = tasks.filter((t) => filterTags.every((g) => (t.tags || []).includes(g)));
+
+  const tagRow = allTags.length ? `
+    <div class="tag-filter-row">
+      <span class="label">Filter:</span>
+      ${allTags.map((g) => `<span class="tag${filterTags.includes(g) ? ' active' : ''}" data-tag="${g}">${g}</span>`).join('')}
+    </div>` : '';
+
   main.innerHTML = `
     <h1>${meta.icon} ${meta.name}</h1>
     <div class="subtitle">${tasks.length} offene ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}</div>
@@ -103,9 +129,17 @@ function renderList(main, listId) {
       <input id="qa" placeholder="Neue Aufgabe … (Enter)" autofocus />
       <button id="qa-btn">Hinzufügen</button>
     </div>
+    ${tagRow}
     <div class="task-list" id="task-list"></div>
     <div class="empty" style="display:none">Nichts offen. 🎉</div>
   `;
+  for (const g of main.querySelectorAll('.tag-filter-row .tag')) {
+    g.onclick = () => {
+      const tag = g.dataset.tag;
+      filterTags = filterTags.includes(tag) ? filterTags.filter((x) => x !== tag) : [...filterTags, tag];
+      render();
+    };
+  }
   const listEl = $('#task-list');
   const add = () => {
     const v = $('#qa').value.trim();
@@ -130,14 +164,24 @@ function taskRow(t) {
   if (t.due) meta += ` · fällig ${fmtDate(t.due)}`;
   const badge = t.list !== 'inbox' && view.type === 'diary'
     ? `<span class="badge">${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>` : '';
+  const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
+  const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
   el.innerHTML = `
     <div class="check" title="Erledigt"></div>
     <span class="title"></span>
-    ${badge}
+    ${prio}${tags}${badge}
     <span class="meta">${meta}</span>
     <button class="del" title="Löschen">🗑</button>
   `;
   el.querySelector('.title').textContent = t.title;
+  for (const g of el.querySelectorAll('.tag')) {
+    g.onclick = (e) => {
+      e.stopPropagation();
+      const tag = g.dataset.tag;
+      filterTags = filterTags.includes(tag) ? filterTags.filter((x) => x !== tag) : [...filterTags, tag];
+      render();
+    };
+  }
   el.querySelector('.check').onclick = (e) => {
     e.stopPropagation();
     t.done = !t.done;
@@ -177,6 +221,15 @@ function renderDetail(main, id) {
         <label class="field" id="f-waiting-wrap" style="display:none">Warte auf
           <input id="f-waiting" placeholder="Person / Firma" />
         </label>
+        <label class="field">Priorität
+          <select id="f-prio">
+            <option value="0">—</option>
+            ${[1,2,3,4,5,6,7,8,9,10].map((n) => `<option value="${n}">${n}${n === 10 ? ' (hoch)' : n === 1 ? ' (niedrig)' : ''}</option>`).join('')}
+          </select>
+        </label>
+        <label class="field">Tags
+          <input id="f-tags" placeholder="tag1, tag2" size="18" />
+        </label>
         <label class="field">Fällig
           <input type="date" id="f-due" />
         </label>
@@ -209,6 +262,17 @@ function renderDetail(main, id) {
   const due = $('#f-due');
   due.value = t.due || '';
   due.onchange = () => { t.due = due.value; scheduleSave(); };
+
+  const prio = $('#f-prio');
+  prio.value = String(t.priority || 0);
+  prio.onchange = () => { t.priority = Number(prio.value); scheduleSave(); };
+
+  const tagsInput = $('#f-tags');
+  tagsInput.value = (t.tags || []).join(', ');
+  tagsInput.oninput = () => {
+    t.tags = tagsInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+    scheduleSave();
+  };
 
   const done = $('#f-done');
   done.checked = !!t.done;

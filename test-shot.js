@@ -24,7 +24,9 @@ app.whenReady().then(async () => {
     (function(){
       if (!data.tasks.length) {
         const t1 = addTask('Steuerunterlagen sortieren', 'backlog');
+        t1.priority = 9; t1.tags = ['verwaltung', 'finanzen'];
         const t2 = addTask('Anruf Versicherung: Kfz-Wechsel klären', 'waiting');
+        t2.waitingFor = 'Versicherung'; t2.tags = ['telefon', 'auto'];
         const t3 = addTask('Einkauf: Kaffee, Milch, Brot', 'inbox');
         t2.waitingFor = 'Versicherung';
         t2.note = '<p>Status klären, Unterlagen liegen im Ordner <b>2025</b>.</p>';
