@@ -480,6 +480,64 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 .mini-task:hover .mini-x { opacity: 1; }
 .mini-task .mini-x:hover { color: var(--danger); background: var(--danger-hover-bg); }
 
+/* Kommentare */
+.comments-block { margin-top: 16px; }
+.comments-block h3 {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--muted); margin-bottom: 8px;
+  display: flex; gap: 8px; align-items: center;
+}
+.c-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; max-height: 200px; overflow-y: auto; }
+.c-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 10px; font-size: 13px;
+}
+.c-item .c-text { flex: 1; line-height: 1.35; white-space: pre-wrap; }
+.c-item .stamp { font-size: 11px; color: var(--muted); white-space: nowrap; padding-top: 2px; }
+.c-item .mini-x { opacity: 0; }
+.c-item:hover .mini-x { opacity: 1; }
+.c-empty { color: var(--muted); font-size: 12px; font-style: italic; padding: 4px 0; }
+.c-input-row { display: flex; gap: 6px; }
+.c-input-row input {
+  flex: 1; border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: 13px; background: var(--bg);
+}
+.c-input-row input:focus { outline: none; border-color: var(--accent); }
+.c-input-row button {
+  border: none; border-radius: 8px; background: var(--accent); color: #fff;
+  width: 36px; cursor: pointer; font-size: 16px; flex-shrink: 0;
+}
+.c-input-row button:hover { background: var(--accent-dark); }
+
+/* Inline-Kommentare im Diary */
+.mini-comments {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px; margin: -1px 0 6px 0;
+}
+.mc-list { display: flex; flex-direction: column; gap: 3px; margin-bottom: 6px; max-height: 160px; overflow-y: auto; }
+.mc-item { display: flex; gap: 8px; font-size: 12px; align-items: baseline; }
+.mc-item .t { flex: 1; line-height: 1.35; }
+.mc-item .stamp { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+.mc-input-row { display: flex; gap: 6px; }
+.mc-input-row input {
+  flex: 1; border: 1px solid var(--border); border-radius: 7px;
+  padding: 5px 8px; font-size: 12px; background: var(--card); color: var(--text);
+}
+.mc-input-row input:focus { outline: none; border-color: var(--accent); }
+.mc-input-row button {
+  border: none; border-radius: 7px; background: var(--accent); color: #fff;
+  width: 28px; cursor: pointer; flex-shrink: 0;
+}
+.mini-task .c-btn {
+  border: none; background: none; color: var(--muted);
+  font-size: 12px; cursor: pointer; opacity: 0;
+  padding: 2px 5px; border-radius: 6px; flex-shrink: 0;
+}
+.mini-task:hover .c-btn { opacity: 1; }
+.mini-task .c-btn:hover { color: var(--accent); }
+.mini-task .c-btn.has-comments { opacity: 1; }
+
 /* Zeiterfassung im Diary */
 .hours-wrap {
   display: flex; align-items: center; gap: 3px;

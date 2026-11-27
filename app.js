@@ -92,6 +92,25 @@ function dayHours(dateStr) {
 function fmtHours(h) {
   return String(h).replace('.', ',') + 'h';
 }
+
+/* ---------- Kommentare ---------- */
+function addComment(t, text) {
+  text = String(text || '').trim();
+  if (!text) return;
+  t.comments = t.comments || [];
+  t.comments.push({ id: uid(), text, createdAt: new Date().toISOString() });
+  scheduleSave();
+}
+// Alle Kommentare, die an einem Tag geschrieben wurden (über alle Aufgaben)
+function dayComments(dateStr) {
+  const out = [];
+  for (const t of data.tasks) {
+    for (const c of t.comments || []) {
+      if (c.createdAt.startsWith(dateStr)) out.push({ task: t, c });
+    }
+  }
+  return out.sort((a, b) => a.c.createdAt.localeCompare(b.c.createdAt));
+}
 function startWork(t) {
   if (t.list !== 'working') {
     t.prevList = t.list; // Herkunft merken für ⏹
@@ -490,6 +509,14 @@ function renderDetail(main, id) {
       </div>
       <div id="editor-wrap"></div>
       <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
+      <div class="comments-block">
+        <h3>💬 Kommentare <span class="kcount" id="c-count"></span></h3>
+        <div class="c-list" id="c-list"></div>
+        <div class="c-input-row">
+          <input id="c-input" placeholder="Kommentar schreiben … (Enter)" />
+          <button id="c-add" title="Kommentar hinzufügen">+</button>
+        </div>
+      </div>
     </div>
   `;
 
@@ -548,6 +575,43 @@ function renderDetail(main, id) {
 
   buildEditor($('#editor-wrap'), () => t.note, (html) => { t.note = html; scheduleSave(); });
 
+  // Kommentare (getrennt von der Beschreibung)
+  const renderComments = () => {
+    const list = $('#c-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const cs = t.comments || [];
+    $('#c-count').textContent = cs.length ? String(cs.length) : '';
+    if (!cs.length) {
+      list.innerHTML = '<div class="c-empty">Noch keine Kommentare</div>';
+      return;
+    }
+    for (const c of cs) {
+      const item = document.createElement('div');
+      item.className = 'c-item';
+      const txt = document.createElement('span');
+      txt.className = 'c-text';
+      txt.textContent = c.text;
+      const stamp = document.createElement('span');
+      stamp.className = 'stamp';
+      stamp.textContent = fmtTime(c.createdAt);
+      const del = document.createElement('button');
+      del.className = 'mini-x';
+      del.title = 'Kommentar löschen';
+      del.textContent = '✕';
+      del.onclick = () => {
+        t.comments = (t.comments || []).filter((x) => x.id !== c.id);
+        scheduleSave();
+        renderComments();
+      };
+      item.append(txt, stamp, del);
+      list.appendChild(item);
+    }
+  };
+  renderComments();
+  $('#c-add').onclick = () => { addComment(t, $('#c-input').value); $('#c-input').value = ''; renderComments(); };
+  $('#c-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#c-add').click(); } };
+
   if (overlay && overlay.isNew) {
     $('#detail-title').focus();
   }
@@ -583,6 +647,7 @@ function renderDiary(main) {
       ${done.length ? `<span class="d-chip">✓ ${done.length} erledigt</span>` : ''}
       ${worked.length ? `<span class="d-chip worked">🔧 ${worked.length}</span>` : ''}
       ${dayHours(d) > 0 ? `<span class="d-chip hours">⏱ ${fmtHours(dayHours(d))}</span>` : ''}
+      ${(function(){ const n = data.tasks.reduce((m, t) => m + (t.comments || []).filter((c) => c.createdAt.startsWith(d)).length, 0); return n ? `<span class="d-chip note">💬 ${n}</span>` : ''; })()}
       ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip note">Notiz</span>` : ''}
     `;
     row.onclick = () => { view = { type: 'day', date: d }; render(); };
@@ -624,6 +689,10 @@ function renderDay(main, dateStr) {
       </div>
     </div>
     <div class="day-section">
+      <h3>💬 Kommentare an diesem Tag</h3>
+      <div id="sec-comments"></div>
+    </div>
+    <div class="day-section">
       <h3>📝 Notizen zum Tag</h3>
       <div id="day-editor"></div>
     </div>
@@ -643,7 +712,9 @@ function renderDay(main, dateStr) {
       const hours = isDone ? '' : `<span class="hours-wrap" title="Stunden an diesem Tag (Mausrad = ±0,5h)">
         <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
                value="${String(getHours(t, dateStr)).replace('.', ',')}" /> h</span>`;
-      row.innerHTML = `<span class="t"></span>${stamp}${hours}<button class="mini-x" title="Aus diesem Tag ausblenden">✕</button>`;
+      const cCount = (t.comments || []).length;
+      const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare">💬${cCount || ''}</button>`;
+      row.innerHTML = `<span class="t"></span>${stamp}${hours}${cBtn}<button class="mini-x" title="Aus diesem Tag ausblenden">✕</button>`;
       row.querySelector('.t').textContent = t.title;
       row.querySelector('.mini-x').onclick = (e) => {
         e.stopPropagation();
@@ -653,6 +724,46 @@ function renderDay(main, dateStr) {
       // Eingabefelder in der Zeile nicht als Drag/Klick auf die Aufgabe werten
       row.querySelector('.hours-input')?.addEventListener('mousedown', (e) => e.stopPropagation());
       row.querySelector('.hours-input')?.addEventListener('click', (e) => e.stopPropagation());
+      // 💬: Kommentare inline auf-/zuklappen (schnelles Hinzufügen im Diary)
+      row.querySelector('.c-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const old = el.querySelector('.mini-comments[data-for="' + t.id + '"]');
+        if (old) { old.remove(); return; }
+        el.querySelectorAll('.mini-comments').forEach((x) => x.remove());
+        const panel = document.createElement('div');
+        panel.className = 'mini-comments';
+        panel.dataset.for = t.id;
+        panel.innerHTML = `<div class="mc-list"></div><div class="mc-input-row"><input placeholder="Kommentar … (Enter)"><button title="Hinzufügen">+</button></div>`;
+        row.after(panel);
+        const renderPanel = () => {
+          const list = panel.querySelector('.mc-list');
+          list.innerHTML = '';
+          const cs = t.comments || [];
+          if (!cs.length) list.innerHTML = '<div class="add-empty">keine Kommentare</div>';
+          for (const c of cs.slice(-5).reverse()) {
+            const item = document.createElement('div');
+            item.className = 'mc-item';
+            const txt = document.createElement('span'); txt.className = 't'; txt.textContent = c.text;
+            const stamp = document.createElement('span'); stamp.className = 'stamp'; stamp.textContent = fmtTime(c.createdAt);
+            item.append(txt, stamp);
+            list.appendChild(item);
+          }
+          const btn = row.querySelector('.c-btn');
+          if (btn) { btn.innerHTML = '💬' + (cs.length || ''); btn.classList.toggle('has-comments', !!cs.length); }
+        };
+        renderPanel();
+        const input = panel.querySelector('input');
+        input.focus();
+        const add = () => {
+          if (!input.value.trim()) return;
+          addComment(t, input.value);
+          input.value = '';
+          renderPanel();
+        };
+        input.onkeydown = (e2) => { if (e2.key === 'Enter') { e2.preventDefault(); add(); } };
+        panel.querySelector('button').onclick = add;
+        panel.addEventListener('mousedown', (e2) => e2.stopPropagation());
+      });
       row.onclick = () => {
         if (suppressNextClick) { suppressNextClick = false; return; }
         openTask(t.id);
@@ -663,6 +774,33 @@ function renderDay(main, dateStr) {
   };
   fill('#sec-done', done, true);
   fill('#sec-worked', worked, false);
+
+  // Alle Kommentare, die an diesem Tag geschrieben wurden (über alle Aufgaben)
+  const cEl = $('#sec-comments');
+  const dcs = dayComments(dateStr);
+  if (!dcs.length) cEl.innerHTML = '<div class="empty" style="padding:16px 0">—</div>';
+  for (const { task, c } of dcs) {
+    const row = document.createElement('div');
+    row.className = 'mini-task comment-item';
+    row.innerHTML = `<span class="t"></span><span class="stamp">${fmtTime(c.createdAt)}</span><button class="mini-x" title="Kommentar löschen">✕</button>`;
+    const tEl = row.querySelector('.t');
+    const b = document.createElement('b');
+    b.textContent = task.title + ': ';
+    const span = document.createElement('span');
+    span.textContent = c.text;
+    tEl.append(b, span);
+    row.querySelector('.mini-x').onclick = (e) => {
+      e.stopPropagation();
+      task.comments = (task.comments || []).filter((x) => x.id !== c.id);
+      scheduleSave();
+      render();
+    };
+    row.onclick = () => {
+      if (suppressNextClick) { suppressNextClick = false; return; }
+      openTask(task.id);
+    };
+    cEl.appendChild(row);
+  }
 
   // Zeiterfassung: Mausrad = ±0,5h, Tippen frei (auf 0,25h gerundet)
   const updateHoursTotal = () => {

@@ -135,6 +135,24 @@ const TOOLS = [
     },
   },
   {
+    name: 'add_comment',
+    description: 'Kommentar zu einer Aufgabe hinzufügen (wird mit Datum/Uhrzeit gespeichert, getrennt von der Beschreibung).',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' }, text: { type: 'string' } },
+      required: ['id', 'text'],
+    },
+  },
+  {
+    name: 'delete_comment',
+    description: 'Kommentar einer Aufgabe löschen.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Aufgaben-ID' }, comment_id: { type: 'string' } },
+      required: ['id', 'comment_id'],
+    },
+  },
+  {
     name: 'list_days',
     description: 'Die letzten N Tage mit Aktivitätsübersicht (erledigt / daran gearbeitet / Notiz vorhanden).',
     inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Anzahl, Standard 10' } } },
@@ -291,6 +309,26 @@ function handleToolCall(name, args) {
       return out(`Arbeitstage von "${t.title}": ${t.workDays.join(', ') || '—'} (am ${date}${hrs})`);
     }
 
+    case 'add_comment': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      const text = String(args.text || '').trim();
+      if (!text) throw new Error('Leerer Kommentar');
+      t.comments = t.comments || [];
+      t.comments.push({ id: uid(), text, createdAt: new Date().toISOString() });
+      save(d);
+      return out(`Kommentar zu "${t.title}" hinzugefügt (${t.comments.length} insgesamt).`);
+    }
+
+    case 'delete_comment': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      const before = (t.comments || []).length;
+      t.comments = (t.comments || []).filter((c) => c.id !== args.comment_id);
+      save(d);
+      return out(before !== t.comments.length ? 'Kommentar gelöscht.' : 'Kommentar nicht gefunden.');
+    }
+
     case 'list_days': {
       const n = args.days || 10;
       const lines = [];
@@ -321,6 +359,13 @@ function handleToolCall(name, args) {
       const worked = d.tasks.filter((t) => (t.workDays || []).includes(date));
       const notes = (d.days[date] && d.days[date].notes) || '';
       const strip = (s) => s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      const comments = [];
+      for (const t of d.tasks) {
+        for (const c of t.comments || []) {
+          if (c.createdAt.startsWith(date)) comments.push({ t, c });
+        }
+      }
+      comments.sort((a, b) => a.c.createdAt.localeCompare(b.c.createdAt));
       const lines = [`Datum: ${date}`, '', 'ERLEDIGT:'];
       for (const t of done) lines.push(`  [${t.id}] ${t.title} (${(t.completedAt || '').slice(11, 16)})`);
       if (!done.length) lines.push('  —');
@@ -328,6 +373,11 @@ function handleToolCall(name, args) {
       for (const t of worked) if (!done.includes(t)) lines.push(`  [${t.id}] ${t.title} (${LIST_NAMES[t.list] || t.list})`);
       if (!worked.length) lines.push('  —');
       lines.push('', 'NOTIZEN (HTML):', notes.trim() ? notes : '(keine)');
+      lines.push('', 'KOMMENTARE AN DIESEM TAG:');
+      if (!comments.length) lines.push('  —');
+      for (const { t, c } of comments) {
+        lines.push(`  ${c.createdAt.slice(11, 16)} [${t.title}] ${c.text}`);
+      }
       return out(lines.join('\n'));
     }
 
