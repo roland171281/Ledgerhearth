@@ -657,7 +657,7 @@ function buildEditor(wrap, getHtml, setHtml) {
       <button data-cmd="insertUnorderedList" title="Aufzählung">• Liste</button>
       <button data-cmd="insertOrderedList" title="nummerierte Liste">1. Liste</button>
       <button data-block="checklist" title="Checkliste">☑ Check</button>
-      <button data-cmd="formatBlock" data-value="h2" title="Überschrift">H2</button>
+      <button data-block="h2" title="Überschrift (an/aus)">H2</button>
       <button data-act="image" title="Bild einfügen">🖼 Bild</button>
     </div>
     <div class="editor" contenteditable="true"></div>
@@ -696,6 +696,12 @@ function buildEditor(wrap, getHtml, setHtml) {
       restoreSel();
       if (btn.dataset.cmd) {
         document.execCommand(btn.dataset.cmd, false, btn.dataset.value || null);
+      } else if (btn.dataset.block === 'h2') {
+        // Toggle: wenn Cursor in einer Überschrift steckt -> zurück zu Absatz
+        const sel = window.getSelection();
+        const node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
+        const block = node ? node.closest('h1, h2, h3, h4, h5, h6') : null;
+        document.execCommand('formatBlock', false, block ? 'p' : 'h2');
       } else if (btn.dataset.block === 'checklist') {
         document.execCommand('insertUnorderedList');
         const sel = window.getSelection();
