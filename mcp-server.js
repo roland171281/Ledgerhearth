@@ -1,0 +1,382 @@
+#!/usr/bin/env node
+/**
+ * myTODOs MCP-Server (stdio)
+ * --------------------------
+ * Ermöglicht KI-Agents (Claude Desktop, Orca, …) den Zugriff auf die
+ * myTODOs-Daten (data/data.json). Die Electron-App beobachtet die Datei
+ * und aktualisiert ihre Oberfläche automatisch bei externen Änderungen.
+ *
+ * Einbindung (z.B. Claude Desktop / mcp.json):
+ *   { "mcpServers": { "mytodos": { "command": "node", "args": ["<PFAD>/mcp-server.js"] } } }
+ *
+ * Keine Abhängigkeiten — nur Node.js.
+ */
+'use strict';
+
+const path = require('path');
+const fs = require('fs');
+
+const DATA_DIR = path.join(__dirname, 'data');
+const DATA_FILE = path.join(DATA_DIR, 'data.json');
+
+/* ---------- Datenzugriff ---------- */
+function ensureData() {
+  fs.mkdirSync(path.join(DATA_DIR, 'attachments'), { recursive: true });
+  if (!fs.existsSync(DATA_FILE)) {
+    fs.writeFileSync(DATA_FILE, JSON.stringify({ tasks: [], days: {} }, null, 2));
+  }
+}
+function load() {
+  ensureData();
+  return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+}
+function save(d) {
+  const tmp = DATA_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(d, null, 2));
+  fs.renameSync(tmp, DATA_FILE);
+}
+const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const todayStr = () => localDateStr(new Date());
+function localDateStr(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+const LISTS = ['inbox', 'working', 'backlog', 'waiting'];
+const LIST_NAMES = { inbox: 'INBOX', working: 'WORKING ON', backlog: 'BACKLOG', waiting: 'WAITING' };
+function normTags(tags) {
+  if (!tags) return [];
+  const arr = Array.isArray(tags) ? tags : String(tags).split(',');
+  return arr.map((s) => s.trim()).filter(Boolean);
+}
+
+/* ---------- Tool-Definitionen ---------- */
+const TOOLS = [
+  {
+    name: 'list_tasks',
+    description: 'Aufgaben auflisten. Filterbar nach Liste (inbox/working/backlog/waiting), Tag, Textsuche (Titel+Notiz) und Status.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        list: { type: 'string', enum: LISTS, description: 'Nur diese Liste' },
+        tag: { type: 'string', description: 'Nur Aufgaben mit diesem Tag' },
+        search: { type: 'string', description: 'Textsuche in Titel und Notiz' },
+        include_done: { type: 'boolean', description: 'Erledigte mit anzeigen (Standard: nein)' },
+        limit: { type: 'number', description: 'Max. Anzahl (Standard 50)' },
+      },
+    },
+  },
+  {
+    name: 'get_task',
+    description: 'Eine Aufgabe komplett auslesen (inkl. Notiz-HTML, Tags, Priorität, Arbeitstage).',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'create_task',
+    description: 'Neue Aufgabe anlegen. Liste default inbox. Notiz darf einfachen HTML-Code enthalten (<p>, <ul><li>, <b>, <img> nicht nötig).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        list: { type: 'string', enum: LISTS, description: 'Standard: inbox' },
+        tags: { type: 'array', items: { type: 'string' }, description: 'Liste von Tags' },
+        priority: { type: 'number', minimum: 1, maximum: 10, description: '1=niedrig … 10=hoch' },
+        note: { type: 'string', description: 'HTML-Inhalt der Aufgabenseite' },
+        due: { type: 'string', description: 'Fälligkeitsdatum YYYY-MM-DD' },
+        waiting_for: { type: 'string', description: 'Person/Firma (für WAITING)' },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'update_task',
+    description: 'Aufgabe ändern. Nur übergebene Felder werden gesetzt. done=true setzt erledigt (mit Zeitstempel).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        title: { type: 'string' },
+        list: { type: 'string', enum: LISTS },
+        tags: { type: 'array', items: { type: 'string' } },
+        priority: { type: 'number', minimum: 0, maximum: 10 },
+        note: { type: 'string' },
+        due: { type: 'string' },
+        waiting_for: { type: 'string' },
+        done: { type: 'boolean' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'delete_task',
+    description: 'Aufgabe endgültig löschen.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'start_work',
+    description: 'An einer Aufgabe arbeiten: wechselt in WORKING ON (Herkunftsliste wird gemerkt) und protokolliert heute im Diary.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'stop_work',
+    description: 'Arbeit an einer Aufgabe beenden: zurück zur Herkunftsliste. Arbeitshistorie (workDays) bleibt erhalten.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'log_work',
+    description: 'Arbeitstag einer Aufgabe hinzufügen oder entfernen (Diary-Verknüpfung).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        date: { type: 'string', description: 'YYYY-MM-DD, Standard: heute' },
+        remove: { type: 'boolean', description: 'true = Tag entfernen' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'list_days',
+    description: 'Die letzten N Tage mit Aktivitätsübersicht (erledigt / daran gearbeitet / Notiz vorhanden).',
+    inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Anzahl, Standard 10' } } },
+  },
+  {
+    name: 'get_day',
+    description: 'Ein Diary-Tag komplett: erledigte Aufgaben, daran gearbeitete Aufgaben und Tagesnotizen (HTML).',
+    inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD, Standard: heute' } } },
+  },
+  {
+    name: 'set_day_notes',
+    description: 'Tagesnotizen im Diary setzen (HTML, z.B. "<p>…</p><ul><li>…</li></ul>").',
+    inputSchema: {
+      type: 'object',
+      properties: { date: { type: 'string', description: 'YYYY-MM-DD, Standard: heute' }, html: { type: 'string' } },
+      required: ['html'],
+    },
+  },
+];
+
+/* ---------- Tool-Ausführung ---------- */
+function taskLine(t) {
+  const bits = [`[${t.id}]`, t.title || '(ohne Titel)'];
+  const meta = [];
+  meta.push('Liste=' + (LIST_NAMES[t.list] || t.list));
+  if (t.priority) meta.push('P' + t.priority);
+  if ((t.tags || []).length) meta.push('#' + t.tags.join(' #'));
+  if (t.due) meta.push('fällig=' + t.due);
+  if (t.waitingFor) meta.push('wartet auf=' + t.waitingFor);
+  if (t.done) meta.push('erledigt ' + (t.completedAt || '').slice(0, 16));
+  if (t.list === 'working') meta.push('Herkunft=' + (t.prevList || '?'));
+  if ((t.workDays || []).length) meta.push('gearbeitet=' + t.workDays.join(','));
+  return bits[0] + ' ' + bits[1] + '  (' + meta.join(' | ') + ')';
+}
+
+function handleToolCall(name, args) {
+  const d = load();
+  const findTask = (id) => d.tasks.find((t) => t.id === id);
+  const out = (s) => ({ content: [{ type: 'text', text: s }] });
+
+  switch (name) {
+    case 'list_tasks': {
+      let tasks = d.tasks.filter((t) => args.include_done || !t.done);
+      if (args.list) tasks = tasks.filter((t) => t.list === args.list);
+      if (args.tag) tasks = tasks.filter((t) => (t.tags || []).includes(args.tag));
+      if (args.search) {
+        const q = args.search.toLowerCase();
+        tasks = tasks.filter((t) =>
+          (t.title || '').toLowerCase().includes(q) ||
+          (t.note || '').toLowerCase().replace(/<[^>]*>/g, ' ').includes(q));
+      }
+      tasks.sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.createdAt.localeCompare(b.createdAt));
+      const limit = args.limit || 50;
+      const lines = tasks.slice(0, limit).map(taskLine);
+      return out(`${tasks.length} Aufgabe(n)${tasks.length > limit ? ` (erste ${limit} angezeigt)` : ''}:\n\n${lines.join('\n') || '— keine —'}`);
+    }
+
+    case 'get_task': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      return out(JSON.stringify(t, null, 2));
+    }
+
+    case 'create_task': {
+      const t = {
+        id: uid(),
+        title: String(args.title || '').trim(),
+        list: LISTS.includes(args.list) ? args.list : 'inbox',
+        done: false,
+        createdAt: new Date().toISOString(),
+        completedAt: null,
+        waitingFor: args.waiting_for || '',
+        due: args.due || '',
+        note: args.note || '',
+        tags: normTags(args.tags),
+        priority: Math.min(10, Math.max(0, Number(args.priority) || 0)),
+        prevList: (LISTS.includes(args.list) ? args.list : 'inbox') === 'working' ? 'backlog' : (LISTS.includes(args.list) ? args.list : 'inbox'),
+        workDays: [],
+      };
+      d.tasks.unshift(t);
+      save(d);
+      return out('Angelegt: ' + taskLine(t));
+    }
+
+    case 'update_task': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      if (args.title !== undefined) t.title = String(args.title);
+      if (args.list !== undefined) {
+        if (!LISTS.includes(args.list)) throw new Error('Unbekannte Liste: ' + args.list);
+        if (args.list === 'working' && t.list !== 'working') t.prevList = t.list;
+        if (args.list !== 'working' && t.list === 'working') t.prevList = undefined;
+        t.list = args.list;
+      }
+      if (args.tags !== undefined) t.tags = normTags(args.tags);
+      if (args.priority !== undefined) t.priority = Math.min(10, Math.max(0, Number(args.priority) || 0));
+      if (args.note !== undefined) t.note = String(args.note);
+      if (args.due !== undefined) t.due = String(args.due);
+      if (args.waiting_for !== undefined) t.waitingFor = String(args.waiting_for);
+      if (args.done !== undefined) {
+        t.done = !!args.done;
+        t.completedAt = t.done ? new Date().toISOString() : null;
+      }
+      save(d);
+      return out('Geändert: ' + taskLine(t));
+    }
+
+    case 'delete_task': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      d.tasks = d.tasks.filter((x) => x.id !== t.id);
+      save(d);
+      return out('Gelöscht: ' + (t.title || t.id));
+    }
+
+    case 'start_work': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      if (t.list !== 'working') { t.prevList = t.list; t.list = 'working'; }
+      t.workDays = t.workDays || [];
+      if (!t.workDays.includes(todayStr())) t.workDays.push(todayStr());
+      save(d);
+      return out('In Arbeit: ' + taskLine(t));
+    }
+
+    case 'stop_work': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      if (t.list === 'working') t.list = t.prevList || 'backlog';
+      save(d);
+      return out('Arbeit beendet: ' + taskLine(t));
+    }
+
+    case 'log_work': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      const date = args.date || todayStr();
+      t.workDays = t.workDays || [];
+      if (args.remove) t.workDays = t.workDays.filter((x) => x !== date);
+      else if (!t.workDays.includes(date)) t.workDays.push(date);
+      save(d);
+      return out(`Arbeitstage von "${t.title}": ${t.workDays.join(', ') || '—'}`);
+    }
+
+    case 'list_days': {
+      const n = args.days || 10;
+      const lines = [];
+      for (let i = 0; i < n; i++) {
+        const dt = new Date(); dt.setDate(dt.getDate() - i);
+        const date = localDateStr(dt);
+        const done = d.tasks.filter((t) => t.completedAt && t.completedAt.startsWith(date));
+        const worked = d.tasks.filter((t) => (t.workDays || []).includes(date));
+        const notes = (d.days[date] && d.days[date].notes || '').trim();
+        const label = i === 0 ? date + ' (heute)' : date;
+        lines.push(`${label}: erledigt=${done.length}, gearbeitet=${worked.length}${notes ? ', Notiz ✓' : ''}`);
+        for (const t of done) lines.push(`   ✓ ${t.title}`);
+        for (const t of worked) if (!done.includes(t)) lines.push(`   🔧 ${t.title}`);
+      }
+      return out(lines.join('\n'));
+    }
+
+    case 'get_day': {
+      const date = args.date || todayStr();
+      const done = d.tasks.filter((t) => t.completedAt && t.completedAt.startsWith(date));
+      const worked = d.tasks.filter((t) => (t.workDays || []).includes(date));
+      const notes = (d.days[date] && d.days[date].notes) || '';
+      const strip = (s) => s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      const lines = [`Datum: ${date}`, '', 'ERLEDIGT:'];
+      for (const t of done) lines.push(`  [${t.id}] ${t.title} (${(t.completedAt || '').slice(11, 16)})`);
+      if (!done.length) lines.push('  —');
+      lines.push('', 'DARAN GEARBEITET:');
+      for (const t of worked) if (!done.includes(t)) lines.push(`  [${t.id}] ${t.title} (${LIST_NAMES[t.list] || t.list})`);
+      if (!worked.length) lines.push('  —');
+      lines.push('', 'NOTIZEN (HTML):', notes.trim() ? notes : '(keine)');
+      return out(lines.join('\n'));
+    }
+
+    case 'set_day_notes': {
+      const date = args.date || todayStr();
+      d.days[date] = d.days[date] || {};
+      d.days[date].notes = String(args.html || '');
+      save(d);
+      return out(`Notizen für ${date} gesetzt.`);
+    }
+
+    default:
+      throw new Error('Unbekanntes Tool: ' + name);
+  }
+}
+
+/* ---------- MCP/JSON-RPC über stdio ---------- */
+function reply(id, result) {
+  if (id !== undefined) process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
+}
+function replyError(id, code, message) {
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } }) + '\n');
+}
+
+function handleMessage(msg) {
+  const { id, method, params } = msg || {};
+  switch (method) {
+    case 'initialize':
+      reply(id, {
+        protocolVersion: (params && params.protocolVersion) || '2024-11-05',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'mytodos', version: '0.1.0' },
+      });
+      break;
+    case 'notifications/initialized':
+    case 'notifications/cancelled':
+      break; // Notifications ohne Antwort
+    case 'ping':
+      reply(id, {});
+      break;
+    case 'tools/list':
+      reply(id, { tools: TOOLS });
+      break;
+    case 'tools/call':
+      try {
+        reply(id, handleToolCall(params.name, params.arguments || {}));
+      } catch (e) {
+        reply(id, { content: [{ type: 'text', text: 'Fehler: ' + e.message }], isError: true });
+      }
+      break;
+    default:
+      if (id !== undefined) replyError(id, -32601, 'Method not found: ' + method);
+  }
+}
+
+ensureData();
+let buf = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => {
+  buf += chunk;
+  let idx;
+  while ((idx = buf.indexOf('\n')) >= 0) {
+    const line = buf.slice(0, idx).trim();
+    buf = buf.slice(idx + 1);
+    if (!line) continue;
+    let msg;
+    try { msg = JSON.parse(line); } catch { continue; }
+    handleMessage(msg);
+  }
+});
+process.stdin.on('end', () => process.exit(0));
+process.stderr.write('myTODOs MCP-Server läuft (stdio)\n');

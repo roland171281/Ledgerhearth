@@ -724,5 +724,14 @@ async function insertImageFile(file, insert) {
     }
   }
   $('#new-task-btn').onclick = newTask;
+
+  // Externe Änderungen (MCP-Server, andere Instanz) live übernehmen
+  window.api.onDataChanged(async () => {
+    clearTimeout(saveTimer); // laufende eigene Saves verwerfen, nichts über schreiben
+    data = JSON.parse(await window.api.load());
+    if (!data.days) data.days = {};
+    render();
+  });
+
   render();
 })();

@@ -26,6 +26,29 @@ npm start
 
 Voraussetzung: Node.js (https://nodejs.org).
 
+## KI-Anbindung (MCP-Server)
+
+`mcp-server.js` ist ein stdio-MCP-Server (keine Abhängigkeiten), über den KI-Agents dieselben Daten nutzen.
+
+Tools: `list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task`, `start_work`, `stop_work`, `log_work`, `list_days`, `get_day`, `set_day_notes`.
+
+Einbindung z.B. in Claude Desktop (`claude_desktop_config.json`) oder andere MCP-Clients:
+
+```json
+{
+  "mcpServers": {
+    "mytodos": {
+      "command": "node",
+      "args": ["/pfad/zu/myTODOs/mcp-server.js"]
+    }
+  }
+}
+```
+
+Windows: `"args": ["C:\\pfad\\zu\\myTODOs\\mcp-server.js"]`.
+
+Die App beobachtet `data/data.json` und übernimmt Änderungen des MCP-Servers (oder manueller Bearbeitungen) sofort in der Oberfläche. Notizen sind HTML (`<p>`, `<ul><li>`, `<b>` …).
+
 ## Struktur
 
 ```
@@ -36,6 +59,7 @@ index.html    Grundgerüst
 style.css     Styling
 app.js        komplette App-Logik (Renderer)
 test-shot.js  Test: Demo-Daten + Screenshots aller Views
+mcp-server.js MCP-Server für KI-Anbindung (stdio, abhängigkeitsfrei)
 data/         Nutzdaten (nicht in git)
 ```
 

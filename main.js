@@ -1,9 +1,20 @@
 const { app, BrowserWindow } = require('electron');
 const path = require('path');
-const { setupIpc } = require('./ipc');
+const fs = require('fs');
+const { setupIpc, watchData, DATA_DIR, DATA_FILE } = require('./ipc');
 
 app.whenReady().then(() => {
   setupIpc();
+
+  // Externe Änderungen an data.json (z.B. durch den MCP-Server) → GUI aktualisieren.
+  // Eigene Saves werden ignoriert (Vergleich mit letztem geschriebenen Inhalt).
+  let watchTimer = null;
+  watchData(() => {
+    for (const w of BrowserWindow.getAllWindows()) {
+      w.webContents.send('data:changed');
+    }
+  });
+
   const win = new BrowserWindow({
     width: 1280,
     height: 860,

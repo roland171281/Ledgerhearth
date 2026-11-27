@@ -14,6 +14,8 @@ function ensureDirs() {
   }
 }
 
+let lastWritten = null;
+
 function setupIpc() {
   ensureDirs();
 
@@ -33,6 +35,7 @@ function setupIpc() {
   ipcMain.handle('data:load', () => fs.readFileSync(DATA_FILE, 'utf8'));
 
   ipcMain.handle('data:save', (_e, json) => {
+    lastWritten = json;
     const tmp = DATA_FILE + '.tmp';
     fs.writeFileSync(tmp, json);
     fs.renameSync(tmp, DATA_FILE);
@@ -48,4 +51,21 @@ function setupIpc() {
   });
 }
 
-module.exports = { setupIpc, DATA_DIR, ATTACH_DIR, DATA_FILE };
+module.exports = { setupIpc, watchData, DATA_DIR, ATTACH_DIR, DATA_FILE };
+
+// Beobachtet data.json und ruft onChange() bei externen Änderungen auf
+// (eigene Saves durch die App werden ignoriert).
+function watchData(onChange) {
+  let timer = null;
+  fs.watch(DATA_DIR, (_event, filename) => {
+    if (filename !== 'data.json') return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      let cur = null;
+      try { cur = fs.readFileSync(DATA_FILE, 'utf8'); } catch { return; }
+      if (cur === lastWritten) return;
+      lastWritten = cur;
+      onChange();
+    }, 250);
+  });
+}
