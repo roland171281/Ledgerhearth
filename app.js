@@ -780,6 +780,7 @@ function buildEditor(wrap, getHtml, setHtml) {
       <button data-cmd="insertOrderedList" title="nummerierte Liste">1. Liste</button>
       <button data-block="checklist" title="Checkliste">☑ Check</button>
       <button data-block="h2" title="Überschrift (an/aus)">H2</button>
+      <button data-act="link" title="Link einfügen (https://…)">🔗 Link</button>
       <button data-act="image" title="Bild einfügen">🖼 Bild</button>
     </div>
     <div class="editor" contenteditable="true"></div>
@@ -870,6 +871,34 @@ function buildEditor(wrap, getHtml, setHtml) {
           ul.classList.add('checklist');
           setHtml(ed.innerHTML);
         }
+      } else if (btn.dataset.act === 'link') {
+        // Inline-URL-Eingabe (Electron kennt kein window.prompt)
+        const oldBar = wrap.querySelector('.link-bar');
+        if (oldBar) oldBar.remove();
+        const bar = document.createElement('div');
+        bar.className = 'link-bar';
+        bar.innerHTML = `<input type="text" placeholder="URL (https://…)"><button class="ok">Einfügen</button><button class="cancel">Abbrechen</button>`;
+        wrap.querySelector('.toolbar').after(bar);
+        const input = bar.querySelector('input');
+        input.focus();
+        const apply = () => {
+          let url = input.value.trim();
+          if (!url) { bar.remove(); return; }
+          if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+          ed.focus();
+          restoreSel();
+          const s = window.getSelection();
+          if (s && !s.isCollapsed && ed.contains(s.anchorNode)) {
+            document.execCommand('createLink', false, url); // Markierung wird verlinkt
+          } else {
+            document.execCommand('insertHTML', false, `<a href="${url}" target="_blank">${url}</a>`);
+          }
+          bar.remove();
+          setHtml(ed.innerHTML);
+        };
+        bar.querySelector('.ok').onclick = apply;
+        bar.querySelector('.cancel').onclick = () => bar.remove();
+        input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } if (e.key === 'Escape') bar.remove(); };
       } else if (btn.dataset.act === 'image') {
         const file = wrap.querySelector('input[type=file]');
         file.onchange = () => {
@@ -885,12 +914,33 @@ function buildEditor(wrap, getHtml, setHtml) {
   // Bilder einfügen (Paste & Drop)
   ed.addEventListener('paste', async (e) => {
     const items = [...(e.clipboardData?.items || [])].filter((i) => i.type.startsWith('image/'));
-    if (!items.length) return;
+    if (!items.length) {
+      // Nackte URL in der Zwischenablage -> automatisch als Link einfügen
+      const text = (e.clipboardData?.getData('text/plain') || '').trim();
+      if (text && /^https?:\/\/\S+$/i.test(text)) {
+        e.preventDefault();
+        saveSel();
+        restoreSel();
+        document.execCommand('insertHTML', false, `<a href="${text}" target="_blank">${text}</a>`);
+        setHtml(ed.innerHTML);
+      }
+      return;
+    }
     e.preventDefault();
     saveSel();
     for (const item of items) {
       const file = item.getAsFile();
       if (file) await insertImageFile(file, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
+    }
+  });
+
+  // Klick auf einen Link im Editor -> externer Browser
+  ed.addEventListener('click', (e) => {
+    const a = e.target.closest('a');
+    if (a && a.href) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.api.openExternal(a.href);
     }
   });
 

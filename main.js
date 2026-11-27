@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { setupIpc, watchData, DATA_DIR, DATA_FILE } = require('./ipc');
@@ -29,6 +29,16 @@ app.whenReady().then(() => {
     },
   });
   win.loadFile('index.html');
+  // Links (target=_blank / window.open) immer im Standardbrowser öffnen
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url.startsWith('file:')) return;
+    e.preventDefault();
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+  });
   // win.webContents.openDevTools();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

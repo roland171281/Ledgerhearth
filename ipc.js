@@ -1,5 +1,5 @@
 // Gemeinsame IPC-Handler + Datenspeicher für main.js und Tests
-const { ipcMain, protocol } = require('electron');
+const { ipcMain, protocol, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -39,6 +39,12 @@ function setupIpc() {
     const tmp = DATA_FILE + '.tmp';
     fs.writeFileSync(tmp, json);
     fs.renameSync(tmp, DATA_FILE);
+    return true;
+  });
+
+  // Link im Standardbrowser öffnen (nur http/https)
+  ipcMain.handle('open-external', (_e, url) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) shell.openExternal(url);
     return true;
   });
 
