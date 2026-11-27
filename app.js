@@ -15,7 +15,7 @@ const LISTS = [
   { id: 'backlog', name: 'BACKLOG',    icon: '🗂️' },
   { id: 'waiting', name: 'WAITING',    icon: '⏳' },
   { id: 'done',    name: 'DONE',       icon: '✅' },
-  { id: 'kanban',  name: 'KANBAN',     icon: '📋' },
+  { id: 'kanban',  name: 'OVERVIEW',   icon: '📋' },
   { id: 'diary',   name: 'DIARY',      icon: '📅' },
 ];
 
@@ -206,6 +206,11 @@ function renderNav() {
   }
 }
 
+/* Sortierung: Priorität (hoch zuerst), Aufgaben ohne Prio ans Ende, dann Alter */
+function byPriority(a, b) {
+  return (b.priority || 0) - (a.priority || 0) || a.createdAt.localeCompare(b.createdAt);
+}
+
 /* ----- Manuelles Drag&Drop (mausbasiert, robust unter Wayland/X11) ----- */
 let dragState = null;
 let suppressNextClick = false;
@@ -283,12 +288,11 @@ function renderList(main, listId) {
   let tasks = tasksIn(listId);
 
   // Sortierung: Priorität (hoch zuerst), dann Alter
-  // Sortierung: DONE nach Erledigt-Datum (neueste oben), sonst Priorität
+  // Sortierung: DONE nach Erledigt-Datum (neueste oben), sonst nach Priorität
   if (listId === 'done') {
     tasks.sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
   } else {
-    tasks.sort((a, b) => (b.priority || 0) - (a.priority || 0) ||
-                        a.createdAt.localeCompare(b.createdAt));
+    tasks.sort(byPriority);
   }
 
   // Tag-Filter
@@ -481,7 +485,7 @@ function renderDetail(main, id) {
 
   const prio = $('#f-prio');
   prio.value = String(t.priority || 0);
-  prio.onchange = () => { t.priority = Number(prio.value); scheduleSave(); };
+  prio.onchange = () => { t.priority = Number(prio.value); scheduleSave(); render(); };
 
   const tagsInput = $('#f-tags');
   tagsInput.value = (t.tags || []).join(', ');
@@ -803,15 +807,14 @@ const KANBAN_COLS = ['inbox', 'waiting', 'backlog', 'working'];
 
 function renderKanban(main) {
   main.innerHTML = `
-    <h1>📋 KANBAN</h1>
-    <div class="subtitle">Aufgaben mit der Maus zwischen den Spalten verschieben (halten & ziehen)</div>
+    <h1>📋 OVERVIEW</h1>
+    <div class="subtitle">Aufgaben mit der Maus zwischen den Spalten verschieben (halten & ziehen) · innerhalb der Spalten nach Priorität sortiert</div>
     <div class="kanban" id="kanban"></div>
   `;
   const board = $('#kanban');
   for (const colId of KANBAN_COLS) {
     const meta = LISTS.find((l) => l.id === colId);
-    const tasks = tasksIn(colId).sort((a, b) => (b.priority || 0) - (a.priority || 0) ||
-                                          a.createdAt.localeCompare(b.createdAt));
+    const tasks = tasksIn(colId).sort(byPriority);
     const col = document.createElement('div');
     col.className = 'kcol drop-target';
     col.dataset.list = colId;
