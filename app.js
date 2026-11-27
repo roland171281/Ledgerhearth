@@ -94,11 +94,16 @@ function fmtHours(h) {
 }
 
 /* ---------- Kommentare ---------- */
-function addComment(t, text) {
+function addComment(t, text, dateStr) {
   text = String(text || '').trim();
   if (!text) return;
+  let createdAt = new Date().toISOString();
+  if (dateStr && dateStr !== todayStr()) {
+    // Im Diary rückwirkend notiert: Kommentar dem gewählten Tag zuordnen
+    createdAt = dateStr + 'T' + new Date().toTimeString().slice(0, 8);
+  }
   t.comments = t.comments || [];
-  t.comments.push({ id: uid(), text, createdAt: new Date().toISOString() });
+  t.comments.push({ id: uid(), text, createdAt });
   scheduleSave();
 }
 
@@ -698,8 +703,8 @@ function renderDay(main, dateStr) {
       const hours = isDone ? '' : `<span class="hours-wrap" title="Stunden an diesem Tag (Mausrad = ±0,5h)">
         <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
                value="${String(getHours(t, dateStr)).replace('.', ',')}" /> h</span>`;
-      const cCount = (t.comments || []).length;
-      const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare">💬${cCount || ''}</button>`;
+      const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
+      const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">💬${cCount || ''}</button>`;
       row.innerHTML = `<span class="t"></span>${stamp}${hours}${cBtn}<button class="mini-x" title="Aus diesem Tag ausblenden">✕</button>`;
       row.querySelector('.t').textContent = t.title;
       row.querySelector('.mini-x').onclick = (e) => {
@@ -710,7 +715,7 @@ function renderDay(main, dateStr) {
       // Eingabefelder in der Zeile nicht als Drag/Klick auf die Aufgabe werten
       row.querySelector('.hours-input')?.addEventListener('mousedown', (e) => e.stopPropagation());
       row.querySelector('.hours-input')?.addEventListener('click', (e) => e.stopPropagation());
-      // 💬: Kommentare inline auf-/zuklappen (schnelles Hinzufügen im Diary)
+      // 💬: Kommentare des gewählten Tages inline auf-/zuklappen
       row.querySelector('.c-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         const old = el.querySelector('.mini-comments[data-for="' + t.id + '"]');
@@ -724,8 +729,8 @@ function renderDay(main, dateStr) {
         const renderPanel = () => {
           const list = panel.querySelector('.mc-list');
           list.innerHTML = '';
-          const cs = t.comments || [];
-          if (!cs.length) list.innerHTML = '<div class="add-empty">keine Kommentare</div>';
+          const cs = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr));
+          if (!cs.length) list.innerHTML = '<div class="add-empty">keine Kommentare an diesem Tag</div>';
           for (const c of cs.slice(-5).reverse()) {
             const item = document.createElement('div');
             item.className = 'mc-item';
@@ -742,7 +747,7 @@ function renderDay(main, dateStr) {
         input.focus();
         const add = () => {
           if (!input.value.trim()) return;
-          addComment(t, input.value);
+          addComment(t, input.value, dateStr);
           input.value = '';
           renderPanel();
         };
