@@ -45,9 +45,10 @@ app.whenReady().then(async () => {
   // Drag&Drop-Test (mausbasiert): Aufgabe auf den BACKLOG-Navi-Eintrag ziehen
   const dndResult = await win.webContents.executeJavaScript(`
     (function(){
-      view = {type:'list', list:'waiting'}; render();
-      const t = data.tasks.find(x => x.title.includes('Versicherung'));
-      const row = [...document.querySelectorAll('.task')].find(r => r.textContent.includes('Versicherung'));
+      view = {type:'list', list:'working'}; render();
+      const t = data.tasks.find(x => x.list === 'working' && !x.done);
+      const before = t.list;
+      const row = [...document.querySelectorAll('.task')][0];
       const target = [...document.querySelectorAll('.nav-item')].find(n => n.textContent.includes('BACKLOG'));
       const r = target.getBoundingClientRect();
       const x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -57,7 +58,7 @@ app.whenReady().then(async () => {
       const hadGhost = !!document.querySelector('.drag-ghost');
       const hadHighlight = target.classList.contains('drag-over');
       document.dispatchEvent(new MouseEvent('mouseup', opts));
-      return 'list nach Drop: ' + t.list + ', Ghost: ' + hadGhost + ', Highlight: ' + hadHighlight;
+      return 'vorher: ' + before + ' -> nachher: ' + t.list + ' | Ghost: ' + hadGhost + ', Highlight: ' + hadHighlight;
     })()
   `);
   console.log('dnd:', dndResult);

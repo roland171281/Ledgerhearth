@@ -53,6 +53,7 @@ function addTask(title, list) {
     note: '',
     tags: [],
     priority: 0,
+    prevList: list === 'working' ? 'backlog' : list,
   };
   data.tasks.unshift(t);
   scheduleSave();
@@ -60,7 +61,6 @@ function addTask(title, list) {
 }
 function getTask(id) { return data.tasks.find((t) => t.id === id); }
 function tasksIn(list) {
-  if (list === 'working') return data.tasks.filter((t) => t.working && !t.done);
   return data.tasks.filter((t) => t.list === list && !t.done);
 }
 function doneCount(list) { return data.tasks.filter((t) => t.list === list && t.done).length; }
@@ -74,10 +74,16 @@ function toggleWorkDay(t, dateStr, on) {
   scheduleSave();
 }
 function startWork(t) {
-  t.working = true;
+  if (t.list !== 'working') {
+    t.prevList = t.list; // Herkunft merken für ⏹
+    t.list = 'working';
+  }
   toggleWorkDay(t, todayStr(), true);
 }
-function stopWork(t) { t.working = false; scheduleSave(); }
+function stopWork(t) {
+  if (t.list === 'working') t.list = t.prevList || 'backlog';
+  scheduleSave();
+}
 
 function dayTasks(dateStr) {
   return {
@@ -204,6 +210,7 @@ function onDragEnd(e) {
   if (listId === 'working') {
     if (!t.working) startWork(t);
   } else if (t.list !== listId) {
+    if (t.list === 'working') t.prevList = undefined;
     t.list = listId;
   }
   scheduleSave();
@@ -282,14 +289,14 @@ function taskRow(t) {
   if (t.waitingFor) meta += ` · wartet auf ${t.waitingFor}`;
   if (t.due) meta += ` · fällig ${fmtDate(t.due)}`;
   const showListBadge = view.type === 'diary' || (view.type === 'list' && view.list === 'working');
-  const badge = showListBadge && t.list !== 'inbox'
-    ? `<span class="badge">${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>` : '';
+  const badgeList = (view.type === 'list' && view.list === 'working') ? (t.prevList || 'backlog') : t.list;
+  const badge = showListBadge && badgeList !== 'inbox'
+    ? `<span class="badge">${LISTS.find((l) => l.id === badgeList)?.name || badgeList}</span>` : '';
   const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
-  const workBtn = t.working
-    ? `<button class="work-btn stop" title="Arbeit beenden">⏹</button>`
-    : `<button class="work-btn" title="Daran arbeiten (heute, ab jetzt)">▶</button>`;
-  if (t.working) meta += ' · 🔧 in Arbeit';
+  const workBtn = t.list === 'working'
+    ? `<button class="work-btn stop" title="Arbeit beenden (zurück nach ${LISTS.find((l) => l.id === (t.prevList || 'backlog'))?.name})">⏹</button>`
+    : `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">▶</button>`;
   el.innerHTML = `
     <div class="check" title="Erledigt"></div>
     <span class="title"></span>
@@ -349,6 +356,7 @@ function renderDetail(main, id) {
         <label class="field">Liste
           <select id="f-list">
             <option value="inbox">INBOX</option>
+            <option value="working">WORKING ON</option>
             <option value="backlog">BACKLOG</option>
             <option value="waiting">WAITING</option>
           </select>
@@ -368,9 +376,6 @@ function renderDetail(main, id) {
         <label class="field">Fällig
           <input type="date" id="f-due" />
         </label>
-        <label class="field">In Arbeit
-          <input type="checkbox" id="f-working" />
-        </label>
         <label class="field">Erledigt
           <input type="checkbox" id="f-done" />
         </label>
@@ -388,7 +393,13 @@ function renderDetail(main, id) {
 
   const listSel = $('#f-list');
   listSel.value = t.list;
-  listSel.onchange = () => { t.list = listSel.value; scheduleSave(); renderNav(); syncFields(); };
+  listSel.onchange = () => {
+    const old = t.list;
+    t.list = listSel.value;
+    if (t.list === 'working' && old !== 'working') t.prevList = old;
+    if (t.list !== 'working' && old === 'working') t.prevList = undefined;
+    scheduleSave(); renderNav(); syncFields();
+  };
 
   const waitingWrap = $('#f-waiting-wrap');
   const waiting = $('#f-waiting');
@@ -410,13 +421,6 @@ function renderDetail(main, id) {
   tagsInput.oninput = () => {
     t.tags = tagsInput.value.split(',').map((s) => s.trim()).filter(Boolean);
     scheduleSave();
-  };
-
-  const working = $('#f-working');
-  working.checked = !!t.working;
-  working.onchange = () => {
-    if (working.checked) startWork(t); else stopWork(t);
-    render();
   };
 
   const done = $('#f-done');
@@ -678,5 +682,13 @@ async function insertImageFile(file, insert) {
 (async function init() {
   data = JSON.parse(await window.api.load());
   if (!data.days) data.days = {};
+  // Migration: working-Flag (alt) -> echte Liste 'working'
+  for (const t of data.tasks) {
+    if (t.working) {
+      t.prevList = t.list === 'working' ? (t.prevList || 'backlog') : t.list;
+      t.list = 'working';
+      delete t.working;
+    }
+  }
   render();
 })();
