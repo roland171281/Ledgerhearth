@@ -255,7 +255,7 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 .editor ul, .editor ol { padding-left: 24px; margin: 6px 0; }
 .editor p { margin: 4px 0; }
 .editor.drop-active { outline: 2px dashed var(--accent); outline-offset: -4px; }
-.editor h1, .editor h2, .editor h3 { margin: 10px 0 6px; }
+.editor h1, .editor h2, .editor h3 { margin: 10px 0 6px; line-height: 1.25; }
 
 /* Checklisten in contenteditable */
 .checklist { list-style: none; padding-left: 4px !important; }

@@ -666,6 +666,15 @@ function buildEditor(wrap, getHtml, setHtml) {
   const ed = wrap.querySelector('.editor');
   ed.innerHTML = getHtml() || '';
 
+  function placeCaretAtEnd(el) {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    const s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+
   let savedRange = null;
   const saveSel = () => {
     const s = window.getSelection();
@@ -697,11 +706,27 @@ function buildEditor(wrap, getHtml, setHtml) {
       if (btn.dataset.cmd) {
         document.execCommand(btn.dataset.cmd, false, btn.dataset.value || null);
       } else if (btn.dataset.block === 'h2') {
-        // Toggle: wenn Cursor in einer Überschrift steckt -> zurück zu Absatz
+        // Toggle ohne execCommand (Chromium hinterlässt sonst leere Überschriftenreste)
         const sel = window.getSelection();
         const node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
-        const block = node ? node.closest('h1, h2, h3, h4, h5, h6') : null;
-        document.execCommand('formatBlock', false, block ? 'p' : 'h2');
+        const block = node ? node.closest('h1, h2, h3, h4, h5, h6, p, div') : null;
+        if (block && /^H[1-6]$/.test(block.tagName)) {
+          const p = document.createElement('p');
+          p.innerHTML = block.innerHTML;
+          block.replaceWith(p);
+          placeCaretAtEnd(p);
+        } else if (block && block.tagName !== 'LI') {
+          const h2 = document.createElement('h2');
+          h2.innerHTML = block.innerHTML;
+          block.replaceWith(h2);
+          placeCaretAtEnd(h2);
+        } else {
+          document.execCommand('formatBlock', false, 'h2');
+        }
+        // leere Überschriftenreste aufräumen (verursachen große Lücken)
+        for (const h of ed.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+          if (!h.textContent.trim() && !h.querySelector('img')) h.remove();
+        }
       } else if (btn.dataset.block === 'checklist') {
         document.execCommand('insertUnorderedList');
         const sel = window.getSelection();
