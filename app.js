@@ -93,8 +93,30 @@ function dayTasks(dateStr) {
   };
 }
 
+/* ---------- Neue Aufgabe ---------- */
+function isEmptyTask(t) {
+  return !t.title.trim() && !(t.note || '').trim() && !(t.tags || []).length &&
+         !t.due && !t.waitingFor && !t.priority && !t.done && !(t.workDays || []).length;
+}
+function newTask() {
+  const t = addTask('', 'inbox');
+  view = { type: 'detail', id: t.id, isNew: true };
+  render();
+}
+
 /* ---------- Rendering ---------- */
+let lastView = null;
 function render() {
+  // Verlassene, noch leere "Neue Aufgabe" automatisch löschen
+  if (lastView && lastView.type === 'detail' && lastView.isNew) {
+    const t = getTask(lastView.id);
+    if (t && isEmptyTask(t)) {
+      data.tasks = data.tasks.filter((x) => x.id !== t.id);
+      scheduleSave();
+      if (view.id === t.id) { view = { type: 'list', list: 'inbox' }; lastView = null; }
+    }
+  }
+  lastView = { ...view };
   renderNav();
   const main = $('#main');
   if (view.type === 'list') renderList(main, view.list);
@@ -390,6 +412,7 @@ function renderDetail(main, id) {
   const title = $('#detail-title');
   title.value = t.title;
   title.oninput = () => { t.title = title.value; scheduleSave(); };
+  title.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#editor-wrap .editor')?.focus(); } };
 
   const listSel = $('#f-list');
   listSel.value = t.list;
@@ -433,8 +456,14 @@ function renderDetail(main, id) {
   };
 
   main.querySelector('.back-btn').onclick = () => {
-    const from = view.from || t.list;
-    view = from === 'diary' ? { type: 'diary' } : { type: 'list', list: from };
+    if (view.isNew && isEmptyTask(t)) {
+      data.tasks = data.tasks.filter((x) => x.id !== t.id);
+      scheduleSave();
+      view = { type: 'list', list: 'inbox' };
+    } else {
+      const from = view.from || t.list;
+      view = from === 'diary' ? { type: 'diary' } : { type: 'list', list: from };
+    }
     render();
   };
   main.querySelector('.danger-btn').onclick = () => {
@@ -446,6 +475,10 @@ function renderDetail(main, id) {
   };
 
   buildEditor($('#editor-wrap'), () => t.note, (html) => { t.note = html; scheduleSave(); });
+
+  if (view.isNew) {
+    $('#detail-title').focus();
+  }
 }
 
 /* ----- Diary ----- */
@@ -690,5 +723,6 @@ async function insertImageFile(file, insert) {
       delete t.working;
     }
   }
+  $('#new-task-btn').onclick = newTask;
   render();
 })();
