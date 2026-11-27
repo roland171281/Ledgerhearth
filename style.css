@@ -369,12 +369,56 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 .hours-input:focus { outline: none; border-color: var(--accent); }
 .hours-input::-webkit-outer-spin-button,
 .hours-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.add-work-row { margin-top: 8px; }
-.add-work-row select {
-  border: 1px solid var(--border); border-radius: 8px;
-  padding: 7px 10px; font-size: 13px; background: var(--card); color: var(--text);
-  max-width: 420px; width: 100%;
+.add-work-row { margin-top: 8px; max-width: 480px; }
+.add-toggle {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
 }
+.add-toggle:hover { border-color: var(--accent); }
+.add-panel {
+  margin-top: 6px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.12);
+  padding: 8px;
+}
+.add-panel input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.add-panel input:focus { outline: none; border-color: var(--accent); }
+.add-group { margin-bottom: 2px; }
+.add-group-head {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 8px; cursor: pointer;
+  border-radius: 7px; font-size: 13px; font-weight: 600;
+  user-select: none;
+}
+.add-group-head:hover { background: #f2f0ea; }
+.caret-mini { font-size: 10px; width: 12px; color: var(--muted); }
+.add-divider { border-top: 1px solid var(--border); margin: 6px 0; }
+.add-group-list { padding-left: 14px; }
+.add-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; cursor: pointer;
+  border-radius: 7px; font-size: 13px;
+}
+.add-item:hover { background: #e8edff; }
+.add-item .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add-empty { color: var(--muted); font-size: 12px; padding: 4px 8px; font-style: italic; }
 
 /* Tags & Priorität */
 .tag {

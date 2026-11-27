@@ -7,6 +7,7 @@ let view = { type: 'list', list: 'inbox' };
 let filterTags = [];
 let diaryOpen = localStorage.getItem('diaryOpen') !== '0';
 let selHandler = null; // selectionchange-Listener des aktiven Editors
+let pickerOutsideHandler = null; // Klick außerhalb schließt den Add-Picker
 let saveTimer = null;
 
 const LISTS = [
@@ -604,9 +605,13 @@ function renderDay(main, dateStr) {
       <h3>🔧 Daran gearbeitet <span class="kcount" id="worked-total"></span></h3>
       <div id="sec-worked"></div>
       <div class="add-work-row">
-        <select id="add-work">
-          <option value="">+ Aufgabe zu diesem Tag hinzufügen …</option>
-        </select>
+        <div class="add-picker" id="add-picker">
+          <button class="add-toggle" id="add-toggle">+ Aufgabe zu diesem Tag hinzufügen …</button>
+          <div class="add-panel" id="add-panel" style="display:none">
+            <input id="add-search" placeholder="Suchen …" />
+            <div id="add-groups"></div>
+          </div>
+        </div>
       </div>
     </div>
     <div class="day-section">
@@ -678,20 +683,76 @@ function renderDay(main, dateStr) {
   }
   updateHoursTotal();
 
-  // Auswahl: beliebige Aufgabe zu diesem Tag hinzufügen (einblenden)
-  const sel = $('#add-work');
-  for (const t of [...data.tasks]
-      .filter((t) => !worked.includes(t))
-      .sort((a, b) => a.title.localeCompare(b.title))) {
-    const opt = document.createElement('option');
-    opt.value = t.id;
-    opt.textContent = (t.done ? '✓ ' : '') + t.title + (t.done ? ' (erledigt)' : '');
-    sel.appendChild(opt);
-  }
-  sel.onchange = () => {
-    const t = getTask(sel.value);
-    if (t) { toggleWorkDay(t, dateStr, true); render(); }
+  // Picker: Textsuche + ausklappbare Kategorien (WORKING ON zuerst, danach Trennlinie)
+  const GROUP_ORDER = ['working', 'inbox', 'backlog', 'waiting', 'done'];
+  const panel = $('#add-panel');
+  const toggle = $('#add-toggle');
+  const search = $('#add-search');
+  const groupsEl = $('#add-groups');
+
+  const renderAddGroups = (q) => {
+    const ql = (q || '').trim().toLowerCase();
+    const taken = new Set(worked.map((t) => t.id));
+    groupsEl.innerHTML = '';
+    GROUP_ORDER.forEach((gid, idx) => {
+      const meta = LISTS.find((l) => l.id === gid);
+      const tasks = data.tasks
+        .filter((t) => t.list === gid && !taken.has(t.id))
+        .filter((t) => !ql || (t.title || '').toLowerCase().includes(ql))
+        .sort(byPriority);
+      if (ql && !tasks.length) return; // bei Suche nur Gruppen mit Treffern zeigen
+      const grp = document.createElement('div');
+      const open = ql ? true : gid === 'working'; // WORKING ON zuerst ausgeklappt, bei Suche alles
+      grp.className = 'add-group' + (open ? ' open' : '');
+      const head = document.createElement('div');
+      head.className = 'add-group-head';
+      head.innerHTML = `<span class="caret-mini">${open ? '▾' : '▸'}</span><span>${meta.icon} ${meta.name}</span><span class="kcount">${tasks.length}</span>`;
+      const list = document.createElement('div');
+      list.className = 'add-group-list';
+      list.style.display = open ? '' : 'none';
+      if (!tasks.length) {
+        list.innerHTML = '<div class="add-empty">keine Treffer</div>';
+      } else {
+        for (const t of tasks) {
+          const item = document.createElement('div');
+          item.className = 'add-item';
+          item.innerHTML = `<span class="t"></span>${t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : ''}`;
+          item.querySelector('.t').textContent = t.title;
+          item.onclick = () => {
+            toggleWorkDay(t, dateStr, true);
+            render();
+          };
+          list.appendChild(item);
+        }
+      }
+      head.onclick = () => {
+        const isOpen = grp.classList.toggle('open');
+        list.style.display = isOpen ? '' : 'none';
+        head.querySelector('.caret-mini').textContent = isOpen ? '▾' : '▸';
+      };
+      grp.appendChild(head);
+      grp.appendChild(list);
+      groupsEl.appendChild(grp);
+      if (gid === 'working') {
+        const div = document.createElement('div');
+        div.className = 'add-divider';
+        groupsEl.appendChild(div);
+      }
+    });
+    if (!groupsEl.children.length) groupsEl.innerHTML = '<div class="add-empty">keine Treffer</div>';
   };
+
+  toggle.onclick = () => {
+    const show = panel.style.display === 'none';
+    panel.style.display = show ? '' : 'none';
+    if (show) { renderAddGroups(''); search.value = ''; search.focus(); }
+  };
+  search.oninput = () => renderAddGroups(search.value);
+  if (pickerOutsideHandler) document.removeEventListener('mousedown', pickerOutsideHandler);
+  pickerOutsideHandler = (e) => {
+    if (panel.style.display !== 'none' && !$('#add-picker').contains(e.target)) panel.style.display = 'none';
+  };
+  document.addEventListener('mousedown', pickerOutsideHandler);
 
   $('#d-prev').onclick = () => { view = { type: 'day', date: prev }; render(); };
   $('#d-next').onclick = () => { view = { type: 'day', date: next }; render(); };
