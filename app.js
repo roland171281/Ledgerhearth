@@ -13,6 +13,8 @@ const LISTS = [
   { id: 'working', name: 'WORKING ON', icon: '🔥' },
   { id: 'backlog', name: 'BACKLOG',    icon: '🗂️' },
   { id: 'waiting', name: 'WAITING',    icon: '⏳' },
+  { id: 'done',    name: 'DONE',       icon: '✅' },
+  { id: 'kanban',  name: 'KANBAN',     icon: '📋' },
   { id: 'diary',   name: 'DIARY',      icon: '📅' },
 ];
 
@@ -61,6 +63,7 @@ function addTask(title, list) {
 }
 function getTask(id) { return data.tasks.find((t) => t.id === id); }
 function tasksIn(list) {
+  if (list === 'done') return data.tasks.filter((t) => t.list === 'done');
   return data.tasks.filter((t) => t.list === list && !t.done);
 }
 function doneCount(list) { return data.tasks.filter((t) => t.list === list && t.done).length; }
@@ -82,6 +85,21 @@ function startWork(t) {
 }
 function stopWork(t) {
   if (t.list === 'working') t.list = t.prevList || 'backlog';
+  scheduleSave();
+}
+
+// Erledigen: Aufgabe wandert in die DONE-Kategorie (Herkunft wird gemerkt)
+function completeTask(t) {
+  if (t.list !== 'done') { t.prevList = t.list; t.list = 'done'; }
+  t.done = true;
+  t.completedAt = t.completedAt || new Date().toISOString();
+  scheduleSave();
+}
+function reopenTask(t) {
+  t.done = false;
+  t.completedAt = null;
+  t.list = (t.prevList && t.prevList !== 'done') ? t.prevList : 'backlog';
+  t.prevList = undefined;
   scheduleSave();
 }
 
@@ -123,6 +141,7 @@ function render() {
   else if (view.type === 'detail') renderDetail(main, view.id);
   else if (view.type === 'diary') renderDiary(main);
   else if (view.type === 'day') renderDay(main, view.date);
+  else if (view.type === 'kanban') renderKanban(main);
 }
 
 function renderNav() {
@@ -132,21 +151,29 @@ function renderNav() {
     const el = document.createElement('div');
     const isActive = (view.type === 'list' && view.list === l.id) ||
                      (view.type === 'diary' && l.id === 'diary') ||
-                     (view.type === 'day' && l.id === 'diary');
+                     (view.type === 'day' && l.id === 'diary') ||
+                     (view.type === 'kanban' && l.id === 'kanban');
     el.className = 'nav-item' + (isActive ? ' active' : '');
-    const count = l.id === 'diary' ? '' :
-      `<span class="count">${tasksIn(l.id).length}</span>`;
+    let count = '';
+    if (l.id === 'kanban') {
+      const open = tasksIn('inbox').length + tasksIn('working').length +
+                   tasksIn('backlog').length + tasksIn('waiting').length;
+      count = `<span class="count">${open}</span>`;
+    } else if (l.id !== 'diary') {
+      count = `<span class="count">${tasksIn(l.id).length}</span>`;
+    }
     const caret = l.id === 'diary'
       ? `<span class="caret" title="Ein-/Ausklappen">${diaryOpen ? '▾' : '▸'}</span>` : '';
     el.innerHTML = `<span class="icon">${l.icon}</span>${l.name}${caret}${count}`;
     el.dataset.list = l.id;
     el.onclick = () => {
       if (l.id === 'diary') { diaryOpen = true; view = { type: 'diary' }; }
+      else if (l.id === 'kanban') { view = { type: 'kanban' }; }
       else { view = { type: 'list', list: l.id }; filterTags = []; }
       render();
     };
-    if (l.id !== 'diary') {
-      // Drop-Ziel für manuelles Drag&Drop (siehe makeDraggable)
+    if (l.id !== 'diary' && l.id !== 'kanban') {
+      el.classList.add('drop-target'); // Drop-Ziel für manuelles Drag&Drop
     }
     nav.appendChild(el);
 
@@ -210,9 +237,9 @@ function onDragMove(e) {
   }
   d.ghost.style.left = (e.clientX + 14) + 'px';
   d.ghost.style.top = (e.clientY + 10) + 'px';
-  const nav = document.elementFromPoint(e.clientX, e.clientY)?.closest('.nav-item');
-  for (const x of document.querySelectorAll('.nav-item.drag-over')) x.classList.remove('drag-over');
-  if (nav && nav.dataset.list && nav.dataset.list !== 'diary') nav.classList.add('drag-over');
+  const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.drop-target');
+  for (const x of document.querySelectorAll('.drop-target.drag-over')) x.classList.remove('drag-over');
+  if (target && target.dataset.list && target.dataset.list !== 'diary') target.classList.add('drag-over');
   e.preventDefault();
 }
 
@@ -224,15 +251,18 @@ function onDragEnd(e) {
   if (!d) return;
   if (!d.active) return; // normaler Klick
   d.ghost?.remove();
-  for (const x of document.querySelectorAll('.nav-item.drag-over')) x.classList.remove('drag-over');
-  const nav = document.elementFromPoint(e.clientX, e.clientY)?.closest('.nav-item');
-  const listId = nav?.dataset.list;
+  for (const x of document.querySelectorAll('.drop-target.drag-over')) x.classList.remove('drag-over');
+  const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.drop-target');
+  const listId = target?.dataset.list;
   const t = getTask(d.id);
-  if (!t || !listId || listId === 'diary') return;
-  if (listId === 'working') {
-    if (!t.working) startWork(t);
+  if (!t || !listId || listId === 'diary' || listId === 'kanban') return;
+  if (listId === 'done') {
+    if (!t.done) completeTask(t);
+  } else if (listId === 'working') {
+    if (t.list !== 'working') startWork(t);
   } else if (t.list !== listId) {
     if (t.list === 'working') t.prevList = undefined;
+    if (t.done) { t.done = false; t.completedAt = null; }
     t.list = listId;
   }
   scheduleSave();
@@ -252,8 +282,13 @@ function renderList(main, listId) {
   let tasks = tasksIn(listId);
 
   // Sortierung: Priorität (hoch zuerst), dann Alter
-  tasks.sort((a, b) => (b.priority || 0) - (a.priority || 0) ||
-                      a.createdAt.localeCompare(b.createdAt));
+  // Sortierung: DONE nach Erledigt-Datum (neueste oben), sonst Priorität
+  if (listId === 'done') {
+    tasks.sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
+  } else {
+    tasks.sort((a, b) => (b.priority || 0) - (a.priority || 0) ||
+                        a.createdAt.localeCompare(b.createdAt));
+  }
 
   // Tag-Filter
   const allTags = [...new Set(tasks.flatMap((t) => t.tags || []))].sort();
@@ -268,8 +303,10 @@ function renderList(main, listId) {
 
   main.innerHTML = `
     <h1>${meta.icon} ${meta.name}</h1>
-    <div class="subtitle">${tasks.length} offene ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}</div>
-    ${listId === 'working' ? '' : `
+    <div class="subtitle">${listId === 'done'
+      ? `${tasks.length} erledigte ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}`
+      : `${tasks.length} offene ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}`}</div>
+    ${(listId === 'working' || listId === 'done') ? '' : `
     <div class="quickadd">
       <input id="qa" placeholder="Neue Aufgabe … (Enter)" autofocus />
       <button id="qa-btn">Hinzufügen</button>
@@ -286,7 +323,7 @@ function renderList(main, listId) {
     };
   }
   const listEl = $('#task-list');
-  if (listId !== 'working') {
+  if (listId !== 'working' && listId !== 'done') {
     const add = () => {
       const v = $('#qa').value.trim();
       if (!v) return;
@@ -307,16 +344,21 @@ function taskRow(t) {
   const el = document.createElement('div');
   el.className = 'task' + (t.done ? ' done' : '') +
     (view.type === 'list' && view.list === 'working' ? ' always-work' : '');
-  let meta = `angelegt ${fmtTime(t.createdAt)}`;
-  if (t.waitingFor) meta += ` · wartet auf ${t.waitingFor}`;
-  if (t.due) meta += ` · fällig ${fmtDate(t.due)}`;
-  const showListBadge = view.type === 'diary' || (view.type === 'list' && view.list === 'working');
-  const badgeList = (view.type === 'list' && view.list === 'working') ? (t.prevList || 'backlog') : t.list;
+  let meta = t.done
+    ? `erledigt ${fmtTime(t.completedAt)}`
+    : `angelegt ${fmtTime(t.createdAt)}`;
+  if (!t.done) {
+    if (t.waitingFor) meta += ` · wartet auf ${t.waitingFor}`;
+    if (t.due) meta += ` · fällig ${fmtDate(t.due)}`;
+  }
+  const showListBadge = view.type === 'diary' ||
+    (view.type === 'list' && (view.list === 'working' || view.list === 'done'));
+  const badgeList = showListBadge && view.type === 'list' ? (t.prevList || 'backlog') : t.list;
   const badge = showListBadge && badgeList !== 'inbox'
     ? `<span class="badge">${LISTS.find((l) => l.id === badgeList)?.name || badgeList}</span>` : '';
   const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
-  const workBtn = t.list === 'working'
+  const workBtn = t.done ? '' : t.list === 'working'
     ? `<button class="work-btn stop" title="Arbeit beenden (zurück nach ${LISTS.find((l) => l.id === (t.prevList || 'backlog'))?.name})">⏹</button>`
     : `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">▶</button>`;
   el.innerHTML = `
@@ -338,23 +380,23 @@ function taskRow(t) {
   }
   el.querySelector('.check').onclick = (e) => {
     e.stopPropagation();
-    t.done = !t.done;
-    t.completedAt = t.done ? new Date().toISOString() : null;
-    scheduleSave(); render();
+    if (t.done) reopenTask(t); else completeTask(t);
+    render();
   };
   el.querySelector('.del').onclick = (e) => {
     e.stopPropagation();
     data.tasks = data.tasks.filter((x) => x.id !== t.id);
     scheduleSave(); render();
   };
-  el.querySelector('.work-btn').onclick = (e) => {
+  el.querySelector('.work-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (t.working) stopWork(t); else startWork(t);
+    if (t.list === 'working') stopWork(t); else startWork(t);
     render();
-  };
+  });
   el.onclick = () => {
     if (suppressNextClick) { suppressNextClick = false; return; }
-    view = { type: 'detail', id: t.id, from: view.type === 'list' ? view.list : 'diary' };
+    const from = view.type === 'list' ? view.list : (view.type === 'kanban' ? 'kanban' : 'diary');
+    view = { type: 'detail', id: t.id, from };
     render();
   };
   makeDraggable(el, t);
@@ -376,11 +418,12 @@ function renderDetail(main, id) {
       <input id="detail-title" placeholder="Titel" />
       <div class="fields">
         <label class="field">Liste
-          <select id="f-list">
+          <select id="f-list" ${t.list === 'done' ? 'disabled title="Zum Wiedereröffnen zuerst \"Erledigt\" abwählen"' : ''}>
             <option value="inbox">INBOX</option>
             <option value="working">WORKING ON</option>
             <option value="backlog">BACKLOG</option>
             <option value="waiting">WAITING</option>
+            ${t.list === 'done' ? '<option value="done" selected>DONE (erledigt)</option>' : ''}
           </select>
         </label>
         <label class="field" id="f-waiting-wrap" style="display:none">Warte auf
@@ -449,10 +492,8 @@ function renderDetail(main, id) {
   const done = $('#f-done');
   done.checked = !!t.done;
   done.onchange = () => {
-    t.done = done.checked;
-    t.completedAt = t.done ? new Date().toISOString() : null;
-    scheduleSave();
-    render(); // stamp neu anzeigen
+    if (done.checked) completeTask(t); else reopenTask(t);
+    render();
   };
 
   main.querySelector('.back-btn').onclick = () => {
@@ -462,7 +503,9 @@ function renderDetail(main, id) {
       view = { type: 'list', list: 'inbox' };
     } else {
       const from = view.from || t.list;
-      view = from === 'diary' ? { type: 'diary' } : { type: 'list', list: from };
+      view = from === 'diary' ? { type: 'diary' }
+        : from === 'kanban' ? { type: 'kanban' }
+        : { type: 'list', list: from };
     }
     render();
   };
@@ -711,6 +754,49 @@ async function insertImageFile(file, insert) {
   insert(`<img src="appimg:///${name}"><br>`);
 }
 
+/* ----- Kanban-Board ----- */
+const KANBAN_COLS = ['inbox', 'waiting', 'backlog', 'working'];
+
+function renderKanban(main) {
+  main.innerHTML = `
+    <h1>📋 KANBAN</h1>
+    <div class="subtitle">Aufgaben mit der Maus zwischen den Spalten verschieben (halten & ziehen)</div>
+    <div class="kanban" id="kanban"></div>
+  `;
+  const board = $('#kanban');
+  for (const colId of KANBAN_COLS) {
+    const meta = LISTS.find((l) => l.id === colId);
+    const tasks = tasksIn(colId).sort((a, b) => (b.priority || 0) - (a.priority || 0) ||
+                                          a.createdAt.localeCompare(b.createdAt));
+    const col = document.createElement('div');
+    col.className = 'kcol drop-target';
+    col.dataset.list = colId;
+    col.innerHTML = `<h3><span>${meta.icon} ${meta.name}</span><span class="kcount">${tasks.length}</span></h3><div class="kcards"></div>`;
+    const cards = col.querySelector('.kcards');
+    if (!tasks.length) cards.innerHTML = '<div class="kempty">— leer —</div>';
+    for (const t of tasks) {
+      const card = document.createElement('div');
+      card.className = 'kcard';
+      const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
+      const tags = (t.tags || []).map((g) => `<span class="tag">${g}</span>`).join('');
+      let extra = '';
+      if (t.list === 'working') extra += ` · aus ${LISTS.find((l) => l.id === (t.prevList || 'backlog'))?.name || ''}`;
+      if (t.waitingFor) extra += ` · wartet auf ${t.waitingFor}`;
+      if (t.due) extra += ` · fällig ${fmtDate(t.due)}`;
+      card.innerHTML = `<div class="kt"></div><div class="kbadges">${prio}${tags}</div><div class="kmeta">${extra}</div>`;
+      card.querySelector('.kt').textContent = t.title;
+      card.onclick = () => {
+        if (suppressNextClick) { suppressNextClick = false; return; }
+        view = { type: 'detail', id: t.id, from: 'kanban' };
+        render();
+      };
+      makeDraggable(card, t);
+      cards.appendChild(card);
+    }
+    board.appendChild(col);
+  }
+}
+
 /* ---------- Start ---------- */
 (async function init() {
   data = JSON.parse(await window.api.load());
@@ -721,6 +807,11 @@ async function insertImageFile(file, insert) {
       t.prevList = t.list === 'working' ? (t.prevList || 'backlog') : t.list;
       t.list = 'working';
       delete t.working;
+    }
+    // Migration: erledigte Aufgaben wandern in die DONE-Kategorie
+    if (t.done && t.list !== 'done') {
+      t.prevList = t.list;
+      t.list = 'done';
     }
   }
   $('#new-task-btn').onclick = newTask;

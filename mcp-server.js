@@ -40,8 +40,8 @@ const todayStr = () => localDateStr(new Date());
 function localDateStr(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-const LISTS = ['inbox', 'working', 'backlog', 'waiting'];
-const LIST_NAMES = { inbox: 'INBOX', working: 'WORKING ON', backlog: 'BACKLOG', waiting: 'WAITING' };
+const LISTS = ['inbox', 'working', 'backlog', 'waiting', 'done'];
+const LIST_NAMES = { inbox: 'INBOX', working: 'WORKING ON', backlog: 'BACKLOG', waiting: 'WAITING', done: 'DONE' };
 function normTags(tags) {
   if (!tags) return [];
   const arr = Array.isArray(tags) ? tags : String(tags).split(',');
@@ -56,7 +56,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        list: { type: 'string', enum: LISTS, description: 'Nur diese Liste' },
+        list: { type: 'string', enum: LISTS, description: 'Nur diese Liste (done = erledigte)' },
         tag: { type: 'string', description: 'Nur Aufgaben mit diesem Tag' },
         search: { type: 'string', description: 'Textsuche in Titel und Notiz' },
         include_done: { type: 'boolean', description: 'Erledigte mit anzeigen (Standard: nein)' },
@@ -226,6 +226,8 @@ function handleToolCall(name, args) {
         if (!LISTS.includes(args.list)) throw new Error('Unbekannte Liste: ' + args.list);
         if (args.list === 'working' && t.list !== 'working') t.prevList = t.list;
         if (args.list !== 'working' && t.list === 'working') t.prevList = undefined;
+        if (args.list === 'done') { t.done = true; t.completedAt = t.completedAt || new Date().toISOString(); }
+        if (args.list !== 'done' && t.list === 'done') { t.done = false; t.completedAt = null; }
         t.list = args.list;
       }
       if (args.tags !== undefined) t.tags = normTags(args.tags);
