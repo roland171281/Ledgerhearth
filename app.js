@@ -111,24 +111,14 @@ function renderNav() {
     const caret = l.id === 'diary'
       ? `<span class="caret" title="Ein-/Ausklappen">${diaryOpen ? '▾' : '▸'}</span>` : '';
     el.innerHTML = `<span class="icon">${l.icon}</span>${l.name}${caret}${count}`;
+    el.dataset.list = l.id;
     el.onclick = () => {
       if (l.id === 'diary') { diaryOpen = true; view = { type: 'diary' }; }
       else { view = { type: 'list', list: l.id }; filterTags = []; }
       render();
     };
     if (l.id !== 'diary') {
-      // Drag&Drop-Ziel: Aufgabe hierher ziehen verschiebt sie in die Liste
-      el.ondragover = (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('drag-over'); };
-      el.ondragleave = () => el.classList.remove('drag-over');
-      el.ondrop = (e) => {
-        e.preventDefault();
-        el.classList.remove('drag-over');
-        const id = e.dataTransfer.getData('text/task-id');
-        const t = getTask(id);
-        if (!t) return;
-        if (l.id === 'working') { if (!t.working) startWork(t); render(); }
-        else if (t.list !== l.id) { t.list = l.id; scheduleSave(); render(); }
-      };
+      // Drop-Ziel für manuelles Drag&Drop (siehe makeDraggable)
     }
     nav.appendChild(el);
 
@@ -158,6 +148,66 @@ function renderNav() {
       }
     }
   }
+}
+
+/* ----- Manuelles Drag&Drop (mausbasiert, robust unter Wayland/X11) ----- */
+let dragState = null;
+let suppressNextClick = false;
+
+function makeDraggable(el, t) {
+  el.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest('.check, .del, .work-btn, button, input, select, a')) return;
+    suppressNextClick = false;
+    dragState = { id: t.id, startX: e.clientX, startY: e.clientY, active: false, ghost: null };
+    document.addEventListener('mousemove', onDragMove);
+    document.addEventListener('mouseup', onDragEnd);
+  });
+}
+
+function onDragMove(e) {
+  const d = dragState;
+  if (!d) return;
+  if (!d.active) {
+    if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 6) return;
+    d.active = true;
+    suppressNextClick = true;
+    const t = getTask(d.id);
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-ghost';
+    ghost.textContent = (t ? t.title : '');
+    document.body.appendChild(ghost);
+    d.ghost = ghost;
+    window.getSelection()?.removeAllRanges();
+  }
+  d.ghost.style.left = (e.clientX + 14) + 'px';
+  d.ghost.style.top = (e.clientY + 10) + 'px';
+  const nav = document.elementFromPoint(e.clientX, e.clientY)?.closest('.nav-item');
+  for (const x of document.querySelectorAll('.nav-item.drag-over')) x.classList.remove('drag-over');
+  if (nav && nav.dataset.list && nav.dataset.list !== 'diary') nav.classList.add('drag-over');
+  e.preventDefault();
+}
+
+function onDragEnd(e) {
+  document.removeEventListener('mousemove', onDragMove);
+  document.removeEventListener('mouseup', onDragEnd);
+  const d = dragState;
+  dragState = null;
+  if (!d) return;
+  if (!d.active) return; // normaler Klick
+  d.ghost?.remove();
+  for (const x of document.querySelectorAll('.nav-item.drag-over')) x.classList.remove('drag-over');
+  const nav = document.elementFromPoint(e.clientX, e.clientY)?.closest('.nav-item');
+  const listId = nav?.dataset.list;
+  const t = getTask(d.id);
+  if (!t || !listId || listId === 'diary') return;
+  if (listId === 'working') {
+    if (!t.working) startWork(t);
+  } else if (t.list !== listId) {
+    t.list = listId;
+  }
+  scheduleSave();
+  render();
 }
 
 /* ----- Listenansicht ----- */
@@ -273,15 +323,12 @@ function taskRow(t) {
     if (t.working) stopWork(t); else startWork(t);
     render();
   };
-  el.onclick = () => { view = { type: 'detail', id: t.id, from: view.type === 'list' ? view.list : 'diary' }; render(); };
-  // Drag&Drop: Aufgabe zum Verschieben greifen (Ziel: Sidebar-Listen)
-  el.draggable = true;
-  el.ondragstart = (e) => {
-    e.dataTransfer.setData('text/task-id', t.id);
-    e.dataTransfer.effectAllowed = 'move';
-    el.classList.add('dragging');
+  el.onclick = () => {
+    if (suppressNextClick) { suppressNextClick = false; return; }
+    view = { type: 'detail', id: t.id, from: view.type === 'list' ? view.list : 'diary' };
+    render();
   };
-  el.ondragend = () => el.classList.remove('dragging');
+  makeDraggable(el, t);
   return el;
 }
 
@@ -486,7 +533,12 @@ function renderDay(main, dateStr) {
         toggleWorkDay(t, dateStr, false);
         render();
       };
-      row.onclick = () => { view = { type: 'detail', id: t.id, from: 'diary' }; render(); };
+      row.onclick = () => {
+        if (suppressNextClick) { suppressNextClick = false; return; }
+        view = { type: 'detail', id: t.id, from: 'diary' };
+        render();
+      };
+      makeDraggable(row, t);
       el.appendChild(row);
     }
   };

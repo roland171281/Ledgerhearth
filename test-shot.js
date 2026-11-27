@@ -42,20 +42,22 @@ app.whenReady().then(async () => {
   `);
   await snap('1-inbox');
 
-  // Drag&Drop-Test: Aufgabe per DragEvent auf den BACKLOG-Navi-Eintrag ziehen
+  // Drag&Drop-Test (mausbasiert): Aufgabe auf den BACKLOG-Navi-Eintrag ziehen
   const dndResult = await win.webContents.executeJavaScript(`
     (function(){
-      view = {type:'list', list:'backlog'}; render();
-      const t = data.tasks.find(x => x.title.includes('Steuer'));
-      const row = [...document.querySelectorAll('.task')].find(r => r.textContent.includes('Steuer'));
-      const dt = new DataTransfer();
-      row.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      view = {type:'list', list:'waiting'}; render();
+      const t = data.tasks.find(x => x.title.includes('Versicherung'));
+      const row = [...document.querySelectorAll('.task')].find(r => r.textContent.includes('Versicherung'));
       const target = [...document.querySelectorAll('.nav-item')].find(n => n.textContent.includes('BACKLOG'));
-      target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      const r = target.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const opts = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 };
+      row.dispatchEvent(new MouseEvent('mousedown', opts));
+      document.dispatchEvent(new MouseEvent('mousemove', { ...opts, clientX: x + 5, clientY: y - 5 }));
+      const hadGhost = !!document.querySelector('.drag-ghost');
       const hadHighlight = target.classList.contains('drag-over');
-      target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
-      row.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
-      return 'list nach Drop: ' + t.list + ', Highlight war: ' + hadHighlight;
+      document.dispatchEvent(new MouseEvent('mouseup', opts));
+      return 'list nach Drop: ' + t.list + ', Ghost: ' + hadGhost + ', Highlight: ' + hadHighlight;
     })()
   `);
   console.log('dnd:', dndResult);
