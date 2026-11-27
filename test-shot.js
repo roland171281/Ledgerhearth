@@ -31,6 +31,10 @@ app.whenReady().then(async () => {
         t2.waitingFor = 'Versicherung';
         t2.note = '<p>Status klären, Unterlagen liegen im Ordner <b>2025</b>.</p>';
         t3.done = true; t3.completedAt = new Date().toISOString();
+        // WORKING-ON-Demo: Steuer-Aufgabe in Arbeit, gestern + heute daran gearbeitet
+        const y = new Date(); y.setDate(y.getDate() - 1);
+        const yStr = y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0');
+        t1.working = true; t1.workDays = [yStr, new Date().toISOString().slice(0,10)];
         render();
       }
       return 'ok';

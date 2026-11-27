@@ -9,10 +9,11 @@ let diaryOpen = localStorage.getItem('diaryOpen') !== '0';
 let saveTimer = null;
 
 const LISTS = [
-  { id: 'inbox',   name: 'INBOX',   icon: '📥' },
-  { id: 'backlog', name: 'BACKLOG', icon: '🗂️' },
-  { id: 'waiting', name: 'WAITING', icon: '⏳' },
-  { id: 'diary',   name: 'DIARY',   icon: '📅' },
+  { id: 'inbox',   name: 'INBOX',      icon: '📥' },
+  { id: 'working', name: 'WORKING ON', icon: '🔥' },
+  { id: 'backlog', name: 'BACKLOG',    icon: '🗂️' },
+  { id: 'waiting', name: 'WAITING',    icon: '⏳' },
+  { id: 'diary',   name: 'DIARY',      icon: '📅' },
 ];
 
 const $ = (sel) => document.querySelector(sel);
@@ -58,14 +59,31 @@ function addTask(title, list) {
   return t;
 }
 function getTask(id) { return data.tasks.find((t) => t.id === id); }
-function tasksIn(list) { return data.tasks.filter((t) => t.list === list && !t.done); }
+function tasksIn(list) {
+  if (list === 'working') return data.tasks.filter((t) => t.working && !t.done);
+  return data.tasks.filter((t) => t.list === list && !t.done);
+}
 function doneCount(list) { return data.tasks.filter((t) => t.list === list && t.done).length; }
+
+// Arbeit protokollieren: workDays = Tage, an denen an der Aufgabe gearbeitet wurde
+function toggleWorkDay(t, dateStr, on) {
+  t.workDays = t.workDays || [];
+  const has = t.workDays.includes(dateStr);
+  if (on && !has) t.workDays.push(dateStr);
+  if (!on && has) t.workDays = t.workDays.filter((d) => d !== dateStr);
+  scheduleSave();
+}
+function startWork(t) {
+  t.working = true;
+  toggleWorkDay(t, todayStr(), true);
+}
+function stopWork(t) { t.working = false; scheduleSave(); }
 
 function dayTasks(dateStr) {
   return {
     done: data.tasks.filter((t) => t.completedAt && t.completedAt.startsWith(dateStr))
       .sort((a, b) => a.completedAt.localeCompare(b.completedAt)),
-    created: data.tasks.filter((t) => t.createdAt.startsWith(dateStr)),
+    worked: data.tasks.filter((t) => (t.workDays || []).includes(dateStr)),
   };
 }
 
@@ -98,14 +116,7 @@ function renderNav() {
       else { view = { type: 'list', list: l.id }; filterTags = []; }
       render();
     };
-    if (l.id === 'diary') {
-      el.querySelector('.caret').onclick = (e) => {
-        e.stopPropagation();
-        diaryOpen = !diaryOpen;
-        localStorage.setItem('diaryOpen', diaryOpen ? '1' : '0');
-        render();
-      };
-    } else {
+    if (l.id !== 'diary') {
       // Drag&Drop-Ziel: Aufgabe hierher ziehen verschiebt sie in die Liste
       el.ondragover = (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('drag-over'); };
       el.ondragleave = () => el.classList.remove('drag-over');
@@ -114,14 +125,21 @@ function renderNav() {
         el.classList.remove('drag-over');
         const id = e.dataTransfer.getData('text/task-id');
         const t = getTask(id);
-        if (t && t.list !== l.id) {
-          t.list = l.id;
-          scheduleSave();
-          render();
-        }
+        if (!t) return;
+        if (l.id === 'working') { if (!t.working) startWork(t); render(); }
+        else if (t.list !== l.id) { t.list = l.id; scheduleSave(); render(); }
       };
     }
     nav.appendChild(el);
+
+    if (l.id === 'diary') {
+      el.querySelector('.caret').onclick = (e) => {
+        e.stopPropagation();
+        diaryOpen = !diaryOpen;
+        localStorage.setItem('diaryOpen', diaryOpen ? '1' : '0');
+        render();
+      };
+    }
 
     if (l.id === 'diary' && diaryOpen) {
       for (let i = 0; i < 10; i++) {
@@ -172,10 +190,11 @@ function renderList(main, listId) {
   main.innerHTML = `
     <h1>${meta.icon} ${meta.name}</h1>
     <div class="subtitle">${tasks.length} offene ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}</div>
+    ${listId === 'working' ? '' : `
     <div class="quickadd">
       <input id="qa" placeholder="Neue Aufgabe … (Enter)" autofocus />
       <button id="qa-btn">Hinzufügen</button>
-    </div>
+    </div>`}
     ${tagRow}
     <div class="task-list" id="task-list"></div>
     <div class="empty" style="display:none">Nichts offen. 🎉</div>
@@ -188,15 +207,17 @@ function renderList(main, listId) {
     };
   }
   const listEl = $('#task-list');
-  const add = () => {
-    const v = $('#qa').value.trim();
-    if (!v) return;
-    addTask(v, listId);
-    render();
-    $('#qa')?.focus();
-  };
-  $('#qa-btn').onclick = add;
-  $('#qa').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+  if (listId !== 'working') {
+    const add = () => {
+      const v = $('#qa').value.trim();
+      if (!v) return;
+      addTask(v, listId);
+      render();
+      $('#qa')?.focus();
+    };
+    $('#qa-btn').onclick = add;
+    $('#qa').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+  }
 
   if (!tasks.length) { main.querySelector('.empty').style.display = ''; return; }
 
@@ -205,19 +226,26 @@ function renderList(main, listId) {
 
 function taskRow(t) {
   const el = document.createElement('div');
-  el.className = 'task' + (t.done ? ' done' : '');
+  el.className = 'task' + (t.done ? ' done' : '') +
+    (view.type === 'list' && view.list === 'working' ? ' always-work' : '');
   let meta = `angelegt ${fmtTime(t.createdAt)}`;
   if (t.waitingFor) meta += ` · wartet auf ${t.waitingFor}`;
   if (t.due) meta += ` · fällig ${fmtDate(t.due)}`;
-  const badge = t.list !== 'inbox' && view.type === 'diary'
+  const showListBadge = view.type === 'diary' || (view.type === 'list' && view.list === 'working');
+  const badge = showListBadge && t.list !== 'inbox'
     ? `<span class="badge">${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>` : '';
   const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
+  const workBtn = t.working
+    ? `<button class="work-btn stop" title="Arbeit beenden">⏹</button>`
+    : `<button class="work-btn" title="Daran arbeiten (heute, ab jetzt)">▶</button>`;
+  if (t.working) meta += ' · 🔧 in Arbeit';
   el.innerHTML = `
     <div class="check" title="Erledigt"></div>
     <span class="title"></span>
     ${prio}${tags}${badge}
     <span class="meta">${meta}</span>
+    ${workBtn}
     <button class="del" title="Löschen">🗑</button>
   `;
   el.querySelector('.title').textContent = t.title;
@@ -240,7 +268,12 @@ function taskRow(t) {
     data.tasks = data.tasks.filter((x) => x.id !== t.id);
     scheduleSave(); render();
   };
-  el.onclick = () => { view = { type: 'detail', id: t.id }; render(); };
+  el.querySelector('.work-btn').onclick = (e) => {
+    e.stopPropagation();
+    if (t.working) stopWork(t); else startWork(t);
+    render();
+  };
+  el.onclick = () => { view = { type: 'detail', id: t.id, from: view.type === 'list' ? view.list : 'diary' }; render(); };
   // Drag&Drop: Aufgabe zum Verschieben greifen (Ziel: Sidebar-Listen)
   el.draggable = true;
   el.ondragstart = (e) => {
@@ -288,6 +321,9 @@ function renderDetail(main, id) {
         <label class="field">Fällig
           <input type="date" id="f-due" />
         </label>
+        <label class="field">In Arbeit
+          <input type="checkbox" id="f-working" />
+        </label>
         <label class="field">Erledigt
           <input type="checkbox" id="f-done" />
         </label>
@@ -329,6 +365,13 @@ function renderDetail(main, id) {
     scheduleSave();
   };
 
+  const working = $('#f-working');
+  working.checked = !!t.working;
+  working.onchange = () => {
+    if (working.checked) startWork(t); else stopWork(t);
+    render();
+  };
+
   const done = $('#f-done');
   done.checked = !!t.done;
   done.onchange = () => {
@@ -339,7 +382,8 @@ function renderDetail(main, id) {
   };
 
   main.querySelector('.back-btn').onclick = () => {
-    view = t.list === 'diary' ? { type: 'diary' } : { type: 'list', list: t.list };
+    const from = view.from || t.list;
+    view = from === 'diary' ? { type: 'diary' } : { type: 'list', list: from };
     render();
   };
   main.querySelector('.danger-btn').onclick = () => {
@@ -371,8 +415,8 @@ function renderDiary(main) {
   const sorted = [...days].sort().reverse().slice(0, 60);
 
   for (const d of sorted) {
-    const { done, created } = dayTasks(d);
-    if (d !== today && !done.length && !created.length && !(data.days[d]?.notes || '').trim()) continue;
+    const { done, worked } = dayTasks(d);
+    if (d !== today && !done.length && !worked.length && !(data.days[d]?.notes || '').trim()) continue;
     const row = document.createElement('div');
     row.className = 'day-row' + (d === today ? ' today' : '');
     const label = d === today ? 'Heute · ' + fmtDate(d) : fmtDate(d);
@@ -381,8 +425,8 @@ function renderDiary(main) {
       <span class="d-name">${label}</span>
       <span class="d-info">${wochentag}</span>
       ${done.length ? `<span class="d-chip">✓ ${done.length} erledigt</span>` : ''}
-      ${created.length ? `<span class="d-chip" style="background:#e8edff;color:#3459c0">+ ${created.length} angelegt</span>` : ''}
-      ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip" style="background:#fdf1e2;color:#9a6a1a">Notiz</span>` : ''}
+      ${worked.length ? `<span class="d-chip" style="background:#fdf1e2;color:#9a6a1a">🔧 ${worked.length}</span>` : ''}
+      ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip" style="background:#e8edff;color:#3459c0">Notiz</span>` : ''}
     `;
     row.onclick = () => { view = { type: 'day', date: d }; render(); };
     grid.appendChild(row);
@@ -390,7 +434,7 @@ function renderDiary(main) {
 }
 
 function renderDay(main, dateStr) {
-  const { done, created } = dayTasks(dateStr);
+  const { done, worked } = dayTasks(dateStr);
   const d = new Date(dateStr + 'T12:00:00');
   const prev = localDateStr(new Date(d.getTime() - 864e5));
   const next = localDateStr(new Date(d.getTime() + 864e5));
@@ -400,7 +444,7 @@ function renderDay(main, dateStr) {
       <button class="day-nav" id="d-prev">‹</button>
       <div>
         <h1>${d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</h1>
-        <div class="subtitle">${done.length} erledigt · ${created.length} angelegt</div>
+        <div class="subtitle">${done.length} erledigt · ${worked.length} daran gearbeitet</div>
       </div>
       <button class="day-nav" id="d-next">›</button>
     </div>
@@ -410,8 +454,13 @@ function renderDay(main, dateStr) {
       <div id="sec-done"></div>
     </div>
     <div class="day-section">
-      <h3>+ An diesem Tag angelegt</h3>
-      <div id="sec-created"></div>
+      <h3>🔧 Daran gearbeitet</h3>
+      <div id="sec-worked"></div>
+      <div class="add-work-row">
+        <select id="add-work">
+          <option value="">+ Aufgabe zu diesem Tag hinzufügen …</option>
+        </select>
+      </div>
     </div>
     <div class="day-section">
       <h3>📝 Notizen zum Tag</h3>
@@ -429,15 +478,35 @@ function renderDay(main, dateStr) {
       const row = document.createElement('div');
       row.className = 'mini-task' + (t.done ? ' done' : '');
       const stamp = isDone && t.completedAt ? `<span class="stamp">${fmtTime(t.completedAt)}</span>`
-        : `<span class="stamp">${fmtTime(t.createdAt)}</span>`;
-      row.innerHTML = `<span class="t"></span>${stamp}`;
+        : `<span class="stamp">in ${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
+      row.innerHTML = `<span class="t"></span>${stamp}<button class="mini-x" title="Aus diesem Tag ausblenden">✕</button>`;
       row.querySelector('.t').textContent = t.title;
-      row.onclick = () => { view = { type: 'detail', id: t.id }; render(); };
+      row.querySelector('.mini-x').onclick = (e) => {
+        e.stopPropagation();
+        toggleWorkDay(t, dateStr, false);
+        render();
+      };
+      row.onclick = () => { view = { type: 'detail', id: t.id, from: 'diary' }; render(); };
       el.appendChild(row);
     }
   };
   fill('#sec-done', done, true);
-  fill('#sec-created', created, false);
+  fill('#sec-worked', worked, false);
+
+  // Auswahl: beliebige Aufgabe zu diesem Tag hinzufügen (einblenden)
+  const sel = $('#add-work');
+  for (const t of [...data.tasks]
+      .filter((t) => !worked.includes(t))
+      .sort((a, b) => a.title.localeCompare(b.title))) {
+    const opt = document.createElement('option');
+    opt.value = t.id;
+    opt.textContent = (t.done ? '✓ ' : '') + t.title + (t.done ? ' (erledigt)' : '');
+    sel.appendChild(opt);
+  }
+  sel.onchange = () => {
+    const t = getTask(sel.value);
+    if (t) { toggleWorkDay(t, dateStr, true); render(); }
+  };
 
   $('#d-prev').onclick = () => { view = { type: 'day', date: prev }; render(); };
   $('#d-next').onclick = () => { view = { type: 'day', date: next }; render(); };

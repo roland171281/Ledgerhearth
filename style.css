@@ -157,8 +157,16 @@ h1 { font-size: 24px; margin-bottom: 4px; }
   opacity: 0; border: none; background: none; color: var(--muted);
   cursor: pointer; font-size: 15px; padding: 2px 6px; border-radius: 6px;
 }
-.task:hover .del { opacity: 1; }
+.task:hover .del, .task:hover .work-btn { opacity: 1; }
 .task .del:hover { color: var(--danger); background: #fdecec; }
+.task .work-btn {
+  opacity: 0; border: none; background: none; color: var(--muted);
+  cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 6px;
+}
+.task .work-btn:hover { color: var(--accent); background: #e8edff; }
+.task .work-btn.stop { color: #2ba55d; }
+.task .work-btn.stop:hover { color: #d64545; background: #fdecec; }
+.task.always-work .work-btn { opacity: 1; }
 
 .empty { color: var(--muted); text-align: center; padding: 60px 0; font-size: 14px; }
 
@@ -267,6 +275,19 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 .mini-task .t { flex: 1; }
 .mini-task.done .t { color: var(--muted); text-decoration: line-through; }
 .mini-task .stamp { font-size: 11px; color: var(--muted); }
+.mini-task .mini-x {
+  border: none; background: none; color: var(--muted);
+  cursor: pointer; font-size: 12px; padding: 2px 6px; border-radius: 6px;
+  opacity: 0;
+}
+.mini-task:hover .mini-x { opacity: 1; }
+.mini-task .mini-x:hover { color: var(--danger); background: #fdecec; }
+.add-work-row { margin-top: 8px; }
+.add-work-row select {
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 7px 10px; font-size: 13px; background: var(--card); color: var(--text);
+  max-width: 420px; width: 100%;
+}
 
 /* Tags & Priorität */
 .tag {
