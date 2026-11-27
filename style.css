@@ -200,6 +200,31 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 
 /* ---------- Detail ---------- */
 .detail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+
+/* Schwebendes Aufgaben-Overlay */
+.overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(22, 24, 30, .45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  z-index: 500;
+  padding: 36px 20px;
+  overflow-y: auto;
+}
+.overlay-card {
+  background: var(--bg);
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .4);
+  width: min(880px, 100%);
+  padding: 22px 28px;
+  animation: overlay-in .15s ease-out;
+}
+@keyframes overlay-in {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
 .back-btn {
   border: 1px solid var(--border); background: var(--card); border-radius: 8px;
   padding: 7px 14px; cursor: pointer; font-size: 13px;

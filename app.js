@@ -134,30 +134,53 @@ function isEmptyTask(t) {
 }
 function newTask() {
   const t = addTask('', 'inbox');
-  view = { type: 'detail', id: t.id, isNew: true };
+  overlay = { id: t.id, isNew: true };
+  render();
+}
+
+// Aufgabe als schwebendes Overlay öffnen (Ansicht dahinter bleibt stehen)
+let overlay = null; // { id, isNew }
+function openTask(id) {
+  overlay = { id, isNew: false };
+  render();
+}
+function closeOverlay() {
+  if (overlay) {
+    const t = getTask(overlay.id);
+    if (overlay.isNew && t && isEmptyTask(t)) {
+      data.tasks = data.tasks.filter((x) => x.id !== t.id);
+      scheduleSave();
+    }
+    overlay = null;
+  }
   render();
 }
 
 /* ---------- Rendering ---------- */
-let lastView = null;
 function render() {
-  // Verlassene, noch leere "Neue Aufgabe" automatisch löschen
-  if (lastView && lastView.type === 'detail' && lastView.isNew) {
-    const t = getTask(lastView.id);
-    if (t && isEmptyTask(t)) {
-      data.tasks = data.tasks.filter((x) => x.id !== t.id);
-      scheduleSave();
-      if (view.id === t.id) { view = { type: 'list', list: 'inbox' }; lastView = null; }
-    }
-  }
-  lastView = { ...view };
   renderNav();
   const main = $('#main');
   if (view.type === 'list') renderList(main, view.list);
-  else if (view.type === 'detail') renderDetail(main, view.id);
   else if (view.type === 'diary') renderDiary(main);
   else if (view.type === 'day') renderDay(main, view.date);
   else if (view.type === 'kanban') renderKanban(main);
+  renderOverlay();
+}
+
+function renderOverlay() {
+  document.getElementById('overlay-root')?.remove();
+  if (!overlay) return;
+  const t = getTask(overlay.id);
+  if (!t) { overlay = null; return; }
+  const root = document.createElement('div');
+  root.id = 'overlay-root';
+  root.className = 'overlay-backdrop';
+  const card = document.createElement('div');
+  card.className = 'overlay-card';
+  root.appendChild(card);
+  root.addEventListener('mousedown', (e) => { if (e.target === root) closeOverlay(); });
+  document.body.appendChild(root);
+  renderDetail(card, t.id);
 }
 
 function renderNav() {
@@ -415,9 +438,7 @@ function taskRow(t) {
   });
   el.onclick = () => {
     if (suppressNextClick) { suppressNextClick = false; return; }
-    const from = view.type === 'list' ? view.list : (view.type === 'kanban' ? 'kanban' : 'diary');
-    view = { type: 'detail', id: t.id, from };
-    render();
+    openTask(t.id);
   };
   makeDraggable(el, t);
   return el;
@@ -426,11 +447,11 @@ function taskRow(t) {
 /* ----- Detailansicht ----- */
 function renderDetail(main, id) {
   const t = getTask(id);
-  if (!t) { view = { type: 'list', list: 'inbox' }; render(); return; }
+  if (!t) { overlay = null; return; }
 
   main.innerHTML = `
     <div class="detail-head">
-      <button class="back-btn">← Zurück</button>
+      <button class="back-btn" title="Schließen (Esc)">✕ Schließen</button>
       <span class="spacer"></span>
       <button class="danger-btn">Löschen</button>
     </div>
@@ -516,30 +537,18 @@ function renderDetail(main, id) {
     render();
   };
 
-  main.querySelector('.back-btn').onclick = () => {
-    if (view.isNew && isEmptyTask(t)) {
-      data.tasks = data.tasks.filter((x) => x.id !== t.id);
-      scheduleSave();
-      view = { type: 'list', list: 'inbox' };
-    } else {
-      const from = view.from || t.list;
-      view = from === 'diary' ? { type: 'diary' }
-        : from === 'kanban' ? { type: 'kanban' }
-        : { type: 'list', list: from };
-    }
-    render();
-  };
+  main.querySelector('.back-btn').onclick = () => closeOverlay();
   main.querySelector('.danger-btn').onclick = () => {
     if (!confirm('Aufgabe wirklich löschen?')) return;
     data.tasks = data.tasks.filter((x) => x.id !== t.id);
     scheduleSave();
-    view = { type: 'list', list: 'inbox' };
+    overlay = null;
     render();
   };
 
   buildEditor($('#editor-wrap'), () => t.note, (html) => { t.note = html; scheduleSave(); });
 
-  if (view.isNew) {
+  if (overlay && overlay.isNew) {
     $('#detail-title').focus();
   }
 }
@@ -646,8 +655,7 @@ function renderDay(main, dateStr) {
       row.querySelector('.hours-input')?.addEventListener('click', (e) => e.stopPropagation());
       row.onclick = () => {
         if (suppressNextClick) { suppressNextClick = false; return; }
-        view = { type: 'detail', id: t.id, from: 'diary' };
-        render();
+        openTask(t.id);
       };
       makeDraggable(row, t);
       el.appendChild(row);
@@ -943,8 +951,7 @@ function renderKanban(main) {
       card.querySelector('.kt').textContent = t.title;
       card.onclick = () => {
         if (suppressNextClick) { suppressNextClick = false; return; }
-        view = { type: 'detail', id: t.id, from: 'kanban' };
-        render();
+        openTask(t.id);
       };
       makeDraggable(card, t);
       cards.appendChild(card);
@@ -971,6 +978,11 @@ function renderKanban(main) {
     }
   }
   $('#new-task-btn').onclick = newTask;
+
+  // Esc schließt das Overlay
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && overlay) closeOverlay();
+  });
 
   // Externe Änderungen (MCP-Server, andere Instanz) live übernehmen
   window.api.onDataChanged(async () => {
