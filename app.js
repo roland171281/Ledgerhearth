@@ -261,13 +261,7 @@ function buildOverlay(t) {
 
   const titleEl = root.querySelector('#detail-title');
   titleEl.value = t.title;
-  titleEl.oninput = () => {
-    t.title = titleEl.value;
-    scheduleSave();
-    // Parent-Link über der Unteraufgaben-Beschreibung live mitführen
-    const pl = document.getElementById('to-main');
-    if (pl) pl.textContent = t.title;
-  };
+  titleEl.oninput = () => { t.title = titleEl.value; scheduleSave(); };
   titleEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#ov-content .editor')?.focus(); } };
   titleEl.title = 'Klick: Hauptinhalt anzeigen';
   // Klick auf den Haupt-Titel = zurück zum Hauptinhalt (wenn gerade eine Unteraufgabe offen ist)
@@ -399,7 +393,13 @@ function syncOverlay(t, forceContent) {
   rail.style.display = subs.length ? '' : 'none';
   rail.innerHTML = '';
   if (subs.length) {
-    rail.innerHTML = `<div class="rail-label">Unteraufgaben</div>`;
+    // „Übersicht“ = zurück zur Hauptaufgabe (oben, mit Trennstrich darunter)
+    const ov = document.createElement('div');
+    ov.className = 'rail-item overview' + (!overlay.sub ? ' sel' : '');
+    ov.innerHTML = `<span class="t"><b>Übersicht</b></span>`;
+    ov.onclick = () => { overlay.sub = null; render(); };
+    rail.appendChild(ov);
+    rail.insertAdjacentHTML('beforeend', `<div class="rail-sep"></div><div class="rail-label">Unteraufgaben</div>`);
     const ordered = [...subs].sort((a, b) => (a.done === b.done) ? 0 : (a.done ? 1 : -1));
     for (const s of ordered) {
       const item = document.createElement('div');
@@ -446,16 +446,11 @@ function buildContent(t, s) {
   const c = overlayDom.contentEl;
   c.innerHTML = '';
   if (s) {
-    // Parent-Titel als klickbarer Rückweg über der Beschreibung
     c.innerHTML = `
-      <div class="parent-link" id="to-main" title="Klicken: zurück zur Hauptaufgabe"></div>
       <input id="sub-title" placeholder="Titel der Unteraufgabe" />
       <div id="editor-wrap"></div>
       <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
     `;
-    const pl = c.querySelector('#to-main');
-    pl.textContent = t.title;
-    pl.onclick = () => { overlay.sub = null; render(); };
     const title = c.querySelector('#sub-title');
     title.value = s.title;
     title.oninput = () => {
