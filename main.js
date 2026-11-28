@@ -42,7 +42,7 @@ app.whenReady().then(() => {
     minHeight: 640,
     title: 'myTODOs',
     // Windows: Titelleiste ausblenden, nativer Fenster-Buttons-Overlay bleibt (Min/Max/Close)
-    ...(process.platform === 'win32' ? { titleBarStyle: 'hidden' } : {}),
+    ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: true } : {}),
     backgroundColor: '#f4f2ee',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

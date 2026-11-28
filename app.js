@@ -1060,14 +1060,6 @@ function taskRow(t) {
     if (t.waitingFor) meta += ` · wartet auf ${t.waitingFor}`;
     if (t.due) meta += ` · fällig ${fmtDate(t.due)}`;
   }
-  const showListBadge = view.type === 'diary' ||
-    (view.type === 'list' && (view.list === 'working' || view.list === 'done'));
-  const badgeList = showListBadge && view.type === 'list' ? (t.prevList || 'backlog') : t.list;
-  const badge = showListBadge && badgeList !== 'inbox'
-    ? `<span class="badge" title="Herkunft – der ⏹-Button bringt die Aufgabe hierher zurück">${
-        view.type === 'list' && view.list === 'working' ? 'aus ' + (LISTS.find((l) => l.id === badgeList)?.name || badgeList)
-        : (LISTS.find((l) => l.id === badgeList)?.name || badgeList)
-      }</span>` : '';
   const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
   const subs = subBadge(t);
@@ -1077,7 +1069,7 @@ function taskRow(t) {
   el.innerHTML = `
     <div class="check" title="Erledigt"></div>
     <span class="title"></span>
-    ${prio}${tags}${subs}${badge}
+    ${prio}${tags}${subs}
     <span class="meta">${meta}</span>
     ${workBtn}
     <button class="del" title="Löschen">🗑</button>
@@ -1833,7 +1825,6 @@ function renderKanban(main) {
       const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
       const tags = (t.tags || []).map((g) => `<span class="tag">${g}</span>`).join('');
       let extra = '';
-      if (t.list === 'working') extra += ` · aus ${LISTS.find((l) => l.id === (t.prevList || 'backlog'))?.name || ''}`;
       if (t.waitingFor) extra += ` · wartet auf ${t.waitingFor}`;
       if (t.due) extra += ` · fällig ${fmtDate(t.due)}`;
       card.innerHTML = `<div class="kt"></div><div class="kbadges">${prio}${tags}${subBadge(t)}</div><div class="kmeta">${extra}</div>`;
