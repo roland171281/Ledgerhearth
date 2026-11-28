@@ -1867,7 +1867,18 @@ function renderKanban(main) {
     document.body.classList.toggle('dark', dark);
     $('#theme-btn').textContent = dark ? '☀️ Hell' : '🌙 Dark';
     localStorage.setItem('theme', dark ? 'dark' : 'light');
+    // Windows: Fenster-Overlay-Buttons an Theme anpassen
+    if (/Windows/.test(navigator.userAgent) && window.api.setTitleBarOverlay) {
+      window.api.setTitleBarOverlay({
+        color: dark ? '#1a1c22' : '#f4f2ee',
+        symbolColor: dark ? '#d7dade' : '#2c2f36',
+        height: 34,
+      }).catch(() => {});
+    }
   };
+  // Windows: Ziehleiste über die ganze Fensterbreite (Titelleiste ist ausgeblendet)
+  if (/Windows/.test(navigator.userAgent)) document.body.classList.add('win');
+
   applyTheme(localStorage.getItem('theme') === 'dark');
   $('#theme-btn').onclick = () => applyTheme(!document.body.classList.contains('dark'));
 

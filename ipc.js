@@ -48,6 +48,16 @@ function setupIpc() {
     return true;
   });
 
+  // Fenster-Overlay-Farben (Windows) an Theme anpassen
+  ipcMain.handle('titlebar-overlay', (e, opts) => {
+    const { BrowserWindow } = require('electron');
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (w && typeof w.setTitleBarOverlay === 'function') {
+      try { w.setTitleBarOverlay(opts); return true; } catch { return false; }
+    }
+    return false;
+  });
+
   // Bild speichern: { mime, base64 } -> Dateiname
   ipcMain.handle('img:save', (_e, { mime, base64 }) => {
     const ext = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp', 'image/svg+xml': '.svg' }[mime] || '.png';
