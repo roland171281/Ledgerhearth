@@ -274,6 +274,11 @@ function buildOverlay(t) {
       <div class="overlay-head">
         <button class="back-btn" id="ov-close" title="Schließen (Esc)">✕ Schließen</button>
         <span class="spacer"></span>
+        <div class="done-toggle">
+          <input type="checkbox" id="f-done" title="Aufgabe erledigen / wiedereröffnen" />
+          <span class="dt-label">Erledigt</span>
+          <input type="date" id="f-done-date" title="Erledigt am (änderbar, zählt fürs Tagebuch)" />
+        </div>
         <button class="ghost-btn" id="ov-add-sub">＋ Unteraufgabe</button>
         <button class="danger-btn" id="ov-del">Löschen</button>
       </div>
@@ -342,11 +347,7 @@ function buildOverlay(t) {
     <label class="field">Fällig
       <input type="date" id="f-due" />
     </label>
-    <label class="field">Erledigt
-      <input type="checkbox" id="f-done" />
-    </label>
     <span class="field">angelegt: ${fmtTime(t.createdAt)}</span>
-    ${t.completedAt ? `<span class="field">erledigt: ${fmtTime(t.completedAt)}</span>` : ''}
   `;
 
   const listSel = fieldsEl.querySelector('#f-list');
@@ -375,10 +376,25 @@ function buildOverlay(t) {
 
   buildTagEditor(fieldsEl.querySelector('#f-tags-editor'), t);
 
-  const doneCb = fieldsEl.querySelector('#f-done');
-  doneCb.checked = !!t.done;
+  // Erledigt oben rechts: großes Häkchen + Datum des Erledigt-Zeitpunkts (rückdatierbar)
+  const doneCb = root.querySelector('#f-done');
+  const doneDate = root.querySelector('#f-done-date');
+  const syncDone = () => {
+    doneCb.checked = !!t.done;
+    doneDate.style.display = t.done ? '' : 'none';
+    if (t.completedAt) doneDate.value = t.completedAt.slice(0, 10);
+  };
+  syncDone();
   doneCb.onchange = () => {
     if (doneCb.checked) completeTask(t); else reopenTask(t);
+    syncDone();
+    render();
+  };
+  doneDate.onchange = () => {
+    if (!doneDate.value || !t.done) return;
+    const oldTime = (t.completedAt || '').includes('T') ? t.completedAt.split('T')[1] : new Date().toTimeString().slice(0, 8);
+    t.completedAt = doneDate.value + 'T' + oldTime;
+    scheduleSave();
     render();
   };
 
@@ -394,6 +410,7 @@ function buildOverlay(t) {
     builtFor: t.id,
     shownSub: undefined,
     syncFields,
+    syncDone,
   };
 
   if (overlay && overlay.isNew) titleEl.focus();
@@ -604,9 +621,8 @@ function syncOverlay(t, forceContent) {
   }
   overlayDom.card.classList.toggle('sub-open', !!overlay.sub);
 
-  // Erledigt-Status in den Feldern mithalten
-  const doneCb = overlayDom.root.querySelector('#f-done');
-  if (doneCb && document.activeElement !== doneCb) doneCb.checked = !!t.done;
+  // Erledigt-Status (Häkchen + Datum) mithalten
+  overlayDom.syncDone && overlayDom.syncDone();
 
   // Leiste (klein – wird bei jedem Sync neu gezeichnet, ohne Fokusverlust)
   const rail = overlayDom.railEl;

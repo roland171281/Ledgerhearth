@@ -429,6 +429,22 @@ h1 { font-size: 24px; margin-bottom: 4px; }
   text-align: center; padding: 8px 4px 2px;
 }
 
+/* Erledigt oben rechts: großes Häkchen + Datum */
+.done-toggle { display: flex; align-items: center; gap: 8px; margin-right: 6px; }
+.done-toggle input[type="checkbox"] {
+  width: 20px; height: 20px;
+  accent-color: #16a34a;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.done-toggle .dt-label { font-size: 13px; color: var(--muted); user-select: none; }
+.done-toggle input[type="checkbox"]:checked ~ .dt-label { color: #16a34a; }
+.done-toggle input[type="date"] {
+  border: 1px solid var(--border); background: var(--card);
+  color: var(--text); border-radius: 8px;
+  padding: 5px 8px; font-size: 12.5px;
+}
+
 /* Kopf-Buttons im Overlay: einheitlich, ruhig */
 .overlay-head .back-btn,
 .overlay-head .ghost-btn,
