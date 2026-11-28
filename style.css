@@ -517,6 +517,28 @@ h1 { font-size: 24px; margin-bottom: 4px; }
   background: transparent;
   margin-bottom: 14px;
 }
+.search-row {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 12px;
+}
+.search-row .search-icon { font-size: 13px; opacity: .7; }
+.search-row input {
+  flex: 1;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 13.5px;
+}
+.search-row input:focus { outline: none; border-color: var(--accent); }
+.search-row button {
+  border: 1px solid var(--border); background: transparent;
+  color: var(--muted); border-radius: 8px;
+  padding: 6px 10px; cursor: pointer; font-size: 12px; flex-shrink: 0;
+}
+.search-row button:hover { background: var(--hover); color: var(--text); }
+
 .fields { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
 .field { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .field select, .field input {

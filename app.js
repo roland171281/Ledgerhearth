@@ -658,7 +658,7 @@ function renderNav() {
     el.onclick = () => {
       if (l.id === 'diary') { diaryOpen = true; view = { type: 'diary' }; }
       else if (l.id === 'kanban') { view = { type: 'kanban' }; }
-      else { view = { type: 'list', list: l.id }; filterTags = []; }
+      else { view = { type: 'list', list: l.id }; filterTags = []; listSearch = ''; }
       render();
     };
     if (l.id !== 'diary' && l.id !== 'kanban') {
@@ -771,9 +771,20 @@ function prioClass(p) {
   return '';
 }
 
+let listSearch = ''; // Textfilter für Listenansichten (case-insensitiv)
+
+function matchesSearch(t, q) {
+  const noteText = (t.note || '').replace(/<[^>]*>/g, ' ').toLowerCase();
+  return (t.title || '').toLowerCase().includes(q) ||
+    (t.tags || []).some((g) => g.toLowerCase().includes(q)) ||
+    (t.waitingFor || '').toLowerCase().includes(q) ||
+    noteText.includes(q);
+}
+
 function renderList(main, listId) {
   const meta = LISTS.find((l) => l.id === listId);
   let tasks = tasksIn(listId);
+  const total = tasks.length;
 
   // Sortierung: Priorität (hoch zuerst), dann Alter
   // Sortierung: DONE nach Erledigt-Datum (neueste oben), sonst nach Priorität
@@ -782,6 +793,10 @@ function renderList(main, listId) {
   } else {
     tasks.sort(byPriority);
   }
+
+  // Textfilter (Groß-/Kleinschreibung egal): Titel, Tags, Warte-auf, Notiz-Text
+  const q = listSearch.trim().toLowerCase();
+  if (q) tasks = tasks.filter((t) => matchesSearch(t, q));
 
   // Tag-Filter
   const allTags = [...new Set(tasks.flatMap((t) => t.tags || []))].sort();
@@ -794,20 +809,46 @@ function renderList(main, listId) {
       ${allTags.map((g) => `<span class="tag${filterTags.includes(g) ? ' active' : ''}" data-tag="${g}">${g}</span>`).join('')}
     </div>` : '';
 
+  const shown = tasks.length;
+  const subText = q || filterTags.length
+    ? `${shown} von ${total} ${total === 1 ? 'Aufgabe' : 'Aufgaben'} (gefiltert)`
+    : (listId === 'done'
+      ? `${shown} erledigte ${shown === 1 ? 'Aufgabe' : 'Aufgaben'}`
+      : `${shown} offene ${shown === 1 ? 'Aufgabe' : 'Aufgaben'}`);
+
   main.innerHTML = `
     <h1>${meta.icon} ${meta.name}</h1>
-    <div class="subtitle">${listId === 'done'
-      ? `${tasks.length} erledigte ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}`
-      : `${tasks.length} offene ${tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}`}</div>
+    <div class="subtitle">${subText}</div>
     ${(listId === 'working' || listId === 'done') ? '' : `
     <div class="quickadd">
       <input id="qa" placeholder="Neue Aufgabe … (Enter)" autofocus />
       <button id="qa-btn">Hinzufügen</button>
     </div>`}
+    <div class="search-row">
+      <span class="search-icon">🔍</span>
+      <input id="list-search" placeholder="Aufgaben durchsuchen …" value="" />
+      ${listSearch ? `<button id="search-clear" title="Filter löschen">✕</button>` : ''}
+    </div>
     ${tagRow}
     <div class="task-list" id="task-list"></div>
-    <div class="empty" style="display:none">Nichts offen. 🎉</div>
+    <div class="empty" style="display:none">${q ? 'Nichts gefunden.' : 'Nichts offen. 🎉'}</div>
   `;
+  // Suchfeld mit Wert + Fokus/Caret wiederherstellen (render() baut neu)
+  const searchInput = $('#list-search');
+  searchInput.value = listSearch;
+  let caret = null;
+  searchInput.oninput = () => {
+    listSearch = searchInput.value;
+    caret = searchInput.selectionStart;
+    render();
+    const inp = $('#list-search');
+    if (inp) { inp.focus(); inp.setSelectionRange(caret, caret); }
+  };
+  searchInput.onkeydown = (e) => {
+    if (e.key === 'Escape') { listSearch = ''; render(); }
+  };
+  const clearBtn = $('#search-clear');
+  if (clearBtn) clearBtn.onclick = () => { listSearch = ''; render(); };
   for (const g of main.querySelectorAll('.tag-filter-row .tag')) {
     g.onclick = () => {
       const tag = g.dataset.tag;
