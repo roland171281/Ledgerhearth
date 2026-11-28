@@ -66,7 +66,52 @@ const TOOLS = [
   },
   {
     name: 'get_task',
-    description: 'Eine Aufgabe komplett auslesen (inkl. Notiz-HTML, Tags, Priorität, Arbeitstage).',
+    description: 'Eine Aufgabe komplett auslesen (inkl. Notiz-HTML, Tags, Priorität, Arbeitstage, Unteraufgaben).',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'add_subtask',
+    description: 'Unteraufgabe zu einer Aufgabe hinzufügen (eine Ebene, mit eigenem Häkchen).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Aufgaben-ID' },
+        title: { type: 'string' },
+        note: { type: 'string', description: 'Optionale Notiz (HTML) der Unteraufgabe' },
+      },
+      required: ['id', 'title'],
+    },
+  },
+  {
+    name: 'set_subtask',
+    description: 'Unteraufgabe abhaken/wieder öffnen oder Titel/Notiz ändern.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Aufgaben-ID' },
+        subtask_id: { type: 'string' },
+        done: { type: 'boolean' },
+        title: { type: 'string' },
+        note: { type: 'string' },
+      },
+      required: ['id', 'subtask_id'],
+    },
+  },
+  {
+    name: 'delete_subtask',
+    description: 'Unteraufgabe löschen.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Aufgaben-ID' },
+        subtask_id: { type: 'string' },
+      },
+      required: ['id', 'subtask_id'],
+    },
+  },
+  {
+    name: 'list_subtasks',
+    description: 'Unteraufgaben einer Aufgabe auflisten (mit done-Status).',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
   },
   {
@@ -185,6 +230,7 @@ function taskLine(t) {
   if (t.done) meta.push('erledigt ' + (t.completedAt || '').slice(0, 16));
   if (t.list === 'working') meta.push('Herkunft=' + (t.prevList || '?'));
   if ((t.workDays || []).length) meta.push('gearbeitet=' + t.workDays.join(','));
+  if ((t.subtasks || []).length) meta.push('Unteraufgaben=' + t.subtasks.filter((s) => s.done).length + '/' + t.subtasks.length);
   return bits[0] + ' ' + bits[1] + '  (' + meta.join(' | ') + ')';
 }
 
@@ -260,6 +306,49 @@ function handleToolCall(name, args) {
       }
       save(d);
       return out('Geändert: ' + taskLine(t));
+    }
+
+    case 'add_subtask': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      const title = String(args.title || '').trim();
+      if (!title) throw new Error('Leerer Titel');
+      t.subtasks = t.subtasks || [];
+      const s = { id: uid(), title, done: false, note: String(args.note || '') };
+      t.subtasks.push(s);
+      save(d);
+      return out(`Unteraufgabe "${title}" hinzugefügt (${t.subtasks.length} insgesamt).`);
+    }
+
+    case 'set_subtask': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      const s = (t.subtasks || []).find((x) => x.id === args.subtask_id);
+      if (!s) throw new Error('Unteraufgabe nicht gefunden: ' + args.subtask_id);
+      if (args.done !== undefined) s.done = !!args.done;
+      if (args.title !== undefined) s.title = String(args.title).trim();
+      if (args.note !== undefined) s.note = String(args.note);
+      save(d);
+      return out(`Unteraufgabe "${s.title}": ${s.done ? 'erledigt' : 'offen'}${args.title !== undefined || args.note !== undefined ? ' ( aktualisiert)' : ''}.`);
+    }
+
+    case 'delete_subtask': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      const before = (t.subtasks || []).length;
+      t.subtasks = (t.subtasks || []).filter((x) => x.id !== args.subtask_id);
+      save(d);
+      return out(before !== (t.subtasks || []).length ? 'Unteraufgabe gelöscht.' : 'Unteraufgabe nicht gefunden.');
+    }
+
+    case 'list_subtasks': {
+      const t = findTask(args.id);
+      if (!t) throw new Error('Aufgabe nicht gefunden: ' + args.id);
+      const subs = t.subtasks || [];
+      if (!subs.length) return out('Keine Unteraufgaben.');
+      const lines = subs.map((s) => `  [${s.done ? 'x' : ' '}] ${s.id}  ${s.title}`);
+      const ndone = subs.filter((s) => s.done).length;
+      return out(`Unteraufgaben (${ndone}/${subs.length} erledigt):\n${lines.join('\n')}`);
     }
 
     case 'delete_task': {
