@@ -701,14 +701,14 @@ function renderNav() {
   allDays.onclick = () => { view = { type: 'diary' }; render(); };
   nav.appendChild(allDays);
 
-  // Unten (über dem Theme-Button), in umgekehrter Reihenfolge
+  // Unten (über dem Theme-Button), umgedrehte Reihenfolge: OVERVIEW zuerst, DONE direkt über dem Theme-Button
   const spacer = document.createElement('div');
   spacer.className = 'nav-spacer';
   nav.appendChild(spacer);
-  addItem(LISTS.find((l) => l.id === 'done'));
-  addItem(LISTS.find((l) => l.id === 'waiting'));
-  addItem(LISTS.find((l) => l.id === 'backlog'));
   addItem(LISTS.find((l) => l.id === 'kanban'));
+  addItem(LISTS.find((l) => l.id === 'backlog'));
+  addItem(LISTS.find((l) => l.id === 'waiting'));
+  addItem(LISTS.find((l) => l.id === 'done'));
 }
 
 /* Sortierung: Priorität (hoch zuerst), Aufgaben ohne Prio ans Ende, dann Alter */
@@ -1008,10 +1008,6 @@ function renderDay(main, dateStr) {
     </div>
 
     <div class="day-section">
-      <h3>✓ Erledigt an diesem Tag</h3>
-      <div id="sec-done"></div>
-    </div>
-    <div class="day-section">
       <h3>🔧 Daran gearbeitet <span class="kcount" id="worked-total"></span></h3>
       <div id="sec-worked"></div>
       <div class="add-work-row">
@@ -1027,6 +1023,10 @@ function renderDay(main, dateStr) {
     <div class="day-section">
       <h3>📝 Notizen zum Tag</h3>
       <div id="day-editor"></div>
+    </div>
+    <div class="day-section">
+      <h3>✓ Erledigt an diesem Tag</h3>
+      <div id="sec-done"></div>
     </div>
   `;
 
