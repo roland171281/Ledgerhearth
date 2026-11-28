@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, screen } = require('electron');
+const { app, BrowserWindow, shell, screen, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { setupIpc, watchData, DATA_DIR, DATA_FILE } = require('./ipc');
@@ -51,6 +51,8 @@ app.whenReady().then(() => {
       nodeIntegration: false,
     },
   });
+  Menu.setApplicationMenu(null); // keine File/Edit/View-Menüleiste
+
   if (!state.bounds || state.maximized) win.maximize(); // erster Start: maximiert
 
   // Zustand merken (entprellt; userData, nicht data/ -> keine Sync/Watcher-Konflikte)

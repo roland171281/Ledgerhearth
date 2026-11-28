@@ -1876,8 +1876,13 @@ function renderKanban(main) {
       }).catch(() => {});
     }
   };
-  // Windows: Ziehleiste über die ganze Fensterbreite (Titelleiste ist ausgeblendet)
-  if (/Windows/.test(navigator.userAgent)) document.body.classList.add('win');
+  // Windows: Titelleiste ausgeblendet -> echte Ziehleiste am oberen Rand einfügen
+  if (/Windows/.test(navigator.userAgent)) {
+    document.body.classList.add('win');
+    const strip = document.createElement('div');
+    strip.id = 'drag-strip';
+    document.body.appendChild(strip);
+  }
 
   applyTheme(localStorage.getItem('theme') === 'dark');
   $('#theme-btn').onclick = () => applyTheme(!document.body.classList.contains('dark'));
