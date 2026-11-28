@@ -135,6 +135,9 @@ body {
 .nav-day .d { width: 70px; font-weight: 600; white-space: nowrap; }
 .nav-day .n { margin-left: auto; font-size: 10.5px; opacity: .85; font-variant-numeric: tabular-nums; }
 .nav-day .n.zero { opacity: .38; }
+.nav-day.today:not(.active) .d,
+.nav-day.today:not(.active) .n { color: var(--accent); }
+.nav-day.today:not(.active) .n.zero { opacity: .8; }
 .nav-alldays { margin-left: 14px; font-size: 11px; opacity: .55; }
 .nav-alldays:hover { opacity: .9; }
 .nav-item {

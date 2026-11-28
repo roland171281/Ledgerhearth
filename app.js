@@ -678,14 +678,15 @@ function renderNav() {
   diaryHead.onclick = () => { view = { type: 'diary' }; render(); };
   nav.appendChild(diaryHead);
   nav.insertAdjacentHTML('beforeend', `<div class="nav-diary-sep"></div>`);
-  for (let i = 0; i < 10; i++) {
+  // i = -1 -> auch der nächste Tag (Vorausplanung)
+  for (let i = -1; i < 9; i++) {
     const d = new Date(); d.setDate(d.getDate() - i);
     const dateStr = localDateStr(d);
     const { done, worked } = dayTasks(dateStr);
     const touched = new Set([...done, ...worked]);
     const hours = dayHours(dateStr);
     const sub = document.createElement('div');
-    sub.className = 'nav-sub nav-day' + (view.type === 'day' && view.date === dateStr ? ' active' : '');
+    sub.className = 'nav-sub nav-day' + (i === 0 ? ' today' : '') + (view.type === 'day' && view.date === dateStr ? ' active' : '');
     const wd = d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '').toUpperCase();
     const ddmm = d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
     const stat = `${String(hours).replace('.', ',')}hrs / ${touched.size}tks`;
