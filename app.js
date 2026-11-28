@@ -235,6 +235,7 @@ function render() {
   else if (view.type === 'diary') renderDiary(main);
   else if (view.type === 'day') renderDay(main, view.date);
   else if (view.type === 'kanban') renderKanban(main);
+  else if (view.type === 'tags') renderTags(main);
   renderOverlay();
 }
 
@@ -335,9 +336,9 @@ function buildOverlay(t) {
         ${[1,2,3,4,5,6,7,8,9,10].map((n) => `<option value="${n}">${n}${n === 10 ? ' (hoch)' : n === 1 ? ' (niedrig)' : ''}</option>`).join('')}
       </select>
     </label>
-    <label class="field">Tags
-      <input id="f-tags" placeholder="tag1, tag2" size="18" />
-    </label>
+    <div class="field tags-field">Tags
+      <div class="tag-editor" id="f-tags-editor"></div>
+    </div>
     <label class="field">Fällig
       <input type="date" id="f-due" />
     </label>
@@ -372,12 +373,7 @@ function buildOverlay(t) {
   prio.value = String(t.priority || 0);
   prio.onchange = () => { t.priority = Number(prio.value); scheduleSave(); render(); };
 
-  const tagsInput = fieldsEl.querySelector('#f-tags');
-  tagsInput.value = (t.tags || []).join(', ');
-  tagsInput.oninput = () => {
-    t.tags = tagsInput.value.split(',').map((s) => s.trim()).filter(Boolean);
-    scheduleSave();
-  };
+  buildTagEditor(fieldsEl.querySelector('#f-tags-editor'), t);
 
   const doneCb = fieldsEl.querySelector('#f-done');
   doneCb.checked = !!t.done;
@@ -463,6 +459,130 @@ function makeSubDraggable(item, rail, t, s) {
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   });
+}
+
+// Tag-Editor im Overlay: Chips + Vorschlags-Dropdown (eine Quelle: allTagCounts)
+function buildTagEditor(wrap, t) {
+  const renderChips = () => {
+    wrap.innerHTML = '';
+    for (const g of t.tags || []) {
+      const chip = document.createElement('span');
+      chip.className = 'tag-chip';
+      chip.textContent = g;
+      const x = document.createElement('button');
+      x.className = 'chip-x';
+      x.textContent = '✕';
+      x.title = 'Tag entfernen';
+      x.onclick = (e) => {
+        e.stopPropagation();
+        t.tags = (t.tags || []).filter((z) => z !== g);
+        if (!t.tags.length) delete t.tags;
+        scheduleSave();
+        renderChips();
+      };
+      chip.appendChild(x);
+      wrap.appendChild(chip);
+    }
+    const input = document.createElement('input');
+    input.className = 'tag-input';
+    input.placeholder = (t.tags || []).length ? '' : 'tag1, tag2';
+    wrap.appendChild(input);
+
+    // Dropdown mit Vorschlägen
+    const dd = document.createElement('div');
+    dd.className = 'tag-dd';
+    dd.style.display = 'none';
+    wrap.appendChild(dd);
+    let open = false, items = [], sel = -1;
+    const closeDD = () => { open = false; dd.style.display = 'none'; };
+    const paint = () => {
+      [...dd.children].forEach((el, i) => el.classList.toggle('sel', i === sel));
+    };
+    const openDD = () => {
+      const q = input.value.trim();
+      const ql = q.toLowerCase();
+      items = allTagCounts().filter((c) =>
+        !(t.tags || []).some((g) => g.toLowerCase() === c.tag.toLowerCase()) &&
+        c.tag.toLowerCase().includes(ql));
+      // Beginnt ein vorhandener Tag mit der Eingabe? Dann nichts als „neu“ anbieten
+      const prefixExists = allTagCounts().some((c) => c.tag.toLowerCase().startsWith(ql));
+      const showNew = q && !prefixExists;
+      dd.innerHTML = '';
+      if (!items.length && !showNew) { closeDD(); return; }
+      for (const c of items) {
+        const row = document.createElement('div');
+        row.className = 'tag-dd-item';
+        row.innerHTML = `<span></span><span class="c">${c.count}×</span>`;
+        row.querySelector('span').textContent = c.tag;
+        row.onmousedown = (e) => { e.preventDefault(); accept(c.tag); };
+        dd.appendChild(row);
+      }
+      if (showNew) {
+        const neu = document.createElement('div');
+        neu.className = 'tag-dd-item new';
+        neu.textContent = `+ „${q}“ neu anlegen`;
+        neu.onmousedown = (e) => { e.preventDefault(); accept(q); };
+        dd.appendChild(neu);
+        if (!items.length) { items = [{ tag: q }]; }
+      }
+      if (dd.children.length) {
+        dd.style.display = '';
+        open = true;
+        sel = 0;
+        paint();
+      } else closeDD();
+    };
+    const accept = (raw) => {
+      let tag = String(raw || '').trim();
+      if (!tag) return;
+      // Kanonisieren: gibt es den Tag schon (case-insensitive), dessen Schreibweise verwenden
+      const canon = allTagCounts().find((c) => c.tag.toLowerCase() === tag.toLowerCase());
+      if (canon) tag = canon.tag;
+      t.tags = t.tags || [];
+      // Case-insensitive Dedupe: vorhandene Schreibweise behalten
+      const existing = t.tags.find((z) => z.toLowerCase() === tag.toLowerCase());
+      if (!existing) t.tags.push(tag);
+      scheduleSave();
+      input.value = '';
+      renderChips();
+      wrap.querySelector('.tag-input')?.focus();
+    };
+    input.oninput = openDD;
+    input.onfocus = openDD;
+    input.onkeydown = (e) => {
+      if (e.key === ',') { e.preventDefault(); accept(input.value); closeDD(); }
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        const v = input.value.trim();
+        if (open && sel >= 0 && items[sel]) accept(items[sel].tag);
+        else if (v) {
+          // Keine Versehentlich-Doubletten: Text, der Präfix eines vorhandenen Tags ist, wird nicht neu angelegt
+          const isPrefix = allTagCounts().some((c) =>
+            c.tag.toLowerCase().startsWith(v.toLowerCase()) && c.tag.toLowerCase() !== v.toLowerCase());
+          if (!isPrefix) accept(v);
+        }
+        closeDD();
+      }
+      else if (e.key === 'Tab') {
+        if (open && sel >= 0 && items[sel]) { e.preventDefault(); accept(items[sel].tag); }
+        closeDD();
+      }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); paint(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(-1, sel - 1); paint(); }
+      else if (e.key === 'Escape') { closeDD(); input.blur(); }
+      else if (e.key === 'Backspace' && !input.value) {
+        if ((t.tags || []).length) {
+          t.tags.pop();
+          if (!t.tags.length) delete t.tags;
+          scheduleSave();
+          renderChips();
+        }
+      }
+    };
+    input.onblur = () => setTimeout(() => { if (input.value.trim()) accept(input.value); closeDD(); }, 120);
+    wrap.onmousedown = (e) => { if (e.target === wrap) setTimeout(() => input.focus(), 0); };
+  };
+  renderChips();
 }
 
 // Synchronisieren ohne Fenster-Neubau: Titel, Leiste, Inhalt
@@ -710,6 +830,13 @@ function renderNav() {
   addItem(LISTS.find((l) => l.id === 'backlog'));
   addItem(LISTS.find((l) => l.id === 'waiting'));
   addItem(LISTS.find((l) => l.id === 'done'));
+
+  // Tag-Verwaltung (unter DONE)
+  const tagsItem = document.createElement('div');
+  tagsItem.className = 'nav-item' + (view.type === 'tags' ? ' active' : '');
+  tagsItem.innerHTML = `<span class="icon">🏷️</span>TAGS<span class="count">${allTagCounts().length}</span>`;
+  tagsItem.onclick = () => { view = { type: 'tags' }; render(); };
+  nav.appendChild(tagsItem);
 }
 
 /* Sortierung: Priorität (hoch zuerst), Aufgaben ohne Prio ans Ende, dann Alter */
@@ -954,6 +1081,143 @@ function taskRow(t) {
   return el;
 }
 
+
+/* ----- Tag-Verwaltung ----- */
+// Eine Quelle für alle Tag-Oberflächen (Sidebar-Tags, Vorschläge): Häufigkeit absteigend, dann alphabetisch
+function allTagCounts() {
+  const map = new Map();
+  for (const t of data.tasks) {
+    for (const g of t.tags || []) map.set(g, (map.get(g) || 0) + 1);
+  }
+  return [...map.entries()].map(([tag, count]) => ({ tag, count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+let tagsSearch = '';
+const tagsOpen = new Set();
+
+function renderTags(main) {
+  const all = allTagCounts();
+  const q = tagsSearch.trim().toLowerCase();
+  const tags = q ? all.filter((x) => x.tag.toLowerCase().includes(q)) : all;
+
+  main.innerHTML = `
+    <h1>🏷 TAGS</h1>
+    <div class="subtitle">${tags.length} Tag${tags.length === 1 ? '' : 's'}${q ? ` (gefiltert aus ${all.length})` : ''}</div>
+    <div class="search-row">
+      <span class="search-icon">🔍</span>
+      <input id="tags-search" placeholder="Tags durchsuchen …" />
+    </div>
+    <div class="tag-admin-list" id="tag-admin-list"></div>
+    <div class="empty" style="display:none">Keine Tags gefunden.</div>
+  `;
+
+  const searchInput = $('#tags-search');
+  searchInput.value = tagsSearch;
+  let caret = null;
+  searchInput.oninput = () => {
+    tagsSearch = searchInput.value;
+    caret = searchInput.selectionStart;
+    render();
+    const inp = $('#tags-search');
+    if (inp) { inp.focus(); inp.setSelectionRange(caret, caret); }
+  };
+  searchInput.onkeydown = (e) => { if (e.key === 'Escape') { tagsSearch = ''; render(); } };
+
+  const list = $('#tag-admin-list');
+  if (!tags.length) {
+    main.querySelector('.empty').style.display = '';
+    return;
+  }
+
+  const tasksWithTag = (tag) => data.tasks.filter((t) => (t.tags || []).some((g) => g.toLowerCase() === tag.toLowerCase()));
+
+  for (const { tag, count } of tags) {
+    const row = document.createElement('div');
+    row.className = 'tag-admin-row' + (tagsOpen.has(tag.toLowerCase()) ? ' open' : '');
+    row.innerHTML = `
+      <span class="t"></span>
+      <span class="meta">${count} ${count === 1 ? 'Task' : 'Tasks'}</span>
+      <button class="adm-rename" title="Umbenennen (Name eines vorhandenen Tags = zusammenführen)">✏️</button>
+      <button class="adm-del" title="Tag von allen Aufgaben entfernen">🗑</button>
+    `;
+    row.querySelector('.t').textContent = '#' + tag;
+    row.onclick = () => {
+      tagsOpen.has(tag.toLowerCase()) ? tagsOpen.delete(tag.toLowerCase()) : tagsOpen.add(tag.toLowerCase());
+      render();
+    };
+    row.querySelector('.adm-rename').onclick = (e) => { e.stopPropagation(); startTagRename(row, tag); };
+    row.querySelector('.adm-del').onclick = (e) => {
+      e.stopPropagation();
+      askConfirm(`Tag "${tag}" von ${count} Aufgabe(n) entfernen?`, () => {
+        for (const t of data.tasks) {
+          t.tags = (t.tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
+          if (!t.tags.length) delete t.tags;
+        }
+        filterTags = filterTags.filter((g) => g.toLowerCase() !== tag.toLowerCase());
+        tagsOpen.clear();
+        scheduleSave();
+        render();
+      });
+    };
+    list.appendChild(row);
+
+    if (tagsOpen.has(tag.toLowerCase())) {
+      for (const t of tasksWithTag(tag)) {
+        const mini = document.createElement('div');
+        mini.className = 'tag-admin-task';
+        mini.innerHTML = `<span class="t"></span><span class="meta">${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
+        mini.querySelector('.t').textContent = t.title;
+        mini.onclick = (e) => { e.stopPropagation(); openTask(t.id); };
+        list.appendChild(mini);
+      }
+    }
+  }
+}
+
+function startTagRename(row, tag) {
+  const tEl = row.querySelector('.t');
+  if (!tEl || row.querySelector('.rename-input')) return;
+  const input = document.createElement('input');
+  input.className = 'rename-input';
+  input.value = tag;
+  tEl.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const commit = () => {
+    if (done) return;
+    done = true;
+    const nn = input.value.trim();
+    if (!nn || nn.toLowerCase() === tag.toLowerCase()) { render(); return; }
+    const doRename = () => {
+      // Umbenennen; Ziel existiert bereits (case-insensitive) = Zusammenführen
+      for (const t of data.tasks) {
+        if (!(t.tags || []).some((g) => g.toLowerCase() === tag.toLowerCase())) continue;
+        const seen = new Set();
+        t.tags = (t.tags || [])
+          .map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g))
+          .filter((g) => { const k = g.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+      }
+      filterTags = filterTags.map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g));
+      tagsOpen.clear();
+      scheduleSave();
+      render();
+    };
+    const clash = allTagCounts().find((x) => x.tag.toLowerCase() === nn.toLowerCase() && x.tag.toLowerCase() !== tag.toLowerCase());
+    if (clash) {
+      askConfirm(`"${clash.tag}" existiert bereits — die Aufgaben werden zusammengeführt?`, doRename);
+    } else {
+      doRename();
+    }
+  };
+  input.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    if (e.key === 'Escape') { done = true; render(); }
+  };
+  input.onblur = commit;
+}
 
 /* ----- Diary ----- */
 function renderDiary(main) {
