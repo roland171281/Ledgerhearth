@@ -217,6 +217,19 @@ const TOOLS = [
     },
   },
   {
+    name: 'log_extra',
+    description: 'Arbeit ohne Task im Tagebuch eines Tages erfassen (z.B. SCRUM RETRO, Meeting, Support). Hours optional, default 0.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Datum YYYY-MM-DD (Standard: heute)' },
+        title: { type: 'string', description: 'Was war es?' },
+        hours: { type: 'number', minimum: 0, maximum: 24 },
+      },
+      required: ['title'],
+    },
+  },
+  {
     name: 'list_days',
     description: 'Die letzten N Tage mit Aktivitätsübersicht (erledigt / daran gearbeitet / Notiz vorhanden).',
     inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Anzahl, Standard 10' } } },
@@ -450,6 +463,19 @@ ${lines.join('\n') || '  — keine —'}`);
       return out(before !== t.comments.length ? 'Kommentar gelöscht.' : 'Kommentar nicht gefunden.');
     }
 
+    case 'log_extra': {
+      const date = args.date || todayStr();
+      const title = String(args.title || '').trim();
+      if (!title) throw new Error('Leerer Titel');
+      d.days = d.days || {};
+      d.days[date] = d.days[date] || {};
+      d.days[date].extras = d.days[date].extras || [];
+      const hours = Math.max(0, Math.min(24, Number(args.hours) || 0));
+      d.days[date].extras.push({ id: uid(), title, hours });
+      save(d);
+      return out(`Erfasst: "${title}" am ${date} (${String(hours).replace('.', ',')}h).`);
+    }
+
     case 'list_days': {
       const n = args.days || 10;
       const lines = [];
@@ -459,16 +485,19 @@ ${lines.join('\n') || '  — keine —'}`);
         const date = localDateStr(dt);
         const done = d.tasks.filter((t) => t.completedAt && t.completedAt.startsWith(date));
         const worked = d.tasks.filter((t) => (t.workDays || []).includes(date));
-        const hours = worked.reduce((s, t) => s + ((t.workHours && t.workHours[date]) || 0), 0);
+        const extras = (d.days[date] && d.days[date].extras) || [];
+        const hours = worked.reduce((s, t) => s + ((t.workHours && t.workHours[date]) || 0), 0)
+          + extras.reduce((s, x) => s + (x.hours || 0), 0);
         totalAll += hours;
         const notes = (d.days[date] && d.days[date].notes || '').trim();
         const label = i === 0 ? date + ' (heute)' : date;
-        lines.push(`${label}: erledigt=${done.length}, gearbeitet=${worked.length}, stunden=${String(hours).replace('.', ',')}${notes ? ', Notiz ✓' : ''}`);
+        lines.push(`${label}: erledigt=${done.length}, gearbeitet=${worked.length + extras.length}, stunden=${String(hours).replace('.', ',')}${notes ? ', Notiz ✓' : ''}`);
         for (const t of done) lines.push(`   ✓ ${t.title}`);
         for (const t of worked) if (!done.includes(t)) {
           const h = (t.workHours && t.workHours[date]) || 0;
           lines.push(`   🔧 ${t.title} (${String(h).replace('.', ',')}h)`);
         }
+        for (const x of extras) lines.push(`   🌐 ${x.title} (${String(x.hours || 0).replace('.', ',')}h, ohne Task)`);
       }
       lines.push('', `Summe der ${n} Tage: ${String(totalAll).replace('.', ',')}h`);
       return out(lines.join('\n'));
@@ -490,9 +519,13 @@ ${lines.join('\n') || '  — keine —'}`);
       const lines = [`Datum: ${date}`, '', 'ERLEDIGT:'];
       for (const t of done) lines.push(`  [${t.id}] ${t.title} (${(t.completedAt || '').slice(11, 16)})`);
       if (!done.length) lines.push('  —');
-      lines.push('', 'DARAN GEARBEITET:');
+      lines.push('', 'AUFGABEN:');
       for (const t of worked) if (!done.includes(t)) lines.push(`  [${t.id}] ${t.title} (${LIST_NAMES[t.list] || t.list})`);
       if (!worked.length) lines.push('  —');
+      const extras = (d.days[date] && d.days[date].extras) || [];
+      lines.push('', 'SONSTIGES (ohne Task):');
+      if (!extras.length) lines.push('  —');
+      for (const x of extras) lines.push(`  ${String(x.hours || 0).replace('.', ',')}h  ${x.title}`);
       lines.push('', 'NOTIZEN (HTML):', notes.trim() ? notes : '(keine)');
       lines.push('', 'KOMMENTARE AN DIESEM TAG:');
       if (!comments.length) lines.push('  —');

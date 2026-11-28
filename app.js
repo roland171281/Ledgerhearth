@@ -86,8 +86,10 @@ function getHours(t, dateStr) {
 }
 // Summe der Stunden eines Tages über alle Aufgaben
 function dayHours(dateStr) {
-  return data.tasks.reduce((sum, t) =>
+  const taskSum = data.tasks.reduce((sum, t) =>
     sum + ((t.workDays || []).includes(dateStr) ? getHours(t, dateStr) : 0), 0);
+  const extras = (data.days[dateStr] && data.days[dateStr].extras) || [];
+  return taskSum + extras.reduce((s, x) => s + (x.hours || 0), 0);
 }
 function fmtHours(h) {
   return String(h).replace('.', ',') + 'h';
@@ -1309,13 +1311,13 @@ function renderDay(main, dateStr) {
       <button class="day-nav" id="d-prev">‹</button>
       <div>
         <h1>${d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</h1>
-        <div class="subtitle">${done.length} erledigt · ${worked.length} daran gearbeitet</div>
+        <div class="subtitle">${done.length} erledigt · ${worked.length + ((data.days[dateStr] || {}).extras || []).length} bearbeitet</div>
       </div>
       <button class="day-nav" id="d-next">›</button>
     </div>
 
     <div class="day-section">
-      <h3>🔧 Daran gearbeitet <span class="kcount" id="worked-total"></span></h3>
+      <h3>🔧 AUFGABEN <span class="kcount" id="worked-total"></span></h3>
       <div id="sec-worked"></div>
       <div class="add-work-row">
         <div class="add-picker" id="add-picker">
@@ -1325,6 +1327,14 @@ function renderDay(main, dateStr) {
             <div id="add-groups"></div>
           </div>
         </div>
+      </div>
+    </div>
+    <div class="day-section">
+      <h3>🌐 Sonstiges (ohne Task) <span class="kcount" id="extras-total"></span></h3>
+      <div id="sec-extras"></div>
+      <div class="add-extra-row">
+        <input id="extra-input" placeholder="Was war es? z.B. SCRUM RETRO, Meeting, Support … (Enter)" />
+        <button id="extra-add">+ Eintrag</button>
       </div>
     </div>
     <div class="day-section">
@@ -1443,6 +1453,78 @@ function renderDay(main, dateStr) {
     });
   }
   updateHoursTotal();
+
+  // Sonstiges (ohne Task): Titel + Stunden, tages-lokal in data.days
+  const getExtras = () => (data.days[dateStr] && data.days[dateStr].extras) || [];
+  const updateExtrasTotal = () => {
+    const el = $('#extras-total');
+    if (el) {
+      const sum = getExtras().reduce((s, x) => s + (x.hours || 0), 0);
+      el.textContent = sum > 0 ? 'Σ ' + fmtHours(sum) : '';
+    }
+  };
+  const fillExtras = () => {
+    const el = $('#sec-extras');
+    el.innerHTML = '';
+    const extras = getExtras();
+    if (!extras.length) el.innerHTML = '<div class="empty" style="padding:8px 0">—</div>';
+    for (const x of extras) {
+      const row = document.createElement('div');
+      row.className = 'mini-task extra-row';
+      row.innerHTML = `<span class="t"></span>
+        <span class="hours-wrap" title="Stunden (Mausrad = ±0,5h)">
+          <input class="hours-input extra-hours" type="text" inputmode="decimal" data-xid="${x.id}"
+                 value="${String(x.hours || 0).replace('.', ',')}" /> h</span>
+        <button class="mini-x" title="Eintrag löschen">✕</button>`;
+      const tEl = row.querySelector('.t');
+      tEl.textContent = x.title;
+      tEl.contentEditable = 'true';
+      tEl.spellcheck = false;
+      tEl.oninput = () => { x.title = tEl.textContent.trim(); scheduleSave(); };
+      tEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); tEl.blur(); } };
+      row.querySelector('.mini-x').onclick = () => {
+        const dd = data.days[dateStr];
+        dd.extras = (dd.extras || []).filter((z) => z.id !== x.id);
+        if (!dd.extras.length) delete dd.extras;
+        scheduleSave();
+        render();
+      };
+      el.appendChild(row);
+    }
+    for (const inp of el.querySelectorAll('.extra-hours')) {
+      const x = getExtras().find((z) => z.id === inp.dataset.xid);
+      if (!x) continue;
+      const setHours = (v) => {
+        v = Math.max(0, Math.min(24, Math.round(v * 4) / 4));
+        x.hours = v;
+        inp.value = fmtHours(v).slice(0, -1);
+        updateExtrasTotal();
+        scheduleSave();
+      };
+      inp.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const cur = parseFloat(inp.value.replace(',', '.')) || 0;
+        setHours(cur + (e.deltaY < 0 ? 0.5 : -0.5));
+      }, { passive: false });
+      inp.addEventListener('change', () => {
+        setHours(parseFloat(inp.value.replace(',', '.')) || 0);
+      });
+    }
+    updateExtrasTotal();
+  };
+  fillExtras();
+  const addExtra = () => {
+    const v = $('#extra-input').value.trim();
+    if (!v) return;
+    data.days[dateStr] = data.days[dateStr] || {};
+    data.days[dateStr].extras = data.days[dateStr].extras || [];
+    data.days[dateStr].extras.push({ id: uid(), title: v, hours: 0 });
+    scheduleSave();
+    render();
+    $('#extra-input')?.focus();
+  };
+  $('#extra-add').onclick = addExtra;
+  $('#extra-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addExtra(); } };
 
   // Picker: Textsuche + ausklappbare Kategorien (WORKING ON zuerst, danach Trennlinie)
   const GROUP_ORDER = ['working', 'inbox', 'backlog', 'waiting', 'done'];

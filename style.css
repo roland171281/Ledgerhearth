@@ -866,6 +866,24 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 .mini-task .c-btn:hover { color: var(--accent); }
 .mini-task .c-btn.has-comments { opacity: 1; }
 
+/* Sonstiges (ohne Task) im Tagebuch */
+.extra-row .t { cursor: text; outline: none; min-width: 80px; }
+.extra-row .t:focus { background: var(--hover); border-radius: 6px; }
+.add-extra-row { display: flex; gap: 6px; margin-top: 8px; }
+.add-extra-row input {
+  flex: 1;
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: 13px;
+  background: var(--card); color: var(--text);
+}
+.add-extra-row input:focus { outline: none; border-color: var(--accent); }
+.add-extra-row button {
+  border: 1px dashed var(--border); background: transparent;
+  color: var(--muted); border-radius: 8px;
+  padding: 8px 12px; cursor: pointer; font-size: 12.5px; flex-shrink: 0;
+}
+.add-extra-row button:hover { color: var(--text); border-color: var(--muted); }
+
 /* Zeiterfassung im Diary */
 .hours-wrap {
   display: flex; align-items: center; gap: 3px;
