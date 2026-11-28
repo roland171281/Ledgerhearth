@@ -113,6 +113,23 @@ body {
   overflow-y: auto;
 }
 .nav-gap { height: 16px; flex-shrink: 0; }
+.nav-diary-head {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--sidebar-text, #cfd3da);
+  opacity: .6;
+  padding: 2px 14px 6px;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+.nav-diary-head:hover { opacity: .95; }
+.nav-diary-sep {
+  border-top: 1px solid rgba(255,255,255,.14);
+  margin: 0 10px 4px;
+  flex-shrink: 0;
+}
 .nav-spacer { margin-top: auto; flex-shrink: 0; }
 .nav-day { margin-left: 14px; }
 .nav-day .d { width: 70px; font-weight: 600; white-space: nowrap; }

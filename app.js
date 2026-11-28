@@ -667,10 +667,17 @@ function renderNav() {
   addItem(LISTS.find((l) => l.id === 'inbox'));
   addItem(LISTS.find((l) => l.id === 'working'));
 
-  // Kleiner Abstand, dann die Tage (Stunden / Tasks)
+  // Kleiner Abstand, dann Überschrift „Tagebuch“ mit Strich, darunter die Tage
   const gap = document.createElement('div');
   gap.className = 'nav-gap';
   nav.appendChild(gap);
+  const diaryHead = document.createElement('div');
+  diaryHead.className = 'nav-diary-head';
+  diaryHead.textContent = 'Tagebuch';
+  diaryHead.title = 'Tagebuch-Übersicht öffnen';
+  diaryHead.onclick = () => { view = { type: 'diary' }; render(); };
+  nav.appendChild(diaryHead);
+  nav.insertAdjacentHTML('beforeend', `<div class="nav-diary-sep"></div>`);
   for (let i = 0; i < 10; i++) {
     const d = new Date(); d.setDate(d.getDate() - i);
     const dateStr = localDateStr(d);
