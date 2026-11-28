@@ -185,7 +185,9 @@ function isEmptyTask(t) {
          !t.due && !t.waitingFor && !t.priority && !t.done && !(t.workDays || []).length;
 }
 function newTask() {
-  const t = addTask('', 'inbox');
+  // Neue Aufgabe dort anlegen, wo man gerade steht (Listenansicht als Default im Dropdown)
+  const cur = (view.type === 'list' && LISTS.some((l) => l.id === view.list)) ? view.list : 'inbox';
+  const t = addTask('', cur);
   overlay = { id: t.id, isNew: true, sub: null };
   render();
 }
