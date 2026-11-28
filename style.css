@@ -112,7 +112,7 @@ body {
   min-height: 0;
   overflow-y: auto;
 }
-.nav-gap { height: 16px; flex-shrink: 0; }
+.nav-gap { height: 10px; flex-shrink: 0; }
 .nav-diary-head {
   font-size: 11px;
   text-transform: uppercase;
@@ -144,7 +144,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
+  padding: 7px 12px;
   border-radius: 8px;
   cursor: pointer;
   font-size: 14px;
@@ -175,8 +175,8 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 1px 0 1px 26px;
-  padding: 5px 10px;
+  margin: 1px 0 1px 14px;
+  padding: 3px 10px;
   border-radius: 7px;
   font-size: 12px;
   cursor: pointer;
@@ -204,7 +204,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sidebar-footer { font-size: 11px; color: #6b7078; padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.sidebar-footer { font-size: 11px; color: #6b7078; padding: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .theme-btn {
   border: 1px solid rgba(255,255,255,.15);
   background: rgba(255,255,255,.07);
