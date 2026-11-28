@@ -839,7 +839,7 @@ function renderNav() {
     sub.className = 'nav-sub nav-day' + (i === 0 ? ' today' : '') + (view.type === 'day' && view.date === dateStr ? ' active' : '');
     const wd = d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '').toUpperCase();
     const ddmm = d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-    const stat = `${String(hours).replace('.', ',')}hrs / ${touched.size + extraCount}tks`;
+    const stat = `${String(hours).replace('.', ',')}hrs / ${touched.size + extraCount}tsk`;
     sub.innerHTML = `<span class="d">${wd} ${ddmm}</span>` +
       `<span class="n${hours === 0 && touched.size === 0 && !extraCount ? ' zero' : ''}" title="Gebuchte Stunden / erledigte oder bearbeitete Aufgaben & Sonstiges">${stat}</span>`;
     if (i === 0) sub.title = 'Heute';

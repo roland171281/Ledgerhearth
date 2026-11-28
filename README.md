@@ -50,7 +50,7 @@ myTODOs folgt **Getting Things Done (GTD)**: Alles landet erst in der **INBOX**,
 ### Zeit & Tagebuch
 - Pro Tag: **AUFGABEN** (Stunden pro Aufgabe, Mausrad = ±0,5 h) und **🌐 Sonstiges (ohne Task)** für alles, das keine Aufgabe ist — SCRUM Retro, Meetings, Support
 - Notizen zum Tag (Rich-Text), „Erledigt an diesem Tag" mit Zeitstempeln
-- Sidebar-Tagesliste mit Sofort-Statistik: `MO 23.11. · 2hrs / 3tks` — morgen inklusive (Vorausplanen), heute blau markiert
+- Sidebar-Tagesliste mit Sofort-Statistik: `MO 23.11. · 2hrs / 3tsk` — morgen inklusive (Vorausplanen), heute blau markiert
 - Alle Summen laufen automatisch zusammen: Task-Stunden + Sonstiges = Tagessumme
 
 ### Tags
