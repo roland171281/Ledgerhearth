@@ -465,6 +465,9 @@ function makeSubDraggable(item, rail, t, s) {
 function buildTagEditor(wrap, t) {
   const renderChips = () => {
     wrap.innerHTML = '';
+    // Einzeilig: Chips + Eingabe in scrollbarer Zeile, Dropdown außerhalb (damit nicht abgeschnitten)
+    const box = document.createElement('div');
+    box.className = 'tag-chips';
     for (const g of t.tags || []) {
       const chip = document.createElement('span');
       chip.className = 'tag-chip';
@@ -481,14 +484,16 @@ function buildTagEditor(wrap, t) {
         renderChips();
       };
       chip.appendChild(x);
-      wrap.appendChild(chip);
+      box.appendChild(chip);
     }
     const input = document.createElement('input');
     input.className = 'tag-input';
     input.placeholder = (t.tags || []).length ? '' : 'tag1, tag2';
-    wrap.appendChild(input);
+    box.appendChild(input);
+    wrap.appendChild(box);
+    const toEnd = () => { box.scrollLeft = box.scrollWidth; };
 
-    // Dropdown mit Vorschlägen
+    // Dropdown mit Vorschlägen (außerhalb der Scroll-Box)
     const dd = document.createElement('div');
     dd.className = 'tag-dd';
     dd.style.display = 'none';
@@ -547,8 +552,8 @@ function buildTagEditor(wrap, t) {
       renderChips();
       wrap.querySelector('.tag-input')?.focus();
     };
-    input.oninput = openDD;
-    input.onfocus = openDD;
+    input.oninput = () => { openDD(); toEnd(); };
+    input.onfocus = () => { openDD(); toEnd(); };
     input.onkeydown = (e) => {
       if (e.key === ',') { e.preventDefault(); accept(input.value); closeDD(); }
       else if (e.key === 'Enter') {
@@ -580,7 +585,10 @@ function buildTagEditor(wrap, t) {
       }
     };
     input.onblur = () => setTimeout(() => { if (input.value.trim()) accept(input.value); closeDD(); }, 120);
-    wrap.onmousedown = (e) => { if (e.target === wrap) setTimeout(() => input.focus(), 0); };
+    wrap.onmousedown = (e) => {
+      if (!e.target.closest('.chip-x') && !e.target.closest('.tag-dd')) setTimeout(() => input.focus(), 0);
+    };
+    toEnd();
   };
   renderChips();
 }
