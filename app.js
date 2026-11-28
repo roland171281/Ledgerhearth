@@ -134,6 +134,14 @@ function reopenTask(t) {
   scheduleSave();
 }
 
+/* ---------- Unteraufgaben ---------- */
+function subBadge(t) {
+  const subs = t.subtasks || [];
+  if (!subs.length) return '';
+  const done = subs.filter((s) => s.done).length;
+  return `<span class="sub-badge" title="Unteraufgaben">☐ ${done}/${subs.length}</span>`;
+}
+
 function dayTasks(dateStr) {
   return {
     done: data.tasks.filter((t) => t.completedAt && t.completedAt.startsWith(dateStr))
@@ -149,22 +157,41 @@ function isEmptyTask(t) {
 }
 function newTask() {
   const t = addTask('', 'inbox');
-  overlay = { id: t.id, isNew: true };
+  overlay = { id: t.id, isNew: true, sub: null };
   render();
 }
 
 // Aufgabe als schwebendes Overlay öffnen (Ansicht dahinter bleibt stehen)
-let overlay = null; // { id, isNew }
+let overlay = null; // { id, isNew, sub }  – sub = ID der gewählten Unteraufgabe oder null (MAIN)
 function openTask(id) {
-  overlay = { id, isNew: false };
+  overlay = { id, isNew: false, sub: null };
   render();
+}
+function isEmptySubtask(s) {
+  return !s.title.trim() && !(s.note || '').trim();
+}
+function addSubtask(t) {
+  t.subtasks = t.subtasks || [];
+  const s = { id: uid(), title: '', done: false, note: '' };
+  t.subtasks.push(s);
+  scheduleSave();
+  overlay.sub = s.id;
+  render();
+  $('#sub-title')?.focus();
 }
 function closeOverlay() {
   if (overlay) {
     const t = getTask(overlay.id);
-    if (overlay.isNew && t && isEmptyTask(t)) {
-      data.tasks = data.tasks.filter((x) => x.id !== t.id);
-      scheduleSave();
+    if (t) {
+      if (t.subtasks) {
+        t.subtasks = t.subtasks.filter((s) => !isEmptySubtask(s) || s.done);
+        if (!t.subtasks.length) delete t.subtasks;
+        scheduleSave();
+      }
+      if (overlay.isNew && isEmptyTask(t)) {
+        data.tasks = data.tasks.filter((x) => x.id !== t.id);
+        scheduleSave();
+      }
     }
     overlay = null;
   }
@@ -187,15 +214,71 @@ function renderOverlay() {
   if (!overlay) return;
   const t = getTask(overlay.id);
   if (!t) { overlay = null; return; }
+  const subs = t.subtasks || [];
   const root = document.createElement('div');
   root.id = 'overlay-root';
   root.className = 'overlay-backdrop';
   const card = document.createElement('div');
-  card.className = 'overlay-card';
+  card.className = 'overlay-card' + (subs.length ? ' with-rail' : '');
   root.appendChild(card);
   root.addEventListener('mousedown', (e) => { if (e.target === root) closeOverlay(); });
   document.body.appendChild(root);
-  renderDetail(card, t.id);
+
+  // Linke Leiste: MAIN + Unteraufgaben (nur wenn Unteraufgaben existieren)
+  if (subs.length) {
+    const rail = document.createElement('div');
+    rail.className = 'sub-rail';
+    rail.innerHTML = `<div class="rail-label">Aufgabe</div>`;
+    // MAIN – eigenständiges Häkchen (erledigt die ganze Aufgabe, unabhängig von den Subtasks)
+    const mainItem = document.createElement('div');
+    mainItem.className = 'rail-item' + (!overlay.sub ? ' sel' : '');
+    mainItem.innerHTML = `<span class="cb${t.done ? ' on' : ''}" title="Aufgabe erledigen / wiedereröffnen"></span><span class="t"><b>MAIN</b></span>`;
+    mainItem.querySelector('.cb').onclick = (e) => {
+      e.stopPropagation();
+      if (t.done) reopenTask(t); else completeTask(t);
+      render();
+    };
+    mainItem.onclick = () => { overlay.sub = null; renderOverlay(); };
+    rail.appendChild(mainItem);
+    rail.insertAdjacentHTML('beforeend', `<div class="rail-sep"></div>`);
+    // Subtasks: erledigte unten, ausgegraut
+    const ordered = [...subs].sort((a, b) => (a.done === b.done) ? 0 : (a.done ? 1 : -1));
+    for (const s of ordered) {
+      const item = document.createElement('div');
+      item.className = 'rail-item' + (s.done ? ' done' : '') + (overlay.sub === s.id ? ' sel' : '');
+      item.dataset.sub = s.id;
+      item.innerHTML = `<span class="cb${s.done ? ' on' : ''}"></span><span class="t"></span><span class="rx" title="Unteraufgabe löschen">✕</span>`;
+      item.querySelector('.t').textContent = s.title || '(ohne Titel)';
+      item.querySelector('.cb').onclick = (e) => {
+        e.stopPropagation();
+        s.done = !s.done;
+        scheduleSave();
+        renderOverlay();
+      };
+      item.querySelector('.rx').onclick = (e) => {
+        e.stopPropagation();
+        t.subtasks = subs.filter((x) => x.id !== s.id);
+        if (overlay.sub === s.id) overlay.sub = null;
+        scheduleSave();
+        renderOverlay();
+      };
+      item.onclick = () => { overlay.sub = s.id; renderOverlay(); };
+      rail.appendChild(item);
+    }
+    const add = document.createElement('div');
+    add.className = 'addsub';
+    add.textContent = '＋ Unteraufgabe';
+    add.onclick = () => addSubtask(t);
+    rail.appendChild(add);
+    const ndone = subs.filter((s) => s.done).length;
+    rail.insertAdjacentHTML('beforeend', `<div class="prog">${ndone === subs.length && subs.length ? 'Fertig? → MAIN-Häkchen setzen' : ndone + '/' + subs.length + ' erledigt'}</div>`);
+    card.appendChild(rail);
+  }
+
+  const detailHost = document.createElement('div');
+  detailHost.className = 'detail-host';
+  card.appendChild(detailHost);
+  renderDetail(detailHost, t.id);
 }
 
 function renderNav() {
@@ -416,13 +499,14 @@ function taskRow(t) {
     ? `<span class="badge">${LISTS.find((l) => l.id === badgeList)?.name || badgeList}</span>` : '';
   const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
+  const subs = subBadge(t);
   const workBtn = t.done ? '' : t.list === 'working'
     ? `<button class="work-btn stop" title="Arbeit beenden (zurück nach ${LISTS.find((l) => l.id === (t.prevList || 'backlog'))?.name})">⏹</button>`
     : `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">▶</button>`;
   el.innerHTML = `
     <div class="check" title="Erledigt"></div>
     <span class="title"></span>
-    ${prio}${tags}${badge}
+    ${prio}${tags}${subs}${badge}
     <span class="meta">${meta}</span>
     ${workBtn}
     <button class="del" title="Löschen">🗑</button>
@@ -464,10 +548,16 @@ function renderDetail(main, id) {
   const t = getTask(id);
   if (!t) { overlay = null; return; }
 
+  // Gewählte Unteraufgabe? (gilt nur, wenn sie noch existiert)
+  const sub = overlay && overlay.sub ? (t.subtasks || []).find((s) => s.id === overlay.sub) : null;
+  if (overlay && overlay.sub && !sub) overlay.sub = null;
+  if (sub) return renderSubDetail(main, t, sub);
+
   main.innerHTML = `
     <div class="detail-head">
       <button class="back-btn" title="Schließen (Esc)">✕ Schließen</button>
       <span class="spacer"></span>
+      <button class="ghost-btn" id="add-sub-btn" title="Unteraufgaben-Leiste aktivieren">＋ Unteraufgabe</button>
       <button class="danger-btn">Löschen</button>
     </div>
     <div class="detail-card">
@@ -570,6 +660,7 @@ function renderDetail(main, id) {
   };
 
   buildEditor($('#editor-wrap'), () => t.note, (html) => { t.note = html; scheduleSave(); });
+  main.querySelector('#add-sub-btn').onclick = () => addSubtask(t);
 
   // Kommentare (getrennt von der Beschreibung)
   const renderComments = () => {
@@ -611,6 +702,59 @@ function renderDetail(main, id) {
   if (overlay && overlay.isNew) {
     $('#detail-title').focus();
   }
+}
+
+// Unteraufgabe als eigener Inhalt im Overlay (gewählt über die linke Leiste)
+function renderSubDetail(main, t, s) {
+  main.innerHTML = `
+    <div class="detail-head">
+      <button class="back-btn" id="back-main" title="Zurück zur Hauptaufgabe">← MAIN</button>
+      <span class="spacer"></span>
+      <button class="danger-btn" id="sub-del">Unteraufgabe löschen</button>
+    </div>
+    <div class="detail-card sub-detail">
+      <input id="sub-title" placeholder="Titel der Unteraufgabe" />
+      <div class="sub-hint">↩︎ Unteraufgabe von „${t.title.replace(/</g, '&lt;')}“ – Häkchen links erledigt sie, MAIN bleibt eigenständig</div>
+      <div id="editor-wrap"></div>
+      <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
+    </div>
+  `;
+
+  const title = $('#sub-title');
+  title.value = s.title;
+  title.oninput = () => {
+    s.title = title.value;
+    scheduleSave();
+    // Rail-Zeile live mitführen (ohne Re-Render, damit Fokus/Markierung bleibt)
+    const railT = document.querySelector(`.rail-item[data-sub="${s.id}"] .t`);
+    if (railT) railT.textContent = s.title || '(ohne Titel)';
+  };
+  title.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!title.value.trim()) {
+        // Leere Zeile + Enter = fertig: zurück zu MAIN
+        t.subtasks = (t.subtasks || []).filter((x) => x.id !== s.id);
+        overlay.sub = null;
+        scheduleSave();
+        renderOverlay();
+        return;
+      }
+      $('#editor-wrap .editor')?.focus();
+    }
+  };
+
+  main.querySelector('#back-main').onclick = () => { overlay.sub = null; renderOverlay(); };
+  main.querySelector('#sub-del').onclick = () => {
+    t.subtasks = (t.subtasks || []).filter((x) => x.id !== s.id);
+    overlay.sub = null;
+    scheduleSave();
+    renderOverlay();
+  };
+
+  buildEditor($('#editor-wrap'), () => s.note, (html) => { s.note = html; scheduleSave(); });
+  title.focus();
+  title.select();
 }
 
 /* ----- Diary ----- */
@@ -705,7 +849,8 @@ function renderDay(main, dateStr) {
                value="${String(getHours(t, dateStr)).replace('.', ',')}" /> h</span>`;
       const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
       const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">💬${cCount || ''}</button>`;
-      row.innerHTML = `<span class="t"></span>${stamp}${hours}${cBtn}<button class="mini-x" title="Aus diesem Tag ausblenden">✕</button>`;
+      const subsBadge = subBadge(t);
+      row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${hours}${cBtn}<button class="mini-x" title="Aus diesem Tag ausblenden">✕</button>`;
       row.querySelector('.t').textContent = t.title;
       row.querySelector('.mini-x').onclick = (e) => {
         e.stopPropagation();
@@ -1101,7 +1246,7 @@ function renderKanban(main) {
       if (t.list === 'working') extra += ` · aus ${LISTS.find((l) => l.id === (t.prevList || 'backlog'))?.name || ''}`;
       if (t.waitingFor) extra += ` · wartet auf ${t.waitingFor}`;
       if (t.due) extra += ` · fällig ${fmtDate(t.due)}`;
-      card.innerHTML = `<div class="kt"></div><div class="kbadges">${prio}${tags}</div><div class="kmeta">${extra}</div>`;
+      card.innerHTML = `<div class="kt"></div><div class="kbadges">${prio}${tags}${subBadge(t)}</div><div class="kmeta">${extra}</div>`;
       card.querySelector('.kt').textContent = t.title;
       card.onclick = () => {
         if (suppressNextClick) { suppressNextClick = false; return; }
@@ -1144,7 +1289,9 @@ function renderKanban(main) {
 
   // Esc schließt das Overlay
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay) closeOverlay();
+    if (e.key === 'Escape' && overlay) {
+      if (overlay.sub) { overlay.sub = null; renderOverlay(); } else closeOverlay();
+    }
   });
 
   // Externe Änderungen (MCP-Server, andere Instanz) live übernehmen
