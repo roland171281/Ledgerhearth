@@ -77,7 +77,23 @@ Einmalige Installation, falls Electron fehlt:
 ~/.local/share/pi-node/current/bin/npm install
 ```
 
-**Windows:** `npm install && npm start` (Node.js erforderlich).
+**Windows:** `npm install && npm start` (Node.js erforderlich) — oder **ohne alles installieren**: siehe nächster Abschnitt.
+
+## Windows zum Testen geben (Packpaket)
+
+Für Freunde auf Windows 11 gibt es ein fertiges Paket: **`dist-win/myTODOs-windows.zip`** (~110 MB).
+
+1. ZIP herunterladen und **entpacken** (Rechtsklick → „Alle extrahieren“)
+2. **`start.cmd` doppelklicken** — fertig. Kein Node, keine Installation, keine Admin-Rechte
+3. Testdaten liegen im Ordner `data/` neben der App — Ordner löschen = Test zurücksetzen; der ganze Ordner läuft auch vom **USB-Stick**
+
+Das Paket selbst bauen (auf dem Linux-Entwicklerrechner):
+
+```sh
+./build-win.sh     # lädt Electron 33 win32/x64 und packt dist-win/myTODOs-windows.zip
+```
+
+Der Freund kann optional auch den MCP-Server nutzen (`mcp-server.js` ist im Paket, benötigt aber Node auf seinem Rechner) — zum reinen Ausprobieren der App reicht start.cmd.
 
 ---
 
