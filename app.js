@@ -134,6 +134,35 @@ function reopenTask(t) {
   scheduleSave();
 }
 
+/* ---------- In-App-Bestätigungsdialog ---------- */
+// Ersetzt window.confirm: das native Fenster klaut unter Wayland den Fokus,
+// danach reagieren Felder/Tastatur nicht mehr.
+function askConfirm(msg, onYes) {
+  document.querySelector('.confirm-backdrop')?.remove();
+  const d = document.createElement('div');
+  d.className = 'confirm-backdrop';
+  d.innerHTML = `
+    <div class="confirm-box">
+      <div class="msg"></div>
+      <div class="confirm-btns">
+        <button class="c-no">Abbrechen</button>
+        <button class="c-yes">Löschen</button>
+      </div>
+    </div>
+  `;
+  d.querySelector('.msg').textContent = msg;
+  document.body.appendChild(d);
+  const close = () => d.remove();
+  d.querySelector('.c-no').onclick = close;
+  d.querySelector('.c-yes').onclick = () => { close(); onYes(); };
+  d.addEventListener('mousedown', (e) => { if (e.target === d) close(); });
+  d.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') close();
+    if (e.key === 'Enter') { e.preventDefault(); close(); onYes(); }
+  });
+  d.querySelector('.c-yes').focus();
+}
+
 /* ---------- Unteraufgaben ---------- */
 function subBadge(t) {
   const subs = t.subtasks || [];
@@ -277,11 +306,12 @@ function buildOverlay(t) {
   root.querySelector('#ov-close').onclick = () => closeOverlay();
   root.querySelector('#ov-add-sub').onclick = () => addSubtask(t);
   root.querySelector('#ov-del').onclick = () => {
-    if (!confirm('Aufgabe wirklich löschen?')) return;
-    data.tasks = data.tasks.filter((x) => x.id !== t.id);
-    scheduleSave();
-    overlay = null;
-    render();
+    askConfirm('Aufgabe wirklich löschen?', () => {
+      data.tasks = data.tasks.filter((x) => x.id !== t.id);
+      scheduleSave();
+      overlay = null;
+      render();
+    });
   };
 
   // Felder (integriert, volle Breite unter dem Titel)

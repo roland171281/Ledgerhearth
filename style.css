@@ -428,6 +428,33 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 .overlay-comments.collapsed .c-body { display: none; }
 .overlay-comments .c-list { max-height: 150px; }
 
+/* In-App-Bestätigungsdialog (ersetzt natives confirm) */
+.confirm-backdrop {
+  position: fixed; inset: 0; z-index: 2000;
+  background: rgba(0,0,0,.45);
+  display: flex; align-items: center; justify-content: center;
+}
+.confirm-box {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 22px;
+  max-width: 340px;
+  box-shadow: 0 16px 50px rgba(0,0,0,.4);
+}
+.confirm-box .msg { font-size: 14px; color: var(--text); margin-bottom: 16px; }
+.confirm-btns { display: flex; gap: 10px; justify-content: flex-end; }
+.confirm-btns button {
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text); border-radius: 8px;
+  padding: 6px 14px; cursor: pointer; font-size: 13px;
+}
+.confirm-btns .c-no:hover { background: var(--hover); }
+.confirm-btns .c-yes {
+  background: var(--danger, #dc2626); border-color: var(--danger, #dc2626); color: #fff;
+}
+.confirm-btns .c-yes:hover { background: var(--danger-hover-bg); color: var(--danger); }
+
 /* Fortschritts-Badge an Aufgaben */
 .sub-badge {
   font-size: 10.5px; color: var(--muted);
