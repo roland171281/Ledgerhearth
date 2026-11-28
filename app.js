@@ -1064,7 +1064,10 @@ function taskRow(t) {
     (view.type === 'list' && (view.list === 'working' || view.list === 'done'));
   const badgeList = showListBadge && view.type === 'list' ? (t.prevList || 'backlog') : t.list;
   const badge = showListBadge && badgeList !== 'inbox'
-    ? `<span class="badge">${LISTS.find((l) => l.id === badgeList)?.name || badgeList}</span>` : '';
+    ? `<span class="badge" title="Herkunft – der ⏹-Button bringt die Aufgabe hierher zurück">${
+        view.type === 'list' && view.list === 'working' ? 'aus ' + (LISTS.find((l) => l.id === badgeList)?.name || badgeList)
+        : (LISTS.find((l) => l.id === badgeList)?.name || badgeList)
+      }</span>` : '';
   const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
   const subs = subBadge(t);
