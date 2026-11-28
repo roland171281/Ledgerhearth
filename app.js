@@ -209,60 +209,208 @@ function render() {
   renderOverlay();
 }
 
+/* ----- Overlay: schwebendes Aufgaben-Fenster ----- */
+// Persistentes Overlay: Gerüst wird einmal gebaut, Wechsel zwischen
+// Hauptinhalt und Unteraufgaben tauschen nur den Inhalt (kein Flackern).
+let overlayDom = null; // { root, card, titleEl, fieldsEl, railEl, contentEl, builtFor, shownSub }
+
 function renderOverlay() {
-  document.getElementById('overlay-root')?.remove();
-  if (!overlay) return;
+  if (!overlay) {
+    if (overlayDom) { overlayDom.root.remove(); overlayDom = null; }
+    return;
+  }
   const t = getTask(overlay.id);
-  if (!t) { overlay = null; return; }
-  const subs = t.subtasks || [];
+  if (!t) {
+    if (overlayDom) { overlayDom.root.remove(); overlayDom = null; }
+    overlay = null;
+    return;
+  }
+  // Gleiches Fenster schon offen? -> nur synchronisieren (kein Flackern)
+  if (overlayDom && overlayDom.builtFor === t.id && document.contains(overlayDom.root)) {
+    syncOverlay(t);
+    return;
+  }
+  if (overlayDom) overlayDom.root.remove();
+  buildOverlay(t);
+  syncOverlay(t, true);
+}
+
+function buildOverlay(t) {
   const root = document.createElement('div');
   root.id = 'overlay-root';
   root.className = 'overlay-backdrop';
-  const card = document.createElement('div');
-  card.className = 'overlay-card' + (subs.length ? ' with-rail' : '');
-  root.appendChild(card);
+  root.innerHTML = `
+    <div class="overlay-card">
+      <div class="overlay-head">
+        <button class="back-btn" id="ov-close" title="Schließen (Esc)">✕ Schließen</button>
+        <span class="spacer"></span>
+        <button class="ghost-btn" id="ov-add-sub">＋ Unteraufgabe</button>
+        <button class="danger-btn" id="ov-del">Löschen</button>
+      </div>
+      <input id="detail-title" placeholder="Titel" />
+      <div class="fields" id="ov-fields"></div>
+      <div class="overlay-body">
+        <div class="sub-rail" id="ov-rail" style="display:none"></div>
+        <div class="overlay-content" id="ov-content"></div>
+      </div>
+    </div>
+  `;
   root.addEventListener('mousedown', (e) => { if (e.target === root) closeOverlay(); });
   document.body.appendChild(root);
 
-  // Linke Leiste: MAIN + Unteraufgaben (nur wenn Unteraufgaben existieren)
-  if (subs.length) {
-    const rail = document.createElement('div');
-    rail.className = 'sub-rail';
-    rail.innerHTML = `<div class="rail-label">Aufgabe</div>`;
-    // MAIN – eigenständiges Häkchen (erledigt die ganze Aufgabe, unabhängig von den Subtasks)
-    const mainItem = document.createElement('div');
-    mainItem.className = 'rail-item' + (!overlay.sub ? ' sel' : '');
-    mainItem.innerHTML = `<span class="cb${t.done ? ' on' : ''}" title="Aufgabe erledigen / wiedereröffnen"></span><span class="t"><b>MAIN</b></span>`;
-    mainItem.querySelector('.cb').onclick = (e) => {
-      e.stopPropagation();
-      if (t.done) reopenTask(t); else completeTask(t);
+  const titleEl = root.querySelector('#detail-title');
+  titleEl.value = t.title;
+  titleEl.oninput = () => { t.title = titleEl.value; scheduleSave(); };
+  titleEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#ov-content .editor')?.focus(); } };
+  titleEl.title = 'Klick: Hauptinhalt anzeigen';
+  // Klick auf den Haupt-Titel = zurück zum Hauptinhalt (wenn gerade eine Unteraufgabe offen ist)
+  titleEl.addEventListener('mousedown', (e) => {
+    if (overlay && overlay.sub) {
+      e.preventDefault();
+      overlay.sub = null;
       render();
-    };
-    mainItem.onclick = () => { overlay.sub = null; renderOverlay(); };
-    rail.appendChild(mainItem);
-    rail.insertAdjacentHTML('beforeend', `<div class="rail-sep"></div>`);
-    // Subtasks: erledigte unten, ausgegraut
+      titleEl.focus();
+    }
+  });
+
+  root.querySelector('#ov-close').onclick = () => closeOverlay();
+  root.querySelector('#ov-add-sub').onclick = () => addSubtask(t);
+  root.querySelector('#ov-del').onclick = () => {
+    if (!confirm('Aufgabe wirklich löschen?')) return;
+    data.tasks = data.tasks.filter((x) => x.id !== t.id);
+    scheduleSave();
+    overlay = null;
+    render();
+  };
+
+  // Felder (integriert, volle Breite unter dem Titel)
+  const fieldsEl = root.querySelector('#ov-fields');
+  fieldsEl.innerHTML = `
+    <label class="field">Liste
+      <select id="f-list" ${t.list === 'done' ? 'disabled title="Zum Wiedereröffnen zuerst \"Erledigt\" abwählen"' : ''}>
+        <option value="inbox">INBOX</option>
+        <option value="working">WORKING ON</option>
+        <option value="backlog">BACKLOG</option>
+        <option value="waiting">WAITING</option>
+        ${t.list === 'done' ? '<option value="done" selected>DONE (erledigt)</option>' : ''}
+      </select>
+    </label>
+    <label class="field" id="f-waiting-wrap" style="display:none">Warte auf
+      <input id="f-waiting" placeholder="Person / Firma" />
+    </label>
+    <label class="field">Priorität
+      <select id="f-prio">
+        <option value="0">—</option>
+        ${[1,2,3,4,5,6,7,8,9,10].map((n) => `<option value="${n}">${n}${n === 10 ? ' (hoch)' : n === 1 ? ' (niedrig)' : ''}</option>`).join('')}
+      </select>
+    </label>
+    <label class="field">Tags
+      <input id="f-tags" placeholder="tag1, tag2" size="18" />
+    </label>
+    <label class="field">Fällig
+      <input type="date" id="f-due" />
+    </label>
+    <label class="field">Erledigt
+      <input type="checkbox" id="f-done" />
+    </label>
+    <span class="field">angelegt: ${fmtTime(t.createdAt)}</span>
+    ${t.completedAt ? `<span class="field">erledigt: ${fmtTime(t.completedAt)}</span>` : ''}
+  `;
+
+  const listSel = fieldsEl.querySelector('#f-list');
+  listSel.value = t.list;
+  listSel.onchange = () => {
+    const old = t.list;
+    t.list = listSel.value;
+    if (t.list === 'working' && old !== 'working') t.prevList = old;
+    if (t.list !== 'working' && old === 'working') t.prevList = undefined;
+    scheduleSave(); renderNav(); syncFields();
+  };
+  const waitingWrap = fieldsEl.querySelector('#f-waiting-wrap');
+  const waiting = fieldsEl.querySelector('#f-waiting');
+  waiting.value = t.waitingFor || '';
+  waiting.oninput = () => { t.waitingFor = waiting.value; scheduleSave(); };
+  function syncFields() { waitingWrap.style.display = listSel.value === 'waiting' ? '' : 'none'; }
+  syncFields();
+
+  const due = fieldsEl.querySelector('#f-due');
+  due.value = t.due || '';
+  due.onchange = () => { t.due = due.value; scheduleSave(); };
+
+  const prio = fieldsEl.querySelector('#f-prio');
+  prio.value = String(t.priority || 0);
+  prio.onchange = () => { t.priority = Number(prio.value); scheduleSave(); render(); };
+
+  const tagsInput = fieldsEl.querySelector('#f-tags');
+  tagsInput.value = (t.tags || []).join(', ');
+  tagsInput.oninput = () => {
+    t.tags = tagsInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+    scheduleSave();
+  };
+
+  const doneCb = fieldsEl.querySelector('#f-done');
+  doneCb.checked = !!t.done;
+  doneCb.onchange = () => {
+    if (doneCb.checked) completeTask(t); else reopenTask(t);
+    render();
+  };
+
+  const card = root.querySelector('.overlay-card');
+  overlayDom = {
+    root, card,
+    titleEl,
+    railEl: root.querySelector('#ov-rail'),
+    contentEl: root.querySelector('#ov-content'),
+    builtFor: t.id,
+    shownSub: undefined,
+    syncFields,
+  };
+
+  if (overlay && overlay.isNew) titleEl.focus();
+}
+
+// Synchronisieren ohne Fenster-Neubau: Titel, Leiste, Inhalt
+function syncOverlay(t, forceContent) {
+  if (!overlayDom || !document.contains(overlayDom.root)) return;
+  const subs = t.subtasks || [];
+
+  // Titel nur aktualisieren, wenn er nicht gerade bearbeitet wird
+  if (document.activeElement !== overlayDom.titleEl && overlayDom.titleEl.value !== t.title) {
+    overlayDom.titleEl.value = t.title;
+  }
+  overlayDom.card.classList.toggle('sub-open', !!overlay.sub);
+
+  // Erledigt-Status in den Feldern mithalten
+  const doneCb = overlayDom.root.querySelector('#f-done');
+  if (doneCb && document.activeElement !== doneCb) doneCb.checked = !!t.done;
+
+  // Leiste (klein – wird bei jedem Sync neu gezeichnet, ohne Fokusverlust)
+  const rail = overlayDom.railEl;
+  rail.style.display = subs.length ? '' : 'none';
+  rail.innerHTML = '';
+  if (subs.length) {
+    rail.innerHTML = `<div class="rail-label">Unteraufgaben</div>`;
     const ordered = [...subs].sort((a, b) => (a.done === b.done) ? 0 : (a.done ? 1 : -1));
     for (const s of ordered) {
       const item = document.createElement('div');
       item.className = 'rail-item' + (s.done ? ' done' : '') + (overlay.sub === s.id ? ' sel' : '');
       item.dataset.sub = s.id;
-      item.innerHTML = `<span class="cb${s.done ? ' on' : ''}"></span><span class="t"></span><span class="rx" title="Unteraufgabe löschen">✕</span>`;
+      item.innerHTML = `<span class="cb${s.done ? ' on' : ''}" title="Unteraufgabe erledigen / wiedereröffnen"></span><span class="t"></span><span class="rx" title="Unteraufgabe löschen">✕</span>`;
       item.querySelector('.t').textContent = s.title || '(ohne Titel)';
       item.querySelector('.cb').onclick = (e) => {
         e.stopPropagation();
         s.done = !s.done;
         scheduleSave();
-        renderOverlay();
+        render();
       };
       item.querySelector('.rx').onclick = (e) => {
         e.stopPropagation();
-        t.subtasks = subs.filter((x) => x.id !== s.id);
+        t.subtasks = (t.subtasks || []).filter((x) => x.id !== s.id);
         if (overlay.sub === s.id) overlay.sub = null;
         scheduleSave();
-        renderOverlay();
+        render();
       };
-      item.onclick = () => { overlay.sub = s.id; renderOverlay(); };
+      item.onclick = () => { overlay.sub = s.id; render(); };
       rail.appendChild(item);
     }
     const add = document.createElement('div');
@@ -271,14 +419,109 @@ function renderOverlay() {
     add.onclick = () => addSubtask(t);
     rail.appendChild(add);
     const ndone = subs.filter((s) => s.done).length;
-    rail.insertAdjacentHTML('beforeend', `<div class="prog">${ndone === subs.length && subs.length ? 'Fertig? → MAIN-Häkchen setzen' : ndone + '/' + subs.length + ' erledigt'}</div>`);
-    card.appendChild(rail);
+    rail.insertAdjacentHTML('beforeend', `<div class="prog">${ndone === subs.length ? 'Fertig? → „Erledigt" oben setzen' : ndone + '/' + subs.length + ' erledigt'}</div>`);
   }
 
-  const detailHost = document.createElement('div');
-  detailHost.className = 'detail-host';
-  card.appendChild(detailHost);
-  renderDetail(detailHost, t.id);
+  // Inhalt nur tauschen, wenn die Auswahl gewechselt hat
+  const wantedSub = overlay.sub || null;
+  if (forceContent || overlayDom.shownSub !== wantedSub) {
+    overlayDom.shownSub = wantedSub;
+    buildContent(t, subs.find((s) => s.id === wantedSub) || null);
+  }
+}
+
+// Inhalt rechts: Hauptaufgabe (Editor + Kommentare) oder Unteraufgabe (Titel + Editor)
+function buildContent(t, s) {
+  const c = overlayDom.contentEl;
+  c.innerHTML = '';
+  if (s) {
+    c.innerHTML = `
+      <div class="crumb">
+        <button class="back-btn" id="back-main" title="Hauptinhalt anzeigen">←</button>
+        <span class="crumb-path">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')} <span class="crumb-sep">›</span> <b>${s.title.replace(/&/g, '&amp;').replace(/</g, '&lt;') || '(ohne Titel)'}</b></span>
+      </div>
+      <input id="sub-title" placeholder="Titel der Unteraufgabe" />
+      <div id="editor-wrap"></div>
+      <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
+    `;
+    const title = c.querySelector('#sub-title');
+    title.value = s.title;
+    title.oninput = () => {
+      s.title = title.value;
+      scheduleSave();
+      // Rail-Zeile live mitführen (ohne Re-Render, damit Fokus/Markierung bleibt)
+      const railT = document.querySelector(`.rail-item[data-sub="${s.id}"] .t`);
+      if (railT) railT.textContent = s.title || '(ohne Titel)';
+    };
+    title.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!title.value.trim()) {
+          // Leere Zeile + Enter = fertig: zurück zum Hauptinhalt
+          t.subtasks = (t.subtasks || []).filter((x) => x.id !== s.id);
+          overlay.sub = null;
+          scheduleSave();
+          render();
+          return;
+        }
+        c.querySelector('.editor')?.focus();
+      }
+    };
+    c.querySelector('#back-main').onclick = () => { overlay.sub = null; render(); };
+    buildEditor(c.querySelector('#editor-wrap'), () => s.note, (html) => { s.note = html; scheduleSave(); });
+    return;
+  }
+
+  // Hauptinhalt
+  c.innerHTML = `
+    <div id="editor-wrap"></div>
+    <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
+    <div class="comments-block">
+      <h3>💬 Kommentare <span class="kcount" id="c-count"></span></h3>
+      <div class="c-list" id="c-list"></div>
+      <div class="c-input-row">
+        <input id="c-input" placeholder="Kommentar schreiben … (Enter)" />
+        <button id="c-add" title="Kommentar hinzufügen">+</button>
+      </div>
+    </div>
+  `;
+  buildEditor(c.querySelector('#editor-wrap'), () => t.note, (html) => { t.note = html; scheduleSave(); });
+
+  const renderComments = () => {
+    const list = c.querySelector('#c-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const cs = t.comments || [];
+    c.querySelector('#c-count').textContent = cs.length ? String(cs.length) : '';
+    if (!cs.length) {
+      list.innerHTML = '<div class="c-empty">Noch keine Kommentare</div>';
+      return;
+    }
+    for (const co of cs) {
+      const item = document.createElement('div');
+      item.className = 'c-item';
+      const txt = document.createElement('span');
+      txt.className = 'c-text';
+      txt.textContent = co.text;
+      const stamp = document.createElement('span');
+      stamp.className = 'stamp';
+      stamp.textContent = fmtTime(co.createdAt);
+      const del = document.createElement('button');
+      del.className = 'mini-x';
+      del.title = 'Kommentar löschen';
+      del.textContent = '✕';
+      del.onclick = () => {
+        t.comments = (t.comments || []).filter((x) => x.id !== co.id);
+        scheduleSave();
+        renderComments();
+      };
+      item.append(txt, stamp, del);
+      list.appendChild(item);
+    }
+  };
+  renderComments();
+  c.querySelector('#c-add').onclick = () => { addComment(t, c.querySelector('#c-input').value); c.querySelector('#c-input').value = ''; renderComments(); };
+  c.querySelector('#c-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); c.querySelector('#c-add').click(); } };
 }
 
 function renderNav() {
@@ -543,219 +786,6 @@ function taskRow(t) {
   return el;
 }
 
-/* ----- Detailansicht ----- */
-function renderDetail(main, id) {
-  const t = getTask(id);
-  if (!t) { overlay = null; return; }
-
-  // Gewählte Unteraufgabe? (gilt nur, wenn sie noch existiert)
-  const sub = overlay && overlay.sub ? (t.subtasks || []).find((s) => s.id === overlay.sub) : null;
-  if (overlay && overlay.sub && !sub) overlay.sub = null;
-  if (sub) return renderSubDetail(main, t, sub);
-
-  main.innerHTML = `
-    <div class="detail-head">
-      <button class="back-btn" title="Schließen (Esc)">✕ Schließen</button>
-      <span class="spacer"></span>
-      <button class="ghost-btn" id="add-sub-btn" title="Unteraufgaben-Leiste aktivieren">＋ Unteraufgabe</button>
-      <button class="danger-btn">Löschen</button>
-    </div>
-    <div class="detail-card">
-      <input id="detail-title" placeholder="Titel" />
-      <div class="fields">
-        <label class="field">Liste
-          <select id="f-list" ${t.list === 'done' ? 'disabled title="Zum Wiedereröffnen zuerst \"Erledigt\" abwählen"' : ''}>
-            <option value="inbox">INBOX</option>
-            <option value="working">WORKING ON</option>
-            <option value="backlog">BACKLOG</option>
-            <option value="waiting">WAITING</option>
-            ${t.list === 'done' ? '<option value="done" selected>DONE (erledigt)</option>' : ''}
-          </select>
-        </label>
-        <label class="field" id="f-waiting-wrap" style="display:none">Warte auf
-          <input id="f-waiting" placeholder="Person / Firma" />
-        </label>
-        <label class="field">Priorität
-          <select id="f-prio">
-            <option value="0">—</option>
-            ${[1,2,3,4,5,6,7,8,9,10].map((n) => `<option value="${n}">${n}${n === 10 ? ' (hoch)' : n === 1 ? ' (niedrig)' : ''}</option>`).join('')}
-          </select>
-        </label>
-        <label class="field">Tags
-          <input id="f-tags" placeholder="tag1, tag2" size="18" />
-        </label>
-        <label class="field">Fällig
-          <input type="date" id="f-due" />
-        </label>
-        <label class="field">Erledigt
-          <input type="checkbox" id="f-done" />
-        </label>
-        <span class="field">angelegt: ${fmtTime(t.createdAt)}</span>
-        ${t.completedAt ? `<span class="field">erledigt: ${fmtTime(t.completedAt)}</span>` : ''}
-      </div>
-      <div id="editor-wrap"></div>
-      <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
-      <div class="comments-block">
-        <h3>💬 Kommentare <span class="kcount" id="c-count"></span></h3>
-        <div class="c-list" id="c-list"></div>
-        <div class="c-input-row">
-          <input id="c-input" placeholder="Kommentar schreiben … (Enter)" />
-          <button id="c-add" title="Kommentar hinzufügen">+</button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const title = $('#detail-title');
-  title.value = t.title;
-  title.oninput = () => { t.title = title.value; scheduleSave(); };
-  title.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#editor-wrap .editor')?.focus(); } };
-
-  const listSel = $('#f-list');
-  listSel.value = t.list;
-  listSel.onchange = () => {
-    const old = t.list;
-    t.list = listSel.value;
-    if (t.list === 'working' && old !== 'working') t.prevList = old;
-    if (t.list !== 'working' && old === 'working') t.prevList = undefined;
-    scheduleSave(); renderNav(); syncFields();
-  };
-
-  const waitingWrap = $('#f-waiting-wrap');
-  const waiting = $('#f-waiting');
-  waiting.value = t.waitingFor || '';
-  waiting.oninput = () => { t.waitingFor = waiting.value; scheduleSave(); };
-  function syncFields() { waitingWrap.style.display = listSel.value === 'waiting' ? '' : 'none'; }
-  syncFields();
-
-  const due = $('#f-due');
-  due.value = t.due || '';
-  due.onchange = () => { t.due = due.value; scheduleSave(); };
-
-  const prio = $('#f-prio');
-  prio.value = String(t.priority || 0);
-  prio.onchange = () => { t.priority = Number(prio.value); scheduleSave(); render(); };
-
-  const tagsInput = $('#f-tags');
-  tagsInput.value = (t.tags || []).join(', ');
-  tagsInput.oninput = () => {
-    t.tags = tagsInput.value.split(',').map((s) => s.trim()).filter(Boolean);
-    scheduleSave();
-  };
-
-  const done = $('#f-done');
-  done.checked = !!t.done;
-  done.onchange = () => {
-    if (done.checked) completeTask(t); else reopenTask(t);
-    render();
-  };
-
-  main.querySelector('.back-btn').onclick = () => closeOverlay();
-  main.querySelector('.danger-btn').onclick = () => {
-    if (!confirm('Aufgabe wirklich löschen?')) return;
-    data.tasks = data.tasks.filter((x) => x.id !== t.id);
-    scheduleSave();
-    overlay = null;
-    render();
-  };
-
-  buildEditor($('#editor-wrap'), () => t.note, (html) => { t.note = html; scheduleSave(); });
-  main.querySelector('#add-sub-btn').onclick = () => addSubtask(t);
-
-  // Kommentare (getrennt von der Beschreibung)
-  const renderComments = () => {
-    const list = $('#c-list');
-    if (!list) return;
-    list.innerHTML = '';
-    const cs = t.comments || [];
-    $('#c-count').textContent = cs.length ? String(cs.length) : '';
-    if (!cs.length) {
-      list.innerHTML = '<div class="c-empty">Noch keine Kommentare</div>';
-      return;
-    }
-    for (const c of cs) {
-      const item = document.createElement('div');
-      item.className = 'c-item';
-      const txt = document.createElement('span');
-      txt.className = 'c-text';
-      txt.textContent = c.text;
-      const stamp = document.createElement('span');
-      stamp.className = 'stamp';
-      stamp.textContent = fmtTime(c.createdAt);
-      const del = document.createElement('button');
-      del.className = 'mini-x';
-      del.title = 'Kommentar löschen';
-      del.textContent = '✕';
-      del.onclick = () => {
-        t.comments = (t.comments || []).filter((x) => x.id !== c.id);
-        scheduleSave();
-        renderComments();
-      };
-      item.append(txt, stamp, del);
-      list.appendChild(item);
-    }
-  };
-  renderComments();
-  $('#c-add').onclick = () => { addComment(t, $('#c-input').value); $('#c-input').value = ''; renderComments(); };
-  $('#c-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#c-add').click(); } };
-
-  if (overlay && overlay.isNew) {
-    $('#detail-title').focus();
-  }
-}
-
-// Unteraufgabe als eigener Inhalt im Overlay (gewählt über die linke Leiste)
-function renderSubDetail(main, t, s) {
-  main.innerHTML = `
-    <div class="detail-head">
-      <button class="back-btn" id="back-main" title="Zurück zur Hauptaufgabe">← MAIN</button>
-      <span class="spacer"></span>
-      <button class="danger-btn" id="sub-del">Unteraufgabe löschen</button>
-    </div>
-    <div class="detail-card sub-detail">
-      <input id="sub-title" placeholder="Titel der Unteraufgabe" />
-      <div class="sub-hint">↩︎ Unteraufgabe von „${t.title.replace(/</g, '&lt;')}“ – Häkchen links erledigt sie, MAIN bleibt eigenständig</div>
-      <div id="editor-wrap"></div>
-      <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
-    </div>
-  `;
-
-  const title = $('#sub-title');
-  title.value = s.title;
-  title.oninput = () => {
-    s.title = title.value;
-    scheduleSave();
-    // Rail-Zeile live mitführen (ohne Re-Render, damit Fokus/Markierung bleibt)
-    const railT = document.querySelector(`.rail-item[data-sub="${s.id}"] .t`);
-    if (railT) railT.textContent = s.title || '(ohne Titel)';
-  };
-  title.onkeydown = (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (!title.value.trim()) {
-        // Leere Zeile + Enter = fertig: zurück zu MAIN
-        t.subtasks = (t.subtasks || []).filter((x) => x.id !== s.id);
-        overlay.sub = null;
-        scheduleSave();
-        renderOverlay();
-        return;
-      }
-      $('#editor-wrap .editor')?.focus();
-    }
-  };
-
-  main.querySelector('#back-main').onclick = () => { overlay.sub = null; renderOverlay(); };
-  main.querySelector('#sub-del').onclick = () => {
-    t.subtasks = (t.subtasks || []).filter((x) => x.id !== s.id);
-    overlay.sub = null;
-    scheduleSave();
-    renderOverlay();
-  };
-
-  buildEditor($('#editor-wrap'), () => s.note, (html) => { s.note = html; scheduleSave(); });
-  title.focus();
-  title.select();
-}
 
 /* ----- Diary ----- */
 function renderDiary(main) {
