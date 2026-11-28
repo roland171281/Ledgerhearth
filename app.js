@@ -560,6 +560,7 @@ function buildTagEditor(wrap, t) {
       // Kanonisieren: gibt es den Tag schon (case-insensitive), dessen Schreibweise verwenden
       const canon = allTagCounts().find((c) => c.tag.toLowerCase() === tag.toLowerCase());
       if (canon) tag = canon.tag;
+      registerTags([tag]);
       t.tags = t.tags || [];
       // Case-insensitive Dedupe: vorhandene Schreibweise behalten
       const existing = t.tags.find((z) => z.toLowerCase() === tag.toLowerCase());
@@ -1107,9 +1108,17 @@ function taskRow(t) {
 
 
 /* ----- Tag-Verwaltung ----- */
-// Eine Quelle für alle Tag-Oberflächen (Sidebar-Tags, Vorschläge): Häufigkeit absteigend, dann alphabetisch
+// Tag-Registry: bekannte Tags bleiben bestehen, auch wenn kein Task sie mehr verwendet
+function registerTags(tags) {
+  for (const g of tags || []) {
+    if (!g) continue;
+    if (!data.tags.some((x) => x.toLowerCase() === g.toLowerCase())) data.tags.push(g);
+  }
+}
+
 function allTagCounts() {
   const map = new Map();
+  for (const g of data.tags || []) map.set(g, 0);
   for (const t of data.tasks) {
     for (const g of t.tags || []) map.set(g, (map.get(g) || 0) + 1);
   }
@@ -1173,11 +1182,13 @@ function renderTags(main) {
     row.querySelector('.adm-rename').onclick = (e) => { e.stopPropagation(); startTagRename(row, tag); };
     row.querySelector('.adm-del').onclick = (e) => {
       e.stopPropagation();
-      askConfirm(`Tag "${tag}" von ${count} Aufgabe(n) entfernen?`, () => {
+      askConfirm(count > 0 ? `Tag "${tag}" von ${count} Aufgabe(n) entfernen?` : `Tag "${tag}" entfernen?`, () => {
         for (const t of data.tasks) {
           t.tags = (t.tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
           if (!t.tags.length) delete t.tags;
         }
+        // Registry: Tag endgültig entfernen
+        data.tags = (data.tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
         filterTags = filterTags.filter((g) => g.toLowerCase() !== tag.toLowerCase());
         tagsOpen.clear();
         scheduleSave();
@@ -1215,6 +1226,11 @@ function startTagRename(row, tag) {
     const nn = input.value.trim();
     if (!nn || nn.toLowerCase() === tag.toLowerCase()) { render(); return; }
     const doRename = () => {
+      // Registry mit umbenennen (Zusammenführen = Dedupe)
+      const seenReg = new Set();
+      data.tags = (data.tags || [])
+        .map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g))
+        .filter((g) => { const k = g.toLowerCase(); if (seenReg.has(k)) return false; seenReg.add(k); return true; });
       // Umbenennen; Ziel existiert bereits (case-insensitive) = Zusammenführen
       for (const t of data.tasks) {
         if (!(t.tags || []).some((g) => g.toLowerCase() === tag.toLowerCase())) continue;
@@ -1749,6 +1765,9 @@ function renderKanban(main) {
 (async function init() {
   data = JSON.parse(await window.api.load());
   if (!data.days) data.days = {};
+  if (!data.tags) data.tags = [];
+  // Migration: Registry aus vorhandenen Aufgaben auffüllen (idempotent)
+  for (const t of data.tasks) registerTags(t.tags);
   // Migration: working-Flag (alt) -> echte Liste 'working'
   for (const t of data.tasks) {
     if (t.working) {
@@ -1785,6 +1804,8 @@ function renderKanban(main) {
     clearTimeout(saveTimer); // laufende eigene Saves verwerfen, nichts über schreiben
     data = JSON.parse(await window.api.load());
     if (!data.days) data.days = {};
+    if (!data.tags) data.tags = [];
+    for (const t of data.tasks) registerTags(t.tags);
     render();
   });
 

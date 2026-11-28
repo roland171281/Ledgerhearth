@@ -28,7 +28,21 @@ function ensureData() {
 }
 function load() {
   ensureData();
-  return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+  const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+  if (!d.tags) d.tags = [];
+  // Tag-Registry aus vorhandenen Aufgaben auffüllen (idempotent)
+  for (const t of d.tasks || []) {
+    for (const g of t.tags || []) {
+      if (!d.tags.some((x) => x.toLowerCase() === g.toLowerCase())) d.tags.push(g);
+    }
+  }
+  return d;
+}
+function registerTags(d, tags) {
+  for (const g of tags || []) {
+    if (!g) continue;
+    if (!d.tags.some((x) => x.toLowerCase() === g.toLowerCase())) d.tags.push(g);
+  }
 }
 function save(d) {
   const tmp = DATA_FILE + '.tmp';
@@ -149,6 +163,11 @@ const TOOLS = [
       },
       required: ['id'],
     },
+  },
+  {
+    name: 'list_tags',
+    description: 'Alle bekannten Tags mit Nutzungszähler. Die Registry bleibt auch ohne Nutzung bestehen.',
+    inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'delete_task',
@@ -278,6 +297,7 @@ function handleToolCall(name, args) {
         prevList: (LISTS.includes(args.list) ? args.list : 'inbox') === 'working' ? 'backlog' : (LISTS.includes(args.list) ? args.list : 'inbox'),
         workDays: [],
       };
+      registerTags(d, t.tags);
       d.tasks.unshift(t);
       save(d);
       return out('Angelegt: ' + taskLine(t));
@@ -295,7 +315,7 @@ function handleToolCall(name, args) {
         if (args.list !== 'done' && t.list === 'done') { t.done = false; t.completedAt = null; }
         t.list = args.list;
       }
-      if (args.tags !== undefined) t.tags = normTags(args.tags);
+      if (args.tags !== undefined) { t.tags = normTags(args.tags); registerTags(d, t.tags); }
       if (args.priority !== undefined) t.priority = Math.min(10, Math.max(0, Number(args.priority) || 0));
       if (args.note !== undefined) t.note = String(args.note);
       if (args.due !== undefined) t.due = String(args.due);
@@ -349,6 +369,18 @@ function handleToolCall(name, args) {
       const lines = subs.map((s) => `  [${s.done ? 'x' : ' '}] ${s.id}  ${s.title}`);
       const ndone = subs.filter((s) => s.done).length;
       return out(`Unteraufgaben (${ndone}/${subs.length} erledigt):\n${lines.join('\n')}`);
+    }
+
+    case 'list_tags': {
+      const counts = new Map((d.tags || []).map((g) => [g, 0]));
+      for (const t of d.tasks || []) {
+        for (const g of t.tags || []) counts.set(g, (counts.get(g) || 0) + 1);
+      }
+      const lines = [...counts.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([g, c]) => `  #${g}  ${c}×${c === 0 ? ' (ungenutzt)' : ''}`);
+      return out(`${counts.size} Tag(s):
+${lines.join('\n') || '  — keine —'}`);
     }
 
     case 'delete_task': {
