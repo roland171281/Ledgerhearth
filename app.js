@@ -636,11 +636,10 @@ function buildComments(c, t) {
 function renderNav() {
   const nav = $('#nav');
   nav.innerHTML = '';
-  for (const l of LISTS) {
+
+  const addItem = (l) => {
     const el = document.createElement('div');
     const isActive = (view.type === 'list' && view.list === l.id) ||
-                     (view.type === 'diary' && l.id === 'diary') ||
-                     (view.type === 'day' && l.id === 'diary') ||
                      (view.type === 'kanban' && l.id === 'kanban');
     el.className = 'nav-item' + (isActive ? ' active' : '');
     let count = '';
@@ -648,50 +647,61 @@ function renderNav() {
       const open = tasksIn('inbox').length + tasksIn('working').length +
                    tasksIn('backlog').length + tasksIn('waiting').length;
       count = `<span class="count">${open}</span>`;
-    } else if (l.id !== 'diary') {
+    } else {
       count = `<span class="count">${tasksIn(l.id).length}</span>`;
     }
-    const caret = l.id === 'diary'
-      ? `<span class="caret" title="Ein-/Ausklappen">${diaryOpen ? '▾' : '▸'}</span>` : '';
-    el.innerHTML = `<span class="icon">${l.icon}</span>${l.name}${caret}${count}`;
+    el.innerHTML = `<span class="icon">${l.icon}</span>${l.name}${count}`;
     el.dataset.list = l.id;
     el.onclick = () => {
-      if (l.id === 'diary') { diaryOpen = true; view = { type: 'diary' }; }
-      else if (l.id === 'kanban') { view = { type: 'kanban' }; }
+      if (l.id === 'kanban') { view = { type: 'kanban' }; }
       else { view = { type: 'list', list: l.id }; filterTags = []; listSearch = ''; }
       render();
     };
-    if (l.id !== 'diary' && l.id !== 'kanban') {
+    if (l.id !== 'kanban') {
       el.classList.add('drop-target'); // Drop-Ziel für manuelles Drag&Drop
     }
     nav.appendChild(el);
+  };
 
-    if (l.id === 'diary') {
-      el.querySelector('.caret').onclick = (e) => {
-        e.stopPropagation();
-        diaryOpen = !diaryOpen;
-        localStorage.setItem('diaryOpen', diaryOpen ? '1' : '0');
-        render();
-      };
-    }
+  // Oben: INBOX, WORKING ON
+  addItem(LISTS.find((l) => l.id === 'inbox'));
+  addItem(LISTS.find((l) => l.id === 'working'));
 
-    if (l.id === 'diary' && diaryOpen) {
-      for (let i = 0; i < 10; i++) {
-        const d = new Date(); d.setDate(d.getDate() - i);
-        const dateStr = localDateStr(d);
-        const { done } = dayTasks(dateStr);
-        const sub = document.createElement('div');
-        sub.className = 'nav-sub' + (view.type === 'day' && view.date === dateStr ? ' active' : '');
-        const label = i === 0 ? 'Heute' : i === 1 ? 'Gestern' :
-          d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-        const wd = d.toLocaleDateString('de-DE', { weekday: 'short' });
-        sub.innerHTML = `<span class="d">${label}</span><span>${i < 2 ? wd : ''}</span>` +
-          (done.length ? `<span class="n">✓ ${done.length}</span>` : '');
-        sub.onclick = () => { view = { type: 'day', date: dateStr }; render(); };
-        nav.appendChild(sub);
-      }
-    }
+  // Kleiner Abstand, dann die Tage (Stunden / Tasks)
+  const gap = document.createElement('div');
+  gap.className = 'nav-gap';
+  nav.appendChild(gap);
+  for (let i = 0; i < 10; i++) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const dateStr = localDateStr(d);
+    const { done, worked } = dayTasks(dateStr);
+    const touched = new Set([...done, ...worked]);
+    const hours = dayHours(dateStr);
+    const sub = document.createElement('div');
+    sub.className = 'nav-sub nav-day' + (view.type === 'day' && view.date === dateStr ? ' active' : '');
+    const wd = d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '').toUpperCase();
+    const ddmm = d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+    const stat = `${String(hours).replace('.', ',')}hrs / ${touched.size}tks`;
+    sub.innerHTML = `<span class="d">${wd} ${ddmm}</span>` +
+      `<span class="n${hours === 0 && touched.size === 0 ? ' zero' : ''}" title="Gebuchte Stunden / erledigte oder bearbeitete Aufgaben">${stat}</span>`;
+    if (i === 0) sub.title = 'Heute';
+    sub.onclick = () => { view = { type: 'day', date: dateStr }; render(); };
+    nav.appendChild(sub);
   }
+  const allDays = document.createElement('div');
+  allDays.className = 'nav-sub nav-alldays';
+  allDays.textContent = 'alle Tage …';
+  allDays.onclick = () => { view = { type: 'diary' }; render(); };
+  nav.appendChild(allDays);
+
+  // Unten (über dem Theme-Button), in umgekehrter Reihenfolge
+  const spacer = document.createElement('div');
+  spacer.className = 'nav-spacer';
+  nav.appendChild(spacer);
+  addItem(LISTS.find((l) => l.id === 'done'));
+  addItem(LISTS.find((l) => l.id === 'waiting'));
+  addItem(LISTS.find((l) => l.id === 'backlog'));
+  addItem(LISTS.find((l) => l.id === 'kanban'));
 }
 
 /* Sortierung: Priorität (hoch zuerst), Aufgaben ohne Prio ans Ende, dann Alter */
