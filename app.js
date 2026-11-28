@@ -253,6 +253,7 @@ function buildOverlay(t) {
         <div class="sub-rail" id="ov-rail" style="display:none"></div>
         <div class="overlay-content" id="ov-content"></div>
       </div>
+      <div class="comments-block overlay-comments" id="ov-comments"></div>
     </div>
   `;
   root.addEventListener('mousedown', (e) => { if (e.target === root) closeOverlay(); });
@@ -260,7 +261,13 @@ function buildOverlay(t) {
 
   const titleEl = root.querySelector('#detail-title');
   titleEl.value = t.title;
-  titleEl.oninput = () => { t.title = titleEl.value; scheduleSave(); };
+  titleEl.oninput = () => {
+    t.title = titleEl.value;
+    scheduleSave();
+    // Parent-Link über der Unteraufgaben-Beschreibung live mitführen
+    const pl = document.getElementById('to-main');
+    if (pl) pl.textContent = t.title;
+  };
   titleEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#ov-content .editor')?.focus(); } };
   titleEl.title = 'Klick: Hauptinhalt anzeigen';
   // Klick auf den Haupt-Titel = zurück zum Hauptinhalt (wenn gerade eine Unteraufgabe offen ist)
@@ -355,6 +362,9 @@ function buildOverlay(t) {
     render();
   };
 
+  // Kommentare – außerhalb des schwenkbaren Inhalts, immer sichtbar
+  buildComments(root.querySelector('#ov-comments'), t);
+
   const card = root.querySelector('.overlay-card');
   overlayDom = {
     root, card,
@@ -430,20 +440,22 @@ function syncOverlay(t, forceContent) {
   }
 }
 
-// Inhalt rechts: Hauptaufgabe (Editor + Kommentare) oder Unteraufgabe (Titel + Editor)
+// Inhalt rechts (schwenkbar): Hauptbeschreibung oder Unteraufgabe.
+// Kommentare leben außerhalb (immer sichtbar am Fensterrand unten).
 function buildContent(t, s) {
   const c = overlayDom.contentEl;
   c.innerHTML = '';
   if (s) {
+    // Parent-Titel als klickbarer Rückweg über der Beschreibung
     c.innerHTML = `
-      <div class="crumb">
-        <button class="back-btn" id="back-main" title="Hauptinhalt anzeigen">←</button>
-        <span class="crumb-path">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')} <span class="crumb-sep">›</span> <b>${s.title.replace(/&/g, '&amp;').replace(/</g, '&lt;') || '(ohne Titel)'}</b></span>
-      </div>
+      <div class="parent-link" id="to-main" title="Klicken: zurück zur Hauptaufgabe"></div>
       <input id="sub-title" placeholder="Titel der Unteraufgabe" />
       <div id="editor-wrap"></div>
       <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
     `;
+    const pl = c.querySelector('#to-main');
+    pl.textContent = t.title;
+    pl.onclick = () => { overlay.sub = null; render(); };
     const title = c.querySelector('#sub-title');
     title.value = s.title;
     title.oninput = () => {
@@ -467,7 +479,6 @@ function buildContent(t, s) {
         c.querySelector('.editor')?.focus();
       }
     };
-    c.querySelector('#back-main').onclick = () => { overlay.sub = null; render(); };
     buildEditor(c.querySelector('#editor-wrap'), () => s.note, (html) => { s.note = html; scheduleSave(); });
     return;
   }
@@ -476,8 +487,15 @@ function buildContent(t, s) {
   c.innerHTML = `
     <div id="editor-wrap"></div>
     <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
-    <div class="comments-block">
-      <h3>💬 Kommentare <span class="kcount" id="c-count"></span></h3>
+  `;
+  buildEditor(c.querySelector('#editor-wrap'), () => t.note, (html) => { t.note = html; scheduleSave(); });
+}
+
+// Kommentare: eigener Bereich unter dem Inhalt – von der Auswahl unabhängig
+function buildComments(c, t) {
+  c.innerHTML = `
+    <h3 id="c-toggle" title="Ein-/Ausklappen">💬 Kommentare <span class="kcount" id="c-count"></span><span class="c-caret">▾</span></h3>
+    <div class="c-body" id="c-body">
       <div class="c-list" id="c-list"></div>
       <div class="c-input-row">
         <input id="c-input" placeholder="Kommentar schreiben … (Enter)" />
@@ -485,8 +503,6 @@ function buildContent(t, s) {
       </div>
     </div>
   `;
-  buildEditor(c.querySelector('#editor-wrap'), () => t.note, (html) => { t.note = html; scheduleSave(); });
-
   const renderComments = () => {
     const list = c.querySelector('#c-list');
     if (!list) return;
@@ -522,6 +538,7 @@ function buildContent(t, s) {
   renderComments();
   c.querySelector('#c-add').onclick = () => { addComment(t, c.querySelector('#c-input').value); c.querySelector('#c-input').value = ''; renderComments(); };
   c.querySelector('#c-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); c.querySelector('#c-add').click(); } };
+  c.querySelector('#c-toggle').onclick = () => c.classList.toggle('collapsed');
 }
 
 function renderNav() {
