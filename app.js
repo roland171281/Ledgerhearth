@@ -327,7 +327,7 @@ function buildOverlay(t) {
   // Felder (integriert, volle Breite unter dem Titel)
   const fieldsEl = root.querySelector('#ov-fields');
   fieldsEl.innerHTML = `
-    <label class="field">Liste
+    <label class="field" title="Mausrad: Liste wechseln">Liste
       <select id="f-list" ${t.list === 'done' ? 'disabled title="Zum Wiedereröffnen zuerst \"Erledigt\" abwählen"' : ''}>
         <option value="inbox">INBOX</option>
         <option value="working">WORKING ON</option>
@@ -339,7 +339,7 @@ function buildOverlay(t) {
     <label class="field" id="f-waiting-wrap" style="display:none">Warte auf
       <input id="f-waiting" placeholder="Person / Firma" />
     </label>
-    <label class="field">Priorität
+    <label class="field" title="Mausrad: Priorität ändern">Priorität
       <select id="f-prio">
         <option value="0">—</option>
         ${[1,2,3,4,5,6,7,8,9,10].map((n) => `<option value="${n}">${n}${n === 10 ? ' (hoch)' : n === 1 ? ' (niedrig)' : ''}</option>`).join('')}
@@ -348,7 +348,7 @@ function buildOverlay(t) {
     <div class="field tags-field">Tags
       <div class="tag-editor" id="f-tags-editor"></div>
     </div>
-    <label class="field">Fällig
+    <label class="field" title="Mausrad: Fälligkeitsdatum ±1 Tag (ohne Datum startet es bei heute)">Fällig
       <input type="date" id="f-due" />
     </label>
     <span class="field">angelegt: ${fmtTime(t.createdAt)}</span>
@@ -377,6 +377,32 @@ function buildOverlay(t) {
   const prio = fieldsEl.querySelector('#f-prio');
   prio.value = String(t.priority || 0);
   prio.onchange = () => { t.priority = Number(prio.value); scheduleSave(); render(); };
+
+  // Mausrad auf Liste / Priorität / Fällig: Wert direkt am Feld ändern (wie Stunden im Tagebuch)
+  const wheelStep = (el, fn) => el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    fn(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+  wheelStep(listSel, (dir) => {
+    if (listSel.disabled) return;
+    const opts = [...listSel.options];
+    const i = opts.findIndex((o) => o.value === listSel.value);
+    const ni = Math.max(0, Math.min(opts.length - 1, i + dir));
+    if (ni !== i) { listSel.value = opts[ni].value; listSel.onchange(); }
+  });
+  wheelStep(prio, (dir) => {
+    const v = Math.max(0, Math.min(10, Number(prio.value) + dir));
+    if (String(v) !== prio.value) { prio.value = String(v); prio.onchange(); }
+  });
+  wheelStep(due, (dir) => {
+    // Leer = nichts eingestellt: die erste Radbewegung setzt heute als Default,
+    // danach ±1 Tag pro Rasterung
+    if (!due.value) { due.value = localDateStr(new Date()); due.onchange(); return; }
+    const base = new Date(due.value + 'T12:00:00');
+    base.setDate(base.getDate() + dir);
+    due.value = localDateStr(base);
+    due.onchange();
+  });
 
   buildTagEditor(fieldsEl.querySelector('#f-tags-editor'), t);
 
