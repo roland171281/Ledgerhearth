@@ -1620,6 +1620,64 @@ function buildEditor(wrap, getHtml, setHtml) {
   const ed = wrap.querySelector('.editor');
   ed.innerHTML = getHtml() || '';
 
+  // Bildgröße: Bild anklicken -> Auswahlrahmen + Ziehpunkt unten rechts, dynamisch ziehen;
+  // Rahmen/Griff sind schwebende Overlays (verunreinigen die Notiz-HTML nicht), Breite (%) bleibt im HTML
+  let imgHandle = null, imgFrame = null, imgCur = null, imgDrag = null;
+  const hideImgHandle = () => {
+    if (imgHandle) { imgHandle.remove(); imgHandle = null; }
+    if (imgFrame) { imgFrame.remove(); imgFrame = null; }
+    imgCur = null;
+  };
+  const positionImgHandle = () => {
+    if (!imgHandle || !imgCur || !imgCur.isConnected) return;
+    const wr = wrap.getBoundingClientRect(), ir = imgCur.getBoundingClientRect();
+    imgHandle.style.left = (ir.right - wr.left - 7) + 'px';
+    imgHandle.style.top = (ir.bottom - wr.top - 7) + 'px';
+    imgFrame.style.left = (ir.left - wr.left - 3) + 'px';
+    imgFrame.style.top = (ir.top - wr.top - 3) + 'px';
+    imgFrame.style.width = (ir.width + 4) + 'px';
+    imgFrame.style.height = (ir.height + 4) + 'px';
+  };
+  const selectImg = (img) => {
+    if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
+    imgCur = img;
+    if (!imgHandle) {
+      imgFrame = document.createElement('div');
+      imgFrame.className = 'img-frame';
+      wrap.appendChild(imgFrame);
+      imgHandle = document.createElement('div');
+      imgHandle.className = 'img-handle';
+      imgHandle.title = 'Ziehen zum Ändern der Bildgröße';
+      imgHandle.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!imgCur || !imgCur.isConnected) return;
+        const ir = imgCur.getBoundingClientRect();
+        imgDrag = { startX: e.clientX, startW: ir.width, edW: ed.getBoundingClientRect().width };
+        document.body.style.cursor = 'nwse-resize';
+      });
+      wrap.appendChild(imgHandle);
+    }
+    positionImgHandle();
+  };
+  document.addEventListener('mousemove', (e) => {
+    if (!imgDrag || !imgCur || !imgCur.isConnected) return;
+    const pct = Math.min(100, Math.max(8, Math.round(((imgDrag.startW + e.clientX - imgDrag.startX) / imgDrag.edW) * 100)));
+    imgCur.style.width = pct + '%';
+    positionImgHandle();
+  });
+  document.addEventListener('mouseup', () => {
+    if (!imgDrag) return;
+    imgDrag = null;
+    document.body.style.cursor = '';
+    setHtml(ed.innerHTML); // Breite persistent speichern
+  });
+  wrap.addEventListener('scroll', positionImgHandle, true);
+  ed.addEventListener('click', (e) => {
+    const img = e.target.closest && e.target.closest('img');
+    if (img && ed.contains(img)) selectImg(img); else hideImgHandle();
+  });
+
   function placeCaretAtEnd(el) {
     const r = document.createRange();
     r.selectNodeContents(el);
