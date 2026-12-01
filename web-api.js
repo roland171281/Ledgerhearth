@@ -1,0 +1,140 @@
+/* myTODOs – Browser/HTTP API Bridge */
+(function () {
+  'use strict';
+
+  const CLIENT_ID = (() => {
+    try {
+      let id = sessionStorage.getItem('mytodos_client_id');
+      if (!id) {
+        id = 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        sessionStorage.setItem('mytodos_client_id', id);
+      }
+      return id;
+    } catch {
+      return 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+  })();
+
+  let eventSource = null;
+  const changeListeners = new Set();
+
+  async function request(method, url, body, opts = {}) {
+    const headers = { 'X-Client-Id': CLIENT_ID };
+    let payload;
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      payload = JSON.stringify(body);
+    }
+    const res = await fetch(url, {
+      method,
+      headers,
+      body: payload,
+      credentials: 'same-origin',
+      keepalive: !!opts.keepalive,
+    });
+    if (res.status === 401 && !opts.ignoreUnauthorized) {
+      window.dispatchEvent(new CustomEvent('mytodos:auth-required'));
+    }
+    const text = await res.text();
+    let json = {};
+    if (text) {
+      try { json = JSON.parse(text); } catch { json = { error: text }; }
+    }
+    if (!res.ok) {
+      const err = new Error(json.error || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return json;
+  }
+
+  function connectEvents() {
+    if (eventSource) return;
+    eventSource = new EventSource(`/api/events?clientId=${encodeURIComponent(CLIENT_ID)}`);
+    eventSource.addEventListener('data-changed', () => {
+      for (const cb of changeListeners) cb();
+    });
+  }
+
+  function disconnectEvents() {
+    if (eventSource) {
+      eventSource.close();
+      eventSource = null;
+    }
+  }
+
+  window.api = {
+    getSession: () => request('GET', '/api/auth/session', undefined, { ignoreUnauthorized: true }),
+    setupFirstUser: (username, password, displayName) =>
+      request('POST', '/api/auth/setup', { username, password, displayName }, { ignoreUnauthorized: true }),
+    login: (username, password) =>
+      request('POST', '/api/auth/login', { username, password }, { ignoreUnauthorized: true }),
+    logout: async () => {
+      disconnectEvents();
+      return request('POST', '/api/auth/logout', {}, { ignoreUnauthorized: true });
+    },
+    changePassword: (oldPassword, newPassword) =>
+      request('POST', '/api/auth/password', { oldPassword, newPassword }),
+    listTokens: () => request('GET', '/api/auth/tokens'),
+    createToken: (label) => request('POST', '/api/auth/tokens', { label }),
+    deleteToken: (id) => request('DELETE', `/api/auth/tokens/${encodeURIComponent(id)}`),
+
+    load: async () => JSON.stringify(await request('GET', '/api/state')),
+    save: async () => true, // Legacy-No-Op (Mutationen laufen granular)
+
+    createTask: (task) => request('POST', '/api/tasks', task),
+    patchTask: (id, patch, opts) => request('PATCH', `/api/tasks/${encodeURIComponent(id)}`, patch, opts),
+    deleteTask: (id) => request('DELETE', `/api/tasks/${encodeURIComponent(id)}`),
+
+    addSubtask: (taskId, sub) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/subtasks`, sub),
+    patchSubtask: (subId, patch, opts) => request('PATCH', `/api/subtasks/${encodeURIComponent(subId)}`, patch, opts),
+    deleteSubtask: (subId) => request('DELETE', `/api/subtasks/${encodeURIComponent(subId)}`),
+    reorderSubtasks: (taskId, ids) => request('PUT', `/api/tasks/${encodeURIComponent(taskId)}/subtasks/reorder`, { ids }),
+
+    addComment: (taskId, comment) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/comments`, comment),
+    deleteComment: (commentId) => request('DELETE', `/api/comments/${encodeURIComponent(commentId)}`),
+
+    setWork: (taskId, date, hours) => request('PUT', `/api/tasks/${encodeURIComponent(taskId)}/work/${encodeURIComponent(date)}`, { hours }),
+    deleteWork: (taskId, date) => request('DELETE', `/api/tasks/${encodeURIComponent(taskId)}/work/${encodeURIComponent(date)}`),
+
+    setDayNotes: (date, notes, opts) => request('PUT', `/api/days/${encodeURIComponent(date)}/notes`, { notes }, opts),
+    addExtra: (date, extra) => request('POST', `/api/days/${encodeURIComponent(date)}/extras`, extra),
+    patchExtra: (id, patch, opts) => request('PATCH', `/api/extras/${encodeURIComponent(id)}`, patch, opts),
+    deleteExtra: (id) => request('DELETE', `/api/extras/${encodeURIComponent(id)}`),
+
+    renameTag: (oldName, newName) => request('PATCH', `/api/tags/${encodeURIComponent(oldName)}`, { name: newName }),
+    deleteTag: (name) => request('DELETE', `/api/tags/${encodeURIComponent(name)}`),
+
+    getTaskHistory: (taskId) => request('GET', `/api/tasks/${encodeURIComponent(taskId)}/history`),
+    restoreTask: (taskId, rev) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/restore`, { rev }),
+    listTrash: () => request('GET', '/api/trash'),
+
+    saveImage: async (mime, base64, filename) => {
+      const res = await request('POST', '/api/attachments', { mime, base64, filename });
+      return res.url;
+    },
+
+    connectEvents,
+    disconnectEvents,
+    onDataChanged: (cb) => {
+      changeListeners.add(cb);
+    },
+
+    openExternal: (url) => {
+      if (window.electronBridge && window.electronBridge.openExternal) {
+        return window.electronBridge.openExternal(url);
+      }
+      if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    },
+    setTitleBarOverlay: (opts) => {
+      if (window.electronBridge && window.electronBridge.setTitleBarOverlay) {
+        return window.electronBridge.setTitleBarOverlay(opts);
+      }
+      return Promise.resolve(false);
+    },
+    hasElectronBridge: () => !!window.electronBridge,
+    configureServer: () => window.electronBridge?.openConnect?.(),
+  };
+})();

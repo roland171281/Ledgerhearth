@@ -1,37 +1,62 @@
-const { app, BrowserWindow, shell, screen, Menu } = require('electron');
+const { app, BrowserWindow, shell, screen, Menu, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { setupIpc, watchData, DATA_DIR, DATA_FILE } = require('./ipc');
 
-// Fensterzustand (Größe/Position/maximiert) pro Maschine in userData speichern
 const WIN_FILE = () => path.join(app.getPath('userData'), 'window.json');
-function loadWinState() {
-  try { return JSON.parse(fs.readFileSync(WIN_FILE(), 'utf8')); } catch { return {}; }
+const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
+
+function loadJson(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
 }
-function saveWinState(win) {
+
+function saveJson(file, obj) {
   try {
-    fs.mkdirSync(path.dirname(WIN_FILE()), { recursive: true });
-    fs.writeFileSync(WIN_FILE(), JSON.stringify({
-      maximized: win.isMaximized(),
-      bounds: win.getNormalBounds(),
-    }, null, 2));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(obj, null, 2));
   } catch {}
 }
 
-app.whenReady().then(() => {
-  setupIpc();
+function normalizeServerUrl(raw) {
+  const u = new URL(String(raw || '').trim());
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+    throw new Error('Nur http:// oder https:// URLs erlaubt');
+  }
+  return u.origin;
+}
 
-  // Externe Änderungen an data.json (z.B. durch den MCP-Server) → GUI aktualisieren.
-  // Eigene Saves werden ignoriert (Vergleich mit letztem geschriebenen Inhalt).
-  let watchTimer = null;
-  watchData(() => {
-    for (const w of BrowserWindow.getAllWindows()) {
-      w.webContents.send('data:changed');
-    }
+function getServerUrl() {
+  if (process.env.MYTODOS_URL) {
+    try { return normalizeServerUrl(process.env.MYTODOS_URL); } catch {}
+  }
+  const cfg = loadJson(CONFIG_FILE());
+  if (cfg.serverUrl) {
+    try { return normalizeServerUrl(cfg.serverUrl); } catch {}
+  }
+  return '';
+}
+
+function saveWinState(win) {
+  saveJson(WIN_FILE(), {
+    maximized: win.isMaximized(),
+    bounds: win.getNormalBounds(),
   });
+}
 
-  // Fenstergröße: gespeicherten Zustand nutzen, sonst an die Arbeitsfläche anpassen und maximiert starten
-  const state = loadWinState();
+let mainWin = null;
+
+function isAllowedOrigin(targetUrl) {
+  if (targetUrl.startsWith('file:')) return true;
+  const serverUrl = getServerUrl();
+  if (!serverUrl) return false;
+  try {
+    return new URL(targetUrl).origin === new URL(serverUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
+function createWindow() {
+  const state = loadJson(WIN_FILE());
   const wa = screen.getPrimaryDisplay().workAreaSize;
   const win = new BrowserWindow({
     width: (state.bounds && state.bounds.width) || Math.max(1150, Math.min(1700, Math.round(wa.width * 0.92))),
@@ -41,8 +66,6 @@ app.whenReady().then(() => {
     minWidth: 980,
     minHeight: 640,
     title: 'myTODOs',
-    // Windows: Titelleiste ausblenden, nativer Fenster-Buttons-Overlay bleibt (Min/Max/Close)
-    // Farben werden beim Theme-Wechsel aus dem Renderer via setTitleBarOverlay gesetzt
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#1a1c22', symbolColor: '#d7dade', height: 34 } } : {}),
     backgroundColor: '#f4f2ee',
     webPreferences: {
@@ -51,11 +74,9 @@ app.whenReady().then(() => {
       nodeIntegration: false,
     },
   });
-  Menu.setApplicationMenu(null); // keine File/Edit/View-Menüleiste
+  Menu.setApplicationMenu(null);
+  if (!state.bounds || state.maximized) win.maximize();
 
-  if (!state.bounds || state.maximized) win.maximize(); // erster Start: maximiert
-
-  // Zustand merken (entprellt; userData, nicht data/ -> keine Sync/Watcher-Konflikte)
   let stateTimer = null;
   const queueSave = () => {
     clearTimeout(stateTimer);
@@ -66,18 +87,56 @@ app.whenReady().then(() => {
   win.on('maximize', queueSave);
   win.on('unmaximize', queueSave);
   win.on('close', () => { clearTimeout(stateTimer); saveWinState(win); });
-  win.loadFile('index.html');
-  // Links (target=_blank / window.open) immer im Standardbrowser öffnen
+
+  const serverUrl = getServerUrl();
+  if (serverUrl) {
+    win.loadURL(serverUrl);
+  } else {
+    win.loadFile('connect.html');
+  }
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (url.startsWith('file:')) return;
+    if (isAllowedOrigin(url)) return;
     e.preventDefault();
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
   });
-  // win.webContents.openDevTools();
+
+  mainWin = win;
+  return win;
+}
+
+app.whenReady().then(() => {
+  ipcMain.handle('open-external', (_e, url) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) shell.openExternal(url);
+    return true;
+  });
+
+  ipcMain.handle('titlebar-overlay', (e, opts) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (w && typeof w.setTitleBarOverlay === 'function') {
+      try { w.setTitleBarOverlay(opts); return true; } catch { return false; }
+    }
+    return false;
+  });
+
+  ipcMain.handle('config:get-server', () => getServerUrl());
+  ipcMain.handle('config:set-server', (_e, rawUrl) => {
+    const clean = normalizeServerUrl(rawUrl);
+    saveJson(CONFIG_FILE(), { serverUrl: clean });
+    if (mainWin && !mainWin.isDestroyed()) mainWin.loadURL(clean);
+    return clean;
+  });
+  ipcMain.handle('config:open-connect', () => {
+    if (mainWin && !mainWin.isDestroyed()) mainWin.loadFile('connect.html');
+    return true;
+  });
+
+  createWindow();
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

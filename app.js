@@ -8,7 +8,57 @@ let filterTags = [];
 let diaryOpen = localStorage.getItem('diaryOpen') !== '0';
 let selHandler = null; // selectionchange-Listener des aktiven Editors
 let pickerOutsideHandler = null; // Klick außerhalb schließt den Add-Picker
-let saveTimer = null;
+let currentUser = null;
+const pendingMutations = new Map(); // key -> { timer, fn }
+const pendingTaskCreates = new Map(); // taskId -> Promise
+
+function afterTaskCreated(taskId, fn) {
+  const pending = pendingTaskCreates.get(taskId);
+  if (pending) return pending.then(fn, fn);
+  return fn();
+}
+
+function queueMutation(key, fn, delay = 300) {
+  const prev = pendingMutations.get(key);
+  if (prev) clearTimeout(prev.timer);
+  const entry = {
+    fn,
+    timer: setTimeout(() => {
+      pendingMutations.delete(key);
+      Promise.resolve(fn()).catch((e) => console.error('[Save]', e));
+    }, delay),
+  };
+  pendingMutations.set(key, entry);
+}
+
+function cancelMutation(key) {
+  const prev = pendingMutations.get(key);
+  if (prev) {
+    clearTimeout(prev.timer);
+    pendingMutations.delete(key);
+  }
+}
+
+function flushMutations() {
+  for (const [key, entry] of [...pendingMutations.entries()]) {
+    clearTimeout(entry.timer);
+    pendingMutations.delete(key);
+    Promise.resolve(entry.fn({ keepalive: true })).catch(() => {});
+  }
+}
+
+window.addEventListener('beforeunload', flushMutations);
+
+function patchTaskRemote(taskId, patch, opts) {
+  return afterTaskCreated(taskId, () => window.api.patchTask(taskId, patch, opts)).catch((e) => console.error('[patchTask]', e));
+}
+
+function deleteTaskRemote(taskId) {
+  cancelMutation('task-title:' + taskId);
+  cancelMutation('task-wait:' + taskId);
+  cancelMutation('task-note:' + taskId);
+  return afterTaskCreated(taskId, () => window.api.deleteTask(taskId)).catch((e) => console.error('[deleteTask]', e));
+}
 
 const LISTS = [
   { id: 'inbox',   name: 'INBOX',      icon: '📥' },
@@ -38,10 +88,7 @@ function fmtTime(isoTs) {
 }
 
 /* ---------- Persistenz ---------- */
-function scheduleSave() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => window.api.save(JSON.stringify(data, null, 2)), 300);
-}
+// Mutationen werden granular über window.api an den Server gesendet.
 
 /* ---------- Aufgaben ---------- */
 function addTask(title, list) {
@@ -60,7 +107,10 @@ function addTask(title, list) {
     prevList: list === 'working' ? 'backlog' : list,
   };
   data.tasks.unshift(t);
-  scheduleSave();
+  const p = window.api.createTask(t)
+    .catch((e) => console.error('[createTask]', e))
+    .finally(() => { if (pendingTaskCreates.get(t.id) === p) pendingTaskCreates.delete(t.id); });
+  pendingTaskCreates.set(t.id, p);
   return t;
 }
 function getTask(id) { return data.tasks.find((t) => t.id === id); }
@@ -74,12 +124,16 @@ function doneCount(list) { return data.tasks.filter((t) => t.list === list && t.
 function toggleWorkDay(t, dateStr, on) {
   t.workDays = t.workDays || [];
   const has = t.workDays.includes(dateStr);
-  if (on && !has) t.workDays.push(dateStr);
+  if (on && !has) {
+    t.workDays.push(dateStr);
+    afterTaskCreated(t.id, () => window.api.setWork(t.id, dateStr, getHours(t, dateStr))).catch((e) => console.error('[setWork]', e));
+  }
   if (!on && has) {
     t.workDays = t.workDays.filter((d) => d !== dateStr);
     if (t.workHours) delete t.workHours[dateStr]; // Stunden mit entfernen
+    cancelMutation('work:' + t.id + ':' + dateStr);
+    afterTaskCreated(t.id, () => window.api.deleteWork(t.id, dateStr)).catch((e) => console.error('[deleteWork]', e));
   }
-  scheduleSave();
 }
 function getHours(t, dateStr) {
   return (t.workHours && t.workHours[dateStr]) || 0;
@@ -105,20 +159,24 @@ function addComment(t, text, dateStr) {
     createdAt = dateStr + 'T' + new Date().toTimeString().slice(0, 8);
   }
   t.comments = t.comments || [];
-  t.comments.push({ id: uid(), text, createdAt });
-  scheduleSave();
+  const co = { id: uid(), text, createdAt };
+  t.comments.push(co);
+  afterTaskCreated(t.id, () => window.api.addComment(t.id, co)).catch((e) => console.error('[addComment]', e));
 }
 
 function startWork(t) {
   if (t.list !== 'working') {
     t.prevList = t.list; // Herkunft merken für ⏹
     t.list = 'working';
+    patchTaskRemote(t.id, { list: t.list, prevList: t.prevList });
   }
   toggleWorkDay(t, todayStr(), true);
 }
 function stopWork(t) {
-  if (t.list === 'working') t.list = t.prevList || 'backlog';
-  scheduleSave();
+  if (t.list === 'working') {
+    t.list = t.prevList || 'backlog';
+    patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null });
+  }
 }
 
 // Erledigen: Aufgabe wandert in die DONE-Kategorie (Herkunft wird gemerkt)
@@ -126,14 +184,14 @@ function completeTask(t) {
   if (t.list !== 'done') { t.prevList = t.list; t.list = 'done'; }
   t.done = true;
   t.completedAt = t.completedAt || new Date().toISOString();
-  scheduleSave();
+  patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null, done: true, completedAt: t.completedAt });
 }
 function reopenTask(t) {
   t.done = false;
   t.completedAt = null;
   t.list = (t.prevList && t.prevList !== 'done') ? t.prevList : 'backlog';
   t.prevList = undefined;
-  scheduleSave();
+  patchTaskRemote(t.id, { list: t.list, prevList: null, done: false, completedAt: null });
 }
 
 /* ---------- In-App-Bestätigungsdialog ---------- */
@@ -207,7 +265,7 @@ function addSubtask(t) {
   t.subtasks = t.subtasks || [];
   const s = { id: uid(), title: '', done: false, note: '' };
   t.subtasks.push(s);
-  scheduleSave();
+  afterTaskCreated(t.id, () => window.api.addSubtask(t.id, s)).catch((e) => console.error('[addSubtask]', e));
   overlay.sub = s.id;
   render();
   $('#sub-title')?.focus();
@@ -215,15 +273,21 @@ function addSubtask(t) {
 function closeOverlay() {
   if (overlay) {
     const t = getTask(overlay.id);
+    flushMutations();
     if (t) {
       if (t.subtasks) {
+        const removed = t.subtasks.filter((s) => isEmptySubtask(s) && !s.done);
         t.subtasks = t.subtasks.filter((s) => !isEmptySubtask(s) || s.done);
         if (!t.subtasks.length) delete t.subtasks;
-        scheduleSave();
+        for (const s of removed) {
+          cancelMutation('sub-title:' + s.id);
+          cancelMutation('sub-note:' + s.id);
+          window.api.deleteSubtask(s.id).catch((e) => console.error('[deleteSubtask]', e));
+        }
       }
       if (overlay.isNew && isEmptyTask(t)) {
         data.tasks = data.tasks.filter((x) => x.id !== t.id);
-        scheduleSave();
+        deleteTaskRemote(t.id);
       }
     }
     overlay = null;
@@ -293,6 +357,7 @@ function buildOverlay(t) {
         <div class="overlay-content" id="ov-content"></div>
       </div>
       <div class="comments-block overlay-comments" id="ov-comments"></div>
+      <div class="comments-block overlay-history collapsed" id="ov-history"></div>
     </div>
   `;
   root.addEventListener('mousedown', (e) => { if (e.target === root) closeOverlay(); });
@@ -300,7 +365,10 @@ function buildOverlay(t) {
 
   const titleEl = root.querySelector('#detail-title');
   titleEl.value = t.title;
-  titleEl.oninput = () => { t.title = titleEl.value; scheduleSave(); };
+  titleEl.oninput = () => {
+    t.title = titleEl.value;
+    queueMutation('task-title:' + t.id, (opts) => patchTaskRemote(t.id, { title: t.title }, opts));
+  };
   titleEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#ov-content .editor')?.focus(); } };
   titleEl.title = 'Klick: Hauptinhalt anzeigen';
   // Klick auf den Haupt-Titel = zurück zum Hauptinhalt (wenn gerade eine Unteraufgabe offen ist)
@@ -318,7 +386,7 @@ function buildOverlay(t) {
   root.querySelector('#ov-del').onclick = () => {
     askConfirm('Aufgabe wirklich löschen?', () => {
       data.tasks = data.tasks.filter((x) => x.id !== t.id);
-      scheduleSave();
+      deleteTaskRemote(t.id);
       overlay = null;
       render();
     });
@@ -361,22 +429,26 @@ function buildOverlay(t) {
     t.list = listSel.value;
     if (t.list === 'working' && old !== 'working') t.prevList = old;
     if (t.list !== 'working' && old === 'working') t.prevList = undefined;
-    scheduleSave(); renderNav(); syncFields();
+    patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null });
+    renderNav(); syncFields();
   };
   const waitingWrap = fieldsEl.querySelector('#f-waiting-wrap');
   const waiting = fieldsEl.querySelector('#f-waiting');
   waiting.value = t.waitingFor || '';
-  waiting.oninput = () => { t.waitingFor = waiting.value; scheduleSave(); };
+  waiting.oninput = () => {
+    t.waitingFor = waiting.value;
+    queueMutation('task-wait:' + t.id, (opts) => patchTaskRemote(t.id, { waitingFor: t.waitingFor }, opts));
+  };
   function syncFields() { waitingWrap.style.display = listSel.value === 'waiting' ? '' : 'none'; }
   syncFields();
 
   const due = fieldsEl.querySelector('#f-due');
   due.value = t.due || '';
-  due.onchange = () => { t.due = due.value; scheduleSave(); };
+  due.onchange = () => { t.due = due.value; patchTaskRemote(t.id, { due: t.due }); };
 
   const prio = fieldsEl.querySelector('#f-prio');
   prio.value = String(t.priority || 0);
-  prio.onchange = () => { t.priority = Number(prio.value); scheduleSave(); render(); };
+  prio.onchange = () => { t.priority = Number(prio.value); patchTaskRemote(t.id, { priority: t.priority }); render(); };
 
   // Mausrad auf Liste / Priorität / Fällig: Wert direkt am Feld ändern (wie Stunden im Tagebuch)
   const wheelStep = (el, fn) => el.addEventListener('wheel', (e) => {
@@ -424,12 +496,15 @@ function buildOverlay(t) {
     if (!doneDate.value || !t.done) return;
     const oldTime = (t.completedAt || '').includes('T') ? t.completedAt.split('T')[1] : new Date().toTimeString().slice(0, 8);
     t.completedAt = doneDate.value + 'T' + oldTime;
-    scheduleSave();
+    patchTaskRemote(t.id, { completedAt: t.completedAt });
     render();
   };
 
   // Kommentare – außerhalb des schwenkbaren Inhalts, immer sichtbar
   buildComments(root.querySelector('#ov-comments'), t);
+
+  // Trac-Verlauf – standardmäßig eingeklappt, lädt bei Aufklappen
+  buildHistory(root.querySelector('#ov-history'), t);
 
   const card = root.querySelector('.overlay-card');
   overlayDom = {
@@ -498,7 +573,8 @@ function makeSubDraggable(item, rail, t, s) {
           if (fromIdx < toIdx) toIdx--;
           if (!before) toIdx++;
           t.subtasks.splice(toIdx, 0, moved);
-          scheduleSave();
+          afterTaskCreated(t.id, () => window.api.reorderSubtasks(t.id, t.subtasks.map((x) => x.id)))
+            .catch((e) => console.error('[reorderSubtasks]', e));
         }
       }
       render();
@@ -527,7 +603,7 @@ function buildTagEditor(wrap, t) {
         e.stopPropagation();
         t.tags = (t.tags || []).filter((z) => z !== g);
         if (!t.tags.length) delete t.tags;
-        scheduleSave();
+        patchTaskRemote(t.id, { tags: t.tags || [] });
         renderChips();
       };
       chip.appendChild(x);
@@ -595,7 +671,7 @@ function buildTagEditor(wrap, t) {
       // Case-insensitive Dedupe: vorhandene Schreibweise behalten
       const existing = t.tags.find((z) => z.toLowerCase() === tag.toLowerCase());
       if (!existing) t.tags.push(tag);
-      scheduleSave();
+      patchTaskRemote(t.id, { tags: t.tags || [] });
       input.value = '';
       renderChips();
       wrap.querySelector('.tag-input')?.focus();
@@ -627,7 +703,7 @@ function buildTagEditor(wrap, t) {
         if ((t.tags || []).length) {
           t.tags.pop();
           if (!t.tags.length) delete t.tags;
-          scheduleSave();
+          patchTaskRemote(t.id, { tags: t.tags || [] });
           renderChips();
         }
       }
@@ -677,14 +753,17 @@ function syncOverlay(t, forceContent) {
       item.querySelector('.cb').onclick = (e) => {
         e.stopPropagation();
         s.done = !s.done;
-        scheduleSave();
+        afterTaskCreated(t.id, () => window.api.patchSubtask(s.id, { done: s.done }))
+          .catch((e) => console.error('[patchSubtask]', e));
         render();
       };
       item.querySelector('.rx').onclick = (e) => {
         e.stopPropagation();
         t.subtasks = (t.subtasks || []).filter((x) => x.id !== s.id);
         if (overlay.sub === s.id) overlay.sub = null;
-        scheduleSave();
+        cancelMutation('sub-title:' + s.id);
+        cancelMutation('sub-note:' + s.id);
+        window.api.deleteSubtask(s.id).catch((e) => console.error('[deleteSubtask]', e));
         render();
       };
       item.onclick = () => {
@@ -727,7 +806,9 @@ function buildContent(t, s) {
     title.value = s.title;
     title.oninput = () => {
       s.title = title.value;
-      scheduleSave();
+      queueMutation('sub-title:' + s.id, (opts) =>
+        afterTaskCreated(t.id, () => window.api.patchSubtask(s.id, { title: s.title }, opts))
+      );
       // Rail-Zeile live mitführen (ohne Re-Render, damit Fokus/Markierung bleibt)
       const railT = document.querySelector(`.rail-item[data-sub="${s.id}"] .t`);
       if (railT) railT.textContent = s.title || '(ohne Titel)';
@@ -739,14 +820,21 @@ function buildContent(t, s) {
           // Leere Zeile + Enter = fertig: zurück zum Hauptinhalt
           t.subtasks = (t.subtasks || []).filter((x) => x.id !== s.id);
           overlay.sub = null;
-          scheduleSave();
+          cancelMutation('sub-title:' + s.id);
+          cancelMutation('sub-note:' + s.id);
+          window.api.deleteSubtask(s.id).catch((e) => console.error('[deleteSubtask]', e));
           render();
           return;
         }
         c.querySelector('.editor')?.focus();
       }
     };
-    buildEditor(c.querySelector('#editor-wrap'), () => s.note, (html) => { s.note = html; scheduleSave(); });
+    buildEditor(c.querySelector('#editor-wrap'), () => s.note, (html) => {
+      s.note = html;
+      queueMutation('sub-note:' + s.id, (opts) =>
+        afterTaskCreated(t.id, () => window.api.patchSubtask(s.id, { note: s.note }, opts))
+      );
+    });
     return;
   }
 
@@ -755,7 +843,10 @@ function buildContent(t, s) {
     <div id="editor-wrap"></div>
     <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
   `;
-  buildEditor(c.querySelector('#editor-wrap'), () => t.note, (html) => { t.note = html; scheduleSave(); });
+  buildEditor(c.querySelector('#editor-wrap'), () => t.note, (html) => {
+    t.note = html;
+    queueMutation('task-note:' + t.id, (opts) => patchTaskRemote(t.id, { note: t.note }, opts));
+  });
 }
 
 // Kommentare: eigener Bereich unter dem Inhalt – von der Auswahl unabhängig
@@ -795,7 +886,7 @@ function buildComments(c, t) {
       del.textContent = '✕';
       del.onclick = () => {
         t.comments = (t.comments || []).filter((x) => x.id !== co.id);
-        scheduleSave();
+        window.api.deleteComment(co.id).catch((e) => console.error('[deleteComment]', e));
         renderComments();
       };
       item.append(txt, stamp, del);
@@ -806,6 +897,299 @@ function buildComments(c, t) {
   c.querySelector('#c-add').onclick = () => { addComment(t, c.querySelector('#c-input').value); c.querySelector('#c-input').value = ''; renderComments(); };
   c.querySelector('#c-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); c.querySelector('#c-add').click(); } };
   c.querySelector('#c-toggle').onclick = () => c.classList.toggle('collapsed');
+}
+
+/* ---------- Task-History (Trac-Stil) ---------- */
+function htmlToReadableText(html) {
+  return String(html || '')
+    .replace(/<(br|\/p|\/div|\/li|\/h2)[^>]*>/gi, '\n')
+    .replace(/<li[^>]*>/gi, '• ')
+    .replace(/<img[^>]*>/gi, '[Bild]')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function buildTextDiffEl(oldStr, newStr) {
+  const wrap = document.createElement('div');
+  wrap.className = 'h-diff';
+  const a = htmlToReadableText(oldStr).split(/(\s+)/);
+  const b = htmlToReadableText(newStr).split(/(\s+)/);
+  // Kompakter LCS-Diff (mit Fallback bei sehr langen Texten)
+  if (a.length * b.length > 60000) {
+    const del = document.createElement('div');
+    del.className = 'h-diff-block del';
+    del.textContent = '− ' + a.join('');
+    const ins = document.createElement('div');
+    ins.className = 'h-diff-block ins';
+    ins.textContent = '+ ' + b.join('');
+    wrap.append(del, ins);
+    return wrap;
+  }
+  const m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  let i = 0, j = 0;
+  const appendPart = (cls, txt) => {
+    if (!txt) return;
+    const span = document.createElement(cls ? (cls === 'del' ? 'del' : 'ins') : 'span');
+    if (cls) span.className = 'h-' + cls;
+    span.textContent = txt;
+    wrap.appendChild(span);
+  };
+  while (i < m && j < n) {
+    if (a[i] === b[j]) { appendPart('', a[i]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { appendPart('del', a[i]); i++; }
+    else { appendPart('ins', b[j]); j++; }
+  }
+  while (i < m) appendPart('del', a[i++]);
+  while (j < n) appendPart('ins', b[j++]);
+  return wrap;
+}
+
+const HISTORY_FIELD_LABELS = {
+  title: 'Titel',
+  list: 'Liste',
+  done: 'Status',
+  completedAt: 'Erledigt-Datum',
+  waitingFor: 'Warte auf',
+  due: 'Fällig',
+  priority: 'Priorität',
+  tags: 'Tags',
+  note: 'Beschreibung',
+  subtasks: 'Unteraufgaben',
+  work: 'Arbeitstage/Stunden',
+  created: 'Erstellt',
+  deleted: 'Gelöscht',
+  restored: 'Wiederhergestellt',
+};
+
+function fmtFieldVal(k, v) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (k === 'list') return LISTS.find((l) => l.id === v)?.name || String(v);
+  if (k === 'done') return v ? 'Erledigt' : 'Offen';
+  if (k === 'priority') return v ? 'P' + v : '—';
+  if (k === 'due') return fmtDate(v);
+  if (k === 'completedAt') return fmtTime(v);
+  if (k === 'tags') return (v || []).length ? v.map((g) => '#' + g).join(' ') : '—';
+  if (k === 'subtasks') return `${(v || []).filter((s) => s.done).length}/${(v || []).length} erledigt`;
+  if (k === 'work') {
+    const days = (v && v.workDays) || [];
+    const hrs = (v && v.workHours) || {};
+    return days.length ? days.map((d) => hrs[d] ? `${d} (${fmtHours(hrs[d])})` : d).join(', ') : '—';
+  }
+  return String(v);
+}
+
+function buildHistory(c, t) {
+  c.innerHTML = `
+    <h3 id="h-toggle" title="Änderungshistorie ein-/ausklappen">📜 Verlauf <span class="kcount" id="h-count"></span><span class="c-caret">▾</span></h3>
+    <div class="c-body" id="h-body">
+      <div class="h-list" id="h-list"><div class="c-empty">Zum Laden aufklappen …</div></div>
+    </div>
+  `;
+  let loaded = false;
+  const refresh = async () => {
+    const listEl = c.querySelector('#h-list');
+    if (!listEl) return;
+    listEl.innerHTML = '<div class="c-empty">Lade Verlauf …</div>';
+    try {
+      const { history } = await window.api.getTaskHistory(t.id);
+      loaded = true;
+      const cntEl = c.querySelector('#h-count');
+      if (cntEl) cntEl.textContent = history.length ? String(history.length) : '';
+      listEl.innerHTML = '';
+      if (!history.length) {
+        listEl.innerHTML = '<div class="c-empty">Noch keine Änderungen protokolliert</div>';
+        return;
+      }
+      for (const entry of history) {
+        const item = document.createElement('div');
+        item.className = 'h-item';
+        const head = document.createElement('div');
+        head.className = 'h-head';
+        const meta = document.createElement('span');
+        meta.className = 'h-meta';
+        meta.textContent = `#${entry.rev} · ${fmtTime(entry.changedAt)} · ${entry.actor}`;
+        const btns = document.createElement('span');
+        btns.className = 'h-btns';
+        const viewBtn = document.createElement('button');
+        viewBtn.textContent = 'Ansehen';
+        viewBtn.onclick = () => openRevisionPreview(t, entry);
+        btns.appendChild(viewBtn);
+        if (entry.rev < history[0].rev) {
+          const restBtn = document.createElement('button');
+          restBtn.textContent = 'Wiederherstellen';
+          restBtn.onclick = () => {
+            askConfirm(`Revision #${entry.rev} vom ${fmtTime(entry.changedAt)} wiederherstellen?`, async () => {
+              await window.api.restoreTask(t.id, entry.rev);
+              await loadAllData();
+              render();
+              if (!c.classList.contains('collapsed')) refresh();
+            });
+          };
+          btns.appendChild(restBtn);
+        }
+        head.append(meta, btns);
+        item.appendChild(head);
+
+        const changesBox = document.createElement('div');
+        changesBox.className = 'h-changes';
+        for (const [k, delta] of Object.entries(entry.changes || {})) {
+          const row = document.createElement('div');
+          row.className = 'h-change-row';
+          const lbl = document.createElement('b');
+          lbl.textContent = (HISTORY_FIELD_LABELS[k] || k) + ': ';
+          row.appendChild(lbl);
+          if (k === 'note') {
+            row.appendChild(buildTextDiffEl(delta.old, delta.new));
+          } else if (k === 'created' || k === 'restored') {
+            const sp = document.createElement('span');
+            sp.textContent = String(delta.new || '');
+            row.appendChild(sp);
+          } else if (k === 'deleted') {
+            const sp = document.createElement('span');
+            sp.textContent = String(delta.old || '');
+            row.appendChild(sp);
+          } else {
+            const sp = document.createElement('span');
+            sp.textContent = `${fmtFieldVal(k, delta.old)} → ${fmtFieldVal(k, delta.new)}`;
+            row.appendChild(sp);
+          }
+          changesBox.appendChild(row);
+        }
+        item.appendChild(changesBox);
+        listEl.appendChild(item);
+      }
+    } catch (err) {
+      listEl.innerHTML = `<div class="c-empty">Fehler: ${err.message}</div>`;
+    }
+  };
+  c.querySelector('#h-toggle').onclick = () => {
+    const collapsed = c.classList.toggle('collapsed');
+    if (!collapsed && !loaded) refresh();
+  };
+  c._refreshHistory = refresh;
+}
+
+function openRevisionPreview(t, entry) {
+  document.querySelector('.rev-preview-backdrop')?.remove();
+  const s = entry.snapshot || {};
+  const bd = document.createElement('div');
+  bd.className = 'confirm-backdrop rev-preview-backdrop';
+  bd.innerHTML = `
+    <div class="rev-preview-box">
+      <div class="rev-banner">
+        <span>🕰️ Vorschau Revision #${entry.rev} · ${fmtTime(entry.changedAt)} (${entry.actor})</span>
+        <span class="spacer"></span>
+        <button id="rev-restore">Diesen Stand wiederherstellen</button>
+        <button id="rev-close">Schließen</button>
+      </div>
+      <h2 id="rev-title"></h2>
+      <div class="rev-meta" id="rev-meta"></div>
+      <div class="rev-note" id="rev-note"></div>
+      <div class="rev-subs" id="rev-subs"></div>
+    </div>
+  `;
+  bd.querySelector('#rev-title').textContent = s.title || '(ohne Titel)';
+  const metaBits = [
+    `Liste: ${fmtFieldVal('list', s.list)}`,
+    `Status: ${fmtFieldVal('done', s.done)}`,
+    s.priority ? `Priorität: P${s.priority}` : null,
+    s.due ? `Fällig: ${fmtDate(s.due)}` : null,
+    s.waitingFor ? `Warte auf: ${s.waitingFor}` : null,
+    (s.tags || []).length ? `Tags: ${s.tags.map((g) => '#' + g).join(' ')}` : null,
+  ].filter(Boolean);
+  bd.querySelector('#rev-meta').textContent = metaBits.join(' · ');
+
+  const noteEl = bd.querySelector('#rev-note');
+  if ((s.note || '').trim()) {
+    noteEl.innerHTML = s.note;
+  } else {
+    noteEl.innerHTML = '<div class="c-empty">Keine Beschreibung</div>';
+  }
+
+  const subsEl = bd.querySelector('#rev-subs');
+  const subs = s.subtasks || [];
+  if (subs.length) {
+    const h = document.createElement('h4');
+    h.textContent = `Unteraufgaben (${subs.filter((x) => x.done).length}/${subs.length})`;
+    subsEl.appendChild(h);
+    for (const sub of subs) {
+      const row = document.createElement('div');
+      row.className = 'rev-sub-row';
+      row.textContent = `[${sub.done ? '✓' : ' '}] ${sub.title || '(ohne Titel)'}`;
+      subsEl.appendChild(row);
+    }
+  }
+
+  document.body.appendChild(bd);
+  const close = () => bd.remove();
+  bd.querySelector('#rev-close').onclick = close;
+  bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
+  bd.querySelector('#rev-restore').onclick = async () => {
+    await window.api.restoreTask(t.id, entry.rev);
+    await loadAllData();
+    close();
+    render();
+  };
+}
+
+async function openTrashModal() {
+  document.querySelector('.trash-backdrop')?.remove();
+  const bd = document.createElement('div');
+  bd.className = 'confirm-backdrop trash-backdrop';
+  bd.innerHTML = `
+    <div class="account-box">
+      <div class="account-head">
+        <h3>🗑 Papierkorb (gelöschte Aufgaben)</h3>
+        <button class="acc-close" title="Schließen">✕</button>
+      </div>
+      <div id="trash-list" class="tok-list">Lade …</div>
+    </div>
+  `;
+  document.body.appendChild(bd);
+  const close = () => bd.remove();
+  bd.querySelector('.acc-close').onclick = close;
+  bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
+
+  const listEl = bd.querySelector('#trash-list');
+  try {
+    const { deleted } = await window.api.listTrash();
+    if (!deleted.length) {
+      listEl.innerHTML = '<div class="c-empty">Papierkorb ist leer</div>';
+      return;
+    }
+    listEl.innerHTML = '';
+    for (const item of deleted) {
+      const row = document.createElement('div');
+      row.className = 'tok-row';
+      const info = document.createElement('span');
+      info.className = 'tok-info';
+      info.textContent = `${(item.snapshot && item.snapshot.title) || '(ohne Titel)'} · gelöscht ${fmtTime(item.deletedAt)} (${item.actor})`;
+      const btn = document.createElement('button');
+      btn.className = 'acc-btn';
+      btn.textContent = 'Wiederherstellen';
+      btn.onclick = async () => {
+        await window.api.restoreTask(item.taskId, item.rev);
+        await loadAllData();
+        close();
+        render();
+      };
+      row.append(info, btn);
+      listEl.appendChild(row);
+    }
+  } catch (err) {
+    listEl.textContent = err.message;
+  }
 }
 
 function renderNav() {
@@ -959,8 +1343,8 @@ function onDragEnd(e) {
     if (t.list === 'working') t.prevList = undefined;
     if (t.done) { t.done = false; t.completedAt = null; }
     t.list = listId;
+    patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null, done: !!t.done, completedAt: t.completedAt || null });
   }
-  scheduleSave();
   render();
 }
 
@@ -1019,7 +1403,7 @@ function renderList(main, listId) {
 
   main.innerHTML = `
     <h1>${meta.icon} ${meta.name}</h1>
-    <div class="subtitle">${subText}</div>
+    <div class="subtitle">${subText}${listId === 'done' ? ' · <button class="trash-link" id="open-trash-btn">🗑 Papierkorb</button>' : ''}</div>
     ${(listId === 'working' || listId === 'done') ? '' : `
     <div class="quickadd">
       <input id="qa" placeholder="Neue Aufgabe … (Enter)" autofocus />
@@ -1035,6 +1419,7 @@ function renderList(main, listId) {
     <div class="empty" style="display:none">${q ? 'Nichts gefunden.' : 'Nichts offen. 🎉'}</div>
   `;
   // Suchfeld mit Wert + Fokus/Caret wiederherstellen (render() baut neu)
+  $('#open-trash-btn')?.addEventListener('click', openTrashModal);
   const searchInput = $('#list-search');
   searchInput.value = listSearch;
   let caret = null;
@@ -1117,7 +1502,7 @@ function taskRow(t) {
   el.querySelector('.del').onclick = (e) => {
     e.stopPropagation();
     data.tasks = data.tasks.filter((x) => x.id !== t.id);
-    scheduleSave(); render();
+    deleteTaskRemote(t.id); render();
   };
   el.querySelector('.work-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1217,7 +1602,7 @@ function renderTags(main) {
         data.tags = (data.tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
         filterTags = filterTags.filter((g) => g.toLowerCase() !== tag.toLowerCase());
         tagsOpen.clear();
-        scheduleSave();
+        window.api.deleteTag(tag).catch((e) => console.error('[deleteTag]', e));
         render();
       });
     };
@@ -1267,7 +1652,7 @@ function startTagRename(row, tag) {
       }
       filterTags = filterTags.map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g));
       tagsOpen.clear();
-      scheduleSave();
+      window.api.renameTag(tag, nn).catch((e) => console.error('[renameTag]', e));
       render();
     };
     const clash = allTagCounts().find((x) => x.tag.toLowerCase() === nn.toLowerCase() && x.tag.toLowerCase() !== tag.toLowerCase());
@@ -1463,7 +1848,8 @@ function renderDay(main, dateStr) {
       if (v > 0) t.workHours[dateStr] = v; else delete t.workHours[dateStr];
       inp.value = fmtHours(v).slice(0, -1);
       updateHoursTotal();
-      scheduleSave();
+      queueMutation('work:' + t.id + ':' + dateStr, (opts) =>
+        afterTaskCreated(t.id, () => window.api.setWork(t.id, dateStr, v)), 150);
     };
     inp.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -1502,13 +1888,18 @@ function renderDay(main, dateStr) {
       tEl.textContent = x.title;
       tEl.contentEditable = 'true';
       tEl.spellcheck = false;
-      tEl.oninput = () => { x.title = tEl.textContent.trim(); scheduleSave(); };
+      tEl.oninput = () => {
+        x.title = tEl.textContent.trim();
+        queueMutation('extra-title:' + x.id, (opts) => window.api.patchExtra(x.id, { title: x.title }, opts));
+      };
       tEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); tEl.blur(); } };
       row.querySelector('.mini-x').onclick = () => {
         const dd = data.days[dateStr];
         dd.extras = (dd.extras || []).filter((z) => z.id !== x.id);
         if (!dd.extras.length) delete dd.extras;
-        scheduleSave();
+        cancelMutation('extra-title:' + x.id);
+        cancelMutation('extra-hours:' + x.id);
+        window.api.deleteExtra(x.id).catch((e) => console.error('[deleteExtra]', e));
         render();
       };
       el.appendChild(row);
@@ -1521,7 +1912,7 @@ function renderDay(main, dateStr) {
         x.hours = v;
         inp.value = fmtHours(v).slice(0, -1);
         updateExtrasTotal();
-        scheduleSave();
+        queueMutation('extra-hours:' + x.id, (opts) => window.api.patchExtra(x.id, { hours: x.hours }, opts), 150);
       };
       inp.addEventListener('wheel', (e) => {
         e.preventDefault();
@@ -1540,8 +1931,9 @@ function renderDay(main, dateStr) {
     if (!v) return;
     data.days[dateStr] = data.days[dateStr] || {};
     data.days[dateStr].extras = data.days[dateStr].extras || [];
-    data.days[dateStr].extras.push({ id: uid(), title: v, hours: 0 });
-    scheduleSave();
+    const ex = { id: uid(), title: v, hours: 0 };
+    data.days[dateStr].extras.push(ex);
+    window.api.addExtra(dateStr, ex).catch((e) => console.error('[addExtra]', e));
     render();
     $('#extra-input')?.focus();
   };
@@ -1623,7 +2015,10 @@ function renderDay(main, dateStr) {
   $('#d-next').onclick = () => { view = { type: 'day', date: next }; render(); };
 
   const day = data.days[dateStr] || (data.days[dateStr] = { notes: '' });
-  buildEditor($('#day-editor'), () => day.notes, (html) => { day.notes = html; scheduleSave(); });
+  buildEditor($('#day-editor'), () => day.notes, (html) => {
+    day.notes = html;
+    queueMutation('day-notes:' + dateStr, (opts) => window.api.setDayNotes(dateStr, day.notes, opts));
+  });
 }
 
 /* ---------- Editor (contenteditable) ---------- */
@@ -1880,8 +2275,11 @@ async function insertImageFile(file, insert) {
   });
   const [meta, b64] = dataUrl.split(',');
   const mime = meta.match(/data:(.*?);/)[1];
-  const name = await window.api.saveImage(mime, b64);
-  insert(`<img src="appimg:///${name}"><br>`);
+  const imgUrl = await window.api.saveImage(mime, b64, file.name);
+  const src = (imgUrl.startsWith('/') || imgUrl.startsWith('http') || imgUrl.startsWith('appimg:'))
+    ? imgUrl
+    : ('appimg:///' + imgUrl);
+  insert(`<img src="${src}"><br>`);
 }
 
 /* ----- Kanban-Board ----- */
@@ -1924,26 +2322,212 @@ function renderKanban(main) {
   }
 }
 
-/* ---------- Start ---------- */
-(async function init() {
+/* ---------- Auth & Konto ---------- */
+function renderAccountBar() {
+  const bar = $('#account-bar');
+  if (!bar) return;
+  if (!currentUser) {
+    bar.innerHTML = '';
+    return;
+  }
+  bar.innerHTML = '';
+  const name = document.createElement('span');
+  name.className = 'acc-user';
+  name.textContent = '👤 ' + (currentUser.display_name || currentUser.username);
+  name.title = '@' + currentUser.username;
+  const btn = document.createElement('button');
+  btn.className = 'acc-btn';
+  btn.textContent = 'Konto';
+  btn.onclick = openAccountModal;
+  bar.append(name, btn);
+}
+
+function showAuthGate(needsSetup) {
+  return new Promise((resolve) => {
+    document.querySelector('.auth-backdrop')?.remove();
+    const bd = document.createElement('div');
+    bd.className = 'auth-backdrop';
+    bd.innerHTML = `
+      <form class="auth-card">
+        <h2>${needsSetup ? 'Ersteinrichtung' : 'Anmeldung'}</h2>
+        <div class="auth-sub">${needsSetup
+          ? 'Ersten Benutzer für diese myTODOs-Instanz anlegen.'
+          : 'Bitte mit deinem Konto anmelden.'}</div>
+        <label>Benutzername
+          <input id="auth-user" autocomplete="username" required />
+        </label>
+        ${needsSetup ? '<label>Anzeigename (optional)<input id="auth-display" /></label>' : ''}
+        <label>Passwort
+          <input id="auth-pass" type="password" autocomplete="${needsSetup ? 'new-password' : 'current-password'}" required />
+        </label>
+        <div class="auth-err" id="auth-err"></div>
+        <button type="submit" class="auth-submit">${needsSetup ? 'Benutzer anlegen & starten' : 'Anmelden'}</button>
+      </form>
+    `;
+    document.body.appendChild(bd);
+    const form = bd.querySelector('form');
+    const errEl = bd.querySelector('#auth-err');
+    const userInp = bd.querySelector('#auth-user');
+    userInp.focus();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      const username = userInp.value.trim();
+      const password = bd.querySelector('#auth-pass').value;
+      const displayName = bd.querySelector('#auth-display')?.value.trim() || username;
+      try {
+        const res = needsSetup
+          ? await window.api.setupFirstUser(username, password, displayName)
+          : await window.api.login(username, password);
+        currentUser = res.user;
+        bd.remove();
+        resolve(currentUser);
+      } catch (err) {
+        errEl.textContent = err.message || 'Anmeldung fehlgeschlagen';
+      }
+    };
+  });
+}
+
+async function openAccountModal() {
+  document.querySelector('.account-backdrop')?.remove();
+  const bd = document.createElement('div');
+  bd.className = 'confirm-backdrop account-backdrop';
+  bd.innerHTML = `
+    <div class="account-box">
+      <div class="account-head">
+        <h3>Konto & MCP-Tokens (${currentUser?.username || ''})</h3>
+        <button class="acc-close" title="Schließen">✕</button>
+      </div>
+      <div class="acc-section">
+        <h4>MCP / API-Tokens</h4>
+        <div class="acc-token-create">
+          <input id="tok-label" placeholder="Label (z. B. Arbeits-Laptop)" />
+          <button id="tok-add">Token erzeugen</button>
+        </div>
+        <div id="tok-created" class="tok-created" style="display:none"></div>
+        <div id="tok-list" class="tok-list">Lade…</div>
+      </div>
+      <div class="acc-section">
+        <h4>Passwort ändern</h4>
+        <div class="acc-pw-row">
+          <input id="pw-old" type="password" placeholder="Aktuelles Passwort" />
+          <input id="pw-new" type="password" placeholder="Neues Passwort (min. 4 Zeichen)" />
+          <button id="pw-save">Speichern</button>
+        </div>
+        <div id="pw-msg" class="acc-msg"></div>
+      </div>
+      <div class="acc-actions">
+        ${window.api.hasElectronBridge?.() ? '<button id="acc-server">Server-URL ändern</button>' : ''}
+        <button id="acc-logout" class="danger">Abmelden</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(bd);
+  const close = () => bd.remove();
+  bd.querySelector('.acc-close').onclick = close;
+  bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
+
+  const loadTokens = async () => {
+    const listEl = bd.querySelector('#tok-list');
+    try {
+      const { tokens } = await window.api.listTokens();
+      if (!tokens.length) { listEl.innerHTML = '<div class="c-empty">Noch keine Tokens vorhanden</div>'; return; }
+      listEl.innerHTML = '';
+      for (const tok of tokens) {
+        const row = document.createElement('div');
+        row.className = 'tok-row';
+        const info = document.createElement('span');
+        info.className = 'tok-info';
+        info.textContent = `${tok.label || 'Token'} · ${fmtTime(tok.createdAt)}${tok.lastUsedAt ? ' · zuletzt ' + fmtTime(tok.lastUsedAt) : ''}`;
+        const del = document.createElement('button');
+        del.className = 'mini-x';
+        del.textContent = '✕';
+        del.title = 'Token widerrufen';
+        del.onclick = async () => { await window.api.deleteToken(tok.id); loadTokens(); };
+        row.append(info, del);
+        listEl.appendChild(row);
+      }
+    } catch (err) {
+      listEl.textContent = err.message;
+    }
+  };
+  loadTokens();
+
+  bd.querySelector('#tok-add').onclick = async () => {
+    const label = bd.querySelector('#tok-label').value.trim() || 'MCP';
+    const created = await window.api.createToken(label);
+    bd.querySelector('#tok-label').value = '';
+    const box = bd.querySelector('#tok-created');
+    box.style.display = '';
+    box.innerHTML = '';
+    const txt = document.createElement('code');
+    txt.textContent = created.token;
+    const cp = document.createElement('button');
+    cp.textContent = 'Kopieren';
+    cp.onclick = () => { navigator.clipboard?.writeText(created.token); cp.textContent = 'Kopiert ✓'; };
+    const hint = document.createElement('div');
+    hint.className = 'tok-hint';
+    hint.textContent = 'Nur jetzt sichtbar — als MYTODOS_API_TOKEN für mcp-server.js verwenden.';
+    box.append(txt, cp, hint);
+    loadTokens();
+  };
+
+  bd.querySelector('#pw-save').onclick = async () => {
+    const msg = bd.querySelector('#pw-msg');
+    msg.textContent = '';
+    try {
+      await window.api.changePassword(bd.querySelector('#pw-old').value, bd.querySelector('#pw-new').value);
+      bd.querySelector('#pw-old').value = '';
+      bd.querySelector('#pw-new').value = '';
+      msg.textContent = 'Passwort geändert ✓';
+    } catch (err) {
+      msg.textContent = err.message;
+    }
+  };
+
+  bd.querySelector('#acc-server')?.addEventListener('click', () => {
+    close();
+    window.api.configureServer?.();
+  });
+
+  bd.querySelector('#acc-logout').onclick = async () => {
+    flushMutations();
+    await window.api.logout();
+    currentUser = null;
+    data = { tasks: [], days: {}, tags: [] };
+    overlay = null;
+    close();
+    renderAccountBar();
+    render();
+    await showAuthGate(false);
+    await loadAllData();
+    window.api.connectEvents();
+    renderAccountBar();
+    render();
+  };
+}
+
+async function loadAllData() {
   data = JSON.parse(await window.api.load());
   if (!data.days) data.days = {};
   if (!data.tags) data.tags = [];
-  // Migration: Registry aus vorhandenen Aufgaben auffüllen (idempotent)
   for (const t of data.tasks) registerTags(t.tags);
-  // Migration: working-Flag (alt) -> echte Liste 'working'
   for (const t of data.tasks) {
     if (t.working) {
       t.prevList = t.list === 'working' ? (t.prevList || 'backlog') : t.list;
       t.list = 'working';
       delete t.working;
     }
-    // Migration: erledigte Aufgaben wandern in die DONE-Kategorie
     if (t.done && t.list !== 'done') {
       t.prevList = t.list;
       t.list = 'done';
     }
   }
+}
+
+/* ---------- Start ---------- */
+(async function init() {
   $('#new-task-btn').onclick = newTask;
 
   // Theme: hell/dunkel, Auswahl wird gemerkt
@@ -1978,13 +2562,37 @@ function renderKanban(main) {
     }
   });
 
-  // Externe Änderungen (MCP-Server, andere Instanz) live übernehmen
+  // Session prüfen / Login
+  const sess = await window.api.getSession();
+  if (sess.authenticated) {
+    currentUser = sess.user;
+  } else {
+    render();
+    await showAuthGate(!!sess.needsSetup);
+  }
+
+  renderAccountBar();
+  await loadAllData();
+  window.api.connectEvents();
+
+  let authPromptOpen = false;
+  window.addEventListener('mytodos:auth-required', async () => {
+    if (authPromptOpen) return;
+    authPromptOpen = true;
+    window.api.disconnectEvents();
+    currentUser = null;
+    renderAccountBar();
+    await showAuthGate(false);
+    authPromptOpen = false;
+    renderAccountBar();
+    await loadAllData();
+    window.api.connectEvents();
+    render();
+  });
+
+  // Externe Änderungen (MCP-Server, anderes Browserfenster) live übernehmen
   window.api.onDataChanged(async () => {
-    clearTimeout(saveTimer); // laufende eigene Saves verwerfen, nichts über schreiben
-    data = JSON.parse(await window.api.load());
-    if (!data.days) data.days = {};
-    if (!data.tags) data.tags = [];
-    for (const t of data.tasks) registerTags(t.tags);
+    await loadAllData();
     render();
   });
 

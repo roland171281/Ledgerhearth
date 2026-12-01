@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' appimg: data:; style-src 'self' 'unsafe-inline'" />
+        content="default-src 'self'; img-src 'self' data: blob: appimg:; connect-src 'self'; style-src 'self' 'unsafe-inline'" />
   <title>myTODOs</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,10 +14,12 @@
     <nav id="nav"></nav>
     <div class="sidebar-footer">
       <button id="theme-btn" class="theme-btn" title="Hell/Dunkel umschalten">🌙 Dark</button>
-      Prototyp v0.1.2 · Daten in ./data
+      <div id="account-bar" class="account-bar"></div>
+      <div class="version-line">myTODOs v0.2.0 · PostgreSQL</div>
     </div>
   </aside>
   <main id="main"></main>
+  <script src="web-api.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

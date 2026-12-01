@@ -8,9 +8,9 @@ STAGE="$DIR/dist-win"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/myTODOs"
 
-# App-Dateien
+# App-Dateien (Electron Thin Client)
 cd "$DIR"
-cp main.js preload.js ipc.js app.js style.css index.html mcp-server.js package.json README.md "$STAGE/myTODOs/"
+cp main.js preload.js connect.html style.css mcp-server.js package.json README.md "$STAGE/myTODOs/"
 
 # Windows-Electron (win32/x64) laden
 mkdir -p /tmp/win-electron && cd /tmp/win-electron
