@@ -239,6 +239,22 @@ function dayTasks(dateStr) {
   };
 }
 
+function weekStart(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  const day = (d.getDay() + 6) % 7; // Mo=0 ... So=6
+  d.setDate(d.getDate() - day);
+  return localDateStr(d);
+}
+
+function weekDates(anchor) {
+  const mon = new Date(weekStart(anchor) + 'T12:00:00');
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(mon);
+    d.setDate(mon.getDate() + i);
+    return localDateStr(d);
+  });
+}
+
 /* ---------- Neue Aufgabe ---------- */
 function isEmptyTask(t) {
   return !t.title.trim() && !(t.note || '').trim() && !(t.tags || []).length &&
@@ -302,6 +318,7 @@ function render() {
   if (view.type === 'list') renderList(main, view.list);
   else if (view.type === 'diary') renderDiary(main);
   else if (view.type === 'day') renderDay(main, view.date);
+  else if (view.type === 'week') renderWeek(main, view.date);
   else if (view.type === 'kanban') renderKanban(main);
   else if (view.type === 'tags') renderTags(main);
   renderOverlay();
@@ -341,13 +358,13 @@ function buildOverlay(t) {
     <div class="overlay-card">
       <div class="overlay-head">
         <button class="back-btn" id="ov-close" title="Schließen (Esc)">✕ Schließen</button>
-        <span class="spacer"></span>
+        <button class="ghost-btn" id="ov-add-sub">＋ Unteraufgabe</button>
         <div class="done-toggle">
           <input type="checkbox" id="f-done" title="Aufgabe erledigen / wiedereröffnen" />
           <span class="dt-label">Erledigt</span>
           <input type="date" id="f-done-date" title="Erledigt am (änderbar, zählt fürs Tagebuch)" />
         </div>
-        <button class="ghost-btn" id="ov-add-sub">＋ Unteraufgabe</button>
+        <span class="spacer"></span>
         <button class="danger-btn" id="ov-del">Löschen</button>
       </div>
       <input id="detail-title" placeholder="Titel" />
@@ -1230,12 +1247,21 @@ function renderNav() {
   const gap = document.createElement('div');
   gap.className = 'nav-gap';
   nav.appendChild(gap);
+  const diaryHeadRow = document.createElement('div');
+  diaryHeadRow.className = 'nav-diary-head-row';
   const diaryHead = document.createElement('div');
   diaryHead.className = 'nav-diary-head';
   diaryHead.textContent = 'Tagebuch';
   diaryHead.title = 'Tagebuch-Übersicht öffnen';
   diaryHead.onclick = () => { view = { type: 'diary' }; render(); };
-  nav.appendChild(diaryHead);
+  const weekBtn = document.createElement('button');
+  weekBtn.type = 'button';
+  weekBtn.className = 'nav-week-btn' + (view.type === 'week' ? ' active' : '');
+  weekBtn.textContent = '📆 Woche';
+  weekBtn.title = 'Wochenansicht öffnen';
+  weekBtn.onclick = (e) => { e.stopPropagation(); view = { type: 'week', date: todayStr() }; render(); };
+  diaryHeadRow.append(diaryHead, weekBtn);
+  nav.appendChild(diaryHeadRow);
   nav.insertAdjacentHTML('beforeend', `<div class="nav-diary-sep"></div>`);
   // i = -1 -> auch der nächste Tag (Vorausplanung)
   for (let i = -1; i < 9; i++) {
@@ -1704,6 +1730,118 @@ function renderDiary(main) {
     `;
     row.onclick = () => { view = { type: 'day', date: d }; render(); };
     grid.appendChild(row);
+  }
+}
+
+function renderWeek(main, anchorDateStr) {
+  const dates = weekDates(anchorDateStr);
+  const mon = dates[0];
+  const sun = dates[6];
+  const monD = new Date(mon + 'T12:00:00');
+  const sunD = new Date(sun + 'T12:00:00');
+  const prevAnchor = localDateStr(new Date(monD.getTime() - 864e5));
+  const nextAnchor = localDateStr(new Date(sunD.getTime() + 864e5));
+  const rangeLabel = `${fmtDate(mon)} – ${fmtDate(sun)}`;
+  const kw = (() => {
+    const d = new Date(monD);
+    const day = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - day + 3);
+    const firstThu = new Date(d.getFullYear(), 0, 4);
+    const firstDay = (firstThu.getDay() + 6) % 7;
+    firstThu.setDate(firstThu.getDate() - firstDay + 3);
+    return 1 + Math.round((d - firstThu) / 604800000);
+  })();
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  main.innerHTML = `
+    <div class="day-head">
+      <button class="day-nav" id="w-prev" title="Vorherige Woche">‹</button>
+      <div>
+        <h1>📆 Wochenansicht · KW ${kw}</h1>
+        <div class="subtitle">${rangeLabel}</div>
+      </div>
+      <button class="day-nav" id="w-next" title="Nächste Woche">›</button>
+      <span style="flex:1"></span>
+      <button class="ghost-btn" id="w-back-diary" type="button">Tagebuch</button>
+    </div>
+    <div class="week-grid" id="week-grid"></div>
+  `;
+
+  $('#w-prev').onclick = () => { view = { type: 'week', date: prevAnchor }; render(); };
+  $('#w-next').onclick = () => { view = { type: 'week', date: nextAnchor }; render(); };
+  $('#w-back-diary').onclick = () => { view = { type: 'diary' }; render(); };
+
+  const grid = $('#week-grid');
+  for (let i = 0; i < dates.length; i++) {
+    const dateStr = dates[i];
+    const isWeekend = i >= 5;
+    const { worked } = dayTasks(dateStr);
+    const extras = ((data.days[dateStr] || {}).extras) || [];
+    const commentsFor = (t) => (t.comments || [])
+      .filter((c) => c.createdAt.startsWith(dateStr))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const hasComments = worked.some((t) => commentsFor(t).length > 0);
+    const hasActivity = worked.length > 0 || extras.length > 0 || hasComments;
+    if (isWeekend && !hasActivity) continue;
+
+    const d = new Date(dateStr + 'T12:00:00');
+    const weekday = d.toLocaleDateString('de-DE', { weekday: 'long' });
+    const isToday = dateStr === todayStr();
+    const totalHours = dayHours(dateStr);
+
+    const dayEl = document.createElement('section');
+    dayEl.className = 'week-day' + (isToday ? ' today' : '') + (!hasActivity ? ' empty' : '');
+
+    let itemsHtml = '';
+    if (!hasActivity) {
+      itemsHtml = '<div class="week-empty">Keine Einträge</div>';
+    } else {
+      for (const t of worked) {
+        const hours = getHours(t, dateStr);
+        const hoursTxt = hours > 0 ? `<span class="week-hours">⏱ ${esc(fmtHours(hours))}</span>` : '';
+        const cs = commentsFor(t);
+        const commentsHtml = cs.length ? `
+          <div class="week-comments">
+            ${cs.map((c) => `
+              <div class="week-comment">
+                <span class="week-comment-text">${esc(c.text)}</span>
+                <span class="week-comment-time">${esc(fmtTime(c.createdAt))}</span>
+              </div>`).join('')}
+          </div>` : '';
+        itemsHtml += `
+          <div class="week-item">
+            <div class="week-item-head">
+              <span class="week-item-title">${esc(t.title || '(ohne Titel)')}</span>
+              ${hoursTxt}
+            </div>
+            ${commentsHtml}
+          </div>`;
+      }
+      for (const ex of extras) {
+        const hoursTxt = ex.hours ? `<span class="week-hours">⏱ ${esc(fmtHours(ex.hours))}</span>` : '';
+        itemsHtml += `
+          <div class="week-item week-item-extra">
+            <div class="week-item-head">
+              <span class="week-item-title">🌐 ${esc(ex.title || '(ohne Titel)')}</span>
+              ${hoursTxt}
+            </div>
+          </div>`;
+      }
+    }
+
+    dayEl.innerHTML = `
+      <div class="week-day-head">
+        <div class="week-day-name">${esc(weekday)}${isToday ? ' · Heute' : ''}</div>
+        <div class="week-day-date">${esc(fmtDate(dateStr))}</div>
+        <div class="week-day-meta">
+          ${totalHours > 0 ? `<span class="d-chip hours">⏱ ${esc(fmtHours(totalHours))}</span>` : ''}
+          ${worked.length ? `<span class="d-chip worked">🔧 ${worked.length}</span>` : ''}
+        </div>
+      </div>
+      <div class="week-day-body">${itemsHtml}</div>
+    `;
+    grid.appendChild(dayEl);
   }
 }
 
