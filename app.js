@@ -61,14 +61,48 @@ function deleteTaskRemote(taskId) {
 }
 
 const LISTS = [
-  { id: 'inbox',   name: 'INBOX',      icon: '📥' },
-  { id: 'working', name: 'WORKING ON', icon: '🔥' },
-  { id: 'backlog', name: 'BACKLOG',    icon: '🗂️' },
-  { id: 'waiting', name: 'WAITING',    icon: '⏳' },
-  { id: 'done',    name: 'DONE',       icon: '✅' },
-  { id: 'kanban',  name: 'OVERVIEW',   icon: '📋' },
-  { id: 'diary',   name: 'DIARY',      icon: '📅' },
+  { id: 'inbox',   name: 'INBOX',      icon: 'inbox',            color: 'inbox' },
+  { id: 'working', name: 'WORKING ON', icon: 'wrench',           color: 'working' },
+  { id: 'backlog', name: 'BACKLOG',    icon: 'layers',           color: 'backlog' },
+  { id: 'waiting', name: 'WAITING',    icon: 'hourglass',        color: 'waiting' },
+  { id: 'done',    name: 'DONE',       icon: 'circle-check',     color: 'done' },
+  { id: 'kanban',  name: 'OVERVIEW',   icon: 'layout-dashboard', color: 'overview' },
+  { id: 'diary',   name: 'DIARY',      icon: 'calendar-days',    color: 'diary' },
 ];
+
+const ICON_PATHS = {
+  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',
+  layers: '<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+  hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22"/><path d="M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/>',
+  'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  'layout-dashboard': '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+  'calendar-days': '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>',
+  tag: '<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>',
+  play: '<path d="m6 4 14 8-14 8V4z"/>',
+  square: '<rect width="12" height="12" x="6" y="6" rx="1"/>',
+  'trash-2': '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+  'message-square': '<path d="M21 15a4 4 0 0 1-4 4H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h8"/>',
+  'list-checks': '<path d="m3 17 2 2 4-4"/><path d="M13 18h8"/><path d="M13 12h8"/><path d="M13 6h8"/><path d="M3 6h.01"/><path d="M3 12h.01"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+  'user-round': '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  sparkles: '<path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M20.9 13A9 9 0 0 1 11 3.1a9 9 0 1 0 9.9 9.9Z"/>',
+  'pencil-line': '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/><path d="m15 5 4 4"/>',
+};
+
+function iconSvg(name, classNames = '') {
+  const paths = ICON_PATHS[name];
+  if (!paths) throw new Error(`Unbekanntes Icon: ${name}`);
+  return `<svg class="ui-icon${classNames ? ` ${classNames}` : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+}
 
 const $ = (sel) => document.querySelector(sel);
 const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -166,7 +200,7 @@ function addComment(t, text, dateStr) {
 
 function startWork(t) {
   if (t.list !== 'working') {
-    t.prevList = t.list; // Herkunft merken für ⏹
+    t.prevList = t.list; // Herkunft merken für Arbeitsende
     t.list = 'working';
     patchTaskRemote(t.id, { list: t.list, prevList: t.prevList });
   }
@@ -869,7 +903,7 @@ function buildContent(t, s) {
 // Kommentare: eigener Bereich unter dem Inhalt – von der Auswahl unabhängig
 function buildComments(c, t) {
   c.innerHTML = `
-    <h3 id="c-toggle" title="Ein-/Ausklappen">💬 Kommentare <span class="kcount" id="c-count"></span><span class="c-caret">▾</span></h3>
+    <h3 id="c-toggle" title="Ein-/Ausklappen">${iconSvg('message-square', 'icon-comments section-icon')}Kommentare <span class="kcount" id="c-count"></span><span class="c-caret">▾</span></h3>
     <div class="c-body" id="c-body">
       <div class="c-list" id="c-list"></div>
       <div class="c-input-row">
@@ -1008,7 +1042,7 @@ function fmtFieldVal(k, v) {
 
 function buildHistory(c, t) {
   c.innerHTML = `
-    <h3 id="h-toggle" title="Änderungshistorie ein-/ausklappen">📜 Verlauf <span class="kcount" id="h-count"></span><span class="c-caret">▾</span></h3>
+    <h3 id="h-toggle" title="Änderungshistorie ein-/ausklappen">${iconSvg('history', 'icon-history section-icon')}Verlauf <span class="kcount" id="h-count"></span><span class="c-caret">▾</span></h3>
     <div class="c-body" id="h-body">
       <div class="h-list" id="h-list"><div class="c-empty">Zum Laden aufklappen …</div></div>
     </div>
@@ -1105,7 +1139,7 @@ function openRevisionPreview(t, entry) {
   bd.innerHTML = `
     <div class="rev-preview-box">
       <div class="rev-banner">
-        <span>🕰️ Vorschau Revision #${entry.rev} · ${fmtTime(entry.changedAt)} (${entry.actor})</span>
+        <span>${iconSvg('clock', 'icon-accent button-icon')}Vorschau Revision #${entry.rev} · ${fmtTime(entry.changedAt)} (${entry.actor})</span>
         <span class="spacer"></span>
         <button id="rev-restore">Diesen Stand wiederherstellen</button>
         <button id="rev-close">Schließen</button>
@@ -1167,7 +1201,7 @@ async function openTrashModal() {
   bd.innerHTML = `
     <div class="account-box">
       <div class="account-head">
-        <h3>🗑 Papierkorb (gelöschte Aufgaben)</h3>
+        <h3>${iconSvg('trash-2', 'icon-danger section-icon')}Papierkorb (gelöschte Aufgaben)</h3>
         <button class="acc-close" title="Schließen">✕</button>
       </div>
       <div id="trash-list" class="tok-list">Lade …</div>
@@ -1226,7 +1260,7 @@ function renderNav() {
     } else {
       count = `<span class="count">${tasksIn(l.id).length}</span>`;
     }
-    el.innerHTML = `<span class="icon">${l.icon}</span>${l.name}${count}`;
+    el.innerHTML = `<span class="icon">${iconSvg(l.icon, `icon-${l.color} nav-icon`)}</span>${l.name}${count}`;
     el.dataset.list = l.id;
     el.onclick = () => {
       if (l.id === 'kanban') { view = { type: 'kanban' }; }
@@ -1257,7 +1291,7 @@ function renderNav() {
   const weekBtn = document.createElement('button');
   weekBtn.type = 'button';
   weekBtn.className = 'nav-week-btn' + (view.type === 'week' ? ' active' : '');
-  weekBtn.textContent = '📆 Woche';
+  weekBtn.innerHTML = `${iconSvg('calendar-days', 'icon-diary-nav button-icon')}Woche`;
   weekBtn.title = 'Wochenansicht öffnen';
   weekBtn.onclick = (e) => { e.stopPropagation(); view = { type: 'week', date: todayStr() }; render(); };
   diaryHeadRow.append(diaryHead, weekBtn);
@@ -1300,7 +1334,7 @@ function renderNav() {
   // Tag-Verwaltung (unter DONE)
   const tagsItem = document.createElement('div');
   tagsItem.className = 'nav-item' + (view.type === 'tags' ? ' active' : '');
-  tagsItem.innerHTML = `<span class="icon">🏷️</span>TAGS<span class="count">${allTagCounts().length}</span>`;
+  tagsItem.innerHTML = `<span class="icon">${iconSvg('tag', 'icon-tags nav-icon')}</span>TAGS<span class="count">${allTagCounts().length}</span>`;
   tagsItem.onclick = () => { view = { type: 'tags' }; render(); };
   nav.appendChild(tagsItem);
 }
@@ -1428,21 +1462,21 @@ function renderList(main, listId) {
       : `${shown} offene ${shown === 1 ? 'Aufgabe' : 'Aufgaben'}`);
 
   main.innerHTML = `
-    <h1>${meta.icon} ${meta.name}</h1>
-    <div class="subtitle">${subText}${listId === 'done' ? ' · <button class="trash-link" id="open-trash-btn">🗑 Papierkorb</button>' : ''}</div>
+    <h1>${iconSvg(meta.icon, `icon-${meta.color} title-icon`)}${meta.name}</h1>
+    <div class="subtitle">${subText}${listId === 'done' ? ` · <button class="trash-link" id="open-trash-btn">${iconSvg('trash-2', 'icon-danger button-icon')} Papierkorb</button>` : ''}</div>
     ${(listId === 'working' || listId === 'done') ? '' : `
     <div class="quickadd">
       <input id="qa" placeholder="Neue Aufgabe … (Enter)" autofocus />
       <button id="qa-btn">Hinzufügen</button>
     </div>`}
     <div class="search-row">
-      <span class="search-icon">🔍</span>
+      <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
       <input id="list-search" placeholder="Aufgaben durchsuchen …" value="" />
       ${listSearch ? `<button id="search-clear" title="Filter löschen">✕</button>` : ''}
     </div>
     ${tagRow}
     <div class="task-list" id="task-list"></div>
-    <div class="empty" style="display:none">${q ? 'Nichts gefunden.' : 'Nichts offen. 🎉'}</div>
+    <div class="empty" style="display:none">${q ? 'Nichts gefunden.' : `Nichts offen. ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>
   `;
   // Suchfeld mit Wert + Fokus/Caret wiederherstellen (render() baut neu)
   $('#open-trash-btn')?.addEventListener('click', openTrashModal);
@@ -1501,15 +1535,15 @@ function taskRow(t) {
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
   const subs = subBadge(t);
   const workBtn = t.done ? '' : t.list === 'working'
-    ? `<button class="work-btn stop" title="Arbeit beenden (zurück nach ${LISTS.find((l) => l.id === (t.prevList || 'backlog'))?.name})">⏹</button>`
-    : `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">▶</button>`;
+    ? `<button class="work-btn stop" title="Arbeit beenden (zurück nach ${LISTS.find((l) => l.id === (t.prevList || 'backlog'))?.name})">${iconSvg('square', 'icon-done button-icon')}</button>`
+    : `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">${iconSvg('play', 'icon-work button-icon')}</button>`;
   el.innerHTML = `
     <div class="check" title="Erledigt"></div>
     <span class="title"></span>
     ${prio}${tags}${subs}
     <span class="meta">${meta}</span>
     ${workBtn}
-    <button class="del" title="Löschen">🗑</button>
+    <button class="del" title="Löschen">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
   `;
   el.querySelector('.title').textContent = t.title;
   for (const g of el.querySelectorAll('.tag')) {
@@ -1572,10 +1606,10 @@ function renderTags(main) {
   const tags = q ? all.filter((x) => x.tag.toLowerCase().includes(q)) : all;
 
   main.innerHTML = `
-    <h1>🏷 TAGS</h1>
+    <h1>${iconSvg('tag', 'icon-tags title-icon')}TAGS</h1>
     <div class="subtitle">${tags.length} Tag${tags.length === 1 ? '' : 's'}${q ? ` (gefiltert aus ${all.length})` : ''}</div>
     <div class="search-row">
-      <span class="search-icon">🔍</span>
+      <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
       <input id="tags-search" placeholder="Tags durchsuchen …" />
     </div>
     <div class="tag-admin-list" id="tag-admin-list"></div>
@@ -1608,8 +1642,8 @@ function renderTags(main) {
     row.innerHTML = `
       <span class="t"></span>
       <span class="meta">${count} ${count === 1 ? 'Task' : 'Tasks'}</span>
-      <button class="adm-rename" title="Umbenennen (Name eines vorhandenen Tags = zusammenführen)">✏️</button>
-      <button class="adm-del" title="Tag von allen Aufgaben entfernen">🗑</button>
+      <button class="adm-rename" title="Umbenennen (Name eines vorhandenen Tags = zusammenführen)">${iconSvg('pencil-line', 'icon-accent button-icon')}</button>
+      <button class="adm-del" title="Tag von allen Aufgaben entfernen">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
     `;
     row.querySelector('.t').textContent = '#' + tag;
     row.onclick = () => {
@@ -1699,7 +1733,7 @@ function startTagRename(row, tag) {
 /* ----- Diary ----- */
 function renderDiary(main) {
   main.innerHTML = `
-    <h1>📅 DIARY</h1>
+    <h1>${iconSvg('calendar-days', 'icon-diary title-icon')}DIARY</h1>
     <div class="subtitle">Was habe ich wann gemacht – pro Tag gespeichert</div>
     <div class="day-grid" id="day-grid"></div>
   `;
@@ -1723,10 +1757,10 @@ function renderDiary(main) {
     row.innerHTML = `
       <span class="d-name">${label}</span>
       <span class="d-info">${wochentag}</span>
-      ${done.length ? `<span class="d-chip">✓ ${done.length} erledigt</span>` : ''}
-      ${worked.length ? `<span class="d-chip worked">🔧 ${worked.length}</span>` : ''}
-      ${dayHours(d) > 0 ? `<span class="d-chip hours">⏱ ${fmtHours(dayHours(d))}</span>` : ''}
-      ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip note">Notiz</span>` : ''}
+      ${done.length ? `<span class="d-chip">${iconSvg('circle-check', 'icon-done chip-icon')}${done.length} erledigt</span>` : ''}
+      ${worked.length ? `<span class="d-chip worked">${iconSvg('wrench', 'icon-worked chip-icon')}${worked.length}</span>` : ''}
+      ${dayHours(d) > 0 ? `<span class="d-chip hours">${iconSvg('clock', 'icon-hours chip-icon')}${fmtHours(dayHours(d))}</span>` : ''}
+      ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip note">${iconSvg('file-text', 'icon-notes chip-icon')}Notiz</span>` : ''}
     `;
     row.onclick = () => { view = { type: 'day', date: d }; render(); };
     grid.appendChild(row);
@@ -1758,7 +1792,7 @@ function renderWeek(main, anchorDateStr) {
     <div class="day-head">
       <button class="day-nav" id="w-prev" title="Vorherige Woche">‹</button>
       <div>
-        <h1>📆 Wochenansicht · KW ${kw}</h1>
+        <h1>${iconSvg('calendar-days', 'icon-diary title-icon')}Wochenansicht · KW ${kw}</h1>
         <div class="subtitle">${rangeLabel}</div>
       </div>
       <button class="day-nav" id="w-next" title="Nächste Woche">›</button>
@@ -1799,7 +1833,7 @@ function renderWeek(main, anchorDateStr) {
     } else {
       for (const t of worked) {
         const hours = getHours(t, dateStr);
-        const hoursTxt = hours > 0 ? `<span class="week-hours">⏱ ${esc(fmtHours(hours))}</span>` : '';
+        const hoursTxt = hours > 0 ? `<span class="week-hours">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(hours))}</span>` : '';
         const cs = commentsFor(t);
         const commentsHtml = cs.length ? `
           <div class="week-comments">
@@ -1819,11 +1853,11 @@ function renderWeek(main, anchorDateStr) {
           </div>`;
       }
       for (const ex of extras) {
-        const hoursTxt = ex.hours ? `<span class="week-hours">⏱ ${esc(fmtHours(ex.hours))}</span>` : '';
+        const hoursTxt = ex.hours ? `<span class="week-hours">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(ex.hours))}</span>` : '';
         itemsHtml += `
           <div class="week-item week-item-extra">
             <div class="week-item-head">
-              <span class="week-item-title">🌐 ${esc(ex.title || '(ohne Titel)')}</span>
+              <span class="week-item-title">${iconSvg('globe', 'icon-overview chip-icon')}${esc(ex.title || '(ohne Titel)')}</span>
               ${hoursTxt}
             </div>
           </div>`;
@@ -1835,8 +1869,8 @@ function renderWeek(main, anchorDateStr) {
         <div class="week-day-name">${esc(weekday)}${isToday ? ' · Heute' : ''}</div>
         <div class="week-day-date">${esc(fmtDate(dateStr))}</div>
         <div class="week-day-meta">
-          ${totalHours > 0 ? `<span class="d-chip hours">⏱ ${esc(fmtHours(totalHours))}</span>` : ''}
-          ${worked.length ? `<span class="d-chip worked">🔧 ${worked.length}</span>` : ''}
+          ${totalHours > 0 ? `<span class="d-chip hours">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(totalHours))}</span>` : ''}
+          ${worked.length ? `<span class="d-chip worked">${iconSvg('wrench', 'icon-worked chip-icon')}${worked.length}</span>` : ''}
         </div>
       </div>
       <div class="week-day-body">${itemsHtml}</div>
@@ -1862,7 +1896,7 @@ function renderDay(main, dateStr) {
     </div>
 
     <div class="day-section">
-      <h3>🔧 AUFGABEN <span class="kcount" id="worked-total"></span></h3>
+      <h3>${iconSvg('wrench', 'icon-working section-icon')}AUFGABEN <span class="kcount" id="worked-total"></span></h3>
       <div id="sec-worked"></div>
       <div class="add-work-row">
         <div class="add-picker" id="add-picker">
@@ -1875,7 +1909,7 @@ function renderDay(main, dateStr) {
       </div>
     </div>
     <div class="day-section">
-      <h3>🌐 Sonstiges (ohne Task) <span class="kcount" id="extras-total"></span></h3>
+      <h3>${iconSvg('globe', 'icon-overview section-icon')}Sonstiges (ohne Task) <span class="kcount" id="extras-total"></span></h3>
       <div id="sec-extras"></div>
       <div class="add-extra-row">
         <input id="extra-input" placeholder="Was war es? z.B. SCRUM RETRO, Meeting, Support … (Enter)" />
@@ -1883,11 +1917,11 @@ function renderDay(main, dateStr) {
       </div>
     </div>
     <div class="day-section">
-      <h3>📝 Notizen zum Tag</h3>
+      <h3>${iconSvg('file-text', 'icon-notes section-icon')}Notizen zum Tag</h3>
       <div id="day-editor"></div>
     </div>
     <div class="day-section">
-      <h3>✓ Erledigt an diesem Tag</h3>
+      <h3>${iconSvg('circle-check', 'icon-done section-icon')}Erledigt an diesem Tag</h3>
       <div id="sec-done"></div>
     </div>
   `;
@@ -1907,7 +1941,7 @@ function renderDay(main, dateStr) {
         <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
                value="${String(getHours(t, dateStr)).replace('.', ',')}" /> h</span>`;
       const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
-      const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">💬${cCount || ''}</button>`;
+      const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}${cCount || ''}</button>`;
       const subsBadge = subBadge(t);
       row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${hours}${cBtn}<button class="mini-x" title="Aus diesem Tag ausblenden">✕</button>`;
       row.querySelector('.t').textContent = t.title;
@@ -1919,7 +1953,7 @@ function renderDay(main, dateStr) {
       // Eingabefelder in der Zeile nicht als Drag/Klick auf die Aufgabe werten
       row.querySelector('.hours-input')?.addEventListener('mousedown', (e) => e.stopPropagation());
       row.querySelector('.hours-input')?.addEventListener('click', (e) => e.stopPropagation());
-      // 💬: Kommentare des gewählten Tages inline auf-/zuklappen
+      // Kommentare des gewählten Tages inline auf- und zuklappen
       row.querySelector('.c-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         const old = el.querySelector('.mini-comments[data-for="' + t.id + '"]');
@@ -1944,7 +1978,7 @@ function renderDay(main, dateStr) {
             list.appendChild(item);
           }
           const btn = row.querySelector('.c-btn');
-          if (btn) { btn.innerHTML = '💬' + (cs.length || ''); btn.classList.toggle('has-comments', !!cs.length); }
+          if (btn) { btn.innerHTML = iconSvg('message-square', 'icon-comments button-icon') + (cs.length || ''); btn.classList.toggle('has-comments', !!cs.length); }
         };
         renderPanel();
         const input = panel.querySelector('input');
@@ -2101,7 +2135,7 @@ function renderDay(main, dateStr) {
       grp.className = 'add-group' + (open ? ' open' : '');
       const head = document.createElement('div');
       head.className = 'add-group-head';
-      head.innerHTML = `<span class="caret-mini">${open ? '▾' : '▸'}</span><span>${meta.icon} ${meta.name}</span><span class="kcount">${tasks.length}</span>`;
+      head.innerHTML = `<span class="caret-mini">${open ? '▾' : '▸'}</span><span>${iconSvg(meta.icon, `icon-${meta.color} button-icon`)} ${meta.name}</span><span class="kcount">${tasks.length}</span>`;
       const list = document.createElement('div');
       list.className = 'add-group-list';
       list.style.display = open ? '' : 'none';
@@ -2168,10 +2202,10 @@ function buildEditor(wrap, getHtml, setHtml) {
       <button data-cmd="underline" title="Unterstrichen"><u>U</u></button>
       <button data-cmd="insertUnorderedList" title="Aufzählung">• Liste</button>
       <button data-cmd="insertOrderedList" title="nummerierte Liste">1. Liste</button>
-      <button data-block="checklist" title="Checkliste">☑ Check</button>
+      <button data-block="checklist" title="Checkliste">${iconSvg('list-checks', 'icon-accent button-icon')} Check</button>
       <button data-block="h2" title="Überschrift (an/aus)">H2</button>
-      <button data-act="link" title="Link einfügen (https://…)">🔗 Link</button>
-      <button data-act="image" title="Bild einfügen">🖼 Bild</button>
+      <button data-act="link" title="Link einfügen (https://…)">${iconSvg('link', 'icon-accent button-icon')} Link</button>
+      <button data-act="image" title="Bild einfügen">${iconSvg('image', 'icon-accent button-icon')} Bild</button>
     </div>
     <div class="editor" contenteditable="true"></div>
     <input type="file" accept="image/*" style="display:none" />
@@ -2425,7 +2459,7 @@ const KANBAN_COLS = ['inbox', 'waiting', 'backlog', 'working'];
 
 function renderKanban(main) {
   main.innerHTML = `
-    <h1>📋 OVERVIEW</h1>
+    <h1>${iconSvg('layout-dashboard', 'icon-overview title-icon')}OVERVIEW</h1>
     <div class="subtitle">Aufgaben mit der Maus zwischen den Spalten verschieben (halten & ziehen) · innerhalb der Spalten nach Priorität sortiert</div>
     <div class="kanban" id="kanban"></div>
   `;
@@ -2436,7 +2470,7 @@ function renderKanban(main) {
     const col = document.createElement('div');
     col.className = 'kcol drop-target';
     col.dataset.list = colId;
-    col.innerHTML = `<h3><span>${meta.icon} ${meta.name}</span><span class="kcount">${tasks.length}</span></h3><div class="kcards"></div>`;
+    col.innerHTML = `<h3><span>${iconSvg(meta.icon, `icon-${meta.color} section-icon`)}${meta.name}</span><span class="kcount">${tasks.length}</span></h3><div class="kcards"></div>`;
     const cards = col.querySelector('.kcards');
     if (!tasks.length) cards.innerHTML = '<div class="kempty">— leer —</div>';
     for (const t of tasks) {
@@ -2471,7 +2505,8 @@ function renderAccountBar() {
   bar.innerHTML = '';
   const name = document.createElement('span');
   name.className = 'acc-user';
-  name.textContent = '👤 ' + (currentUser.display_name || currentUser.username);
+  name.innerHTML = `${iconSvg('user-round', 'icon-account')}<span class="acc-user-label"></span>`;
+  name.querySelector('.acc-user-label').textContent = currentUser.display_name || currentUser.username;
   name.title = '@' + currentUser.username;
   const btn = document.createElement('button');
   btn.className = 'acc-btn';
@@ -2671,7 +2706,7 @@ async function loadAllData() {
   // Theme: hell/dunkel, Auswahl wird gemerkt
   const applyTheme = (dark) => {
     document.body.classList.toggle('dark', dark);
-    $('#theme-btn').textContent = dark ? '☀️ Hell' : '🌙 Dark';
+    $('#theme-btn').innerHTML = `${iconSvg(dark ? 'sun' : 'moon', 'icon-theme button-icon')}${dark ? 'Hell' : 'Dark'}`;
     localStorage.setItem('theme', dark ? 'dark' : 'light');
     // Windows: Fenster-Overlay-Buttons an Theme anpassen
     if (/Windows/.test(navigator.userAgent) && window.api.setTitleBarOverlay) {
