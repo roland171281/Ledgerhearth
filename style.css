@@ -405,9 +405,6 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 }
 .task .work-btn:hover { color: var(--accent); background: var(--chip-blue-bg); }
 .task .work-btn:hover .ui-icon { color: currentColor; }
-.task .work-btn.stop { color: #2ba55d; }
-.task .work-btn.stop:hover { color: var(--danger); background: var(--danger-hover-bg); }
-.task .work-btn.stop:hover .ui-icon { color: currentColor; }
 .task.always-work .work-btn { opacity: 1; }
 
 .empty { color: var(--muted); text-align: center; padding: 60px 0; font-size: 14px; }

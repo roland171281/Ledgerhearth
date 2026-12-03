@@ -81,7 +81,6 @@ const ICON_PATHS = {
   tag: '<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>',
   play: '<path d="m6 4 14 8-14 8V4z"/>',
-  square: '<rect width="12" height="12" x="6" y="6" rx="1"/>',
   'trash-2': '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
   'message-square': '<path d="M21 15a4 4 0 0 1-4 4H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
@@ -205,12 +204,6 @@ function startWork(t) {
     patchTaskRemote(t.id, { list: t.list, prevList: t.prevList });
   }
   toggleWorkDay(t, todayStr(), true);
-}
-function stopWork(t) {
-  if (t.list === 'working') {
-    t.list = t.prevList || 'backlog';
-    patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null });
-  }
 }
 
 // Erledigen: Aufgabe wandert in die DONE-Kategorie (Herkunft wird gemerkt)
@@ -1534,8 +1527,8 @@ function taskRow(t) {
   const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
   const subs = subBadge(t);
-  const workBtn = t.done ? '' : t.list === 'working'
-    ? `<button class="work-btn stop" title="Arbeit beenden (zurück nach ${LISTS.find((l) => l.id === (t.prevList || 'backlog'))?.name})">${iconSvg('square', 'icon-done button-icon')}</button>`
+  const workBtn = t.done || t.list === 'working'
+    ? ''
     : `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">${iconSvg('play', 'icon-work button-icon')}</button>`;
   el.innerHTML = `
     <div class="check" title="Erledigt"></div>
@@ -1566,7 +1559,7 @@ function taskRow(t) {
   };
   el.querySelector('.work-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (t.list === 'working') stopWork(t); else startWork(t);
+    startWork(t);
     render();
   });
   el.onclick = () => {

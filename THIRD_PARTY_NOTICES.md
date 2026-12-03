@@ -21,7 +21,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 The following Lucide icons are derived from Feather and remain under the MIT
-License: `clock`, `link`, `moon`, `search`, `square`, and `trash-2`.
+License: `clock`, `link`, `moon`, `search`, and `trash-2`.
 
 MIT License
 
