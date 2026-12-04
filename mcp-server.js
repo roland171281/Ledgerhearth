@@ -136,7 +136,7 @@ const TOOLS = [
         title: { type: 'string' },
         list: { type: 'string', enum: LISTS, description: 'Standard: inbox' },
         tags: { type: 'array', items: { type: 'string' } },
-        priority: { type: 'number', description: '0 (keine) bis 10 (hoch)' },
+        priority: { type: 'number', description: '1 (kritisch) bis 5 (niedrig), Standard 5' },
         note: { type: 'string', description: 'Beschreibung (HTML)' },
         due: { type: 'string', description: 'Fälligkeitsdatum YYYY-MM-DD' },
         waiting_for: { type: 'string', description: 'Person/Firma bei Liste waiting' },
@@ -333,7 +333,7 @@ async function handleToolCall(name, args) {
         due: args.due || '',
         note: args.note || '',
         tags: normTags(args.tags),
-        priority: Math.min(10, Math.max(0, Number(args.priority) || 0)),
+        priority: Math.min(5, Math.max(1, Number(args.priority) || 5)),
         prevList: list === 'working' ? 'backlog' : list,
       });
       return out('Angelegt: ' + taskLine(t));
@@ -352,7 +352,7 @@ async function handleToolCall(name, args) {
         patch.list = args.list;
       }
       if (args.tags !== undefined) patch.tags = normTags(args.tags);
-      if (args.priority !== undefined) patch.priority = Math.min(10, Math.max(0, Number(args.priority) || 0));
+      if (args.priority !== undefined) patch.priority = Math.min(5, Math.max(1, Number(args.priority) || 5));
       if (args.note !== undefined) patch.note = String(args.note);
       if (args.due !== undefined) patch.due = String(args.due);
       if (args.waiting_for !== undefined) patch.waitingFor = String(args.waiting_for);

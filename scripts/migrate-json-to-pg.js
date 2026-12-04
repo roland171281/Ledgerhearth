@@ -109,7 +109,7 @@ async function migrateJsonToStore(store, db, { userId, data, attachmentsDir }) {
       due: raw.due || '',
       note: rewriteAppImgUrls(raw.note || '', urlMap),
       tags: raw.tags || [],
-      priority: raw.priority || 0,
+      priority: raw.priority,
       prevList,
       workDays: raw.workDays || [],
       workHours: raw.workHours || {},

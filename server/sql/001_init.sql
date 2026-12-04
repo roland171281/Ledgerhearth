@@ -33,11 +33,14 @@ CREATE TABLE IF NOT EXISTS tasks (
   waiting_for TEXT NOT NULL DEFAULT '',
   due TEXT NOT NULL DEFAULT '',
   note TEXT NOT NULL DEFAULT '',
-  priority SMALLINT NOT NULL DEFAULT 0,
+  priority SMALLINT NOT NULL DEFAULT 5,
   prev_list TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS tasks_user_idx ON tasks (user_id, list, done);
+
+-- Prioritätsskala: P1 = kritisch ... P5 = niedrig (Default P5). Die einmalige
+-- Migration bestehender Daten (Legacy 0–10 + Spiegelung) läuft in server/db.js.
 
 CREATE TABLE IF NOT EXISTS subtasks (
   id TEXT PRIMARY KEY,

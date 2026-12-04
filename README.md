@@ -32,7 +32,7 @@ myTODOs folgt **Getting Things Done (GTD)**: Alles landet erst in der **INBOX**,
 ### Aufgaben & Unteraufgaben
 - **Schnellerfassen** direkt in der Liste (Enter) oder über „＋ Neue Aufgabe“ — neue Aufgaben landen **im Bereich, in dem du gerade stehst**
 - **Schwebendes Overlay** statt Seitenwechsel: Aufgabe öffnen, bearbeiten, schließen (`Esc`)
-- **Mausrad im Overlay**: Liste, Priorität (`0–10`) und Fälligkeitsdatum (`±1 Tag`) direkt per Mausrad ändern
+- **Mausrad im Overlay**: Liste, Priorität (`1–5`, 1 = kritisch … 5 = niedrig, Default P5) und Fälligkeitsdatum (`±1 Tag`) direkt per Mausrad ändern
 - **Rich-Text-Beschreibung**: Fett/Kursiv/Unterstrichen, Listen, **Checklisten**, H2, **Links** (öffnen extern im Browser), **Bilder** (`Strg+V`, Drag&Drop oder Datei — in der Größe ziehbar, zentral in Postgres unter `/api/attachments/<id>` gespeichert)
 - **Unteraufgaben**: eigene Leiste links im Overlay, eigene Häkchen + Rich-Text-Notiz, per Drag & Drop sortierbar (`☐ 1/3`-Badge)
 - **Suche, Tag-Filter & Sortierung** in jeder Liste:

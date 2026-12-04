@@ -119,6 +119,13 @@ function fmtDate(iso) {
   const [y, m, d] = iso.split('-');
   return `${d}.${m}.${y}`;
 }
+
+/* Kurzes Datum für Listen: „23.12.“, nur bei anderem Jahr mit Jahr */
+function fmtDateShort(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return Number(y) === new Date().getFullYear() ? `${d}.${m}.` : `${d}.${m}.${String(y).slice(2)}`;
+}
 function fmtTime(isoTs) {
   const d = new Date(isoTs);
   return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' +
@@ -141,7 +148,7 @@ function addTask(title, list) {
     due: '',
     note: '',
     tags: [],
-    priority: 0,
+    priority: 5,
     prevList: list === 'working' ? 'backlog' : list,
   };
   data.tasks.unshift(t);
@@ -301,7 +308,7 @@ function isoWeek(dateStr) {
 /* ---------- Neue Aufgabe ---------- */
 function isEmptyTask(t) {
   return !t.title.trim() && !(t.note || '').trim() && !(t.tags || []).length &&
-         !t.due && !t.waitingFor && !t.priority && !t.done && !(t.workDays || []).length;
+         !t.due && !t.waitingFor && t.priority === 5 && !t.done && !(t.workDays || []).length;
 }
 function newTask() {
   // Neue Aufgabe dort anlegen, wo man gerade steht (Listenansicht als Default im Dropdown)
@@ -470,8 +477,7 @@ function buildOverlay(t) {
     </label>
     <label class="field" title="Mausrad: Priorität ändern">Priorität
       <select id="f-prio">
-        <option value="0">—</option>
-        ${[1,2,3,4,5,6,7,8,9,10].map((n) => `<option value="${n}">${n}${n === 10 ? ' (hoch)' : n === 1 ? ' (niedrig)' : ''}</option>`).join('')}
+        ${[1,2,3,4,5].map((n) => `<option value="${n}">${n}${n === 1 ? ' (kritisch)' : n === 5 ? ' (niedrig)' : ''}</option>`).join('')}
       </select>
     </label>
     <div class="field tags-field">Tags
@@ -508,7 +514,7 @@ function buildOverlay(t) {
   due.onchange = () => { t.due = due.value; patchTaskRemote(t.id, { due: t.due }); };
 
   const prio = fieldsEl.querySelector('#f-prio');
-  prio.value = String(t.priority || 0);
+  prio.value = String(t.priority || 5);
   prio.onchange = () => { t.priority = Number(prio.value); patchTaskRemote(t.id, { priority: t.priority }); render(); };
 
   // Mausrad auf Liste / Priorität / Fällig: Wert direkt am Feld ändern (wie Stunden im Tagebuch)
@@ -524,7 +530,7 @@ function buildOverlay(t) {
     if (ni !== i) { listSel.value = opts[ni].value; listSel.onchange(); }
   });
   wheelStep(prio, (dir) => {
-    const v = Math.max(0, Math.min(10, Number(prio.value) + dir));
+    const v = Math.max(1, Math.min(5, Number(prio.value) + dir));
     if (String(v) !== prio.value) { prio.value = String(v); prio.onchange(); }
   });
   wheelStep(due, (dir) => {
@@ -1390,9 +1396,9 @@ function renderNav() {
   navBottom.appendChild(tagsItem);
 }
 
-/* Sortierung: Priorität (hoch zuerst), Aufgaben ohne Prio ans Ende, dann Alter */
+/* Sortierung: Priorität (kritisch = P1 zuerst), dann Alter */
 function byPriority(a, b) {
-  return (b.priority || 0) - (a.priority || 0) || a.createdAt.localeCompare(b.createdAt);
+  return (a.priority || 5) - (b.priority || 5) || a.createdAt.localeCompare(b.createdAt);
 }
 
 /* ----- Manuelles Drag&Drop (mausbasiert, robust unter Wayland/X11) ----- */
@@ -1472,7 +1478,7 @@ function subRatio(t) {
 const SORT_FIELDS = {
   priority: {
     label: 'Priorität', dirs: ['hoch → niedrig', 'niedrig → hoch'],
-    cmp: (a, b) => (b.priority || 0) - (a.priority || 0),
+    cmp: (a, b) => (a.priority || 5) - (b.priority || 5),
     empty: (t) => !t.priority,
   },
   due: {
@@ -1602,9 +1608,10 @@ function buildSortPills(container, viewKey, onChange) {
 
 /* ----- Listenansicht ----- */
 function prioClass(p) {
-  if (p >= 8) return 'p-high';
-  if (p >= 5) return 'p-medium';
-  if (p >= 1) return 'p-low';
+  // Gespiegelte Skala: P1–2 = kritisch/hoch, P3 = mittel, P4–5 = niedrig
+  if (p <= 2) return 'p-high';
+  if (p === 3) return 'p-medium';
+  if (p >= 4) return 'p-low';
   return '';
 }
 
@@ -1827,14 +1834,11 @@ function taskRow(t) {
   const el = document.createElement('div');
   el.className = 'task' + (t.done ? ' done' : '') +
     (view.type === 'list' && view.list === 'working' ? ' always-work' : '');
-  let meta = t.done
-    ? `erledigt ${fmtTime(t.completedAt)}`
-    : `angelegt ${fmtTime(t.createdAt)}`;
-  if (!t.done) {
-    if (t.waitingFor) meta += ` · wartet auf ${t.waitingFor}`;
-    if (t.due) meta += ` · fällig ${fmtDate(t.due)}`;
-  }
-  const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
+  // „angelegt“ nur in der Aufgaben-Detailansicht; in Listen: wartet auf + fällig
+  let meta = t.done ? `erledigt ${fmtTime(t.completedAt)}` : (t.waitingFor ? `wartet auf ${t.waitingFor} · ` : '');
+  // Fällig bleibt rechts; ohne Fälligkeit wird der Platz reserviert (bündig untereinander)
+  const dueSlot = t.done ? '' : `<span class="due-slot">${t.due ? `${iconSvg('calendar-days', 'icon-due')}${fmtDateShort(t.due)}` : ''}</span>`;
+  const prio = `<span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
   const subs = subBadge(t);
   const workBtn = t.done || t.list === 'working'
@@ -1842,9 +1846,10 @@ function taskRow(t) {
     : `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">${iconSvg('play', 'icon-work button-icon')}</button>`;
   el.innerHTML = `
     <div class="check" title="Erledigt"></div>
+    <span class="prio-slot">${prio}</span>
     <span class="title"></span>
-    ${prio}${tags}${subs}
-    <span class="meta">${meta}</span>
+    ${tags}${subs}
+    <span class="meta">${meta}${dueSlot}</span>
     ${workBtn}
     <button class="del" title="Löschen">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
   `;
@@ -1864,8 +1869,10 @@ function taskRow(t) {
   };
   el.querySelector('.del').onclick = (e) => {
     e.stopPropagation();
-    data.tasks = data.tasks.filter((x) => x.id !== t.id);
-    deleteTaskRemote(t.id); render();
+    askConfirm(`Aufgabe „${t.title || 'Ohne Titel'}“ wirklich löschen?`, () => {
+      data.tasks = data.tasks.filter((x) => x.id !== t.id);
+      deleteTaskRemote(t.id); render();
+    });
   };
   el.querySelector('.work-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -2504,7 +2511,7 @@ function renderDay(main, dateStr) {
         for (const t of tasks) {
           const item = document.createElement('div');
           item.className = 'add-item';
-          item.innerHTML = `<span class="t"></span>${t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : ''}`;
+          item.innerHTML = `<span class="t"></span><span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
           item.querySelector('.t').textContent = t.title;
           item.onclick = () => {
             toggleWorkDay(t, dateStr, true);
@@ -2870,7 +2877,7 @@ function renderKanban(main) {
     for (const t of tasks) {
       const card = document.createElement('div');
       card.className = 'kcard';
-      const prio = t.priority ? `<span class="prio ${prioClass(t.priority)}">P${t.priority}</span>` : '';
+      const prio = `<span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
       const tags = (t.tags || []).map((g) => `<span class="tag">${g}</span>`).join('');
       let extra = '';
       if (t.waitingFor) extra += ` · wartet auf ${t.waitingFor}`;

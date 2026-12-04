@@ -93,9 +93,13 @@ function clampHours(val) {
 }
 
 function clampPriority(val) {
-  const n = Number(val);
-  if (!Number.isFinite(n)) return 0;
-  return Math.max(0, Math.min(10, Math.round(n)));
+  // Skala 1–5, gespiegelte Bedeutung: P1 = kritisch ... P5 = niedrig; Default P5.
+  // Legacy-Werte (>5, alte Skala 0–10) werden semantisch korrekt überführt:
+  // 6→3, 7→2, 8→2, 9→1, 10→1 (alte „hoch“ → neue „kritisch“).
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n) || n < 1) return 5;
+  if (n > 5) return Math.max(1, Math.min(5, 6 - Math.round(n / 2)));
+  return n;
 }
 
 function createStore(db) {
@@ -259,7 +263,7 @@ function createStore(db) {
         waitingFor: row.waiting_for || '',
         due: row.due || '',
         note: row.note || '',
-        priority: Number(row.priority || 0),
+        priority: Number(row.priority) || 5,
         prevList: row.prev_list || undefined,
         tags: [],
         workDays: [],
@@ -356,7 +360,7 @@ function createStore(db) {
       waitingFor: row.waiting_for || '',
       due: row.due || '',
       note: row.note || '',
-      priority: Number(row.priority || 0),
+      priority: Number(row.priority) || 5,
       prevList: row.prev_list || null,
       tags: tagsR.rows.map((r) => r.tag_name),
       subtasks: subsR.rows.map((s) => ({
