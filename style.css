@@ -430,7 +430,7 @@ h1 { font-size: 24px; margin-bottom: 4px; }
   background: var(--card);
   outline: none;
 }
-.quickadd input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(74,125,255,.15); }
+.quickadd input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring, rgba(74,125,255,.15)); }
 .quickadd button {
   padding: 11px 18px;
   border: none;
@@ -589,7 +589,7 @@ body:not(.dark) .list-bar {
 }
 #sub-title:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(74,125,255,.15);
+  box-shadow: 0 0 0 3px var(--accent-ring, rgba(74,125,255,.15));
   background: var(--card);
 }
 #sub-title::placeholder { color: var(--muted); font-weight: 500; }
@@ -1418,6 +1418,17 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
   border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0;
 }
 .acc-btn:hover { border-color: var(--accent); color: var(--accent); }
+.acc-color {
+  -webkit-appearance: none; appearance: none;
+  width: 24px; height: 24px; flex-shrink: 0;
+  padding: 0; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--card); cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.acc-color::-webkit-color-swatch-wrapper { padding: 2px; }
+.acc-color::-webkit-color-swatch { border: none; border-radius: 4px; }
+.acc-color::-moz-color-swatch { border: none; border-radius: 4px; }
+.acc-color:hover { border-color: var(--accent); }
 .version-line { font-size: 11px; color: var(--muted); }
 
 .auth-backdrop {

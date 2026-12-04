@@ -2897,6 +2897,53 @@ function renderKanban(main) {
   }
 }
 
+/* ---------- Akzentfarbe ---------- */
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  const n = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  return [parseInt(n.slice(0, 2), 16), parseInt(n.slice(2, 4), 16), parseInt(n.slice(4, 6), 16)];
+}
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+}
+function mixHex(a, b, t) { // t = Anteil von b (0..1)
+  const [r1, g1, b1] = hexToRgb(a);
+  const [r2, g2, b2] = hexToRgb(b);
+  return rgbToHex(r1 + (r2 - r1) * t, g1 + (g2 - g1) * t, b1 + (b2 - b1) * t);
+}
+function hexToRgba(hex, alpha) {
+  const [r, g, b] = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+function effectiveAccent() {
+  const v = getComputedStyle(document.body).getPropertyValue('--accent').trim();
+  return /^#[0-9a-f]{6}$/i.test(v) ? v : '#4a7dff';
+}
+// Setzt die Akzentfarbe; `base` = hex oder null (Standard des Themes).
+// Wichtig: auf <body> setzen, da `body.dark` eigene --accent-Werte definiert
+// und Inline-Styles dort diese Überschreiben (auf <html> würden sie verdeckt).
+function applyAccent(base) {
+  const html = document.documentElement;
+  const body = document.body;
+  for (const el of [html, body]) {
+    el.style.removeProperty('--accent');
+    el.style.removeProperty('--accent-dark');
+    el.style.removeProperty('--accent-ring');
+  }
+  if (!base) return;
+  const dark = body.classList.contains('dark');
+  const accent = dark ? mixHex(base, '#ffffff', 0.16) : base;
+  const accentDark = dark ? mixHex(base, '#000000', 0.08) : mixHex(base, '#000000', 0.22);
+  body.style.setProperty('--accent', accent);
+  body.style.setProperty('--accent-dark', accentDark);
+  body.style.setProperty('--accent-ring', hexToRgba(accent, 0.18));
+}
+function setAccent(hex) {
+  if (hex) localStorage.setItem('accent', hex);
+  else localStorage.removeItem('accent');
+  applyAccent(hex || null);
+}
+
 /* ---------- Auth & Konto ---------- */
 function renderAccountBar() {
   const bar = $('#account-bar');
@@ -2915,7 +2962,18 @@ function renderAccountBar() {
   btn.className = 'acc-btn';
   btn.textContent = 'Konto';
   btn.onclick = openAccountModal;
-  bar.append(name, btn);
+
+  // Kleine Akzentfarbe-Auswahl direkt neben „Konto“
+  const color = document.createElement('input');
+  color.type = 'color';
+  color.className = 'acc-color';
+  color.value = localStorage.getItem('accent') || effectiveAccent();
+  color.title = 'Akzentfarbe wählen';
+  color.setAttribute('aria-label', 'Akzentfarbe');
+  color.addEventListener('input', () => setAccent(color.value));
+  color.addEventListener('change', () => setAccent(color.value));
+
+  bar.append(name, color, btn);
 }
 
 function showAuthGate(needsSetup) {
@@ -3111,6 +3169,8 @@ async function loadAllData() {
     document.body.classList.toggle('dark', dark);
     $('#theme-btn').innerHTML = `${iconSvg(dark ? 'sun' : 'moon', 'icon-theme button-icon')}${dark ? 'Hell' : 'Dark'}`;
     localStorage.setItem('theme', dark ? 'dark' : 'light');
+    // gespeicherte Akzentfarbe an das Theme anpassen
+    applyAccent(localStorage.getItem('accent') || null);
     // Windows: Fenster-Overlay-Buttons an Theme anpassen
     if (/Windows/.test(navigator.userAgent) && window.api.setTitleBarOverlay) {
       window.api.setTitleBarOverlay({
