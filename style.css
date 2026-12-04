@@ -36,10 +36,10 @@
   --icon-theme: #fcd34d;
   --icon-search: #606873;
   /* Tagesansicht: dezente, kühle Karten-Tönungen (hell) */
-  --dc-work-bg: #f8fafe;    --dc-work-head: #eff4fd;    --dc-work-border: #e1e8f5;
-  --dc-extras-bg: #faf9fe;  --dc-extras-head: #f2f0fc;  --dc-extras-border: #e5e1f4;
-  --dc-notes-bg: #f5fbfb;   --dc-notes-head: #e9f5f4;   --dc-notes-border: #d8ece9;
-  --dc-done-bg: #f7f8fa;    --dc-done-head: #eff1f4;    --dc-done-border: #e2e6eb;
+  --dc-work-bg: #f2f7fe;    --dc-work-head: #e4edfc;    --dc-work-border: #cfddef;
+  --dc-extras-bg: #f7f3fe;  --dc-extras-head: #ebe5fb;  --dc-extras-border: #d9d1f0;
+  --dc-notes-bg: #eefaf7;   --dc-notes-head: #dcf2ed;   --dc-notes-border: #c6e6df;
+  --dc-done-bg: #f4f5f8;    --dc-done-head: #e9ecf1;    --dc-done-border: #d8dde5;
   --dc-work-accent: #4a7dff; --dc-extras-accent: #6f5bd6; --dc-notes-accent: #2a9d8f;
   color-scheme: light;
 }
@@ -455,6 +455,10 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 .list-bar-backlog { --lb-hue: var(--icon-backlog); }
 .list-bar-waiting { --lb-hue: var(--icon-waiting); }
 .list-bar-done    { --lb-hue: var(--icon-done); }
+/* Hell: kräftigere Tönung, damit die Kategorien klar unterscheidbar sind */
+body:not(.dark) .list-bar {
+  background: color-mix(in srgb, var(--lb-hue) 15%, var(--card));
+}
 .list-bar h1 { margin-bottom: 2px; }
 .list-bar .subtitle { margin-bottom: 14px; }
 .list-bar .quickadd { margin-bottom: 0; }
