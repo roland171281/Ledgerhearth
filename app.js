@@ -54,10 +54,35 @@ function flushMutations() {
 window.addEventListener('beforeunload', flushMutations);
 
 function patchTaskRemote(taskId, patch, opts) {
+  // Entwurf (noch ohne Titel): nur lokal ändern – Remote-Aufruf folgt mit der Erzeugung
+  if (draftTask && draftTask.id === taskId) return Promise.resolve();
   return afterTaskCreated(taskId, () => window.api.patchTask(taskId, patch, opts)).catch((e) => console.error('[patchTask]', e));
 }
 
+/* Draft → echte Aufgabe: lokal vorbereitetes Task auf den Server legen */
+function promoteDraft(t) {
+  if (!t || !t._draft) return;
+  t._draft = false;
+  draftTask = null;
+  data.tasks.unshift(t);
+  const p = window.api.createTask(t)
+    .catch((e) => console.error('[createTask]', e))
+    .finally(() => { if (pendingTaskCreates.get(t.id) === p) pendingTaskCreates.delete(t.id); });
+  pendingTaskCreates.set(t.id, p);
+}
+
+/* Draft verwerfen (ohne Titel geschlossen): queued Mutations abbrechen, nichts anlegen */
+function discardDraft(t) {
+  draftTask = null;
+  pendingTaskCreates.delete(t.id);
+  for (const key of [...pendingMutations.keys()]) {
+    if (key.includes(t.id)) cancelMutation(key);
+  }
+}
+
 function deleteTaskRemote(taskId) {
+  const dt = getTask(taskId);
+  if (dt && dt._draft) { discardDraft(dt); return Promise.resolve(); }
   cancelMutation('task-title:' + taskId);
   cancelMutation('task-wait:' + taskId);
   cancelMutation('task-note:' + taskId);
@@ -95,6 +120,7 @@ const ICON_PATHS = {
   'list-checks': '<path d="m3 17 2 2 4-4"/><path d="M13 18h8"/><path d="M13 12h8"/><path d="M13 6h8"/><path d="M3 6h.01"/><path d="M3 12h.01"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2-3z"/><circle cx="12" cy="13" r="3"/>',
   'user-round': '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
   sparkles: '<path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
@@ -136,7 +162,7 @@ function fmtTime(isoTs) {
 // Mutationen werden granular über window.api an den Server gesendet.
 
 /* ---------- Aufgaben ---------- */
-function addTask(title, list) {
+function addTask(title, list, draft = false) {
   const t = {
     id: uid(),
     title,
@@ -151,6 +177,12 @@ function addTask(title, list) {
     priority: 5,
     prevList: list === 'working' ? 'backlog' : list,
   };
+  if (draft) {
+    // Entwurf: existiert nur lokal, wird erst bei Titel-Eingabe wirklich erzeugt
+    t._draft = true;
+    draftTask = t;
+    return t;
+  }
   data.tasks.unshift(t);
   const p = window.api.createTask(t)
     .catch((e) => console.error('[createTask]', e))
@@ -158,7 +190,7 @@ function addTask(title, list) {
   pendingTaskCreates.set(t.id, p);
   return t;
 }
-function getTask(id) { return data.tasks.find((t) => t.id === id); }
+function getTask(id) { return draftTask && draftTask.id === id ? draftTask : data.tasks.find((t) => t.id === id); }
 function tasksIn(list) {
   if (list === 'done') return data.tasks.filter((t) => t.list === 'done');
   return data.tasks.filter((t) => t.list === list && !t.done);
@@ -199,6 +231,7 @@ function fmtHours(h) {
 function addComment(t, text, dateStr) {
   text = String(text || '').trim();
   if (!text) return;
+  if (t._draft) promoteDraft(t); // Kommentar = klare Absicht: Aufgabe jetzt anlegen
   let createdAt = new Date().toISOString();
   if (dateStr && dateStr !== todayStr()) {
     // Im Diary rückwirkend notiert: Kommentar dem gewählten Tag zuordnen
@@ -237,7 +270,7 @@ function reopenTask(t) {
 /* ---------- In-App-Bestätigungsdialog ---------- */
 // Ersetzt window.confirm: das native Fenster klaut unter Wayland den Fokus,
 // danach reagieren Felder/Tastatur nicht mehr.
-function askConfirm(msg, onYes) {
+function askConfirm(msg, onYes, yesLabel = 'Löschen', noLabel = 'Abbrechen') {
   document.querySelector('.confirm-backdrop')?.remove();
   const d = document.createElement('div');
   d.className = 'confirm-backdrop';
@@ -245,11 +278,13 @@ function askConfirm(msg, onYes) {
     <div class="confirm-box">
       <div class="msg"></div>
       <div class="confirm-btns">
-        <button class="c-no">Abbrechen</button>
-        <button class="c-yes">Löschen</button>
+        <button class="c-no"></button>
+        <button class="c-yes"></button>
       </div>
     </div>
   `;
+  d.querySelector('.c-yes').textContent = yesLabel;
+  d.querySelector('.c-no').textContent = noLabel;
   d.querySelector('.msg').textContent = msg;
   document.body.appendChild(d);
   const close = () => d.remove();
@@ -313,13 +348,15 @@ function isEmptyTask(t) {
 function newTask() {
   // Neue Aufgabe dort anlegen, wo man gerade steht (Listenansicht als Default im Dropdown)
   const cur = (view.type === 'list' && LISTS.some((l) => l.id === view.list)) ? view.list : 'inbox';
-  const t = addTask('', cur);
+  const t = addTask('', cur, true); // Entwurf: ohne Titel wird nichts angelegt
   overlay = { id: t.id, isNew: true, sub: null };
   render();
+  $('#detail-title')?.focus();
 }
 
 // Aufgabe als schwebendes Overlay öffnen (Ansicht dahinter bleibt stehen)
 let overlay = null; // { id, isNew, sub }  – sub = ID der gewählten Unteraufgabe oder null (MAIN)
+let draftTask = null; // unbenannte Neuanlage: existiert nur lokal, bis ein Titel eingetippt wird
 function openTask(id) {
   overlay = { id, isNew: false, sub: null };
   render();
@@ -328,6 +365,7 @@ function isEmptySubtask(s) {
   return !s.title.trim() && !(s.note || '').trim();
 }
 function addSubtask(t) {
+  if (t._draft) promoteDraft(t); // Unteraufgabe = klare Absicht: Aufgabe jetzt anlegen
   t.subtasks = t.subtasks || [];
   const s = { id: uid(), title: '', done: false, note: '' };
   t.subtasks.push(s);
@@ -339,6 +377,32 @@ function addSubtask(t) {
 function closeOverlay() {
   if (overlay) {
     const t = getTask(overlay.id);
+    if (t && t._draft) {
+      if (isEmptyTask(t)) {
+        // Alles leer: still verwerfen, nichts anlegen
+        discardDraft(t);
+        overlay = null;
+        render();
+        return;
+      }
+      // Etwas eingetragen, aber kein Titel → nachfragen
+      askConfirm('Kein Titel vergeben – Aufgabe verwerfen?', () => {
+        discardDraft(t);
+        overlay = null;
+        render();
+      }, 'Löschen', 'Zurück');
+      return;
+    }
+    // Aufgabe ohne Titel (auch bei Neuanlage) → nachfragen
+    if (t && !String(t.title || '').trim()) {
+      askConfirm('Kein Titel vergeben – Aufgabe löschen?', () => {
+        data.tasks = data.tasks.filter((x) => x.id !== t.id);
+        deleteTaskRemote(t.id);
+        overlay = null;
+        render();
+      }, 'Löschen', 'Zurück');
+      return;
+    }
     flushMutations();
     if (t) {
       if (t.subtasks) {
@@ -409,11 +473,9 @@ function buildOverlay(t) {
     <div class="overlay-card">
       <div class="overlay-head">
         <button class="back-btn" id="ov-close" title="Schließen (Esc)">✕ Schließen</button>
-        <button class="ghost-btn" id="ov-add-sub">＋ Unteraufgabe</button>
-        <div class="done-toggle">
-          <input type="checkbox" id="f-done" title="Aufgabe erledigen / wiedereröffnen" />
-          <span class="dt-label">Erledigt</span>
-          <input type="date" id="f-done-date" title="Erledigt am (änderbar, zählt fürs Tagebuch)" />
+        <div class="done-pill" id="f-done-pill" title="Aufgabe erledigen / wiedereröffnen">
+          <span class="pill-check">✓</span><span class="pill-label">Erledigt</span>
+          <input type="date" id="f-done-date" class="pill-date" title="Erledigt am (änderbar, zählt fürs Tagebuch)" />
         </div>
         <span class="spacer"></span>
         <button class="danger-btn" id="ov-del">Löschen</button>
@@ -435,6 +497,11 @@ function buildOverlay(t) {
   titleEl.value = t.title;
   titleEl.oninput = () => {
     t.title = titleEl.value;
+    if (t._draft) {
+      // Erst mit Titel wird die Aufgabe wirklich angelegt; vorher nur lokal
+      if (t.title.trim()) promoteDraft(t);
+      return;
+    }
     queueMutation('task-title:' + t.id, (opts) => patchTaskRemote(t.id, { title: t.title }, opts));
   };
   titleEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#ov-content .editor')?.focus(); } };
@@ -450,7 +517,6 @@ function buildOverlay(t) {
   });
 
   root.querySelector('#ov-close').onclick = () => closeOverlay();
-  root.querySelector('#ov-add-sub').onclick = () => addSubtask(t);
   root.querySelector('#ov-del').onclick = () => {
     askConfirm('Aufgabe wirklich löschen?', () => {
       data.tasks = data.tasks.filter((x) => x.id !== t.id);
@@ -463,6 +529,7 @@ function buildOverlay(t) {
   // Felder (integriert, volle Breite unter dem Titel)
   const fieldsEl = root.querySelector('#ov-fields');
   fieldsEl.innerHTML = `
+    <button class="ghost-btn" id="ov-add-sub">＋ Unteraufgabe</button>
     <label class="field" title="Mausrad: Liste wechseln">Liste
       <select id="f-list" ${t.list === 'done' ? 'disabled title="Zum Wiedereröffnen zuerst \"Erledigt\" abwählen"' : ''}>
         <option value="inbox">INBOX</option>
@@ -486,10 +553,10 @@ function buildOverlay(t) {
     <label class="field" title="Mausrad: Fälligkeitsdatum ±1 Tag (ohne Datum startet es bei heute)">Fällig
       <input type="date" id="f-due" />
     </label>
-    <span class="field">angelegt: ${fmtTime(t.createdAt)}</span>
   `;
 
   const listSel = fieldsEl.querySelector('#f-list');
+  fieldsEl.querySelector('#ov-add-sub').onclick = () => addSubtask(t);
   listSel.value = t.list;
   listSel.onchange = () => {
     const old = t.list;
@@ -546,16 +613,18 @@ function buildOverlay(t) {
   buildTagEditor(fieldsEl.querySelector('#f-tags-editor'), t);
 
   // Erledigt oben rechts: großes Häkchen + Datum des Erledigt-Zeitpunkts (rückdatierbar)
-  const doneCb = root.querySelector('#f-done');
+  const donePill = root.querySelector('#f-done-pill');
   const doneDate = root.querySelector('#f-done-date');
   const syncDone = () => {
-    doneCb.checked = !!t.done;
+    donePill.classList.toggle('on', !!t.done);
     doneDate.style.display = t.done ? '' : 'none';
     if (t.completedAt) doneDate.value = t.completedAt.slice(0, 10);
   };
   syncDone();
-  doneCb.onchange = () => {
-    if (doneCb.checked) completeTask(t); else reopenTask(t);
+  doneDate.addEventListener('click', (e) => e.stopPropagation()); // Datum-Klick = kein Toggle
+  donePill.onclick = (e) => {
+    if (e.target === doneDate) return;
+    if (t.done) reopenTask(t); else completeTask(t);
     syncDone();
     render();
   };
@@ -914,6 +983,9 @@ function buildContent(t, s) {
     t.note = html;
     queueMutation('task-note:' + t.id, (opts) => patchTaskRemote(t.id, { note: t.note }, opts));
   });
+  // „angelegt am“ rechts in der Editor-Toolbar neben den Bild-Buttons
+  c.querySelector('#editor-wrap .toolbar')?.insertAdjacentHTML('beforeend',
+    `<span class="created-at" title="Angelegt am">angelegt: ${fmtTime(t.createdAt)}</span>`);
 }
 
 // Kommentare: eigener Bereich unter dem Inhalt – von der Auswahl unabhängig
@@ -2560,6 +2632,9 @@ function renderDay(main, dateStr) {
 }
 
 /* ---------- Editor (contenteditable) ---------- */
+/* Läuft gerade ein Screenshot-Clipboard-Poll? (verhindert Doppel-Starts) */
+let shotPoll = null;
+
 function buildEditor(wrap, getHtml, setHtml) {
   wrap.innerHTML = `
     <div class="toolbar">
@@ -2572,6 +2647,7 @@ function buildEditor(wrap, getHtml, setHtml) {
       <button data-block="h2" title="Überschrift (an/aus)">H2</button>
       <button data-act="link" title="Link einfügen (https://…)">${iconSvg('link', 'icon-accent button-icon')} Link</button>
       <button data-act="image" title="Bild einfügen">${iconSvg('image', 'icon-accent button-icon')} Bild</button>
+      <button data-act="shot" title="Startet das Screenshot-Tool des Systems und fügt das neue Bild am Cursor ein. Unter Windows öffnet sich das Snipping-Overlay (Win+Shift+S-UI); unter Linux das Capture-Tool (gnome-screenshot/spectacle/flameshot/grim – überschreibbar mit MYTODOS_SCREENSHOT_CMD)">${iconSvg('camera', 'icon-accent button-icon')} Screenshot</button>
     </div>
     <div class="editor" contenteditable="true"></div>
     <input type="file" accept="image/*" style="display:none" />
@@ -2635,6 +2711,23 @@ function buildEditor(wrap, getHtml, setHtml) {
   ed.addEventListener('click', (e) => {
     const img = e.target.closest && e.target.closest('img');
     if (img && ed.contains(img)) selectImg(img); else hideImgHandle();
+  });
+  // Rahmen/Griff entfernen, sobald das markierte Bild aus dem Editor verschwindet
+  // (z. B. Rücktaste/Entf, Inhaltsaustausch via setHtml)
+  new MutationObserver(() => {
+    if (imgCur && !imgCur.isConnected) hideImgHandle();
+  }).observe(ed, { childList: true, subtree: true });
+  // Markiertes Bild per Entf/Rücktaste löschen (Esc hebt die Markierung auf)
+  ed.addEventListener('keydown', (e) => {
+    if (!imgCur) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      imgCur.remove();
+      hideImgHandle();
+      setHtml(ed.innerHTML);
+    } else if (e.key === 'Escape') {
+      hideImgHandle();
+    }
   });
 
   function placeCaretAtEnd(el) {
@@ -2749,11 +2842,31 @@ function buildEditor(wrap, getHtml, setHtml) {
         input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } if (e.key === 'Escape') bar.remove(); };
       } else if (btn.dataset.act === 'image') {
         const file = wrap.querySelector('input[type=file]');
-        file.onchange = () => {
-          if (file.files[0]) insertImageFile(file.files[0], () => { setHtml(ed.innerHTML); });
+        file.onchange = async () => {
+          // Wie Paste/Drop: Bild am gespeicherten Cursor in den Editor einfügen
+          if (file.files[0]) await insertImageFile(file.files[0], (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
           file.value = '';
         };
         file.click();
+      } else if (btn.dataset.act === 'shot') {
+        if (shotPoll) return; // es läuft schon ein Warten auf einen Screenshot
+        btn.disabled = true;
+        const insert = (html) => { ed.focus(); restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); };
+        (async () => {
+          const before = await readClipboardShot();
+          let launched = false;
+          try { launched = !!(await window.electronBridge?.launchScreenshot?.()); } catch {}
+          if (!launched) launched = launchScreenshotViaScheme(); // Browser-Fallback über URL-Schema
+          if (launched) {
+            // Tool gestartet: warten, bis ein NEUES Bild (andere Signatur) in der Zwischenablage landet
+            await waitForShot((sig) => sig !== (before?.sig || ''), insert, 60000);
+          } else if (before) {
+            await uploadAndInsertShot(before, insert);
+          } else {
+            // Kein Tool startbar und kein Bild da: warten, bis eines auftaucht (z. B. Nutzer macht Shot jetzt)
+            await waitForShot(() => true, insert, 15000);
+          }
+        })().finally(() => { btn.disabled = false; });
       }
       setHtml(ed.innerHTML);
     };
@@ -2818,6 +2931,59 @@ async function insertImageFile(file, insert) {
     ? imgUrl
     : ('appimg:///' + imgUrl);
   insert(`<img src="${src}"><br>`);
+}
+
+/* Screenshot-Button: startet (in Electron) das Capture-Tool des Systems und fuegt danach das
+   neue Bild aus der Zwischenablage am Cursor ein. Im Browser ueber URL-Schema
+   (Windows: ms-screenclip:, Linux: mytodos-shot:, ueber localStorage 'mytodos-shot-scheme'
+   ueberschreibbar); ohne Schema: vorhandenes Bild sofort einfuegen, sonst max. 15 s warten. */
+async function readClipboardShot() {
+  try {
+    if (window.electronBridge?.readClipboardImage) return await window.electronBridge.readClipboardImage();
+    return (await window.api.readClipboardImage?.()) || null;
+  } catch { return null; }
+}
+
+async function uploadAndInsertShot(img, insert) {
+  const url = await window.api.saveImage(img.mime, img.base64, img.filename || 'screenshot.png');
+  const src = (url.startsWith('/') || url.startsWith('http') || url.startsWith('appimg:')) ? url : ('appimg:///' + url);
+  insert?.(`<img src="${src}"><br>`);
+}
+
+/* Browser: Capture-Tool per registriertem URL-Schema starten (der Browser fragt ggf. nach) */
+function launchScreenshotViaScheme() {
+  const url = /Windows/i.test(navigator.userAgent)
+    ? 'ms-screenclip:'
+    : (localStorage.getItem('mytodos-shot-scheme') || 'mytodos-shot:');
+  if (!url) return false;
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return true;
+  } catch { return false; }
+}
+
+/* Wartet, bis ein Bild in der Zwischenablage liegt, das accepted(sig) erfuellt, und fuegt es ein */
+function waitForShot(accepted, insert, timeoutMs) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const id = setInterval(async () => {
+      const img = await readClipboardShot();
+      if (img && accepted(img.sig || '')) {
+        clearInterval(id); if (shotPoll === id) shotPoll = null;
+        try { await uploadAndInsertShot(img, insert); } catch (err) { console.error('[screenshot]', err); }
+        resolve();
+      } else if (Date.now() - started > timeoutMs) {
+        clearInterval(id); if (shotPoll === id) shotPoll = null;
+        resolve();
+      }
+    }, 500);
+    shotPoll = id;
+  });
 }
 
 /* ----- Kanban-Board ----- */

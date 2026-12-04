@@ -558,7 +558,7 @@ body:not(.dark) .list-bar {
   flex-shrink: 0;
   cursor: pointer;
   font-size: 24px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .overlay-card.sub-open #detail-title { opacity: .68; }
 .overlay-card #detail-title:hover { opacity: 1; }
@@ -669,25 +669,38 @@ body:not(.dark) .list-bar {
 }
 
 /* Erledigt oben rechts: großes Häkchen + Datum */
-.done-toggle { display: flex; align-items: center; gap: 8px; margin-right: 6px; }
-.done-toggle input[type="checkbox"] {
-  width: 20px; height: 20px;
-  accent-color: #16a34a;
-  cursor: pointer;
-  flex-shrink: 0;
+/* Erledigt-Pill im Stil der Kopf-Buttons, dezent grün; erledigt = grün gefüllt + Datum */
+.done-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 1px solid var(--border); background: transparent;
+  color: #1d7a43;
+  border-radius: 9px; padding: 6px 13px; font-size: 12.5px;
+  cursor: pointer; user-select: none;
 }
-.done-toggle .dt-label { font-size: 13px; color: var(--muted); user-select: none; }
-.done-toggle input[type="checkbox"]:checked ~ .dt-label { color: #16a34a; }
-.done-toggle input[type="date"] {
-  border: 1px solid var(--border); background: var(--card);
-  color: var(--text); border-radius: 8px;
-  padding: 5px 8px; font-size: 12.5px;
+body.dark .done-pill { color: #7dc79a; }
+.done-pill .pill-check { font-weight: 700; color: #2ba55d; line-height: 1; }
+.done-pill.on {
+  background: #2ba55d; border-color: #2ba55d;
+  color: #fff; font-weight: 600;
 }
+.done-pill.on .pill-check { color: #fff; }
+.done-pill .pill-date {
+  display: none; border: none;
+  background: transparent; color: inherit;
+  border-radius: 6px; padding: 1px 4px; font-size: 11.5px;
+}
+.done-pill.on .pill-date {
+  display: inline-block;
+  color: #fff; /* Inputs erben Farbe nicht – explizit setzen */
+}
+.done-pill.on .pill-date::-webkit-datetime-edit { color: #fff; }
+.done-pill.on .pill-date::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .85; }
 
 /* Kopf-Buttons im Overlay: einheitlich, ruhig */
 .overlay-head .back-btn,
 .overlay-head .ghost-btn,
-.overlay-head .danger-btn {
+.overlay-head .danger-btn,
+.overlay-card .fields > .ghost-btn {
   border: 1px solid var(--border);
   background: transparent;
   color: var(--muted);
@@ -697,12 +710,16 @@ body:not(.dark) .list-bar {
   line-height: 1.4;
 }
 .overlay-head .back-btn:hover,
-.overlay-head .ghost-btn:hover {
+.overlay-head .ghost-btn:hover,
+.overlay-card .fields > .ghost-btn:hover {
   background: var(--hover);
   color: var(--text);
   border-color: var(--muted);
 }
-.overlay-head .danger-btn { color: var(--danger); border-color: var(--danger-border); }
+.overlay-head .danger-btn {
+  color: var(--danger); border-color: var(--danger-border);
+}
+.overlay-card .fields > .ghost-btn { align-self: center; }
 .overlay-head .danger-btn:hover { background: var(--danger-hover-bg); color: var(--danger); }
 
 /* Kommentare: fester Bereich am unteren Fensterrand (immer sichtbar) */
@@ -888,12 +905,22 @@ body:not(.dark) .list-bar {
 }
 #detail-title {
   width: 100%;
-  border: none; outline: none;
+  outline: none;
   font-size: 20px; font-weight: 600;
   color: var(--text);
-  background: transparent;
+  /* Wie Unteraufgaben-Titel: Rahmen in Akzentfarbe, etwas dicker, Hintergrund leicht getönt */
+  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 5%, var(--card));
+  border-radius: 10px;
+  padding: 9px 12px;
   margin-bottom: 14px;
 }
+#detail-title:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring, rgba(74,125,255,.15));
+  background: var(--card);
+}
+#detail-title::placeholder { color: var(--muted); font-weight: 500; }
 .search-row {
   display: flex; align-items: center; gap: 8px;
   margin-bottom: 12px;
@@ -918,6 +945,8 @@ body:not(.dark) .list-bar {
 .search-row button:hover { background: var(--hover); color: var(--text); }
 
 .fields { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+/* „angelegt am“ rechtsbündig in der Editor-Toolbar */
+.created-at { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; align-self: center; }
 .field { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .field select, .field input {
   border: 1px solid var(--border); border-radius: 7px;
@@ -1421,6 +1450,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 /* ---------- Auth & Konto ---------- */
 .account-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: 100%;  /* Sidebar-Footer stapelt linksbündig – ohne volle Breite rutschen Farb/Konto nicht nach rechts */
   margin-top: 8px; margin-bottom: 6px; font-size: 12px;
   /* Liegt in der dunklen Sidebar → Sidebar-Farben statt Hauptbereich (sonst unsichtbar im Light Mode) */
   color: var(--sidebar-text);

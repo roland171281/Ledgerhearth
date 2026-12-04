@@ -1,4 +1,5 @@
-const { app, BrowserWindow, shell, screen, Menu, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, screen, Menu, ipcMain, clipboard } = require('electron');
+const { spawn, execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
@@ -113,6 +114,64 @@ app.whenReady().then(() => {
   ipcMain.handle('open-external', (_e, url) => {
     if (typeof url === 'string' && /^https?:\/\//i.test(url)) shell.openExternal(url);
     return true;
+  });
+
+  // Screenshot-Unterstützung: Bild aus der Zwischenablage lesen (ohne Permission-Prompt)
+  ipcMain.handle('read-clipboard-image', () => {
+    const img = clipboard.readImage();
+    if (img.isEmpty()) return null;
+    const base64 = img.toPNG().toString('base64');
+    return {
+      mime: 'image/png',
+      base64,
+      filename: `screenshot-${Date.now()}.png`,
+      // Signatur, um veraltete Screenshots zu erkennen (nur "neue" Bilder einfügen)
+      sig: String(base64.length) + ':' + base64.slice(-32),
+    };
+  });
+
+  // Screenshot-Tool des Systems starten (der Button wartet danach aufs neue Bild in der Zwischenablage).
+  // Optional ueberschreibbar: Umgebungsvariable MYTODOS_SCREENSHOT_CMD (wird via Shell ausgefuehrt).
+  ipcMain.handle('launch-screenshot', async () => {
+    const custom = (process.env.MYTODOS_SCREENSHOT_CMD || '').trim();
+    if (custom) {
+      spawn(process.platform === 'win32' ? 'cmd.exe' : 'sh',
+        process.platform === 'win32' ? ['/d', '/s', '/c', custom] : ['-c', custom],
+        { detached: true, stdio: 'ignore' }).unref();
+      return true;
+    }
+    if (process.platform === 'win32') {
+      // Snipping-Tool im Bereichsmodus (dieselbe UI wie Win+Shift+S)
+      spawn('cmd.exe', ['/d', '/s', '/c', 'start', '', 'ms-screenclip:'], { detached: true, stdio: 'ignore' }).unref();
+      return true;
+    }
+    if (process.platform === 'darwin') {
+      spawn('screencapture', ['-i', '-c'], { detached: true, stdio: 'ignore' }).unref(); // Auswahl -> Zwischenablage
+      return true;
+    }
+    // Linux: passendes Tool je nach Desktop-Umgebung, dann generische Fallbacks
+    const hasBin = (b) => { try { execSync(`command -v ${b}`, { shell: '/bin/sh', stdio: 'ignore' }); return true; } catch { return false; } };
+    const de = (process.env.XDG_CURRENT_DESKTOP || '').toUpperCase();
+    const candidates = [];
+    if (de.includes('NIRI')) candidates.push([['niri'], 'niri', ['msg', 'action', 'screenshot']]);
+    if (de.includes('GNOME')) candidates.push([['gnome-screenshot'], 'gnome-screenshot', ['-i']]);
+    if (de.includes('KDE')) candidates.push([['spectacle'], 'spectacle', ['-r', '-b', '-n', '-c']]);
+    if (de.includes('XFCE')) candidates.push([['xfce4-screenshooter'], 'xfce4-screenshooter', ['-r', '-c']]);
+    candidates.push(
+      [['niri'], 'niri', ['msg', 'action', 'screenshot']],
+      [['flameshot'], 'flameshot', ['gui']],
+      [['spectacle'], 'spectacle', ['-r', '-b', '-n', '-c']],
+      [['gnome-screenshot'], 'gnome-screenshot', ['-i']],
+      [['grim', 'wl-copy'], 'sh', ['-c', 'grim -g "$(slurp)" - | wl-copy']],
+      [['maim', 'xclip'], 'sh', ['-c', 'maim -s | xclip -selection clipboard -t image/png -i']],
+    );
+    for (const [bins, cmd, args] of candidates) {
+      if (bins.every(hasBin)) {
+        spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
+        return true;
+      }
+    }
+    return false; // kein Tool gefunden -> UI faellt auf "Bild aus Zwischenablage" zurueck
   });
 
   ipcMain.handle('titlebar-overlay', (e, opts) => {

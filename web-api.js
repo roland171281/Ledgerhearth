@@ -114,6 +114,25 @@
       return res.url;
     },
 
+    // Bild aus der Zwischenablage (Browser-Fallback; in Electron übernimmt das electronBridge.readClipboardImage)
+    readClipboardImage: async () => {
+      try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const type = item.types.find((t) => t.startsWith('image/'));
+          if (!type) continue;
+          const blob = await item.getType(type);
+          const b64 = await new Promise((res) => {
+            const r = new FileReader();
+            r.onload = () => res(String(r.result).split(',')[1]);
+            r.readAsDataURL(blob);
+          });
+          return { mime: type, base64: b64, filename: `screenshot-${Date.now()}.${(type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, sig: String(b64.length) + ':' + b64.slice(-32) };
+        }
+      } catch {}
+      return null;
+    },
+
     connectEvents,
     disconnectEvents,
     onDataChanged: (cb) => {
