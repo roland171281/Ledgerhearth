@@ -3162,8 +3162,7 @@ async function loadAllData() {
 
 /* ---------- Start ---------- */
 (async function init() {
-  $('#new-task-btn').onclick = newTask;
-
+  $('#new-task-btn')?.addEventListener('click', newTask);
   // Theme: hell/dunkel, Auswahl wird gemerkt
   const applyTheme = (dark) => {
     document.body.classList.toggle('dark', dark);
