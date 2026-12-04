@@ -5,7 +5,11 @@
 let data = { tasks: [], days: {} };
 let view = { type: 'list', list: 'inbox' };
 let filterTags = [];
+let filterPanelOpen = false;      // Tag-Filter-Popover offen?
+let filterTagQuery = '';          // Suchtext im Tag-Popover
+let refocusFilterSearch = false;  // nach dem Re-Render Fokus ins Popover legen
 let diaryOpen = localStorage.getItem('diaryOpen') !== '0';
+const collapsedDayCards = new Set(); // Tagesansicht: eingeklappte Karten (work/extras/notes/done)
 let selHandler = null; // selectionchange-Listener des aktiven Editors
 let pickerOutsideHandler = null; // Klick außerhalb schließt den Add-Picker
 let currentUser = null;
@@ -80,6 +84,7 @@ const ICON_PATHS = {
   'calendar-days': '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>',
   tag: '<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>',
+  filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54z"/>',
   play: '<path d="m6 4 14 8-14 8V4z"/>',
   'trash-2': '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
   'message-square': '<path d="M21 15a4 4 0 0 1-4 4H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>',
@@ -179,7 +184,8 @@ function dayHours(dateStr) {
   return taskSum + extras.reduce((s, x) => s + (x.hours || 0), 0);
 }
 function fmtHours(h) {
-  return String(h).replace('.', ',') + 'h';
+  const n = Math.round((Number(h) || 0) * 100) / 100;
+  return String(n).replace('.', ',') + 'h';
 }
 
 /* ---------- Kommentare ---------- */
@@ -342,6 +348,7 @@ function closeOverlay() {
 function render() {
   renderNav();
   const main = $('#main');
+  main.classList.toggle('kanban-view', view.type === 'kanban');
   if (view.type === 'list') renderList(main, view.list);
   else if (view.type === 'diary') renderDiary(main);
   else if (view.type === 'day') renderDay(main, view.date);
@@ -1256,8 +1263,8 @@ function renderNav() {
     el.innerHTML = `<span class="icon">${iconSvg(l.icon, `icon-${l.color} nav-icon`)}</span>${l.name}${count}`;
     el.dataset.list = l.id;
     el.onclick = () => {
-      if (l.id === 'kanban') { view = { type: 'kanban' }; }
-      else { view = { type: 'list', list: l.id }; filterTags = []; listSearch = ''; }
+      if (l.id === 'kanban') { view = { type: 'kanban' }; filterPanelOpen = false; filterTagQuery = ''; }
+      else { view = { type: 'list', list: l.id }; filterTags = []; listSearch = ''; filterPanelOpen = false; filterTagQuery = ''; }
       render();
     };
     if (l.id !== 'kanban') {
@@ -1401,6 +1408,147 @@ function onDragEnd(e) {
   render();
 }
 
+/* ----- Sortierung (pro Ansicht, in localStorage gespeichert) ----- */
+const SORT_STORE_KEY = 'mytodos.sort.v1';
+const deCollator = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
+
+function subRatio(t) {
+  const subs = t.subtasks || [];
+  if (!subs.length) return 0;
+  return subs.filter((s) => s.done).length / subs.length;
+}
+
+const SORT_FIELDS = {
+  priority: {
+    label: 'Priorität', dirs: ['hoch → niedrig', 'niedrig → hoch'],
+    cmp: (a, b) => (b.priority || 0) - (a.priority || 0),
+    empty: (t) => !t.priority,
+  },
+  due: {
+    label: 'Fälligkeit', dirs: ['früheste zuerst', 'späteste zuerst'],
+    cmp: (a, b) => (a.due || '').localeCompare(b.due || ''),
+    empty: (t) => !t.due,
+  },
+  created: {
+    label: 'Erstellt', dirs: ['neueste zuerst', 'älteste zuerst'],
+    cmp: (a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''),
+    empty: () => false,
+  },
+  completed: {
+    label: 'Erledigt', dirs: ['neueste zuerst', 'älteste zuerst'],
+    cmp: (a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''),
+    empty: (t) => !t.completedAt,
+  },
+  title: {
+    label: 'Titel', dirs: ['A–Z', 'Z–A'],
+    cmp: (a, b) => deCollator.compare(a.title || '', b.title || ''),
+    empty: () => false,
+  },
+  waiting: {
+    label: 'Wartet auf', dirs: ['A–Z', 'Z–A'],
+    cmp: (a, b) => deCollator.compare(a.waitingFor || '', b.waitingFor || ''),
+    empty: (t) => !t.waitingFor,
+  },
+  progress: {
+    label: 'Fortschritt', dirs: ['am weitesten', 'am wenigsten'],
+    cmp: (a, b) => subRatio(b) - subRatio(a),
+    empty: (t) => !(t.subtasks || []).length,
+  },
+};
+
+let sortState = {};
+try { sortState = JSON.parse(localStorage.getItem(SORT_STORE_KEY)) || {}; } catch (e) { sortState = {}; }
+
+function getSort(viewKey) {
+  const def = viewKey === 'done' ? 'completed' : 'priority';
+  const s = sortState[viewKey];
+  const field = s && SORT_FIELDS[s.field] ? s.field : def;
+  return { field, dir: s && s.dir ? 1 : 0 };
+}
+
+function setSort(viewKey, field, dir) {
+  sortState[viewKey] = { field, dir: dir ? 1 : 0 };
+  try { localStorage.setItem(SORT_STORE_KEY, JSON.stringify(sortState)); } catch (e) { /* Speicher voll/blockiert */ }
+}
+
+// Leere Werte immer ans Ende; Gleichstand stabil über createdAt + id
+function sortTasks(tasks, viewKey) {
+  const cfg = getSort(viewKey);
+  const f = SORT_FIELDS[cfg.field] || SORT_FIELDS.priority;
+  const sign = cfg.dir ? -1 : 1;
+  return tasks.slice().sort((a, b) => {
+    const ea = f.empty(a), eb = f.empty(b);
+    if (ea !== eb) return ea ? 1 : -1;
+    const r = f.cmp(a, b) * sign;
+    if (r) return r;
+    return (b.createdAt || '').localeCompare(a.createdAt || '') || String(a.id || '').localeCompare(String(b.id || ''));
+  });
+}
+
+const SORT_INLINE_DEFAULT = ['priority', 'due', 'created', 'title'];
+const SORT_INLINE_DONE = ['completed', 'priority', 'title', 'created'];
+const SORT_MORE = ['waiting', 'progress'];
+
+function buildSortPills(container, viewKey, onChange) {
+  if (!container) return;
+  container.innerHTML = '';
+  const cfg = getSort(viewKey);
+  const inline = viewKey === 'done' ? SORT_INLINE_DONE : SORT_INLINE_DEFAULT;
+
+  for (const key of inline) {
+    const def = SORT_FIELDS[key];
+    const active = cfg.field === key;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill' + (active ? ' active' : '');
+    b.setAttribute('aria-pressed', String(active));
+    b.innerHTML = `${def.label}${active ? ` <span class="pill-dir">${cfg.dir ? '↑' : '↓'}</span>` : ''}`;
+    b.title = active
+      ? `${def.label}: ${def.dirs[cfg.dir]} – Klick kehrt die Richtung um`
+      : `Nach ${def.label} sortieren (${def.dirs[0]})`;
+    b.onclick = () => {
+      if (active) onChange(key, cfg.dir ? 0 : 1);
+      else onChange(key, 0);
+    };
+    container.appendChild(b);
+  }
+
+  // Rest hinter „Mehr ▾“
+  const moreActive = SORT_MORE.includes(cfg.field);
+  const wrap = document.createElement('div');
+  wrap.className = 'pill-more';
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'pill' + (moreActive ? ' active' : '');
+  more.setAttribute('aria-pressed', String(moreActive));
+  more.setAttribute('aria-haspopup', 'menu');
+  more.setAttribute('aria-expanded', 'false');
+  more.innerHTML = moreActive
+    ? `${SORT_FIELDS[cfg.field].label} <span class="pill-dir">${cfg.dir ? '↑' : '↓'}</span>`
+    : 'Mehr <span class="pill-caret">▾</span>';
+  const menu = document.createElement('div');
+  menu.className = 'pill-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  for (const key of SORT_MORE) {
+    const def = SORT_FIELDS[key];
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.setAttribute('role', 'menuitemradio');
+    item.setAttribute('aria-checked', String(cfg.field === key));
+    item.innerHTML = `<span class="check">${cfg.field === key ? '✓' : ''}</span><span>${def.label}</span>`;
+    item.onclick = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); onChange(key, 0); };
+    menu.appendChild(item);
+  }
+  more.onclick = () => {
+    const open = menu.hidden;
+    menu.hidden = !open;
+    more.setAttribute('aria-expanded', String(open));
+  };
+  wrap.append(more, menu);
+  container.appendChild(wrap);
+}
+
 /* ----- Listenansicht ----- */
 function prioClass(p) {
   if (p >= 8) return 'p-high';
@@ -1419,33 +1567,127 @@ function matchesSearch(t, q) {
     noteText.includes(q);
 }
 
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* Tag-Filter: aktive Chips bleiben sichtbar, alle Tags im Popover (mit Suche + Zähler) */
+function renderTagFilter(main, tagCounts) {
+  const btn = main.querySelector('#filter-btn');
+  const pop = main.querySelector('#filter-pop');
+  const listEl = main.querySelector('#filter-list');
+  const foot = main.querySelector('#filter-foot');
+  const inp = main.querySelector('#filter-search');
+  const activeEl = main.querySelector('#active-filters');
+  if (!btn || !pop) return;
+
+  const n = filterTags.length;
+  btn.innerHTML = `${iconSvg('filter', 'icon-filter button-icon')}Filter${n ? ` <span class="filter-count">${n}</span>` : ' <span class="filter-caret">▾</span>'}`;
+  btn.classList.toggle('has-filters', n > 0);
+  btn.setAttribute('aria-expanded', String(filterPanelOpen));
+  btn.setAttribute('aria-label', n ? `Filter, ${n} aktiv` : 'Filter nach Tags');
+  pop.hidden = !filterPanelOpen;
+
+  const tags = [...tagCounts.keys()].sort((a, b) => (tagCounts.get(b) - tagCounts.get(a)) || a.localeCompare(b, 'de'));
+  if (tags.length) {
+    listEl.innerHTML = tags.map((tag) => {
+      const on = filterTags.includes(tag);
+      return `<button type="button" class="filter-row" role="option" data-tag="${escapeHtml(tag)}" aria-checked="${on}">` +
+        `<span class="filter-check">${on ? '✓' : ''}</span>` +
+        `<span class="filter-name">${escapeHtml(tag)}</span>` +
+        `<span class="filter-num">${tagCounts.get(tag)}</span></button>`;
+    }).join('');
+  } else {
+    listEl.innerHTML = '<div class="filter-none">Keine Tags in dieser Liste.</div>';
+  }
+
+  const applyQuery = () => {
+    const query = filterTagQuery.trim().toLowerCase();
+    for (const row of listEl.querySelectorAll('.filter-row')) {
+      row.hidden = !!(query && !row.dataset.tag.toLowerCase().includes(query));
+    }
+  };
+  inp.value = filterTagQuery;
+  inp.oninput = () => { filterTagQuery = inp.value; applyQuery(); };
+  inp.onkeydown = (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      filterPanelOpen = false;
+      pop.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      btn.focus();
+    }
+  };
+  applyQuery();
+
+  for (const row of listEl.querySelectorAll('.filter-row')) {
+    row.onclick = () => {
+      const tag = row.dataset.tag;
+      filterTags = filterTags.includes(tag) ? filterTags.filter((x) => x !== tag) : [...filterTags, tag];
+      refocusFilterSearch = true;
+      render();
+    };
+  }
+
+  foot.innerHTML = `<span class="filter-foot-count">${n ? `${n} aktiv` : 'keine Auswahl'}</span>`;
+  if (n) {
+    const clr = document.createElement('button');
+    clr.type = 'button';
+    clr.className = 'link-btn';
+    clr.textContent = 'Alle löschen';
+    clr.onclick = () => { filterTags = []; refocusFilterSearch = true; render(); };
+    foot.appendChild(clr);
+  }
+
+  // Aktive Filter immer sichtbar – auch wenn das Popover zu ist
+  activeEl.innerHTML = '';
+  for (const tag of filterTags) {
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'pill active filter-pill';
+    c.setAttribute('aria-label', `Filter ${tag} entfernen`);
+    c.innerHTML = '<span></span><span class="x" aria-hidden="true">×</span>';
+    c.firstElementChild.textContent = tag;
+    c.onclick = () => { filterTags = filterTags.filter((x) => x !== tag); render(); };
+    activeEl.appendChild(c);
+  }
+
+  btn.onclick = () => {
+    filterPanelOpen = !filterPanelOpen;
+    if (filterPanelOpen) filterTagQuery = '';
+    pop.hidden = !filterPanelOpen;
+    btn.setAttribute('aria-expanded', String(filterPanelOpen));
+    if (filterPanelOpen) {
+      inp.value = '';
+      applyQuery();
+      setTimeout(() => inp.focus(), 0);
+    }
+  };
+
+  if (filterPanelOpen && refocusFilterSearch) {
+    refocusFilterSearch = false;
+    inp.focus();
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+}
+
 function renderList(main, listId) {
   const meta = LISTS.find((l) => l.id === listId);
   let tasks = tasksIn(listId);
   const total = tasks.length;
 
-  // Sortierung: Priorität (hoch zuerst), dann Alter
-  // Sortierung: DONE nach Erledigt-Datum (neueste oben), sonst nach Priorität
-  if (listId === 'done') {
-    tasks.sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
-  } else {
-    tasks.sort(byPriority);
-  }
-
   // Textfilter (Groß-/Kleinschreibung egal): Titel, Tags, Warte-auf, Notiz-Text
   const q = listSearch.trim().toLowerCase();
   if (q) tasks = tasks.filter((t) => matchesSearch(t, q));
 
-  // Tag-Filter
-  const allTags = [...new Set(tasks.flatMap((t) => t.tags || []))].sort();
-  filterTags = filterTags.filter((g) => allTags.includes(g));
+  // Tag-Zähler: nach Suche, vor Tag-Filter (zeigt, was die Auswahl bringt)
+  const tagCounts = new Map();
+  for (const t of tasks) for (const g of t.tags || []) tagCounts.set(g, (tagCounts.get(g) || 0) + 1);
+  filterTags = filterTags.filter((g) => tagCounts.has(g));
   if (filterTags.length) tasks = tasks.filter((t) => filterTags.every((g) => (t.tags || []).includes(g)));
 
-  const tagRow = allTags.length ? `
-    <div class="tag-filter-row">
-      <span class="label">Filter:</span>
-      ${allTags.map((g) => `<span class="tag${filterTags.includes(g) ? ' active' : ''}" data-tag="${g}">${g}</span>`).join('')}
-    </div>` : '';
+  // Sortierung nach gespeicherter Wahl dieser Liste
+  tasks = sortTasks(tasks, listId);
 
   const shown = tasks.length;
   const subText = q || filterTags.length
@@ -1467,7 +1709,22 @@ function renderList(main, listId) {
       <input id="list-search" placeholder="Aufgaben durchsuchen …" value="" />
       ${listSearch ? `<button id="search-clear" title="Filter löschen">✕</button>` : ''}
     </div>
-    ${tagRow}
+    <div class="list-toolbar">
+      <div class="filter-wrap">
+        <button type="button" class="filter-btn" id="filter-btn" aria-haspopup="dialog" aria-expanded="false"></button>
+        <div class="filter-pop" id="filter-pop" role="dialog" aria-label="Nach Tags filtern" hidden>
+          <div class="filter-search">
+            <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
+            <input id="filter-search" placeholder="Tag filtern …" value="" aria-label="Tags durchsuchen" />
+          </div>
+          <div class="filter-list" id="filter-list" role="listbox" aria-multiselectable="true"></div>
+          <div class="filter-foot" id="filter-foot"></div>
+        </div>
+      </div>
+      <div class="active-filters" id="active-filters"></div>
+      <span class="toolbar-spacer"></span>
+      <div class="sort-pills" id="sort-pills"></div>
+    </div>
     <div class="task-list" id="task-list"></div>
     <div class="empty" style="display:none">${q ? 'Nichts gefunden.' : `Nichts offen. ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>
   `;
@@ -1488,13 +1745,13 @@ function renderList(main, listId) {
   };
   const clearBtn = $('#search-clear');
   if (clearBtn) clearBtn.onclick = () => { listSearch = ''; render(); };
-  for (const g of main.querySelectorAll('.tag-filter-row .tag')) {
-    g.onclick = () => {
-      const tag = g.dataset.tag;
-      filterTags = filterTags.includes(tag) ? filterTags.filter((x) => x !== tag) : [...filterTags, tag];
-      render();
-    };
-  }
+
+  buildSortPills($('#sort-pills'), listId, (field, dir) => {
+    setSort(listId, field, dir);
+    render();
+  });
+  renderTagFilter(main, tagCounts);
+
   const listEl = $('#task-list');
   if (listId !== 'working' && listId !== 'done') {
     const add = () => {
@@ -1886,43 +2143,93 @@ function renderDay(main, dateStr) {
         <div class="subtitle">${done.length} erledigt · ${worked.length + ((data.days[dateStr] || {}).extras || []).length} bearbeitet</div>
       </div>
       <button class="day-nav" id="d-next">›</button>
+      <span class="day-total" id="day-total" title="Gesamtstunden an diesem Tag (Aufgaben + Sonstiges)"></span>
     </div>
 
-    <div class="day-section">
-      <h3>${iconSvg('wrench', 'icon-working section-icon')}AUFGABEN <span class="kcount" id="worked-total"></span></h3>
-      <div id="sec-worked"></div>
-      <div class="add-work-row">
-        <div class="add-picker" id="add-picker">
-          <button class="add-toggle" id="add-toggle">+ Aufgabe zu diesem Tag hinzufügen …</button>
-          <div class="add-panel" id="add-panel" style="display:none">
-            <input id="add-search" placeholder="Suchen …" />
-            <div id="add-groups"></div>
+    <section class="day-card dc-work" data-card="work">
+      <div class="day-card-head" role="button" tabindex="0">
+        <span class="dc-chev" aria-hidden="true">▾</span>
+        <h3>${iconSvg('wrench', 'icon-working section-icon')}AUFGABEN</h3>
+        <span class="dc-spacer"></span>
+        <span class="dc-badge" id="worked-total"></span>
+        <span class="dc-count" title="Aufgaben an diesem Tag">${worked.length}</span>
+      </div>
+      <div class="day-card-body">
+        <div id="sec-worked"></div>
+        <div class="add-work-row">
+          <div class="add-picker" id="add-picker">
+            <button class="add-toggle" id="add-toggle">+ Aufgabe zu diesem Tag hinzufügen …</button>
+            <div class="add-panel" id="add-panel" style="display:none">
+              <input id="add-search" placeholder="Suchen …" />
+              <div id="add-groups"></div>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-    <div class="day-section">
-      <h3>${iconSvg('globe', 'icon-overview section-icon')}Sonstiges (ohne Task) <span class="kcount" id="extras-total"></span></h3>
-      <div id="sec-extras"></div>
-      <div class="add-extra-row">
-        <input id="extra-input" placeholder="Was war es? z.B. SCRUM RETRO, Meeting, Support … (Enter)" />
-        <button id="extra-add">+ Eintrag</button>
+    </section>
+    <section class="day-card dc-extras" data-card="extras">
+      <div class="day-card-head" role="button" tabindex="0">
+        <span class="dc-chev" aria-hidden="true">▾</span>
+        <h3>${iconSvg('globe', 'icon-overview section-icon')}Sonstiges (ohne Task)</h3>
+        <span class="dc-spacer"></span>
+        <span class="dc-badge" id="extras-total"></span>
+        <span class="dc-count" id="extras-count" title="Einträge ohne Aufgabe">${((data.days[dateStr] || {}).extras || []).length}</span>
       </div>
-    </div>
-    <div class="day-section">
-      <h3>${iconSvg('file-text', 'icon-notes section-icon')}Notizen zum Tag</h3>
-      <div id="day-editor"></div>
-    </div>
-    <div class="day-section">
-      <h3>${iconSvg('circle-check', 'icon-done section-icon')}Erledigt an diesem Tag</h3>
-      <div id="sec-done"></div>
-    </div>
+      <div class="day-card-body">
+        <div id="sec-extras"></div>
+        <div class="add-extra-row">
+          <input id="extra-input" placeholder="Was war es? z.B. SCRUM RETRO, Meeting, Support … (Enter)" />
+          <button id="extra-add">+ Eintrag</button>
+        </div>
+      </div>
+    </section>
+    <section class="day-card dc-notes" data-card="notes">
+      <div class="day-card-head" role="button" tabindex="0">
+        <span class="dc-chev" aria-hidden="true">▾</span>
+        <h3>${iconSvg('file-text', 'icon-notes section-icon')}Notizen zum Tag</h3>
+      </div>
+      <div class="day-card-body">
+        <div id="day-editor"></div>
+      </div>
+    </section>
+    <section class="day-card dc-done" data-card="done">
+      <div class="day-card-head" role="button" tabindex="0">
+        <span class="dc-chev" aria-hidden="true">▾</span>
+        <h3>${iconSvg('circle-check', 'icon-done section-icon')}Erledigt an diesem Tag</h3>
+        <span class="dc-spacer"></span>
+        <span class="dc-count" title="Erledigte Aufgaben">${done.length}</span>
+      </div>
+      <div class="day-card-body">
+        <div id="sec-done"></div>
+      </div>
+    </section>
   `;
+
+  // Karten ein-/ausklappen (Zustand überlebt Re-Renders)
+  for (const head of main.querySelectorAll('.day-card-head')) {
+    const card = head.parentElement;
+    const id = card.dataset.card;
+    const apply = () => {
+      const collapsed = collapsedDayCards.has(id);
+      card.classList.toggle('collapsed', collapsed);
+      head.setAttribute('aria-expanded', String(!collapsed));
+    };
+    apply();
+    const toggle = () => {
+      if (collapsedDayCards.has(id)) collapsedDayCards.delete(id); else collapsedDayCards.add(id);
+      apply();
+    };
+    head.onclick = toggle;
+    head.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+    };
+  }
 
   const fill = (elId, arr, isDone) => {
     const el = $(elId);
     if (!arr.length) {
-      el.innerHTML = '<div class="empty" style="padding:16px 0">—</div>';
+      // Leer: keinen Platzhalter-Strich zeigen, damit Folgezeilen direkt unter der Überschrift stehen
+      el.innerHTML = '';
       return;
     }
     for (const t of arr) {
@@ -2001,8 +2308,18 @@ function renderDay(main, dateStr) {
 
   // Zeiterfassung: Mausrad = ±0,5h, Tippen frei (auf 0,25h gerundet)
   const updateHoursTotal = () => {
+    // Aufgaben-Stunden (Σ an der AUFGABEN-Karte)
+    const workedSum = worked.reduce((s, t) => s + getHours(t, dateStr), 0);
     const el = $('#worked-total');
-    if (el) el.textContent = dayHours(dateStr) > 0 ? 'Σ ' + fmtHours(dayHours(dateStr)) : '';
+    if (el) el.textContent = workedSum > 0 ? 'Σ ' + fmtHours(workedSum) : '';
+    // Gesamtstunden des Tages (Aufgaben + Sonstiges) – groß im Tageskopf
+    const total = dayHours(dateStr);
+    const tot = $('#day-total');
+    if (tot) {
+      const empty = !(total > 0);
+      tot.classList.toggle('empty', empty);
+      tot.innerHTML = `${empty ? '0h' : fmtHours(total)}<small>gesamt</small>`;
+    }
   };
   for (const inp of document.querySelectorAll('#sec-worked .hours-input')) {
     const t = getTask(inp.dataset.id);
@@ -2035,12 +2352,16 @@ function renderDay(main, dateStr) {
       const sum = getExtras().reduce((s, x) => s + (x.hours || 0), 0);
       el.textContent = sum > 0 ? 'Σ ' + fmtHours(sum) : '';
     }
+    const cnt = $('#extras-count');
+    if (cnt) cnt.textContent = getExtras().length;
+    // Tagessumme (Σ an der AUFGABEN-Überschrift) enthält auch „Sonstiges“ – sofort mitziehen
+    updateHoursTotal();
   };
   const fillExtras = () => {
     const el = $('#sec-extras');
     el.innerHTML = '';
     const extras = getExtras();
-    if (!extras.length) el.innerHTML = '<div class="empty" style="padding:8px 0">—</div>';
+    if (!extras.length) el.innerHTML = '';
     for (const x of extras) {
       const row = document.createElement('div');
       row.className = 'mini-task extra-row';
@@ -2450,16 +2771,51 @@ async function insertImageFile(file, insert) {
 /* ----- Kanban-Board ----- */
 const KANBAN_COLS = ['inbox', 'waiting', 'backlog', 'working'];
 
+/* Tooltip für abgeschnittene Kartentitel: erscheint nach kurzem Verweilen,
+   nur wenn der Titel tatsächlich mehr als 2 Zeilen braucht. */
+let ktTipEl = null;
+let ktTipTimer = null;
+function hideKtTip() {
+  clearTimeout(ktTipTimer);
+  ktTipTimer = null;
+  ktTipEl?.classList.remove('show');
+}
+function showKtTip(anchor, text) {
+  if (!ktTipEl) {
+    ktTipEl = document.createElement('div');
+    ktTipEl.className = 'kt-tip';
+    document.body.appendChild(ktTipEl);
+  }
+  ktTipEl.textContent = text;
+  ktTipEl.classList.add('show');
+  const a = anchor.getBoundingClientRect();
+  const t = ktTipEl.getBoundingClientRect();
+  let top = a.bottom + 6;
+  if (top + t.height > window.innerHeight - 8) top = Math.max(8, a.top - t.height - 6);
+  const left = Math.min(Math.max(8, a.left), window.innerWidth - t.width - 8);
+  ktTipEl.style.top = top + 'px';
+  ktTipEl.style.left = left + 'px';
+}
+
 function renderKanban(main) {
   main.innerHTML = `
     <h1>${iconSvg('layout-dashboard', 'icon-overview title-icon')}OVERVIEW</h1>
-    <div class="subtitle">Aufgaben mit der Maus zwischen den Spalten verschieben (halten & ziehen) · innerhalb der Spalten nach Priorität sortiert</div>
+    <div class="subtitle">Aufgaben mit der Maus zwischen den Spalten verschieben (halten & ziehen) · Sortierung gilt für alle Spalten</div>
+    <div class="board-toolbar">
+      <span class="toolbar-spacer"></span>
+      <div class="sort-pills" id="board-sort"></div>
+    </div>
     <div class="kanban" id="kanban"></div>
   `;
+  buildSortPills($('#board-sort'), 'overview', (field, dir) => {
+    setSort('overview', field, dir);
+    render();
+  });
   const board = $('#kanban');
+  board.addEventListener('scroll', hideKtTip, true);
   for (const colId of KANBAN_COLS) {
     const meta = LISTS.find((l) => l.id === colId);
-    const tasks = tasksIn(colId).sort(byPriority);
+    const tasks = sortTasks(tasksIn(colId), 'overview');
     const col = document.createElement('div');
     col.className = 'kcol drop-target';
     col.dataset.list = colId;
@@ -2476,6 +2832,15 @@ function renderKanban(main) {
       if (t.due) extra += ` · fällig ${fmtDate(t.due)}`;
       card.innerHTML = `<div class="kt"></div><div class="kbadges">${prio}${tags}${subBadge(t)}</div><div class="kmeta">${extra}</div>`;
       card.querySelector('.kt').textContent = t.title;
+      const ktEl = card.querySelector('.kt');
+      card.addEventListener('mouseenter', () => {
+        hideKtTip();
+        if (ktEl.scrollHeight > ktEl.clientHeight + 1) {
+          ktTipTimer = setTimeout(() => showKtTip(ktEl, t.title), 550);
+        }
+      });
+      card.addEventListener('mouseleave', hideKtTip);
+      card.addEventListener('mousedown', hideKtTip);
       card.onclick = () => {
         if (suppressNextClick) { suppressNextClick = false; return; }
         openTask(t.id);
@@ -2721,10 +3086,38 @@ async function loadAllData() {
   applyTheme(localStorage.getItem('theme') === 'dark');
   $('#theme-btn').onclick = () => applyTheme(!document.body.classList.contains('dark'));
 
-  // Esc schließt das Overlay
+  // Esc schließt Overlay bzw. das Filter-Popover
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay) {
+    if (e.key !== 'Escape') return;
+    if (overlay) {
       if (overlay.sub) { overlay.sub = null; renderOverlay(); } else closeOverlay();
+    } else if (filterPanelOpen) {
+      filterPanelOpen = false;
+      const pop = document.querySelector('#filter-pop');
+      const btn = document.querySelector('#filter-btn');
+      if (pop) pop.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // Klick außerhalb schließt Filter-Popover und „Mehr“-Sortiermenü
+  document.addEventListener('click', (e) => {
+    if (!document.contains(e.target)) return; // Klick aus bereits neu gerendertem DOM
+    const filterWrap = document.querySelector('.filter-wrap');
+    if (filterPanelOpen && filterWrap && !filterWrap.contains(e.target)) {
+      filterPanelOpen = false;
+      const pop = document.querySelector('#filter-pop');
+      const btn = document.querySelector('#filter-btn');
+      if (pop) pop.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+    for (const menu of document.querySelectorAll('.pill-menu')) {
+      if (menu.hidden) continue;
+      const wrap = menu.parentElement;
+      if (wrap && !wrap.contains(e.target)) {
+        menu.hidden = true;
+        wrap.querySelector('[aria-haspopup]')?.setAttribute('aria-expanded', 'false');
+      }
     }
   });
 

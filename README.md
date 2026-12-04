@@ -35,6 +35,11 @@ myTODOs folgt **Getting Things Done (GTD)**: Alles landet erst in der **INBOX**,
 - **Mausrad im Overlay**: Liste, Priorität (`0–10`) und Fälligkeitsdatum (`±1 Tag`) direkt per Mausrad ändern
 - **Rich-Text-Beschreibung**: Fett/Kursiv/Unterstrichen, Listen, **Checklisten**, H2, **Links** (öffnen extern im Browser), **Bilder** (`Strg+V`, Drag&Drop oder Datei — in der Größe ziehbar, zentral in Postgres unter `/api/attachments/<id>` gespeichert)
 - **Unteraufgaben**: eigene Leiste links im Overlay, eigene Häkchen + Rich-Text-Notiz, per Drag & Drop sortierbar (`☐ 1/3`-Badge)
+- **Suche, Tag-Filter & Sortierung** in jeder Liste:
+  - **Suche** über Titel, Tags, Warte-auf und Beschreibung
+  - **Tag-Filter** über ein Popover (Suchfeld, Nutzungszähler, Mehrfachauswahl); aktive Tags bleiben als entfernbare Chips sichtbar, „Alle löschen“ räumt auf
+  - **Sortier-Pills**: Priorität, Fälligkeit, Erstellt, Titel direkt wählbar (`Wartet auf` / `Fortschritt` unter „Mehr“); erneuter Klick dreht die Richtung. Leere Werte stehen immer am Ende, die Wahl wird pro Liste gespeichert
+  - Die **OVERVIEW**-Spalten nutzen dieselben Pills (eine Sortierung für alle Spalten)
 
 ### Kommentare & Verlauf (Trac-Stil)
 - **Kommentare (Journal)**: pro Aufgabe, getrennt von der Beschreibung, mit Datum/Uhrzeit; Quick-Add im Tagebuch und via MCP (`add_comment`)
