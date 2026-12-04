@@ -288,6 +288,16 @@ function weekDates(anchor) {
   });
 }
 
+function isoWeek(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  const day = (d.getDay() + 6) % 7; // Mo=0 ... So=6
+  d.setDate(d.getDate() - day + 3); // Donnerstag dieser Woche
+  const firstThu = new Date(d.getFullYear(), 0, 4);
+  const firstDay = (firstThu.getDay() + 6) % 7;
+  firstThu.setDate(firstThu.getDate() - firstDay + 3);
+  return 1 + Math.round((d - firstThu) / 604800000);
+}
+
 /* ---------- Neue Aufgabe ---------- */
 function isEmptyTask(t) {
   return !t.title.trim() && !(t.note || '').trim() && !(t.tags || []).length &&
@@ -1243,11 +1253,21 @@ async function openTrashModal() {
   }
 }
 
+let navFadeObserver = null;
+
 function renderNav() {
   const nav = $('#nav');
   nav.innerHTML = '';
 
-  const addItem = (l) => {
+  const navTop = document.createElement('div');
+  navTop.className = 'nav-top';
+  nav.appendChild(navTop);
+  const navScroll = document.createElement('div');
+  navScroll.className = 'nav-scroll';
+  const navBottom = document.createElement('div');
+  navBottom.className = 'nav-bottom';
+
+  const addItem = (l, parent = navTop) => {
     const el = document.createElement('div');
     const isActive = (view.type === 'list' && view.list === l.id) ||
                      (view.type === 'kanban' && l.id === 'kanban');
@@ -1270,17 +1290,17 @@ function renderNav() {
     if (l.id !== 'kanban') {
       el.classList.add('drop-target'); // Drop-Ziel für manuelles Drag&Drop
     }
-    nav.appendChild(el);
+    parent.appendChild(el);
   };
 
   // Oben: INBOX, WORKING ON
   addItem(LISTS.find((l) => l.id === 'inbox'));
   addItem(LISTS.find((l) => l.id === 'working'));
 
-  // Kleiner Abstand, dann Überschrift „Tagebuch“ mit Strich, darunter die Tage
-  const gap = document.createElement('div');
-  gap.className = 'nav-gap';
-  nav.appendChild(gap);
+  // Trennlinie, dann Überschrift „Tagebuch“ mit Strich, darunter der scrollbare Tagesbereich
+  const topSep = document.createElement('div');
+  topSep.className = 'nav-top-sep';
+  nav.appendChild(topSep);
   const diaryHeadRow = document.createElement('div');
   diaryHeadRow.className = 'nav-diary-head-row';
   const diaryHead = document.createElement('div');
@@ -1296,25 +1316,47 @@ function renderNav() {
   weekBtn.onclick = (e) => { e.stopPropagation(); view = { type: 'week', date: todayStr() }; render(); };
   diaryHeadRow.append(diaryHead, weekBtn);
   nav.appendChild(diaryHeadRow);
-  nav.insertAdjacentHTML('beforeend', `<div class="nav-diary-sep"></div>`);
+  nav.appendChild(navScroll);
   // i = -1 -> auch der nächste Tag (Vorausplanung)
-  for (let i = -1; i < 9; i++) {
+  const WEEK_TINTS = ['#f0abfc', '#67e8f9', '#86efac', '#fcd34d'];
+  let weekGroup = null;
+  let weekGroupIndex = 0;
+  let lastWeek = null;
+  // i = -1 -> auch der nächste Tag (Vorausplanung); großzügig rendern,
+  // sichtbar ist so viel, wie in die Höhe passt (wächst mit dem Fenster)
+  for (let i = -1; i < 59; i++) {
     const d = new Date(); d.setDate(d.getDate() - i);
     const dateStr = localDateStr(d);
+    const week = isoWeek(dateStr);
+    if (week !== lastWeek) {
+      weekGroup = document.createElement('div');
+      weekGroup.className = 'nav-week';
+      weekGroup.style.setProperty('--wk', WEEK_TINTS[weekGroupIndex % WEEK_TINTS.length]);
+      const kwLabel = document.createElement('div');
+      kwLabel.className = 'nav-week-kw';
+      kwLabel.textContent = `KW ${week}`;
+      weekGroup.appendChild(kwLabel);
+      navScroll.appendChild(weekGroup);
+      weekGroupIndex++;
+      lastWeek = week;
+    }
     const { done, worked } = dayTasks(dateStr);
     const touched = new Set([...done, ...worked]);
     const hours = dayHours(dateStr);
     const extraCount = ((data.days[dateStr] || {}).extras || []).length;
+    const count = touched.size + extraCount;
+    const empty = hours === 0 && count === 0;
     const sub = document.createElement('div');
     sub.className = 'nav-sub nav-day' + (i === 0 ? ' today' : '') + (view.type === 'day' && view.date === dateStr ? ' active' : '');
     const wd = d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '').toUpperCase();
     const ddmm = d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-    const stat = `${String(hours).replace('.', ',')}hrs / ${touched.size + extraCount}tsk`;
-    sub.innerHTML = `<span class="d">${wd} ${ddmm}</span>` +
-      `<span class="n${hours === 0 && touched.size === 0 && !extraCount ? ' zero' : ''}" title="Gebuchte Stunden / erledigte oder bearbeitete Aufgaben & Sonstiges">${stat}</span>`;
+    const stat = empty ? '—' : `${fmtHours(hours).replace(/h$/, ' h')} · ${count}`;
+    sub.innerHTML = `<span class="d-wd">${wd}</span>` +
+      `<span class="d-date">${ddmm}</span>` +
+      `<span class="n${empty ? ' zero' : ''}" title="Gebuchte Stunden / erledigte oder bearbeitete Aufgaben & Sonstiges">${empty ? '' : iconSvg('clock', 'icon-nav-clock')}${stat}</span>`;
     if (i === 0) sub.title = 'Heute';
     sub.onclick = () => { view = { type: 'day', date: dateStr }; render(); };
-    nav.appendChild(sub);
+    weekGroup.appendChild(sub);
   }
   const allDays = document.createElement('div');
   allDays.className = 'nav-sub nav-alldays';
@@ -1322,21 +1364,30 @@ function renderNav() {
   allDays.onclick = () => { view = { type: 'diary' }; render(); };
   nav.appendChild(allDays);
 
+  const updateDayFade = () => {
+    const overflow = navScroll.scrollHeight > navScroll.clientHeight + 1;
+    const atBottom = navScroll.scrollTop + navScroll.clientHeight >= navScroll.scrollHeight - 2;
+    navScroll.classList.toggle('fade', overflow && !atBottom);
+  };
+  navScroll.addEventListener('scroll', updateDayFade, { passive: true });
+  if (navFadeObserver) navFadeObserver.disconnect();
+  navFadeObserver = new ResizeObserver(updateDayFade);
+  navFadeObserver.observe(navScroll);
+  requestAnimationFrame(updateDayFade);
+
   // Unten (über dem Theme-Button), umgedrehte Reihenfolge: OVERVIEW zuerst, DONE direkt über dem Theme-Button
-  const spacer = document.createElement('div');
-  spacer.className = 'nav-spacer';
-  nav.appendChild(spacer);
-  addItem(LISTS.find((l) => l.id === 'kanban'));
-  addItem(LISTS.find((l) => l.id === 'backlog'));
-  addItem(LISTS.find((l) => l.id === 'waiting'));
-  addItem(LISTS.find((l) => l.id === 'done'));
+  nav.appendChild(navBottom);
+  addItem(LISTS.find((l) => l.id === 'kanban'), navBottom);
+  addItem(LISTS.find((l) => l.id === 'backlog'), navBottom);
+  addItem(LISTS.find((l) => l.id === 'waiting'), navBottom);
+  addItem(LISTS.find((l) => l.id === 'done'), navBottom);
 
   // Tag-Verwaltung (unter DONE)
   const tagsItem = document.createElement('div');
   tagsItem.className = 'nav-item' + (view.type === 'tags' ? ' active' : '');
   tagsItem.innerHTML = `<span class="icon">${iconSvg('tag', 'icon-tags nav-icon')}</span>TAGS<span class="count">${allTagCounts().length}</span>`;
   tagsItem.onclick = () => { view = { type: 'tags' }; render(); };
-  nav.appendChild(tagsItem);
+  navBottom.appendChild(tagsItem);
 }
 
 /* Sortierung: Priorität (hoch zuerst), Aufgaben ohne Prio ans Ende, dann Alter */
@@ -1697,13 +1748,15 @@ function renderList(main, listId) {
       : `${shown} offene ${shown === 1 ? 'Aufgabe' : 'Aufgaben'}`);
 
   main.innerHTML = `
-    <h1>${iconSvg(meta.icon, `icon-${meta.color} title-icon`)}${meta.name}</h1>
-    <div class="subtitle">${subText}${listId === 'done' ? ` · <button class="trash-link" id="open-trash-btn">${iconSvg('trash-2', 'icon-danger button-icon')} Papierkorb</button>` : ''}</div>
-    ${(listId === 'working' || listId === 'done') ? '' : `
-    <div class="quickadd">
-      <input id="qa" placeholder="Neue Aufgabe … (Enter)" autofocus />
-      <button id="qa-btn">Hinzufügen</button>
-    </div>`}
+    <div class="list-bar list-bar-${listId}">
+      <h1>${iconSvg(meta.icon, `icon-${meta.color} title-icon`)}${meta.name}</h1>
+      <div class="subtitle">${subText}${listId === 'done' ? ` · <button class="trash-link" id="open-trash-btn">${iconSvg('trash-2', 'icon-danger button-icon')} Papierkorb</button>` : ''}</div>
+      ${(listId === 'working' || listId === 'done') ? '' : `
+      <div class="quickadd">
+        <input id="qa" placeholder="Neue Aufgabe … (Enter)" autofocus />
+        <button id="qa-btn">Hinzufügen</button>
+      </div>`}
+    </div>
     <div class="search-row">
       <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
       <input id="list-search" placeholder="Aufgaben durchsuchen …" value="" />
@@ -2026,15 +2079,7 @@ function renderWeek(main, anchorDateStr) {
   const prevAnchor = localDateStr(new Date(monD.getTime() - 864e5));
   const nextAnchor = localDateStr(new Date(sunD.getTime() + 864e5));
   const rangeLabel = `${fmtDate(mon)} – ${fmtDate(sun)}`;
-  const kw = (() => {
-    const d = new Date(monD);
-    const day = (d.getDay() + 6) % 7;
-    d.setDate(d.getDate() - day + 3);
-    const firstThu = new Date(d.getFullYear(), 0, 4);
-    const firstDay = (firstThu.getDay() + 6) % 7;
-    firstThu.setDate(firstThu.getDate() - firstDay + 3);
-    return 1 + Math.round((d - firstThu) / 604800000);
-  })();
+  const kw = isoWeek(mon);
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
