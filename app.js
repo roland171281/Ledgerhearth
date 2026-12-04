@@ -223,8 +223,9 @@ function dayHours(dateStr) {
   return taskSum + extras.reduce((s, x) => s + (x.hours || 0), 0);
 }
 function fmtHours(h) {
-  const n = Math.round((Number(h) || 0) * 100) / 100;
-  return String(n).replace('.', ',') + 'h';
+  // Immer genau eine Kommastelle (z. B. „2,0h“, „2,5h“) – keine weiteren Dezimalstellen
+  const n = Math.round((Number(h) || 0) * 10) / 10;
+  return n.toFixed(1).replace('.', ',') + 'h';
 }
 
 /* ---------- Kommentare ---------- */
@@ -1428,10 +1429,10 @@ function renderNav() {
     sub.className = 'nav-sub nav-day' + (i === 0 ? ' today' : '') + (view.type === 'day' && view.date === dateStr ? ' active' : '');
     const wd = d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '').toUpperCase();
     const ddmm = d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-    const stat = empty ? '—' : `${fmtHours(hours).replace(/h$/, ' h')} · ${count}`;
+    const stat = empty ? '—' : `<span class="n-hrs">${iconSvg('clock', 'icon-nav-clock')}${fmtHours(hours).replace(/h$/, ' h')}</span> · <span class="n-cnt">${count}</span>`;
     sub.innerHTML = `<span class="d-wd">${wd}</span>` +
       `<span class="d-date">${ddmm}</span>` +
-      `<span class="n${empty ? ' zero' : ''}" title="Gebuchte Stunden / erledigte oder bearbeitete Aufgaben & Sonstiges">${empty ? '' : iconSvg('clock', 'icon-nav-clock')}${stat}</span>`;
+      `<span class="n${empty ? ' zero' : ''}" title="Gebuchte Stunden / erledigte oder bearbeitete Aufgaben & Sonstiges">${stat}</span>`;
     if (i === 0) sub.title = 'Heute';
     sub.onclick = () => { view = { type: 'day', date: dateStr }; render(); };
     weekGroup.appendChild(sub);
@@ -2363,7 +2364,7 @@ function renderDay(main, dateStr) {
         : `<span class="stamp">in ${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
       const hours = isDone ? '' : `<span class="hours-wrap" title="Stunden an diesem Tag (Mausrad = ±0,5h)">
         <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
-               value="${String(getHours(t, dateStr)).replace('.', ',')}" /> h</span>`;
+               value="${fmtHours(getHours(t, dateStr)).slice(0, -1)}" /> h</span>`;
       const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
       const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}${cCount || ''}</button>`;
       const subsBadge = subBadge(t);
@@ -2449,7 +2450,7 @@ function renderDay(main, dateStr) {
     const t = getTask(inp.dataset.id);
     if (!t) continue;
     const setHours = (v) => {
-      v = Math.max(0, Math.min(24, Math.round(v * 4) / 4));
+      v = Math.max(0, Math.min(24, Math.round(v * 10) / 10));
       t.workHours = t.workHours || {};
       if (v > 0) t.workHours[dateStr] = v; else delete t.workHours[dateStr];
       inp.value = fmtHours(v).slice(0, -1);
@@ -2492,7 +2493,7 @@ function renderDay(main, dateStr) {
       row.innerHTML = `<span class="t"></span>
         <span class="hours-wrap" title="Stunden (Mausrad = ±0,5h)">
           <input class="hours-input extra-hours" type="text" inputmode="decimal" data-xid="${x.id}"
-                 value="${String(x.hours || 0).replace('.', ',')}" /> h</span>
+                 value="${fmtHours(x.hours || 0).slice(0, -1)}" /> h</span>
         <button class="mini-x" title="Eintrag löschen">✕</button>`;
       const tEl = row.querySelector('.t');
       tEl.textContent = x.title;
@@ -2518,7 +2519,7 @@ function renderDay(main, dateStr) {
       const x = getExtras().find((z) => z.id === inp.dataset.xid);
       if (!x) continue;
       const setHours = (v) => {
-        v = Math.max(0, Math.min(24, Math.round(v * 4) / 4));
+        v = Math.max(0, Math.min(24, Math.round(v * 10) / 10));
         x.hours = v;
         inp.value = fmtHours(v).slice(0, -1);
         updateExtrasTotal();
