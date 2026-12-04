@@ -465,6 +465,7 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 .list-bar-backlog { --lb-hue: var(--icon-backlog); }
 .list-bar-waiting { --lb-hue: var(--icon-waiting); }
 .list-bar-done    { --lb-hue: var(--icon-done); }
+.list-bar-overview { --lb-hue: var(--icon-overview); }
 /* Hell: kräftigere Tönung, damit die Kategorien klar unterscheidbar sind */
 body:not(.dark) .list-bar {
   background: color-mix(in srgb, var(--lb-hue) 15%, var(--card));
@@ -503,7 +504,10 @@ body:not(.dark) .list-bar {
 .task .title { font-size: 13px; font-weight: 400; line-height: 1.3; flex: 1; }
 .task .meta { font-size: 11px; color: var(--muted); white-space: nowrap; }
 /* Priorität fest zwischen Checkbox und Titel; auch ohne Priorität Platz reservieren */
-.task .prio-slot { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; flex: none; }
+.task .prio-slot { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; flex: none; gap: 5px; }
+/* Kategorie-Icon vor dem Prioritäts-Badge (in allen Listenansichten) */
+.task .list-ico { display: inline-flex; }
+.task .list-ico .ui-icon { width: 13px; height: 13px; }
 /* Fällig-Datum: fester Platz (Icon + kurzes Datum), rechtsbündig im Slot → Daten untereinander, nah an den Buttons */
 .task .due-slot { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 54px; }
 .task .due-slot .icon-due { width: 12px; height: 12px; color: var(--muted); }
@@ -526,6 +530,8 @@ body:not(.dark) .list-bar {
 .task .work-btn:hover { color: var(--accent); background: var(--chip-blue-bg); }
 .task .work-btn:hover .ui-icon { color: currentColor; }
 .task.always-work .work-btn { opacity: 1; }
+
+.task .work-btn-hidden { visibility: hidden; pointer-events: none; }
 
 .empty { color: var(--muted); text-align: center; padding: 60px 0; font-size: 14px; }
 
@@ -699,6 +705,14 @@ body.dark .done-pill { color: #7dc79a; }
 }
 .done-pill.on .pill-date::-webkit-datetime-edit { color: #fff; }
 .done-pill.on .pill-date::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .85; }
+/* „Wartet auf“-Button im Overlay-Kopf + Inline-Eingabe */
+.wait-btn.on { border-color: color-mix(in srgb, var(--icon-waiting) 55%, var(--border)); color: var(--icon-waiting); }
+.wait-input {
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  border-radius: 9px; padding: 6px 10px; font-size: 12.5px; width: 190px;
+  outline: none;
+}
+.wait-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring, rgba(74,125,255,.15)); }
 
 /* Kopf-Buttons im Overlay: einheitlich, ruhig */
 .overlay-head .back-btn,
@@ -1363,6 +1377,13 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 }
 .filter-btn:hover { background: var(--hover); }
 .filter-btn.has-filters { border-color: var(--accent); color: var(--accent); }
+/* Abschnitts-Trenner im Filter-Popover (Kategorien/Tags) + Kategorie-Icons */
+.filter-section {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--muted); padding: 7px 10px 3px;
+}
+.filter-cat-icon { display: inline-flex; margin-right: 6px; }
+.filter-cat-icon .ui-icon { width: 12px; height: 12px; vertical-align: -2px; }
 .filter-btn .ui-icon { width: 13px; height: 13px; }
 .filter-count {
   background: var(--accent); color: #fff; border-radius: 999px;
@@ -1447,6 +1468,23 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 /* OVERVIEW: Sortierzeile über dem Board */
 .board-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 #main.kanban-view .board-toolbar { flex-shrink: 0; }
+/* OVERVIEW-Kopf/Toolbar im Board-Modus fixieren */
+#main.kanban-view .list-bar,
+#main.kanban-view .search-row,
+#main.kanban-view .list-toolbar { flex-shrink: 0; }
+/* Board/Liste-Umschalter */
+.view-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+.view-toggle button {
+  border: none; background: transparent; color: var(--muted);
+  padding: 5px 12px; font-size: 12.5px; cursor: pointer;
+}
+.view-toggle button + button { border-left: 1px solid var(--border); }
+.view-toggle button.on + button { border-left: none; } /* kein Trennstrich direkt am aktiven Button */
+.view-toggle button.on { background: var(--hover); color: var(--text); font-weight: 600; }
+/* In der Suchzeile: links neben dem Feld, in Feldhöhe */
+.search-row .view-toggle { flex: none; }
+.search-row .view-toggle button { padding: 8px 14px; }
+.search-row .search-field { position: relative; flex: 1; display: flex; align-items: center; }
 .prio {
   font-size: 11px; font-weight: 600;
   border-radius: 9px; padding: 2px 8px;

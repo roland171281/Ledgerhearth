@@ -430,12 +430,12 @@ function closeOverlay() {
 function render() {
   renderNav();
   const main = $('#main');
-  main.classList.toggle('kanban-view', view.type === 'kanban');
+  main.classList.toggle('kanban-view', view.type === 'kanban' && overviewMode === 'kanban');
   if (view.type === 'list') renderList(main, view.list);
   else if (view.type === 'diary') renderDiary(main);
   else if (view.type === 'day') renderDay(main, view.date);
   else if (view.type === 'week') renderWeek(main, view.date);
-  else if (view.type === 'kanban') renderKanban(main);
+  else if (view.type === 'kanban') renderOverview(main);
   else if (view.type === 'tags') renderTags(main);
   renderOverlay();
 }
@@ -478,6 +478,8 @@ function buildOverlay(t) {
           <span class="pill-check">✓</span><span class="pill-label">Erledigt</span>
           <input type="date" id="f-done-date" class="pill-date" title="Erledigt am (änderbar, zählt fürs Tagebuch)" />
         </div>
+        <button class="ghost-btn wait-btn" id="f-wait-btn" title="Wartet auf jemanden – setzt die Aufgabe nach WAITING"></button>
+        <input type="text" class="wait-input" id="f-wait-input" placeholder="Wer wartet? (Enter)" style="display:none" />
         <span class="spacer"></span>
         <button class="danger-btn" id="ov-del">Löschen</button>
       </div>
@@ -540,9 +542,6 @@ function buildOverlay(t) {
         ${t.list === 'done' ? '<option value="done" selected>DONE (erledigt)</option>' : ''}
       </select>
     </label>
-    <label class="field" id="f-waiting-wrap" style="display:none">Warte auf
-      <input id="f-waiting" placeholder="Person / Firma" />
-    </label>
     <label class="field" title="Mausrad: Priorität ändern">Priorität
       <select id="f-prio">
         ${[1,2,3,4,5].map((n) => `<option value="${n}">${n}${n === 1 ? ' (kritisch)' : n === 5 ? ' (niedrig)' : ''}</option>`).join('')}
@@ -565,18 +564,8 @@ function buildOverlay(t) {
     if (t.list === 'working' && old !== 'working') t.prevList = old;
     if (t.list !== 'working' && old === 'working') t.prevList = undefined;
     patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null });
-    renderNav(); syncFields();
+    renderNav();
   };
-  const waitingWrap = fieldsEl.querySelector('#f-waiting-wrap');
-  const waiting = fieldsEl.querySelector('#f-waiting');
-  waiting.value = t.waitingFor || '';
-  waiting.oninput = () => {
-    t.waitingFor = waiting.value;
-    queueMutation('task-wait:' + t.id, (opts) => patchTaskRemote(t.id, { waitingFor: t.waitingFor }, opts));
-  };
-  function syncFields() { waitingWrap.style.display = listSel.value === 'waiting' ? '' : 'none'; }
-  syncFields();
-
   const due = fieldsEl.querySelector('#f-due');
   due.value = t.due || '';
   due.onchange = () => { t.due = due.value; patchTaskRemote(t.id, { due: t.due }); };
@@ -623,6 +612,44 @@ function buildOverlay(t) {
   };
   syncDone();
   doneDate.addEventListener('click', (e) => e.stopPropagation()); // Datum-Klick = kein Toggle
+
+  // „Wartet auf“-Button im Kopf: Klick → Texteingabe → Aufgabe nach WAITING (leer + Enter = zurück)
+  const waitBtn = root.querySelector('#f-wait-btn');
+  const waitInput = root.querySelector('#f-wait-input');
+  const syncWait = () => {
+    waitBtn.innerHTML = `${iconSvg('hourglass', 'icon-waiting button-icon')}<span class="wb-label"></span>`;
+    waitBtn.querySelector('.wb-label').textContent = t.waitingFor ? `Wartet auf: ${t.waitingFor}` : 'Wartet auf';
+    waitBtn.classList.toggle('on', !!t.waitingFor);
+  };
+  syncWait();
+  waitBtn.onclick = () => {
+    waitBtn.style.display = 'none';
+    waitInput.style.display = '';
+    waitInput.value = t.waitingFor || '';
+    waitInput.focus();
+    waitInput.select();
+  };
+  const closeWaitInput = () => { waitInput.style.display = 'none'; waitBtn.style.display = ''; syncWait(); };
+  waitInput.onkeydown = (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); closeWaitInput(); return; }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const v = waitInput.value.trim();
+    t.waitingFor = v;
+    if (v) {
+      if (t.list !== 'waiting') { t.prevList = t.list; t.list = 'waiting'; }
+    } else if (t.list === 'waiting') {
+      // Leerer Eintrag = warten beendet → zurück in die vorige Liste
+      t.list = t.prevList || 'backlog';
+      t.prevList = undefined;
+    }
+    patchTaskRemote(t.id, { waitingFor: t.waitingFor, list: t.list, prevList: t.prevList || null });
+    listSel.value = t.list;
+    closeWaitInput();
+    renderNav();
+    render();
+  };
+  waitInput.onblur = closeWaitInput;
   donePill.onclick = (e) => {
     if (e.target === doneDate) return;
     if (t.done) reopenTask(t); else completeTask(t);
@@ -651,7 +678,6 @@ function buildOverlay(t) {
     contentEl: root.querySelector('#ov-content'),
     builtFor: t.id,
     shownSub: undefined,
-    syncFields,
     syncDone,
   };
 
@@ -1362,8 +1388,8 @@ function renderNav() {
     el.innerHTML = `<span class="icon">${iconSvg(l.icon, `icon-${l.color} nav-icon`)}</span>${l.name}${count}`;
     el.dataset.list = l.id;
     el.onclick = () => {
-      if (l.id === 'kanban') { view = { type: 'kanban' }; filterPanelOpen = false; filterTagQuery = ''; }
-      else { view = { type: 'list', list: l.id }; filterTags = []; listSearch = ''; filterPanelOpen = false; filterTagQuery = ''; }
+      if (l.id === 'kanban') { view = { type: 'kanban' }; filterTags = []; filterLists = []; listSearch = ''; filterPanelOpen = false; filterTagQuery = ''; }
+      else { view = { type: 'list', list: l.id }; filterTags = []; filterLists = []; listSearch = ''; filterPanelOpen = false; filterTagQuery = ''; }
       render();
     };
     if (l.id !== 'kanban') {
@@ -1584,6 +1610,13 @@ const SORT_FIELDS = {
     cmp: (a, b) => subRatio(b) - subRatio(a),
     empty: (t) => !(t.subtasks || []).length,
   },
+  list: {
+    label: 'Kategorie', dirs: ['INBOX → WAITING', 'WAITING → INBOX'],
+    // Reihenfolge wie im Board: INBOX, WORKING ON, BACKLOG, WAITING; Gleichstand über Titel
+    cmp: (a, b) => (KANBAN_COLS.indexOf(a.list) - KANBAN_COLS.indexOf(b.list)) ||
+      deCollator.compare(a.title || '', b.title || ''),
+    empty: () => false,
+  },
 };
 
 let sortState = {};
@@ -1617,13 +1650,16 @@ function sortTasks(tasks, viewKey) {
 
 const SORT_INLINE_DEFAULT = ['priority', 'due', 'created', 'title'];
 const SORT_INLINE_DONE = ['completed', 'priority', 'title', 'created'];
+const SORT_INLINE_OVERVIEW = ['list', 'priority', 'due', 'created', 'title'];
 const SORT_MORE = ['waiting', 'progress'];
 
 function buildSortPills(container, viewKey, onChange) {
   if (!container) return;
   container.innerHTML = '';
   const cfg = getSort(viewKey);
-  const inline = viewKey === 'done' ? SORT_INLINE_DONE : SORT_INLINE_DEFAULT;
+  const inline = viewKey === 'done' ? SORT_INLINE_DONE
+    : viewKey === 'overview' ? SORT_INLINE_OVERVIEW
+    : SORT_INLINE_DEFAULT;
 
   for (const key of inline) {
     const def = SORT_FIELDS[key];
@@ -1689,6 +1725,7 @@ function prioClass(p) {
 }
 
 let listSearch = ''; // Textfilter für Listenansichten (case-insensitiv)
+let filterLists = []; // Kategorie-Filter (nur OVERVIEW): ausgewählte Listen-IDs
 
 function matchesSearch(t, q) {
   const noteText = (t.note || '').replace(/<[^>]*>/g, ' ').toLowerCase();
@@ -1702,8 +1739,9 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/* Tag-Filter: aktive Chips bleiben sichtbar, alle Tags im Popover (mit Suche + Zähler) */
-function renderTagFilter(main, tagCounts) {
+/* Tag-Filter: aktive Chips bleiben sichtbar, alle Tags im Popover (mit Suche + Zähler).
+   Mit listCounts (OVERVIEW) kommt zusätzlich ein Kategorie-Abschnitt hinzu. */
+function renderTagFilter(main, tagCounts, listCounts = null) {
   const btn = main.querySelector('#filter-btn');
   const pop = main.querySelector('#filter-pop');
   const listEl = main.querySelector('#filter-list');
@@ -1712,7 +1750,7 @@ function renderTagFilter(main, tagCounts) {
   const activeEl = main.querySelector('#active-filters');
   if (!btn || !pop) return;
 
-  const n = filterTags.length;
+  const n = filterTags.length + (listCounts ? filterLists.length : 0);
   btn.innerHTML = `${iconSvg('filter', 'icon-filter button-icon')}Filter${n ? ` <span class="filter-count">${n}</span>` : ' <span class="filter-caret">▾</span>'}`;
   btn.classList.toggle('has-filters', n > 0);
   btn.setAttribute('aria-expanded', String(filterPanelOpen));
@@ -1720,14 +1758,30 @@ function renderTagFilter(main, tagCounts) {
   pop.hidden = !filterPanelOpen;
 
   const tags = [...tagCounts.keys()].sort((a, b) => (tagCounts.get(b) - tagCounts.get(a)) || a.localeCompare(b, 'de'));
+  let rowsHtml = '';
+  if (listCounts) {
+    rowsHtml += '<div class="filter-section">Kategorien</div>';
+    rowsHtml += KANBAN_COLS.map((id) => {
+      const meta = LISTS.find((l) => l.id === id);
+      const on = filterLists.includes(id);
+      return `<button type="button" class="filter-row" role="option" data-list="${id}" data-name="${meta.name.toLowerCase()}" aria-checked="${on}">` +
+        `<span class="filter-check">${on ? '✓' : ''}</span>` +
+        `<span class="filter-name"><span class="filter-cat-icon">${iconSvg(meta.icon, `icon-${meta.color}`)}</span>${meta.name}</span>` +
+        `<span class="filter-num">${listCounts.get(id) || 0}</span></button>`;
+    }).join('');
+    rowsHtml += '<div class="filter-section">Tags</div>';
+  }
   if (tags.length) {
-    listEl.innerHTML = tags.map((tag) => {
+    rowsHtml += tags.map((tag) => {
       const on = filterTags.includes(tag);
       return `<button type="button" class="filter-row" role="option" data-tag="${escapeHtml(tag)}" aria-checked="${on}">` +
         `<span class="filter-check">${on ? '✓' : ''}</span>` +
         `<span class="filter-name">${escapeHtml(tag)}</span>` +
         `<span class="filter-num">${tagCounts.get(tag)}</span></button>`;
     }).join('');
+  }
+  if (rowsHtml) {
+    listEl.innerHTML = rowsHtml;
   } else {
     listEl.innerHTML = '<div class="filter-none">Keine Tags in dieser Liste.</div>';
   }
@@ -1735,7 +1789,8 @@ function renderTagFilter(main, tagCounts) {
   const applyQuery = () => {
     const query = filterTagQuery.trim().toLowerCase();
     for (const row of listEl.querySelectorAll('.filter-row')) {
-      row.hidden = !!(query && !row.dataset.tag.toLowerCase().includes(query));
+      const key = row.dataset.tag || row.dataset.name || '';
+      row.hidden = !!(query && !key.includes(query));
     }
   };
   inp.value = filterTagQuery;
@@ -1753,8 +1808,14 @@ function renderTagFilter(main, tagCounts) {
 
   for (const row of listEl.querySelectorAll('.filter-row')) {
     row.onclick = () => {
-      const tag = row.dataset.tag;
-      filterTags = filterTags.includes(tag) ? filterTags.filter((x) => x !== tag) : [...filterTags, tag];
+      if (row.dataset.list) {
+        // Kategorie-Filter (OVERVIEW)
+        const id = row.dataset.list;
+        filterLists = filterLists.includes(id) ? filterLists.filter((x) => x !== id) : [...filterLists, id];
+      } else {
+        const tag = row.dataset.tag;
+        filterTags = filterTags.includes(tag) ? filterTags.filter((x) => x !== tag) : [...filterTags, tag];
+      }
       refocusFilterSearch = true;
       render();
     };
@@ -1766,12 +1827,26 @@ function renderTagFilter(main, tagCounts) {
     clr.type = 'button';
     clr.className = 'link-btn';
     clr.textContent = 'Alle löschen';
-    clr.onclick = () => { filterTags = []; refocusFilterSearch = true; render(); };
+    clr.onclick = () => { filterTags = []; filterLists = []; refocusFilterSearch = true; render(); };
     foot.appendChild(clr);
   }
 
   // Aktive Filter immer sichtbar – auch wenn das Popover zu ist
   activeEl.innerHTML = '';
+  if (listCounts) {
+    for (const id of filterLists) {
+      const meta = LISTS.find((l) => l.id === id);
+      if (!meta) continue;
+      const c = document.createElement('button');
+      c.type = 'button';
+      c.className = 'pill active filter-pill';
+      c.setAttribute('aria-label', `Filter ${meta.name} entfernen`);
+      c.innerHTML = `<span class="filter-cat-icon">${iconSvg(meta.icon, `icon-${meta.color}`)}</span><span class="x" aria-hidden="true">×</span>`;
+      c.querySelector('span:not(.x)').textContent = meta.name;
+      c.onclick = () => { filterLists = filterLists.filter((x) => x !== id); render(); };
+      activeEl.appendChild(c);
+    }
+  }
   for (const tag of filterTags) {
     const c = document.createElement('button');
     c.type = 'button';
@@ -1912,14 +1987,19 @@ function taskRow(t) {
   // Fällig bleibt rechts; ohne Fälligkeit wird der Platz reserviert (bündig untereinander)
   const dueSlot = t.done ? '' : `<span class="due-slot">${t.due ? `${iconSvg('calendar-days', 'icon-due')}${fmtDateShort(t.due)}` : ''}</span>`;
   const prio = `<span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
+  // Kategorie-Icon vor der Priorität – nur in der OVERVIEW-Listenansicht (Aufgaben aus verschiedenen Listen)
+  const listMeta = (view.type === 'kanban' && overviewMode === 'list') ? LISTS.find((l) => l.id === t.list) : null;
+  const listIco = listMeta ? `<span class="list-ico" title="${listMeta.name}">${iconSvg(listMeta.icon, `icon-${listMeta.color}`)}</span>` : '';
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
   const subs = subBadge(t);
-  const workBtn = t.done || t.list === 'working'
-    ? ''
-    : `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">${iconSvg('play', 'icon-work button-icon')}</button>`;
+  const workBtnActive = !(t.done || t.list === 'working');
+  // Platzhalter (unsichtbar) halten die rechte Spalte bündig, auch wenn es keinen Arbeit-Button gibt
+  const workBtn = workBtnActive
+    ? `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">${iconSvg('play', 'icon-work button-icon')}</button>`
+    : `<button class="work-btn work-btn-hidden" tabindex="-1" aria-hidden="true">${iconSvg('play', 'icon-work button-icon')}</button>`;
   el.innerHTML = `
     <div class="check" title="Erledigt"></div>
-    <span class="prio-slot">${prio}</span>
+    <span class="prio-slot">${listIco}${prio}</span>
     <span class="title"></span>
     ${tags}${subs}
     <span class="meta">${meta}${dueSlot}</span>
@@ -2989,6 +3069,31 @@ function waitForShot(accepted, insert, timeoutMs) {
 
 /* ----- Kanban-Board ----- */
 const KANBAN_COLS = ['inbox', 'waiting', 'backlog', 'working'];
+let overviewMode = (function () {
+  try { return localStorage.getItem('overviewMode') === 'list' ? 'list' : 'kanban'; } catch { return 'kanban'; }
+})();
+
+/* Alle offenen Aufgaben über die vier Listen (für OVERVIEW) */
+function overviewTasks() {
+  let tasks = [
+    ...tasksIn('inbox'), ...tasksIn('working'),
+    ...tasksIn('backlog'), ...tasksIn('waiting'),
+  ];
+  const total = tasks.length;
+  const q = listSearch.trim().toLowerCase();
+  if (q) tasks = tasks.filter((t) => matchesSearch(t, q));
+  const tagCounts = new Map();
+  for (const t of tasks) for (const g of t.tags || []) tagCounts.set(g, (tagCounts.get(g) || 0) + 1);
+  filterTags = filterTags.filter((g) => tagCounts.has(g));
+  if (filterTags.length) tasks = tasks.filter((t) => filterTags.every((g) => (t.tags || []).includes(g)));
+  // Kategorie-Filter (OVERVIEW): nur Aufgaben der gewählten Listen
+  const listCounts = new Map();
+  for (const t of tasks) listCounts.set(t.list, (listCounts.get(t.list) || 0) + 1);
+  filterLists = filterLists.filter((id) => listCounts.has(id));
+  if (filterLists.length) tasks = tasks.filter((t) => filterLists.includes(t.list));
+  tasks = sortTasks(tasks, 'overview');
+  return { tasks, total, tagCounts, listCounts, q };
+}
 
 /* Tooltip für abgeschnittene Kartentitel: erscheint nach kurzem Verweilen,
    nur wenn der Titel tatsächlich mehr als 2 Zeilen braucht. */
@@ -3016,32 +3121,98 @@ function showKtTip(anchor, text) {
   ktTipEl.style.left = left + 'px';
 }
 
-function renderKanban(main) {
+function renderOverview(main) {
+  const { tasks, total, tagCounts, listCounts, q } = overviewTasks();
+  const shown = tasks.length;
+  const subText = (q || filterTags.length)
+    ? `${shown} von ${total} ${total === 1 ? 'Aufgabe' : 'Aufgaben'} (gefiltert)`
+    : `${shown} offene ${shown === 1 ? 'Aufgabe' : 'Aufgaben'}`;
   main.innerHTML = `
-    <h1>${iconSvg('layout-dashboard', 'icon-overview title-icon')}OVERVIEW</h1>
-    <div class="subtitle">Aufgaben mit der Maus zwischen den Spalten verschieben (halten & ziehen) · Sortierung gilt für alle Spalten</div>
-    <div class="board-toolbar">
-      <span class="toolbar-spacer"></span>
-      <div class="sort-pills" id="board-sort"></div>
+    <div class="list-bar list-bar-overview">
+      <h1>${iconSvg('layout-dashboard', 'icon-overview title-icon')}OVERVIEW</h1>
+      <div class="subtitle">${subText}${overviewMode === 'kanban' ? ' · Mit der Maus zwischen den Spalten ziehen · Sortierung gilt für alle Spalten' : ''}</div>
     </div>
-    <div class="kanban" id="kanban"></div>
+    <div class="search-row">
+      <div class="view-toggle" id="view-toggle" title="Ansicht umschalten">
+        <button type="button" data-mode="kanban">Board</button>
+        <button type="button" data-mode="list">Liste</button>
+      </div>
+      <div class="search-field">
+        <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
+        <input id="list-search" placeholder="Aufgaben durchsuchen …" value="" />
+        ${listSearch ? `<button id="search-clear" title="Filter löschen">✕</button>` : ''}
+      </div>
+    </div>
+    <div class="list-toolbar">
+      <div class="filter-wrap">
+        <button type="button" class="filter-btn" id="filter-btn" aria-haspopup="dialog" aria-expanded="false"></button>
+        <div class="filter-pop" id="filter-pop" role="dialog" aria-label="Nach Tags filtern" hidden>
+          <div class="filter-search">
+            <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
+            <input id="filter-search" placeholder="Tag filtern …" value="" aria-label="Tags durchsuchen" />
+          </div>
+          <div class="filter-list" id="filter-list" role="listbox" aria-multiselectable="true"></div>
+          <div class="filter-foot" id="filter-foot"></div>
+        </div>
+      </div>
+      <div class="active-filters" id="active-filters"></div>
+      <span class="toolbar-spacer"></span>
+      <div class="sort-pills" id="sort-pills"></div>
+    </div>
+    ${overviewMode === 'kanban' ? '<div class="kanban" id="kanban"></div>' : `
+    <div class="task-list" id="task-list"></div>
+    <div class="empty" style="display:none">${q ? 'Nichts gefunden.' : `Nichts offen. ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>`}
   `;
-  buildSortPills($('#board-sort'), 'overview', (field, dir) => {
+  // Suchfeld mit Wert + Fokus/Caret wiederherstellen (render() baut neu)
+  const searchInput = $('#list-search');
+  searchInput.value = listSearch;
+  let caret = null;
+  searchInput.oninput = () => {
+    listSearch = searchInput.value;
+    caret = searchInput.selectionStart;
+    render();
+    const inp = $('#list-search');
+    if (inp) { inp.focus(); inp.setSelectionRange(caret, caret); }
+  };
+  searchInput.onkeydown = (e) => { if (e.key === 'Escape') { listSearch = ''; render(); } };
+  const clearBtn = $('#search-clear');
+  if (clearBtn) clearBtn.onclick = () => { listSearch = ''; render(); };
+
+  buildSortPills($('#sort-pills'), 'overview', (field, dir) => {
     setSort('overview', field, dir);
     render();
   });
+  renderTagFilter(main, tagCounts, listCounts);
+  const vt = $('#view-toggle');
+  for (const b of vt.querySelectorAll('button')) {
+    b.classList.toggle('on', b.dataset.mode === overviewMode);
+    b.onclick = () => {
+      if (overviewMode === b.dataset.mode) return;
+      overviewMode = b.dataset.mode;
+      try { localStorage.setItem('overviewMode', overviewMode); } catch { /* egal */ }
+      render();
+    };
+  }
+
+  if (overviewMode === 'list') {
+    const listEl = $('#task-list');
+    if (!tasks.length) { main.querySelector('.empty').style.display = ''; return; }
+    for (const t of tasks) listEl.appendChild(taskRow(t));
+    return;
+  }
+
   const board = $('#kanban');
   board.addEventListener('scroll', hideKtTip, true);
   for (const colId of KANBAN_COLS) {
     const meta = LISTS.find((l) => l.id === colId);
-    const tasks = sortTasks(tasksIn(colId), 'overview');
+    const colTasks = tasks.filter((t) => t.list === colId);
     const col = document.createElement('div');
     col.className = 'kcol drop-target';
     col.dataset.list = colId;
-    col.innerHTML = `<h3><span>${iconSvg(meta.icon, `icon-${meta.color} section-icon`)}${meta.name}</span><span class="kcount">${tasks.length}</span></h3><div class="kcards"></div>`;
+    col.innerHTML = `<h3><span>${iconSvg(meta.icon, `icon-${meta.color} section-icon`)}${meta.name}</span><span class="kcount">${colTasks.length}</span></h3><div class="kcards"></div>`;
     const cards = col.querySelector('.kcards');
-    if (!tasks.length) cards.innerHTML = '<div class="kempty">— leer —</div>';
-    for (const t of tasks) {
+    if (!colTasks.length) cards.innerHTML = '<div class="kempty">— leer —</div>';
+    for (const t of colTasks) {
       const card = document.createElement('div');
       card.className = 'kcard';
       const prio = `<span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
