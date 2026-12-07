@@ -15,11 +15,11 @@ test('History/Trash: Revisionen, Koaleszenz, Restore und Papierkorb', async () =
     const created = await alice('POST', '/api/tasks', { title: 'V1', list: 'inbox', priority: 3, tags: ['A'] });
     const taskId = created.data.id;
 
-    // Zwei schnelle Textänderungen => koalesziert in eine Update-Revision (kein Tipp-Spam).
+    // Two quick text changes => coalesced into one update revision (no typing spam).
     await alice('PATCH', `/api/tasks/${taskId}`, { title: 'V2' });
     await alice('PATCH', `/api/tasks/${taskId}`, { title: 'V3' });
 
-    // Strukturelle Änderung (Liste/Priority) erzeugt eigene Revision.
+    // Structural change (list/priority) creates its own revision.
     await alice('PATCH', `/api/tasks/${taskId}`, { list: 'working', prevList: 'inbox', priority: 1, note: '<p>x</p>' });
 
     const hist = await alice('GET', `/api/tasks/${taskId}/history`);
@@ -31,14 +31,14 @@ test('History/Trash: Revisionen, Koaleszenz, Restore und Papierkorb', async () =
     assert.equal(rev2.changes.title.old, 'V1');
     assert.equal(rev2.changes.title.new, 'V3');
 
-    // Restore auf Rev 2 stellt alte Felder wieder her (Liste/Prio zurück).
+    // Restore to rev 2 brings old fields back (list/priority restored).
     const restored = await alice('POST', `/api/tasks/${taskId}/restore`, { rev: 2 });
     assert.equal(restored.status, 200);
     assert.equal(restored.data.title, 'V3');
     assert.equal(restored.data.list, 'inbox');
     assert.equal(restored.data.priority, 3);
 
-    // Restore erzeugt selbst eine neue Revision (Audit-Trail bleibt vollständig).
+    // Restore itself creates a new revision (audit trail stays complete).
     const histAfterRestore = await alice('GET', `/api/tasks/${taskId}/history`);
     const newest = histAfterRestore.data.history[0];
     assert.equal(newest.action, 'restore');

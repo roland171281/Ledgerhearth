@@ -5,24 +5,24 @@ const assert = require('node:assert/strict');
 
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 
-test('Auth: Erst-Setup, Session, Login, Logout, Passwort ändern, Fehlerfälle', async () => {
-  // Dieser Test deckt den kompletten Auth-Lebenszyklus ab, weil fast alle geschützten
-  // Funktionen davon abhängen, dass Session/Auth korrekt und sicher funktioniert.
+test('Auth: initial setup, session, login, logout, password change, error cases', async () => {
+  // This test covers the full auth lifecycle because almost all protected
+  // features depend on session/auth working correctly and securely.
   const srv = await startTestServer();
   try {
     const alice = createCookieClient(srv.baseUrl);
 
-    // Frische Instanz: noch kein User => Setup ist nötig.
+    // Fresh instance: no user yet => setup is required.
     const s0 = await alice('GET', '/api/auth/session');
     assert.equal(s0.status, 200);
     assert.deepEqual(s0.data, { authenticated: false, needsSetup: true });
 
-    // Ungültiger Setup-Request (zu kurzes Passwort) muss sauber 400 liefern.
+    // Invalid setup request (password too short) must return a clean 400.
     const badSetup = await alice('POST', '/api/auth/setup', { username: 'alice', password: '123' });
     assert.equal(badSetup.status, 400);
     assert.match(String(badSetup.data.error), /mindestens 4 Zeichen/);
 
-    // Gültige Ersteinrichtung legt User an und liefert direkt eine Session.
+    // Valid initial setup creates the user and returns a session immediately.
     const setup = await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim', displayName: 'Alice' });
     assert.equal(setup.status, 201);
     assert.equal(setup.data.user.username, 'alice');
@@ -33,7 +33,7 @@ test('Auth: Erst-Setup, Session, Login, Logout, Passwort ändern, Fehlerfälle',
     assert.equal(s1.data.authenticated, true);
     assert.equal(s1.data.user.username, 'alice');
 
-    // Zweiter Setup-Versuch ist gesperrt (verhindert Übernahme einer laufenden Instanz).
+    // Second setup attempt is blocked (prevents takeover of a running instance).
     const setup2 = await alice('POST', '/api/auth/setup', { username: 'eve', password: 'geheim' });
     assert.equal(setup2.status, 403);
 
@@ -47,21 +47,21 @@ test('Auth: Erst-Setup, Session, Login, Logout, Passwort ändern, Fehlerfälle',
     assert.equal(okLogin.status, 200);
     assert.equal(okLogin.data.user.username, 'alice');
 
-    // Passwort ändern: falsches altes Passwort wird abgelehnt.
+    // Change password: wrong old password is rejected.
     const badPw = await alice('POST', '/api/auth/password', { oldPassword: 'nope', newPassword: 'neu1234' });
     assert.equal(badPw.status, 400);
 
-    // Passwort ändern: korrektes altes Passwort akzeptiert.
+    // Change password: correct old password is accepted.
     const pwOk = await alice('POST', '/api/auth/password', { oldPassword: 'geheim', newPassword: 'neu1234' });
     assert.equal(pwOk.status, 200);
 
-    // Altes Passwort ist danach ungültig, neues gültig.
+    // Old password is invalid afterwards, new one is valid.
     const oldPwLogin = await createCookieClient(srv.baseUrl)('POST', '/api/auth/login', { username: 'alice', password: 'geheim' });
     assert.equal(oldPwLogin.status, 401);
     const newPwLogin = await createCookieClient(srv.baseUrl)('POST', '/api/auth/login', { username: 'alice', password: 'neu1234' });
     assert.equal(newPwLogin.status, 200);
 
-    // Logout löscht die Session: geschützte Endpunkte müssen danach 401 liefern.
+    // Logout deletes the session: protected endpoints must return 401 afterwards.
     const logout = await alice('POST', '/api/auth/logout');
     assert.equal(logout.status, 200);
     const afterLogout = await alice('GET', '/api/state');
@@ -71,14 +71,14 @@ test('Auth: Erst-Setup, Session, Login, Logout, Passwort ändern, Fehlerfälle',
   }
 });
 
-test('Auth: API-Token (Bearer) für MCP, Listing/Revocation, ungültiger Token', async () => {
-  // Tokens sind der MCP-Zugangsweg; sie müssen isoliert funktionieren und sauber widerrufbar sein.
+test('Auth: API token (Bearer) for MCP, listing/revocation, invalid token', async () => {
+  // Tokens are the MCP access path; they must work in isolation and be revocable cleanly.
   const srv = await startTestServer();
   try {
     const alice = createCookieClient(srv.baseUrl);
     await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' });
 
-    // Token anlegen: Rohwert wird nur einmal zurückgegeben.
+    // Create token: raw value is returned only once.
     const created = await alice('POST', '/api/auth/tokens', { label: 'MCP-Test' });
     assert.equal(created.status, 201);
     assert.match(created.data.token, /^mtd_/);
@@ -91,7 +91,7 @@ test('Auth: API-Token (Bearer) für MCP, Listing/Revocation, ungültiger Token',
     assert.equal(listed.data.tokens[0].label, 'MCP-Test');
     assert.equal('token' in listed.data.tokens[0], false);
 
-    // Bearer-Token darf auf geschützte API zugreifen (MCP-Fall).
+    // Bearer token may access the protected API (MCP case).
     const bearerRes = await fetch(srv.baseUrl + '/api/state', {
       headers: { Authorization: `Bearer ${created.data.token}` },
     });
@@ -99,13 +99,13 @@ test('Auth: API-Token (Bearer) für MCP, Listing/Revocation, ungültiger Token',
     const state = await bearerRes.json();
     assert.ok(Array.isArray(state.tasks));
 
-    // Ungültiger Bearer muss 401 liefern.
+    // Invalid bearer must return 401.
     const bad = await fetch(srv.baseUrl + '/api/state', {
       headers: { Authorization: 'Bearer mtd_definitiv_falsch' },
     });
     assert.equal(bad.status, 401);
 
-    // Löschen des Tokens entzieht sofort den Zugriff.
+    // Deleting the token revokes access immediately.
     const tokenId = listed.data.tokens[0].id;
     const del = await alice('DELETE', `/api/auth/tokens/${tokenId}`);
     assert.equal(del.status, 200);
@@ -124,7 +124,7 @@ test('Auth: API-Token (Bearer) für MCP, Listing/Revocation, ungültiger Token',
 });
 
 test('Auth: Bearer-Token wird als Actor "(mcp)" in der Task-History protokolliert', async () => {
-  // Wichtig für Nachvollziehbarkeit: Änderungen über MCP sollen im Verlauf klar markiert sein.
+  // Important for traceability: changes via MCP should be clearly marked in history.
   const srv = await startTestServer();
   try {
     const alice = createCookieClient(srv.baseUrl);
@@ -132,7 +132,7 @@ test('Auth: Bearer-Token wird als Actor "(mcp)" in der Task-History protokollier
     const tokenRes = await alice('POST', '/api/auth/tokens', { label: 'MCP' });
     assert.equal(tokenRes.status, 201);
 
-    // Task über Bearer-Token (wie MCP-Server) anlegen.
+    // Create task via bearer token (like the MCP server).
     const createRes = await fetch(srv.baseUrl + '/api/tasks', {
       method: 'POST',
       headers: {

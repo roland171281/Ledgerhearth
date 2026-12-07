@@ -29,11 +29,11 @@ async function main() {
       user = r.rows[0];
       if (!user) throw new Error('Kein User in DB gefunden. Bitte erst Benutzer anlegen.');
     }
-    console.log(`Seede ${count} Tasks für ${user.username} (${user.id})`);
+    console.log(`Seeding ${count} tasks for ${user.username} (${user.id})`);
 
     for (let i = 1; i <= count; i++) {
       const list = pick(LISTS, i + Math.floor(i / 7));
-      const dayOffset = i % 14; // verteilt über letzte 2 Wochen
+      const dayOffset = i % 14; // spread over last 2 weeks
       const workDate = isoDaysAgo(dayOffset);
       const done = list === 'done';
       const createdAt = new Date(Date.now() - (i * 3600 * 1000)).toISOString();
@@ -44,14 +44,14 @@ async function main() {
       const tags = [pick(TAGS, i), ...(i % 5 === 0 ? [pick(TAGS, i + 2)] : [])];
 
       const task = await store.createTask(user.id, {
-        title: `TEST-${String(i).padStart(3, '0')} ${pick(['API prüfen','UI bauen','Bugfix','Meeting vorbereiten','Doku schreiben','Deploy','Review','Kundenfeedback'], i)} #${i}`,
+        title: `TEST-${String(i).padStart(3, '0')} ${pick(['Check API','Build UI','Bugfix','Prepare meeting','Write docs','Deploy','Review','Customer feedback'], i)} #${i}`,
         list,
         done,
         createdAt,
         completedAt,
         waitingFor: list === 'waiting' ? pick(['Kunde','Freigabe','Externes Team','Lieferant'], i) : '',
         due: i % 6 === 0 ? isoDaysAgo(- (i % 10)) : '',
-        note: i % 5 === 0 ? `<p>Notiz für Testaufgabe ${i}</p>` : '',
+        note: i % 5 === 0 ? `<p>Note for test task ${i}</p>` : '',
         priority: i % 7 === 0 ? (i % 3) + 1 : 0,
         tags,
         prevList: list === 'done' ? pick(['inbox','backlog','working'], i) : (list === 'working' ? 'backlog' : list),
@@ -63,7 +63,7 @@ async function main() {
         const subCount = (i % 3) + 1; // 1-3
         for (let s = 1; s <= subCount; s++) {
           await store.addSubtask(user.id, task.id, {
-            title: `Unteraufgabe ${s} für TEST-${String(i).padStart(3, '0')}`,
+            title: `Subtask ${s} for TEST-${String(i).padStart(3, '0')}`,
             done: done ? s < subCount : s === 1 && i % 6 === 0,
             note: s % 2 === 0 ? `<p>Sub-Notiz ${s}</p>` : '',
           }, 'seed-script');
@@ -90,7 +90,7 @@ async function main() {
     }
 
     const r = await db.query('SELECT COUNT(*)::int AS cnt FROM tasks WHERE user_id = $1', [user.id]);
-    console.log(`Fertig. Tasks für User jetzt: ${r.rows[0].cnt}`);
+    console.log(`Done. Tasks for user now: ${r.rows[0].cnt}`);
   } finally {
     await db.close();
   }

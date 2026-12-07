@@ -1,4 +1,4 @@
-// Test-Skript: befüllt Demo-Daten und macht Screenshots aller Views
+// Test script: fills demo data and takes screenshots of all views
 const { app, BrowserWindow } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -25,11 +25,11 @@ app.whenReady().then(async () => {
       if (!data.tasks.length) {
         const t1 = addTask('Steuerunterlagen sortieren', 'backlog');
         t1.priority = 9; t1.tags = ['verwaltung', 'finanzen'];
-        const t2 = addTask('Anruf Versicherung: Kfz-Wechsel klären', 'waiting');
+        const t2 = addTask('Call insurance: clarify car switch', 'waiting');
         t2.waitingFor = 'Versicherung'; t2.tags = ['telefon', 'auto'];
         const t3 = addTask('Einkauf: Kaffee, Milch, Brot', 'inbox');
         t2.waitingFor = 'Versicherung';
-        t2.note = '<p>Status klären, Unterlagen liegen im Ordner <b>2025</b>.</p>';
+        t2.note = '<p>Clarify status, documents are in folder <b>2025</b>.</p>';
         t3.done = true; t3.completedAt = new Date().toISOString();
         // WORKING-ON-Demo: Steuer-Aufgabe in Arbeit, gestern + heute daran gearbeitet
         const y = new Date(); y.setDate(y.getDate() - 1);
@@ -73,7 +73,7 @@ app.whenReady().then(async () => {
   `);
   await snap('4-detail');
 
-  // Bild einfügen (simuliert Paste): Canvas -> Blob -> insertImageFile
+  // Insert image (simulated paste): Canvas -> Blob -> insertImageFile
   const imgResult = await win.webContents.executeJavaScript(`
     (async function(){
       const t = data.tasks.find(t=>t.title.includes('Versicherung'));

@@ -39,7 +39,7 @@ function rewriteAppImgUrls(html, urlMap) {
 async function migrateJsonToStore(store, db, { userId, data, attachmentsDir }) {
   const urlMap = new Map();
 
-  // 1. Vorhandene Attachments des Users laden (für Idempotenz)
+  // 1. Load existing user attachments (for idempotency)
   const existingAtts = await db.query(
     'SELECT id, filename FROM attachments WHERE user_id = $1',
     [userId]
@@ -66,14 +66,14 @@ async function migrateJsonToStore(store, db, { userId, data, attachmentsDir }) {
     }
   }
 
-  // 2. Tag-Registry importieren
+  // 2. Import tag registry
   let tagsImported = 0;
   for (const g of data.tags || []) {
     const name = await store.createTag(userId, g);
     if (name) tagsImported++;
   }
 
-  // 3. Aufgaben importieren (überspringt bereits existierende IDs)
+  // 3. Import tasks (skips IDs that already exist)
   const existingTasks = await db.query('SELECT id FROM tasks WHERE user_id = $1', [userId]);
   const existingTaskIds = new Set(existingTasks.rows.map((r) => r.id));
 
@@ -81,7 +81,7 @@ async function migrateJsonToStore(store, db, { userId, data, attachmentsDir }) {
   for (const raw of data.tasks || []) {
     if (existingTaskIds.has(raw.id)) continue;
 
-    // Altes working-Flag + done-Migration wie in app.js init()
+    // Old working flag + done migration as in app.js init()
     let list = raw.list || 'inbox';
     let prevList = raw.prevList;
     if (raw.working) {
@@ -119,7 +119,7 @@ async function migrateJsonToStore(store, db, { userId, data, attachmentsDir }) {
     tasksImported++;
   }
 
-  // 4. Tagebuch (Notizen + Sonstiges) importieren
+  // 4. Import journal (notes + misc)
   let daysImported = 0;
   let extrasImported = 0;
   const existingExtras = await db.query('SELECT id FROM day_extras WHERE user_id = $1', [userId]);
@@ -169,7 +169,7 @@ async function main() {
     let user = await store.getUserByUsername(username);
     if (!user) {
       if (!password) {
-        throw new Error(`Benutzer "${username}" existiert nicht. Bitte --password angeben oder vorher create-user.js ausführen.`);
+        throw new Error(`User "${username}" does not exist. Provide --password or run create-user.js first.`);
       }
       user = await store.createUser({ username, password, displayName: username });
       console.log(`Benutzer "${user.username}" neu angelegt.`);

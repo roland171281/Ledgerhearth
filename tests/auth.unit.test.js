@@ -13,14 +13,14 @@ const {
 } = require('../server/auth');
 
 test('hashPassword/verifyPassword: akzeptiert korrektes Passwort und lehnt falsches ab', () => {
-  // Sicherheitskritisch: Passwort-Hashing muss verifizierbar sein, aber falsche Passwörter ablehnen.
+  // Security-critical: password hashing must be verifiable but reject wrong passwords.
   const hash = hashPassword('geheim123');
   assert.match(hash, /^scrypt:[a-f0-9]+:[a-f0-9]+$/);
   assert.equal(verifyPassword('geheim123', hash), true);
   assert.equal(verifyPassword('falsch', hash), false);
 });
 
-test('hashPassword: lehnt zu kurze Passwörter ab', () => {
+test('hashPassword: rejects too-short passwords', () => {
   // Eingabevalidierung muss konsistent mit der API-Fehlermeldung sein.
   assert.throws(() => hashPassword('abc'), /mindestens 4 Zeichen/);
 });
@@ -31,10 +31,10 @@ test('verifyPassword: ist robust gegen kaputte/fehlende Hashes', () => {
   assert.equal(verifyPassword('x', ''), false);
   assert.equal(verifyPassword('x', 'plain'), false);
   assert.equal(verifyPassword('x', 'scrypt:broken'), false);
-  assert.equal(verifyPassword('x', 'scrypt:aa:zz'), false); // ungültiges Hex
+  assert.equal(verifyPassword('x', 'scrypt:aa:zz'), false); // invalid hex
 });
 
-test('hashToken/generateApiToken: Token ist zufällig, hashbar und stabil verifizierbar', () => {
+test('hashToken/generateApiToken: token is random, hashable and stably verifiable', () => {
   // API-Tokens werden nur gehasht gespeichert; der Rohwert muss eindeutig und vergleichbar sein.
   const t1 = generateApiToken();
   const t2 = generateApiToken();
@@ -45,8 +45,8 @@ test('hashToken/generateApiToken: Token ist zufällig, hashbar und stabil verifi
   assert.match(hashToken(t1), /^[a-f0-9]{64}$/);
 });
 
-test('createSessionValue/verifySessionValue: gültige Session wird akzeptiert', () => {
-  // Session-Cookies müssen signiert und nach dem Signaturcheck wieder lesbar sein.
+test('createSessionValue/verifySessionValue: valid session is accepted', () => {
+  // Session cookies must be signed and readable again after signature verification.
   const secret = 'test-secret';
   const value = createSessionValue('user-1', secret, 60);
   const verified = verifySessionValue(value, secret);
@@ -56,7 +56,7 @@ test('createSessionValue/verifySessionValue: gültige Session wird akzeptiert', 
 });
 
 test('createSessionValue/verifySessionValue: manipulierte oder fremde Signatur wird abgelehnt', () => {
-  // Verhindert Session-Forgery durch geänderte Payload oder falsches Secret.
+  // Prevents session forgery via changed payload or wrong secret.
   const secret = 'test-secret';
   const value = createSessionValue('user-1', secret, 60);
   const [payload, sig] = value.split('.');
@@ -68,7 +68,7 @@ test('createSessionValue/verifySessionValue: manipulierte oder fremde Signatur w
 });
 
 test('verifySessionValue: abgelaufene Session wird abgelehnt', () => {
-  // Abgelaufene Sessions dürfen nicht mehr akzeptiert werden (Schutz nach Timeout).
+  // Expired sessions must no longer be accepted (timeout protection).
   const secret = 'test-secret';
   const expired = createSessionValue('user-1', secret, -10);
   assert.equal(verifySessionValue(expired, secret), null);

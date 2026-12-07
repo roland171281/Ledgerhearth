@@ -11,7 +11,7 @@ const { startTestServer, createCookieClient } = require('./helpers/test-server')
  *
  * - echter myTODOs-Server (In-Memory-PGlite) auf localhost
  * - echter Chromium/Chrome-Browser via Playwright (System-Chrome, headless)
- * - die UI läuft wie im echten Betrieb (index.html + web-api.js + app.js)
+ * - the UI runs as in real operation (index.html + web-api.js + app.js)
  *
  * Die Tests sichern die wichtigsten Nutzer-Flows refactor-sicher ab.
  */
@@ -30,7 +30,7 @@ async function withPage(t, fn) {
 }
 
 async function setupAlice(srv) {
-  // Nutzer direkt per API anlegen (schneller/robuster als UI-Setup für jeden Test).
+  // Create user directly via API (faster/more robust than UI setup for each test).
   const alice = createCookieClient(srv.baseUrl);
   const res = await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim', displayName: 'Alice' });
   assert.equal(res.status, 201);
@@ -55,7 +55,7 @@ test('UI E2E: Login-Screen, erfolgreicher Login und leere Inbox', async (t) => {
 
   await withPage(t, async (page) => {
     await page.goto(srv.baseUrl + '/');
-    // Auth-Gate muss erscheinen (geschützte App).
+    // Auth gate must appear (protected app).
     await page.locator('.auth-card').waitFor();
     await assert.doesNotReject(() => page.locator('#auth-user').waitFor({ timeout: 2000 }));
     await assert.doesNotReject(() => page.locator('#auth-pass').waitFor({ timeout: 2000 }));
@@ -67,7 +67,7 @@ test('UI E2E: Login-Screen, erfolgreicher Login und leere Inbox', async (t) => {
     await page.locator('#auth-err').waitFor();
     await page.waitForFunction(() => (document.querySelector('#auth-err')?.textContent || '').trim().length > 0);
     const errText = await page.locator('#auth-err').textContent();
-    assert.match(String(errText), /falsch|fehlgeschlagen|401|ungültig|Invalid/i);
+    assert.match(String(errText), /falsch|fehlgeschlagen|401|ungültig|Invalid|wrong|failed/i);
 
     // Korrekter Login.
     await page.locator('#auth-pass').fill('geheim');
@@ -88,7 +88,7 @@ test('UI E2E: Task anlegen, im Backend vorhanden, abhaken -> Done, re-open', asy
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl);
 
-    // Neue Aufgabe über Quick-Add in der Inbox anlegen.
+    // Create a new task via quick-add in the inbox.
     await page.locator('#qa').waitFor();
     await page.locator('#qa').fill('Mein erster Task');
     await page.locator('#qa-btn').click();
@@ -119,7 +119,7 @@ test('UI E2E: Task anlegen, im Backend vorhanden, abhaken -> Done, re-open', asy
     const doneTitles = await page.locator('.task .title').allTextContents();
     assert.ok(doneTitles.some((x) => x.includes('Mein erster Task')));
 
-    // Re-open über den Check in Done.
+    // Re-open via the check in Done.
     await page.locator('.task .check').first().click();
     await page.waitForTimeout(300);
     await page.locator('[data-nav="inbox"]').click();
@@ -133,7 +133,7 @@ test('UI E2E: Suche filtert Tasks und leeren Zustand korrekt anzeigen', async (t
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
-  // Zwei Tasks per API anlegen (Setup unabhängig von Quick-Add).
+  // Create two tasks via API (setup independent of quick-add).
   const a = await alice('POST', '/api/tasks', { title: 'Alpha planen', list: 'inbox' });
   const b = await alice('POST', '/api/tasks', { title: 'Beta reviewen', list: 'inbox' });
   assert.equal(a.status, 201);
@@ -161,7 +161,7 @@ test('UI E2E: Suche filtert Tasks und leeren Zustand korrekt anzeigen', async (t
   });
 });
 
-test('UI E2E: Task-Overlay öffnen, Titel ändern, Notiz speichern, schließen', async (t) => {
+test('UI E2E: open task overlay, change title, save note, close', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
@@ -173,15 +173,15 @@ test('UI E2E: Task-Overlay öffnen, Titel ändern, Notiz speichern, schließen',
     await loginInBrowser(page, srv.baseUrl);
     await page.locator('.task .title').first().waitFor();
 
-    // Overlay öffnen per Klick auf Task-Titel.
+    // Open overlay by clicking the task title.
     await page.locator('.task .title', { hasText: 'Overlay-Test' }).first().click();
     await page.locator('[data-testid="task-overlay"]').waitFor();
     await page.locator('[data-testid="overlay-title"]').waitFor();
 
-    // Titel ändern.
+    // Change title.
     const titleInput = page.locator('[data-testid="overlay-title"]');
-    await titleInput.fill('Overlay-Test geändert');
-    // Blur/Commit auslösen (Titel-Commit per Tab/Blur).
+    await titleInput.fill('Overlay-Test changed');
+    // Trigger blur/commit (title commits on Tab/blur).
     await page.locator('[data-testid="overlay-title"]').press('Tab');
     await page.waitForTimeout(400);
 
@@ -192,16 +192,16 @@ test('UI E2E: Task-Overlay öffnen, Titel ändern, Notiz speichern, schließen',
     // Autosave abwarten (debounced).
     await page.waitForTimeout(1200);
 
-    // Overlay schließen.
+    // Close overlay.
     await page.locator('[data-testid="overlay-close"]').click();
     await page.waitForTimeout(200);
     assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 0);
 
-    // Änderung muss im Backend stehen.
+    // Change must be persisted in backend.
     const state = await alice('GET', '/api/state');
     const task = (state.data.tasks || []).find((t) => t.id === taskId);
     assert.ok(task);
-    assert.equal(task.title, 'Overlay-Test geändert');
+    assert.equal(task.title, 'Overlay-Test changed');
     // Backend speichert die Notiz im Feld `note` (HTML-String des Editors).
     assert.match(task.note || '', /Notiz aus E2E/);
   });

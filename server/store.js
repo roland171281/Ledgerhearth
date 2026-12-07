@@ -94,7 +94,7 @@ function clampHours(val) {
 
 function clampPriority(val) {
   // Skala 1–5, gespiegelte Bedeutung: P1 = kritisch ... P5 = niedrig; Default P5.
-  // Legacy-Werte (>5, alte Skala 0–10) werden semantisch korrekt überführt:
+  // Legacy values (>5, old 0-10 scale) are mapped semantically:
   // 6→3, 7→2, 8→2, 9→1, 10→1 (alte „hoch“ → neue „kritisch“).
   const n = Math.round(Number(val));
   if (!Number.isFinite(n) || n < 1) return 5;
@@ -139,7 +139,7 @@ function createStore(db) {
   async function createUser({ username, displayName = '', password, authSource = 'local' }) {
     const uname = String(username || '').trim().toLowerCase();
     if (!/^[a-z0-9._-]{2,64}$/.test(uname)) {
-      throw new Error('Benutzername ungültig (2–64 Zeichen: a-z, 0-9, ., _, -)');
+      throw new Error('Invalid username (2-64 chars: a-z, 0-9, ., _, -)');
     }
     const existing = await getUserByUsername(uname);
     if (existing) throw new Error(`Benutzer "${uname}" existiert bereits`);
@@ -399,7 +399,7 @@ function createStore(db) {
       changes = { deleted: { old: oldSnap.title || '(ohne Titel)', new: null } };
     } else if (action === 'restore') {
       snapshot = newSnap;
-      changes = { restored: { old: oldSnap ? (oldSnap.title || '(gelöscht)') : '(gelöscht)', new: newSnap.title || '(ohne Titel)' } };
+      changes = { restored: { old: oldSnap ? (oldSnap.title || '(deleted)') : '(deleted)', new: newSnap.title || '(untitled)' } };
     } else {
       snapshot = newSnap;
       changes = diffSnapshots(oldSnap, newSnap);
@@ -705,7 +705,7 @@ function createStore(db) {
 
   /* ---------- Work Logs & Days ---------- */
   async function setWorkLog(userId, taskId, workDate, hours = 0, actor = 'system') {
-    if (!DATE_RE.test(String(workDate))) throw new Error('Ungültiges Datum (YYYY-MM-DD erwartet)');
+    if (!DATE_RE.test(String(workDate))) throw new Error('Invalid date (YYYY-MM-DD expected)');
     return db.transaction(async (tx) => {
       const oldSnap = await buildTaskSnapshotTx(tx, userId, taskId);
       if (!oldSnap) return null;
@@ -723,7 +723,7 @@ function createStore(db) {
   }
 
   async function deleteWorkLog(userId, taskId, workDate, actor = 'system') {
-    if (!DATE_RE.test(String(workDate))) throw new Error('Ungültiges Datum (YYYY-MM-DD erwartet)');
+    if (!DATE_RE.test(String(workDate))) throw new Error('Invalid date (YYYY-MM-DD expected)');
     return db.transaction(async (tx) => {
       const oldSnap = await buildTaskSnapshotTx(tx, userId, taskId);
       if (!oldSnap) return false;
@@ -741,7 +741,7 @@ function createStore(db) {
   }
 
   async function setDayNotes(userId, workDate, notes) {
-    if (!DATE_RE.test(String(workDate))) throw new Error('Ungültiges Datum (YYYY-MM-DD erwartet)');
+    if (!DATE_RE.test(String(workDate))) throw new Error('Invalid date (YYYY-MM-DD expected)');
     const html = String(notes || '');
     await db.query(
       `INSERT INTO days (user_id, work_date, notes)
@@ -753,7 +753,7 @@ function createStore(db) {
   }
 
   async function addExtra(userId, workDate, input = {}) {
-    if (!DATE_RE.test(String(workDate))) throw new Error('Ungültiges Datum (YYYY-MM-DD erwartet)');
+    if (!DATE_RE.test(String(workDate))) throw new Error('Invalid date (YYYY-MM-DD expected)');
     const title = String(input.title || '').trim();
     if (!title) throw new Error('Leerer Titel');
     const id = input.id ? String(input.id) : uid('x');
@@ -1070,7 +1070,7 @@ function createStore(db) {
 module.exports = {
   createStore,
   LISTS,
-  // Reine Helfer exportiert für Unit-Tests (kein Verhaltenseffekt in Produktion).
+  // Pure helpers exported for unit tests (no production behavior impact).
   normTags,
   clampHours,
   clampPriority,

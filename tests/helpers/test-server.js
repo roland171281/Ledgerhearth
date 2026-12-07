@@ -41,7 +41,7 @@ async function startTestServer(options = {}) {
  *
  * - Speichert das `Set-Cookie` der Antwort und sendet es bei Folge-Requests.
  * - Sendet JSON-Bodies automatisch als `application/json`.
- * - Gibt `{ status, data, headers }` zurück; `data` ist JSON oder Buffer (bei Binärantworten).
+ * - Gibt `{ status, data, headers }` zurück; `data` ist JSON or a Buffer (for binary responses).
  */
 function createCookieClient(baseUrl) {
   let cookie = '';

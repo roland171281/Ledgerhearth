@@ -4,10 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 // Wir testen die rein regelbasierten Helfer direkt, damit Refactorings an der
-// Store-Logik sofort auffallen. Dafür exportieren wir die Helfer explizit.
+// store logic immediately. That's why we export the helpers explicitly.
 const storeMod = require('../server/store');
 
-// Kleine Hilfsfunktion: Snapshot-Minimalobjekt für Diff/Koaleszenz-Tests bauen.
+// Small helper: build a minimal snapshot object for diff/coalescing tests.
 function snap(overrides = {}) {
   return {
     id: 't1',
@@ -28,7 +28,7 @@ function snap(overrides = {}) {
   };
 }
 
-test('normTags: trimmt, entfernt Leere, dedupliziert case-insensitiv und behält erste Schreibweise', () => {
+test('normTags: trims, removes empties, dedupes case-insensitively and keeps first spelling', () => {
   // Absicherung der Tag-Normalisierung, weil sie beim Schreiben/Filtern zentral ist.
   const normTags = storeMod.normTags;
   assert.deepEqual(normTags(['  Job  ', 'job', 'JOB', '', 'Privat', ' privat ']), ['Job', 'Privat']);
@@ -37,7 +37,7 @@ test('normTags: trimmt, entfernt Leere, dedupliziert case-insensitiv und behält
 });
 
 test('clampHours: begrenzt auf 0..24 und rundet auf Viertelstunden', () => {
-  // Arbeitszeiten dürfen nicht negativ/übergroß werden und werden in 0.25-Schritten gespeichert.
+  // Work hours must not be negative/too large and are stored in 0.25 steps.
   const clampHours = storeMod.clampHours;
   assert.equal(clampHours(-1), 0);
   assert.equal(clampHours(0.1), 0);
@@ -48,7 +48,7 @@ test('clampHours: begrenzt auf 0..24 und rundet auf Viertelstunden', () => {
 });
 
 test('clampPriority: neue Skala 1..5, Default 5, Legacy 6..10 wird semantisch gemappt', () => {
-  // Priorität ist ein Kernfeld der UI/Sortierung; Legacy-Mapping muss stabil bleiben.
+  // Priority is a core UI/sorting field; legacy mapping must remain stable.
   const clampPriority = storeMod.clampPriority;
   assert.equal(clampPriority(1), 1);
   assert.equal(clampPriority(5), 5);
@@ -62,8 +62,8 @@ test('clampPriority: neue Skala 1..5, Default 5, Legacy 6..10 wird semantisch ge
   assert.equal(clampPriority(10), 1);
 });
 
-test('diffSnapshots: erkennt Feld-, Tag-, Subtask- und Worklog-Änderungen', () => {
-  // Der Diff treibt die History. Er muss relevante Änderungen liefern, aber keine falschen Deltas.
+test('diffSnapshots: detects field, tag, subtask and worklog changes', () => {
+  // The diff drives history. It must report relevant changes but no false deltas.
   const diffSnapshots = storeMod.diffSnapshots;
   const a = snap({ title: 'Alt', tags: ['a'], subtasks: [{ id: 's1', title: 'S', done: false, note: '' }], workDays: ['2026-12-01'], workHours: { '2026-12-01': 1 } });
   const b = snap({ title: 'Neu', tags: ['a', 'b'], subtasks: [{ id: 's1', title: 'S', done: true, note: '' }], workDays: ['2026-12-01'], workHours: { '2026-12-01': 2 } });
@@ -76,27 +76,27 @@ test('diffSnapshots: erkennt Feld-, Tag-, Subtask- und Worklog-Änderungen', () 
 });
 
 test('diffSnapshots: identische Snapshots erzeugen leeres Changeset', () => {
-  // Wichtig für Idempotenz: keine Schein-Revisionen, wenn nichts passiert ist.
+  // Important for idempotency: no phantom revisions when nothing changed.
   const diffSnapshots = storeMod.diffSnapshots;
   const a = snap({ tags: ['x'], subtasks: [{ id: 's1', title: 'S', done: false, note: 'n' }] });
   const b = snap({ tags: ['x'], subtasks: [{ id: 's1', title: 'S', done: false, note: 'n' }] });
   assert.deepEqual(diffSnapshots(a, b), {});
 });
 
-test('isCoalescableChangeSet: Text-Änderungen ja, strukturelle/listenbezogene nein', () => {
+test('isCoalescableChangeSet: text changes yes, structural/list-related no', () => {
   // Koaleszenz soll Tippen zusammenfassen, aber echte Statuswechsel nicht verschlucken.
   const { isCoalescableChangeSet } = storeMod;
   assert.equal(isCoalescableChangeSet({ title: { old: 'a', new: 'b' } }), true);
   assert.equal(isCoalescableChangeSet({ note: { old: '', new: 'x' } }), true);
   assert.equal(isCoalescableChangeSet({ waitingFor: { old: '', new: 'Max' } }), true);
-  // Strukturelle Subtask-Änderung (done toggled) darf nicht koalesziert werden.
+  // Structural subtask change (done toggled) must not be coalesced.
   assert.equal(isCoalescableChangeSet({
     subtasks: {
       old: [{ id: 's1', title: 'S', done: false, note: '' }],
       new: [{ id: 's1', title: 'S', done: true, note: '' }],
     },
   }), false);
-  // Reine Textänderung in Subtask-Notiz/Titel bei gleicher Struktur/Done-Flag ist koaleszierbar.
+  // Pure text change in subtask note/title with same structure/done flag is coalescable.
   assert.equal(isCoalescableChangeSet({
     subtasks: {
       old: [{ id: 's1', title: 'S', done: false, note: '' }],

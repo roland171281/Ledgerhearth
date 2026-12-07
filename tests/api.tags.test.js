@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 
 test('Tags: create, rename/merge, delete und Normalisierung', async () => {
-  // Tags sind geteilt über Tasks/Filter; Umbenennen/Merge muss referenziell konsistent bleiben.
+  // Tags are shared across tasks/filters; rename/merge must stay referentially consistent.
   const srv = await startTestServer();
   try {
     const alice = createCookieClient(srv.baseUrl);
@@ -22,7 +22,7 @@ test('Tags: create, rename/merge, delete und Normalisierung', async () => {
     const t1 = await alice('POST', '/api/tasks', { title: 'T1', tags: ['Arbeit'] });
     assert.deepEqual(t1.data.tags, ['Arbeit']);
 
-    // Merge: 'Job' -> 'Arbeit' führt Tags zusammen und Tasks behalten kanonischen Namen.
+    // Merge: 'Job' -> 'Arbeit' merges tags and tasks keep the canonical name.
     await alice('POST', '/api/tags', { name: 'Job' });
     const t2 = await alice('POST', '/api/tasks', { title: 'T2', tags: ['Job'] });
     const merge = await alice('PATCH', `/api/tags/${encodeURIComponent('Job')}`, { name: 'Arbeit' });
@@ -31,13 +31,13 @@ test('Tags: create, rename/merge, delete und Normalisierung', async () => {
     const t2after = await alice('GET', `/api/tasks/${t2.data.id}`);
     assert.deepEqual(t2after.data.tags, ['Arbeit']);
 
-    // Rename (echte Umbenennung) ändert den Namen.
+    // Rename (actual rename) changes the name.
     const ren = await alice('PATCH', `/api/tags/${encodeURIComponent('Arbeit')}`, { name: 'Beruf' });
     assert.equal(ren.status, 200);
     const t1after = await alice('GET', `/api/tasks/${t1.data.id}`);
     assert.deepEqual(t1after.data.tags, ['Beruf']);
 
-    // Löschen entfernt Tag aus Task-Zuordnung.
+    // Delete removes the tag from task assignments.
     const del = await alice('DELETE', `/api/tags/${encodeURIComponent('Beruf')}`);
     assert.equal(del.status, 200);
     const t1gone = await alice('GET', `/api/tasks/${t1.data.id}`);

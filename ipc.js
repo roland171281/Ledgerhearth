@@ -1,4 +1,4 @@
-// Gemeinsame IPC-Handler + Datenspeicher für main.js und Tests
+// Shared IPC handlers + data store for main.js and tests
 const { ipcMain, protocol, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -42,7 +42,7 @@ function setupIpc() {
     return true;
   });
 
-  // Link im Standardbrowser öffnen (nur http/https)
+  // Open link in default browser (only http/https)
   ipcMain.handle('open-external', (_e, url) => {
     if (typeof url === 'string' && /^https?:\/\//i.test(url)) shell.openExternal(url);
     return true;
@@ -69,7 +69,7 @@ function setupIpc() {
 
 module.exports = { setupIpc, watchData, DATA_DIR, ATTACH_DIR, DATA_FILE };
 
-// Beobachtet data.json und ruft onChange() bei externen Änderungen auf
+// Watches data.json and calls onChange() on external changes
 // (eigene Saves durch die App werden ignoriert).
 function watchData(onChange) {
   let timer = null;

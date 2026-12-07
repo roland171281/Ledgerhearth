@@ -8,7 +8,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-test('UI-Contract: index.html enthält die zentralen App-Mountpoints und lädt Skripte in richtiger Reihenfolge', () => {
+test('UI contract: index.html contains central app mountpoints and loads scripts in correct order', () => {
   // Der Refactor darf die grundlegende Seitenstruktur nicht brechen:
   // app.js erwartet diese IDs/Container. Wenn sie fehlen, startet die UI nicht.
   const html = read('index.html');
@@ -26,7 +26,7 @@ test('UI-Contract: index.html enthält die zentralen App-Mountpoints und lädt S
   assert.ok(webApiIdx < appIdx, 'web-api.js muss vor app.js geladen werden');
 });
 
-test('UI-Contract: web-api.js exponiert die vom Frontend verwendete API-Oberfläche', () => {
+test('UI contract: web-api.js exposes the API surface used by the frontend', () => {
   // app.js ruft diese Methoden direkt auf. Fehlende Namen = Laufzeitfehler im Browser.
   const api = read('web-api.js');
 
@@ -57,8 +57,8 @@ test('UI-Contract: web-api.js exponiert die vom Frontend verwendete API-Oberflä
   assert.match(api, /new EventSource\(/);
 });
 
-test('UI-Contract: app.js enthält die zentralen Render-/Interaktionsfunktionen', () => {
-  // Grober Strukturvertrag für den Refactor: diese Funktionen sind die tragenden Säulen.
+test('UI contract: app.js contains the central render/interaction functions', () => {
+  // Coarse structural contract for the refactor: these functions are the load-bearing pillars.
   // Wenn sie verschwinden/umbenannt werden, muss das bewusst passieren (und Tests folgen).
   const app = read('app.js');
 

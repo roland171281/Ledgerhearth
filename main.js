@@ -116,7 +116,7 @@ app.whenReady().then(() => {
     return true;
   });
 
-  // Screenshot-Unterstützung: Bild aus der Zwischenablage lesen (ohne Permission-Prompt)
+  // Screenshot support: read image from clipboard (without permission prompt)
   ipcMain.handle('read-clipboard-image', () => {
     const img = clipboard.readImage();
     if (img.isEmpty()) return null;
@@ -125,7 +125,7 @@ app.whenReady().then(() => {
       mime: 'image/png',
       base64,
       filename: `screenshot-${Date.now()}.png`,
-      // Signatur, um veraltete Screenshots zu erkennen (nur "neue" Bilder einfügen)
+      // Signature to detect stale screenshots (only insert "new" images)
       sig: String(base64.length) + ':' + base64.slice(-32),
     };
   });

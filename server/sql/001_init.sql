@@ -39,8 +39,8 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 CREATE INDEX IF NOT EXISTS tasks_user_idx ON tasks (user_id, list, done);
 
--- Prioritätsskala: P1 = kritisch ... P5 = niedrig (Default P5). Die einmalige
--- Migration bestehender Daten (Legacy 0–10 + Spiegelung) läuft in server/db.js.
+-- Priority scale: P1 = critical ... P5 = low (default P5). The one-time
+-- migration of existing data (legacy 0-10 + mirroring) runs in server/db.js.
 
 CREATE TABLE IF NOT EXISTS subtasks (
   id TEXT PRIMARY KEY,

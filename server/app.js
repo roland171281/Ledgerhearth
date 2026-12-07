@@ -41,7 +41,7 @@ function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
     req.on('data', (chunk) => {
       size += chunk.length;
       if (size > maxBytes) {
-        reject(Object.assign(new Error('Request-Body zu groß'), { status: 413 }));
+        reject(Object.assign(new Error('Request body too large'), { status: 413 }));
         req.destroy();
         return;
       }
@@ -53,7 +53,7 @@ function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
       try {
         resolve(JSON.parse(raw));
       } catch {
-        reject(Object.assign(new Error('Ungültiges JSON'), { status: 400 }));
+        reject(Object.assign(new Error('Invalid JSON'), { status: 400 }));
       }
     });
     req.on('error', reject);
@@ -187,7 +187,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy } = {}) {
         return sendJson(res, 200, state);
       }
 
-      // Trash (gelöschte Tasks)
+      // Trash (deleted tasks)
       if (method === 'GET' && pathname === '/api/trash') {
         const deleted = await store.listDeletedTasks(userId);
         return sendJson(res, 200, { deleted });
@@ -356,7 +356,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy } = {}) {
         const mime = String(body.mime || '').toLowerCase();
         const ext = ALLOWED_IMAGE_MIMES.get(mime);
         if (!ext) {
-          return sendJson(res, 400, { error: 'Nicht unterstützter Bildtyp: ' + mime });
+          return sendJson(res, 400, { error: 'Unsupported image type: ' + mime });
         }
         const b64 = String(body.base64 || '');
         if (!b64) return sendJson(res, 400, { error: 'Leere Bilddaten' });
@@ -382,7 +382,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy } = {}) {
 
       return sendJson(res, 404, { error: 'Unbekannter Endpunkt' });
     } catch (err) {
-      const status = err.status || (err.message && /ungültig|leer|falsch|existiert|unbekannt|mindestens|mind\./i.test(err.message) ? 400 : 500);
+      const status = err.status || (err.message && /ungültig|leer|falsch|existiert|unbekannt|mindestens|mind\.|invalid|empty|wrong|exists|unknown|at least/i.test(err.message) ? 400 : 500);
       if (status >= 500) console.error('[API Fehler]', err);
       if (!res.headersSent) {
         sendJson(res, status, { error: err.message || 'Interner Serverfehler' });

@@ -7,21 +7,21 @@ const { startTestServer, createCookieClient } = require('./helpers/test-server')
 
 test('Health/Static: healthz, statische Assets und 404-Verhalten', async () => {
   // Basale Infrastruktur-Contracts: Monitoring (healthz), Auslieferung der Web-App
-  // und saubere 404-Antworten für unbekannte Pfade.
+  // and clean 404 responses for unknown paths.
   const srv = await startTestServer();
   try {
-    // Healthcheck muss ohne Auth erreichbar sein (für Container/Traefik).
+    // Healthcheck must be reachable without auth (for container/Traefik).
     const health = await fetch(srv.baseUrl + '/healthz');
     assert.equal(health.status, 200);
     const healthJson = await health.json();
     assert.equal(healthJson.ok, true);
     assert.ok(['pglite', 'pg', 'pg-mem'].includes(healthJson.db));
 
-    // HEAD auf healthz soll ebenfalls 200 liefern (häufiger Probe-Typ).
+    // HEAD on healthz must also return 200 (common probe type).
     const headHealth = await fetch(srv.baseUrl + '/healthz', { method: 'HEAD' });
     assert.equal(headHealth.status, 200);
 
-    // Statische Whitelist-Dateien müssen ausgeliefert werden.
+    // Static whitelisted files must be served.
     const index = await fetch(srv.baseUrl + '/');
     assert.equal(index.status, 200);
     assert.match(index.headers.get('content-type') || '', /text\/html/);
@@ -40,7 +40,7 @@ test('Health/Static: healthz, statische Assets und 404-Verhalten', async () => {
     const nope = await fetch(srv.baseUrl + '/does-not-exist.txt');
     assert.equal(nope.status, 404);
 
-    // Unbekannter API-Pfad ohne Auth: geschützter Bereich => 401 (kein Leak, kein HTML).
+    // Unknown API path without auth: protected area => 401 (no leak, no HTML).
     const nopeApi = await fetch(srv.baseUrl + '/api/nope');
     assert.equal(nopeApi.status, 401);
     const nopeJson = await nopeApi.json();
@@ -51,11 +51,11 @@ test('Health/Static: healthz, statische Assets und 404-Verhalten', async () => {
 });
 
 test('SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen Client)', async () => {
-  // SSE ist der Live-Sync-Kanal zwischen Tabs/Clients. Er muss geschützt sein und
-  // Änderungen broadcasten, aber den auslösenden Client nicht doppelt benachrichtigen.
+  // SSE is the live sync channel between tabs/clients. It must be protected and
+  // broadcast changes, but not notify the triggering client twice.
   const srv = await startTestServer();
   try {
-    // Ohne Auth darf kein Event-Stream geöffnet werden.
+    // Without auth no event stream may be opened.
     const unauth = await fetch(srv.baseUrl + '/api/events');
     assert.equal(unauth.status, 401);
 
@@ -84,7 +84,7 @@ test('SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen C
     const decoder = new TextDecoder();
     let buffer = '';
 
-    // Hilfsfunktion: liest bis ein Event-Block mit dem gewünschten Namen auftaucht.
+    // Helper: reads until an event block with the desired name appears.
     async function readUntilEvent(eventName, timeoutMs = 2000) {
       const deadline = Date.now() + timeoutMs;
       while (Date.now() < deadline) {
@@ -120,7 +120,7 @@ test('SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen C
     assert.match(changed, /task:create/);
 
     // Mutation vom selben Client (client-a) darf NICHT als Echo ankommen.
-    // Wir triggern eine Änderung und prüfen, dass innerhalb kurzer Zeit kein Event kommt.
+    // We trigger a change and verify that no event arrives within a short time.
     const selfMutation = await fetch(srv.baseUrl + '/api/tasks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie, 'x-client-id': 'client-a' },

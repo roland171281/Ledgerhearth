@@ -16,7 +16,7 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     await srv.store.createUser({ username: 'bob', password: 'geheimbob' });
     await bob('POST', '/api/auth/login', { username: 'bob', password: 'geheimbob' });
 
-    // Gültiger Upload (kleines PNG-ähnliches Payload) liefert ID + URL.
+    // Valid upload (small PNG-like payload) returns ID + URL.
     const payload = Buffer.from('fake-png-bytes').toString('base64');
     const up = await alice('POST', '/api/attachments', { mime: 'image/png', base64: payload, filename: 'shot.png' });
     assert.equal(up.status, 201);
@@ -34,14 +34,14 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     assert.equal(got.headers.get('x-content-type-options'), 'nosniff');
     assert.match(got.headers.get('content-security-policy') || '', /default-src 'none'/);
 
-    // Isolation: anderer User bekommt 404 (kein Leak, auch keine Existenzbestätigung).
+    // Isolation: another user gets 404 (no leak, not even existence confirmation).
     const bobGot = await bob('GET', up.data.url);
     assert.equal(bobGot.status, 404);
 
-    // Ungültiger MIME-Type wird abgelehnt.
+    // Invalid MIME type is rejected.
     const badMime = await alice('POST', '/api/attachments', { mime: 'application/pdf', base64: payload });
     assert.equal(badMime.status, 400);
-    assert.match(String(badMime.data.error), /Nicht unterstützter Bildtyp/);
+    assert.match(String(badMime.data.error), /Unsupported image type/);
 
     // Leere Daten werden abgelehnt.
     const empty = await alice('POST', '/api/attachments', { mime: 'image/png', base64: '' });

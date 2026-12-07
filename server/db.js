@@ -32,8 +32,8 @@ function createDatabase(options = {}) {
       ({ PGlite } = require('@electric-sql/pglite'));
     } catch (err) {
       throw new Error(
-        'DATABASE_URL ist nicht gesetzt und @electric-sql/pglite ist nicht installiert. ' +
-        'Für Produktion DATABASE_URL setzen; für lokalen Dev-Modus npm install ausführen.'
+        'DATABASE_URL is not set and @electric-sql/pglite is not installed. ' +
+        'Set DATABASE_URL for production; run npm install for local dev mode.'
       );
     }
 
@@ -57,10 +57,10 @@ function createDatabase(options = {}) {
       } else {
         await pglite.exec(ddl);
       }
-      // Migration: Prioritäts-Semantik gedreht (P1 = kritisch ... P5 = niedrig).
-      // Einmalig pro Datenbank (Marker in schema_migrations):
-      //  1. Legacy-Werte (>5 bzw. 0) auf die alte Skala 1–5 normieren
-      //  2. alle Werte spiegeln (6 - p), damit hohe alte Prios zu kritischen neuen werden
+      // Migration: priority semantics inverted (P1 = critical ... P5 = low).
+      // One-time per database (marker in schema_migrations):
+      //  1. Normalize legacy values (>5 or 0) to the old 1-5 scale
+      //  2. Mirror all values (6 - p) so formerly high priorities become critical ones
       await (mode === 'pg'
         ? pool.query('CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())')
         : pglite.query('CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())'));

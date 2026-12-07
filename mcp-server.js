@@ -2,8 +2,8 @@
 /**
  * myTODOs MCP-Server (stdio -> REST API)
  * --------------------------------------
- * Ermöglicht KI-Agents (Claude Desktop, Orca, Cursor, …) den Zugriff auf die
- * zentrale myTODOs-Instanz über HTTPS/HTTP + Bearer-Token.
+ * Gives AI agents (Claude Desktop, Orca, Cursor, …) access to the
+ * central myTODOs instance over HTTPS/HTTP + Bearer token.
  *
  * Konfiguration (z.B. mcp.json):
  *   {
@@ -19,7 +19,7 @@
  *     }
  *   }
  *
- * Keine Abhängigkeiten — nur Node.js (>= 18).
+ * No dependencies — only Node.js (>= 18).
  */
 'use strict';
 
@@ -79,12 +79,12 @@ const TOOLS = [
   },
   {
     name: 'get_task',
-    description: 'Eine Aufgabe komplett auslesen (inkl. Notiz-HTML, Tags, Priorität, Arbeitstage, Unteraufgaben).',
+    description: 'Read a task in full (incl. note HTML, tags, priority, workdays, subtasks).',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
   },
   {
     name: 'add_subtask',
-    description: 'Unteraufgabe zu einer Aufgabe hinzufügen (eine Ebene, mit eigenem Häkchen).',
+    description: 'Add a subtask to a task (one level, with its own checkbox).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -97,7 +97,7 @@ const TOOLS = [
   },
   {
     name: 'set_subtask',
-    description: 'Unteraufgabe abhaken/wieder öffnen oder Titel/Notiz ändern.',
+    description: 'Check/uncheck a subtask or change title/note.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -112,7 +112,7 @@ const TOOLS = [
   },
   {
     name: 'delete_subtask',
-    description: 'Unteraufgabe löschen.',
+    description: 'Delete a subtask.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -138,7 +138,7 @@ const TOOLS = [
         tags: { type: 'array', items: { type: 'string' } },
         priority: { type: 'number', description: '1 (kritisch) bis 5 (niedrig), Standard 5' },
         note: { type: 'string', description: 'Beschreibung (HTML)' },
-        due: { type: 'string', description: 'Fälligkeitsdatum YYYY-MM-DD' },
+        due: { type: 'string', description: 'Due date YYYY-MM-DD' },
         waiting_for: { type: 'string', description: 'Person/Firma bei Liste waiting' },
       },
       required: ['title'],
@@ -146,7 +146,7 @@ const TOOLS = [
   },
   {
     name: 'update_task',
-    description: 'Aufgabe ändern (nur übergebene Felder werden geändert).',
+    description: 'Update a task (only provided fields are changed).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -165,7 +165,7 @@ const TOOLS = [
   },
   {
     name: 'delete_task',
-    description: 'Aufgabe löschen.',
+    description: 'Delete a task.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
   },
   {
@@ -175,18 +175,18 @@ const TOOLS = [
   },
   {
     name: 'stop_work',
-    description: 'Aufgabe aus WORKING ON zurück in ihre Herkunftsliste schieben.',
+    description: 'Move task from WORKING ON back to its origin list.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
   },
   {
     name: 'log_work',
-    description: 'Arbeitstag (Standard: heute) und optional gearbeitete Stunden für eine Aufgabe setzen oder entfernen.',
+    description: 'Set or remove a workday (default: today) and optional worked hours for a task.',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string' },
         date: { type: 'string', description: 'YYYY-MM-DD (Standard: heute)' },
-        hours: { type: 'number', description: 'Geleistete Stunden an diesem Tag (z.B. 1.5; 0 = löschen)' },
+        hours: { type: 'number', description: 'Hours worked that day (e.g. 1.5; 0 = remove)' },
         remove: { type: 'boolean', description: 'true = Tag entfernen' },
       },
       required: ['id'],
@@ -194,7 +194,7 @@ const TOOLS = [
   },
   {
     name: 'add_comment',
-    description: 'Kommentar zu einer Aufgabe hinzufügen (erscheint mit Datum/Uhrzeit im Aufgaben-Journal).',
+    description: 'Add a comment to a task (appears with date/time in the task journal).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -206,7 +206,7 @@ const TOOLS = [
   },
   {
     name: 'delete_comment',
-    description: 'Kommentar einer Aufgabe löschen.',
+    description: 'Delete a task comment.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -218,7 +218,7 @@ const TOOLS = [
   },
   {
     name: 'log_extra',
-    description: 'Sonstige Arbeit ohne Task für einen Tag erfassen (z.B. "SCRUM RETRO", 1 h).',
+    description: 'Record misc work without a task for a day (e.g. "SCRUM RETRO", 1 h).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -231,12 +231,12 @@ const TOOLS = [
   },
   {
     name: 'list_tags',
-    description: 'Alle bekannten Tags aus der Tag-Registry mit Nutzungszähler auflisten.',
+    description: 'List all known tags from the tag registry with usage count.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'list_days',
-    description: 'Tagebuch-Übersicht der letzten N Tage (erledigte/bearbeitete Aufgaben, Stunden, Notiz-Hinweis).',
+    description: 'Journal overview of the last N days (done/worked tasks, hours, note indicator).',
     inputSchema: {
       type: 'object',
       properties: { days: { type: 'number', description: 'Anzahl Tage (Standard: 10)' } },
@@ -244,7 +244,7 @@ const TOOLS = [
   },
   {
     name: 'get_day',
-    description: 'Tagesbericht (erledigt, gearbeitet, Sonstiges, Notizen, Kommentare) für ein Datum lesen.',
+    description: 'Read daily report (done, worked, misc, notes, comments) for a date.',
     inputSchema: {
       type: 'object',
       properties: { date: { type: 'string', description: 'YYYY-MM-DD (Standard: heute)' } },
@@ -252,7 +252,7 @@ const TOOLS = [
   },
   {
     name: 'set_day_notes',
-    description: 'Tagebuch-Notizen (HTML) für ein Datum setzen.',
+    description: 'Set journal notes (HTML) for a date.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -264,12 +264,12 @@ const TOOLS = [
   },
   {
     name: 'get_task_history',
-    description: 'Änderungshistorie (Revisionen, Feld-Diffs, alte Stände) einer Aufgabe abrufen.',
+    description: 'Fetch change history (revisions, field diffs, old states) of a task.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
   },
   {
     name: 'restore_task',
-    description: 'Aufgabe auf eine frühere Revision wiederherstellen (funktioniert auch für gelöschte Aufgaben).',
+    description: 'Restore a task to an earlier revision (also works for deleted tasks).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -281,14 +281,14 @@ const TOOLS = [
   },
 ];
 
-/* ---------- Tool-Ausführung ---------- */
+/* ---------- Tool execution ---------- */
 function taskLine(t) {
   const bits = [`[${t.id}]`, t.title || '(ohne Titel)'];
   const meta = [];
   meta.push('Liste=' + (LIST_NAMES[t.list] || t.list));
   if (t.priority) meta.push('P' + t.priority);
   if ((t.tags || []).length) meta.push('#' + t.tags.join(' #'));
-  if (t.due) meta.push('fällig=' + t.due);
+  if (t.due) meta.push('due=' + t.due);
   if (t.waitingFor) meta.push('wartet auf=' + t.waitingFor);
   if (t.done) meta.push('erledigt ' + (t.completedAt || '').slice(0, 16));
   if (t.list === 'working') meta.push('Herkunft=' + (t.prevList || '?'));
@@ -361,7 +361,7 @@ async function handleToolCall(name, args) {
         patch.completedAt = patch.done ? new Date().toISOString() : null;
       }
       const t = await api('PATCH', `/api/tasks/${encodeURIComponent(args.id)}`, patch);
-      return out('Geändert: ' + taskLine(t));
+      return out('Changed: ' + taskLine(t));
     }
 
     case 'add_subtask': {
@@ -372,7 +372,7 @@ async function handleToolCall(name, args) {
         note: String(args.note || ''),
       });
       const t = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
-      return out(`Unteraufgabe "${title}" hinzugefügt (${(t.subtasks || []).length} insgesamt).`);
+      return out(`Subtask "${title}" added (${(t.subtasks || []).length} total).`);
     }
 
     case 'set_subtask': {
@@ -386,7 +386,7 @@ async function handleToolCall(name, args) {
 
     case 'delete_subtask': {
       await api('DELETE', `/api/subtasks/${encodeURIComponent(args.subtask_id)}`);
-      return out('Unteraufgabe gelöscht.');
+      return out('Subtask deleted.');
     }
 
     case 'list_subtasks': {
@@ -413,7 +413,7 @@ async function handleToolCall(name, args) {
     case 'delete_task': {
       const t = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
       await api('DELETE', `/api/tasks/${encodeURIComponent(args.id)}`);
-      return out('Gelöscht: ' + (t.title || t.id));
+      return out('Deleted: ' + (t.title || t.id));
     }
 
     case 'start_work': {
@@ -457,12 +457,12 @@ async function handleToolCall(name, args) {
       if (!text) throw new Error('Leerer Kommentar');
       await api('POST', `/api/tasks/${encodeURIComponent(args.id)}/comments`, { text });
       const t = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
-      return out(`Kommentar zu "${t.title}" hinzugefügt (${(t.comments || []).length} insgesamt).`);
+      return out(`Comment added to "${t.title}" (${(t.comments || []).length} total).`);
     }
 
     case 'delete_comment': {
       await api('DELETE', `/api/comments/${encodeURIComponent(args.comment_id)}`);
-      return out('Kommentar gelöscht.');
+      return out('Comment deleted.');
     }
 
     case 'log_extra': {
@@ -537,7 +537,7 @@ async function handleToolCall(name, args) {
     case 'set_day_notes': {
       const date = args.date || todayStr();
       await api('PUT', `/api/days/${encodeURIComponent(date)}/notes`, { notes: String(args.html || '') });
-      return out(`Notizen für ${date} gesetzt.`);
+      return out(`Notes set for ${date}.`);
     }
 
     case 'get_task_history': {
@@ -560,7 +560,7 @@ async function handleToolCall(name, args) {
   }
 }
 
-/* ---------- MCP/JSON-RPC über stdio ---------- */
+/* ---------- MCP/JSON-RPC over stdio ---------- */
 function reply(id, result) {
   if (id !== undefined) process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
 }
@@ -616,4 +616,4 @@ process.stdin.on('data', (chunk) => {
   }
 });
 process.stdin.on('end', () => process.exit(0));
-process.stderr.write(`myTODOs MCP-Server läuft (API: ${API_URL})\n`);
+process.stderr.write(`myTODOs MCP server running (API: ${API_URL})\n`);

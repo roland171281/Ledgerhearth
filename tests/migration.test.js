@@ -12,7 +12,7 @@ const { migrateJsonToStore } = require('../scripts/migrate-json-to-pg');
 
 test('Migration: importiert Tasks/Extras/Tags/Attachments und schreibt appimg:// URLs um', async () => {
   // Realistischer Migrationsfall: alte JSON-Daten + lokales attachments/-Verzeichnis.
-  // Wichtig: Bild-Referenzen müssen auf die neue /api/attachments-Route zeigen.
+  // Important: image references must point to the new /api/attachments route.
   const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
   await db.initSchema();
   const store = createStore(db);
@@ -76,8 +76,8 @@ test('Migration: importiert Tasks/Extras/Tags/Attachments und schreibt appimg://
 });
 
 test('Migration: fehlende Attachments/kaputte Referenzen brechen den Import nicht ab', async () => {
-  // Robustheit: alte Daten können auf nicht mehr vorhandene Bilder verweisen.
-  // Die Migration soll trotzdem Tasks/Notizen importieren (Referenz bleibt dann ggf. unverändert).
+  // Robustness: old data may reference images that no longer exist.
+  // Migration should still import tasks/notes (reference may then remain unchanged).
   const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
   await db.initSchema();
   const store = createStore(db);
@@ -107,7 +107,7 @@ test('Migration: fehlende Attachments/kaputte Referenzen brechen den Import nich
     const state = await store.getState(user.id);
     assert.equal(state.tasks.length, 1);
     assert.equal(state.tasks[0].title, 'Kaputte Referenz');
-    // Referenz bleibt unverändert, da keine Mapping-Datei existierte.
+    // Reference stays unchanged because no mapping file existed.
     assert.match(state.tasks[0].note, /appimg:\/\/\//);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

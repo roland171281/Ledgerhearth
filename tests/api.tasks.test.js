@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 
 async function setupTwoUsers(srv) {
-  // Zwei reale Nutzer mit Session-Cookies erzeugen, um Mandantentrennung zu prüfen.
+  // Create two real users with session cookies to verify tenant isolation.
   const alice = createCookieClient(srv.baseUrl);
   const bob = createCookieClient(srv.baseUrl);
   const setup = await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' });
@@ -26,7 +26,7 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
     // Leerer Titel muss abgelehnt werden (Server-seitige Validierung).
     const bad = await alice('POST', '/api/tasks', { title: '' });
     // createTask akzeptiert zwar leere Strings, aber fachlich ist ein fehlender Titel meist invalid;
-    // wir prüfen hier das tatsächliche Verhalten: Task wird angelegt (aktueller Vertrag), daher explizit dokumentiert.
+    // we verify actual behavior here: task is created (current contract), so this is documented explicitly.
     // Wenn du strenger validieren willst, ist das ein bewusster Vertragswechsel.
     assert.equal(bad.status, 201);
 
@@ -34,7 +34,7 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
     const created = await alice('POST', '/api/tasks', {
       title: '  Erster Task  ',
       list: 'inbox',
-      priority: 99, // wird auf gültigen Bereich gemappt/geclampt
+      priority: 99, // is mapped/clamped to the valid range
       tags: [' Job ', 'job', 'Privat'],
       note: '<p>Hallo</p>',
     });
@@ -49,7 +49,7 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
     assert.equal(got.status, 200);
     assert.equal(got.data.id, created.data.id);
 
-    // PATCH aktualisiert Felder inkl. Liste/Done/Priority-Änderung.
+    // PATCH updates fields incl. list/done/priority change.
     const patched = await alice('PATCH', `/api/tasks/${created.data.id}`, {
       title: 'Neu',
       list: 'working',
@@ -66,7 +66,7 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
     assert.equal(patched.data.waitingFor, 'Max');
     assert.equal(patched.data.due, '2026-12-31');
 
-    // State enthält den Task für Alice.
+    // State contains the task for Alice.
     const state = await alice('GET', '/api/state');
     assert.equal(state.status, 200);
     assert.ok(state.data.tasks.some((t) => t.id === created.data.id));
@@ -81,7 +81,7 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
     const bobDel = await bob('DELETE', `/api/tasks/${created.data.id}`);
     assert.equal(bobDel.status, 404);
 
-    // DELETE entfernt den Task für Alice; danach 404.
+    // DELETE removes the task for Alice; then 404.
     const del = await alice('DELETE', `/api/tasks/${created.data.id}`);
     assert.equal(del.status, 200);
     assert.deepEqual(del.data, { ok: true });
@@ -90,7 +90,7 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
 
     // Unbekannte Liste wird abgelehnt.
     const badList = await alice('POST', '/api/tasks', { title: 'x', list: 'does-not-exist' });
-    // Aktueller Vertrag: unbekannte Liste fällt auf 'inbox' zurück.
+    // Current contract: unknown list falls back to 'inbox'.
     assert.equal(badList.status, 201);
     assert.equal(badList.data.list, 'inbox');
   } finally {
@@ -123,7 +123,7 @@ test('Tasks: Subtasks, Kommentare, Worklogs und Tagesnotizen/Extras inkl. Isolat
     const afterReorder = await alice('GET', `/api/tasks/${taskId}`);
     assert.deepEqual(afterReorder.data.subtasks.map((s) => s.id), [s2.data.id, s1.data.id]);
 
-    // Subtask-Ownership: Bob kann Alices Subtask nicht ändern/löschen.
+    // Subtask ownership: Bob cannot change/delete Alice's subtask.
     assert.equal((await bob('PATCH', `/api/subtasks/${s1.data.id}`, { done: false })).status, 404);
     assert.equal((await bob('DELETE', `/api/subtasks/${s1.data.id}`)).status, 404);
 
@@ -158,7 +158,7 @@ test('Tasks: Subtasks, Kommentare, Worklogs und Tagesnotizen/Extras inkl. Isolat
     assert.equal((await bob('PATCH', `/api/extras/${ex.data.id}`, { hours: 2 })).status, 404);
     assert.equal((await alice('DELETE', `/api/extras/${ex.data.id}`)).status, 200);
 
-    // Fehlerfall: Subtask für unbekannten Task.
+    // Error case: subtask for unknown task.
     assert.equal((await alice('POST', '/api/tasks/nope/subtasks', { title: 'x' })).status, 404);
   } finally {
     await srv.close();

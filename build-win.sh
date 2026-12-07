@@ -1,6 +1,6 @@
 #!/bin/sh
 # Baut das Windows-Testpaket: dist-win/myTODOs-windows.zip
-# Enthält die App + Windows-Electron — der Tester entpackt und startet start.cmd (kein Node nötig).
+# Contains the app + Windows Electron — tester unpacks and runs start.cmd (no Node needed).
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 VERSION=$(node -e "console.log(require('$DIR/node_modules/electron/package.json').version)")

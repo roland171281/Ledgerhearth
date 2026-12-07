@@ -114,7 +114,7 @@
       return res.url;
     },
 
-    // Bild aus der Zwischenablage (Browser-Fallback; in Electron übernimmt das electronBridge.readClipboardImage)
+    // Image from clipboard (browser fallback; in Electron electronBridge.readClipboardImage takes over)
     readClipboardImage: async () => {
       try {
         const items = await navigator.clipboard.read();
