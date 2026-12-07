@@ -6,7 +6,12 @@ import {
   fmtDate, fmtDateShort, fmtTime, fmtHours, prioClass, escapeHtml,
 } from './core/format.js';
 import { buildTextDiffEl } from './core/history-diff.js';
+import { isoWeek } from './core/dates.js';
 import { buildEditor } from './components/rich-editor.js';
+import { askConfirm } from './components/modals.js';
+import { createDiaryView } from './views/diary-view.js';
+import { createWeekView } from './views/week-view.js';
+import { createTagsView } from './views/tags-view.js';
 
 // Compatibility while remaining code still reads window.api.
 window.api = api;
@@ -216,35 +221,7 @@ function reopenTask(t) {
 /* ---------- In-App-Bestätigungsdialog ---------- */
 // Ersetzt window.confirm: das native Fenster klaut unter Wayland den Fokus,
 // danach reagieren Felder/Tastatur nicht mehr.
-function askConfirm(msg, onYes, yesLabel = 'OK', noLabel) {
-  document.querySelector('.confirm-backdrop')?.remove();
-  const d = document.createElement('div');
-  d.className = 'confirm-backdrop';
-  d.innerHTML = `
-    <div class="confirm-box">
-      <div class="msg"></div>
-      <div class="confirm-btns">
-        <button class="c-no"></button>
-        <button class="c-yes"></button>
-      </div>
-    </div>
-  `;
-  d.querySelector('.c-yes').textContent = yesLabel;
-  d.querySelector('.c-no').textContent = noLabel || tr('Abbrechen');
-  d.querySelector('.msg').textContent = msg;
-  document.body.appendChild(d);
-  const close = () => d.remove();
-  d.querySelector('.c-no').onclick = close;
-  d.querySelector('.c-yes').onclick = () => { close(); onYes(); };
-  d.addEventListener('mousedown', (e) => { if (e.target === d) close(); });
-  d.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') close();
-    if (e.key === 'Enter') { e.preventDefault(); close(); onYes(); }
-  });
-  d.querySelector('.c-yes').focus();
-}
 
-/* ---------- Unteraufgaben ---------- */
 function subBadge(t) {
   const subs = t.subtasks || [];
   if (!subs.length) return '';
@@ -260,31 +237,6 @@ function dayTasks(dateStr) {
   };
 }
 
-function weekStart(dateStr) {
-  const d = new Date(dateStr + 'T12:00:00');
-  const day = (d.getDay() + 6) % 7; // Mo=0 ... So=6
-  d.setDate(d.getDate() - day);
-  return localDateStr(d);
-}
-
-function weekDates(anchor) {
-  const mon = new Date(weekStart(anchor) + 'T12:00:00');
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(mon);
-    d.setDate(mon.getDate() + i);
-    return localDateStr(d);
-  });
-}
-
-function isoWeek(dateStr) {
-  const d = new Date(dateStr + 'T12:00:00');
-  const day = (d.getDay() + 6) % 7; // Mo=0 ... So=6
-  d.setDate(d.getDate() - day + 3); // Donnerstag dieser Woche
-  const firstThu = new Date(d.getFullYear(), 0, 4);
-  const firstDay = (firstThu.getDay() + 6) % 7;
-  firstThu.setDate(firstThu.getDate() - firstDay + 3);
-  return 1 + Math.round((d - firstThu) / 604800000);
-}
 
 /* ---------- Neue Aufgabe ---------- */
 function isEmptyTask(t) {
@@ -377,13 +329,40 @@ function render() {
   const main = $('#main');
   main.classList.toggle('kanban-view', view.type === 'kanban' && overviewMode === 'kanban');
   if (view.type === 'list') renderList(main, view.list);
-  else if (view.type === 'diary') renderDiary(main);
+  else if (view.type === 'diary') diaryView(main);
   else if (view.type === 'day') renderDay(main, view.date);
-  else if (view.type === 'week') renderWeek(main, view.date);
+  else if (view.type === 'week') weekView(main, view.date);
   else if (view.type === 'kanban') renderOverview(main);
-  else if (view.type === 'tags') renderTags(main);
+  else if (view.type === 'tags') tagsView(main);
   renderOverlay();
 }
+
+const tagsView = createTagsView({
+  getData: () => data,
+  getFilterTags: () => filterTags,
+  setFilterTags: (v) => { filterTags = v; },
+  render,
+  openTask,
+  allTagCounts,
+  LISTS,
+});
+
+const diaryView = createDiaryView({
+  getData: () => data,
+  setView: (v) => { view = v; },
+  render,
+  dayTasks,
+  dayHours,
+});
+
+const weekView = createWeekView({
+  getData: () => data,
+  setView: (v) => { view = v; },
+  render,
+  dayTasks,
+  dayHours,
+  getHours,
+});
 
 /* ----- Overlay: schwebendes Aufgaben-Fenster ----- */
 // Persistentes Overlay: Gerüst wird einmal gebaut, Wechsel zwischen
@@ -1960,282 +1939,9 @@ function allTagCounts() {
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
-let tagsSearch = '';
-const tagsOpen = new Set();
-
-function renderTags(main) {
-  const all = allTagCounts();
-  const q = tagsSearch.trim().toLowerCase();
-  const tags = q ? all.filter((x) => x.tag.toLowerCase().includes(q)) : all;
-
-  main.innerHTML = `
-    <h1>${iconSvg('tag', 'icon-tags title-icon')}TAGS</h1>
-    <div class="subtitle">${tags.length} ${tr(tags.length === 1 ? 'Tag' : 'Tags')}${q ? tr(' (gefiltert aus {n})', { n: all.length }) : ''}</div>
-    <div class="search-row">
-      <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-      <input id="tags-search" placeholder="${tr('Tags durchsuchen …')}" />
-    </div>
-    <div class="tag-admin-list" id="tag-admin-list"></div>
-    <div class="empty" style="display:none">${tr('Keine Tags gefunden.')}</div>
-  `;
-
-  const searchInput = $('#tags-search');
-  searchInput.value = tagsSearch;
-  let caret = null;
-  searchInput.oninput = () => {
-    tagsSearch = searchInput.value;
-    caret = searchInput.selectionStart;
-    render();
-    const inp = $('#tags-search');
-    if (inp) { inp.focus(); inp.setSelectionRange(caret, caret); }
-  };
-  searchInput.onkeydown = (e) => { if (e.key === 'Escape') { tagsSearch = ''; render(); } };
-
-  const list = $('#tag-admin-list');
-  if (!tags.length) {
-    main.querySelector('.empty').style.display = '';
-    return;
-  }
-
-  const tasksWithTag = (tag) => data.tasks.filter((t) => (t.tags || []).some((g) => g.toLowerCase() === tag.toLowerCase()));
-
-  for (const { tag, count } of tags) {
-    const row = document.createElement('div');
-    row.className = 'tag-admin-row' + (tagsOpen.has(tag.toLowerCase()) ? ' open' : '');
-    row.innerHTML = `
-      <span class="t"></span>
-      <span class="meta">${count} ${count === 1 ? 'Task' : 'Tasks'}</span>
-      <button class="adm-rename" title="${tr('Umbenennen (Name eines vorhandenen Tags = zusammenführen)')}">${iconSvg('pencil-line', 'icon-accent button-icon')}</button>
-      <button class="adm-del" title="${tr('Tag von allen Aufgaben entfernen')}">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
-    `;
-    row.querySelector('.t').textContent = '#' + tag;
-    row.onclick = () => {
-      tagsOpen.has(tag.toLowerCase()) ? tagsOpen.delete(tag.toLowerCase()) : tagsOpen.add(tag.toLowerCase());
-      render();
-    };
-    row.querySelector('.adm-rename').onclick = (e) => { e.stopPropagation(); startTagRename(row, tag); };
-    row.querySelector('.adm-del').onclick = (e) => {
-      e.stopPropagation();
-      const removeMsg = count > 0
-        ? tr('Tag "{tag}" von {count} Aufgabe(n) entfernen?', { tag, count })
-        : tr('Tag "{tag}" entfernen?', { tag });
-      askConfirm(removeMsg, () => {
-        for (const t of data.tasks) {
-          t.tags = (t.tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
-          if (!t.tags.length) delete t.tags;
-        }
-        // Registry: Tag endgültig entfernen
-        data.tags = (data.tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
-        filterTags = filterTags.filter((g) => g.toLowerCase() !== tag.toLowerCase());
-        tagsOpen.clear();
-        window.api.deleteTag(tag).catch((e) => console.error('[deleteTag]', e));
-        render();
-      }, tr('Entfernen'));
-    };
-    list.appendChild(row);
-
-    if (tagsOpen.has(tag.toLowerCase())) {
-      for (const t of tasksWithTag(tag)) {
-        const mini = document.createElement('div');
-        mini.className = 'tag-admin-task';
-        mini.innerHTML = `<span class="t"></span><span class="meta">${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
-        mini.querySelector('.t').textContent = t.title;
-        mini.onclick = (e) => { e.stopPropagation(); openTask(t.id); };
-        list.appendChild(mini);
-      }
-    }
-  }
-}
-
-function startTagRename(row, tag) {
-  const tEl = row.querySelector('.t');
-  if (!tEl || row.querySelector('.rename-input')) return;
-  const input = document.createElement('input');
-  input.className = 'rename-input';
-  input.value = tag;
-  tEl.replaceWith(input);
-  input.focus();
-  input.select();
-  let done = false;
-  const commit = () => {
-    if (done) return;
-    done = true;
-    const nn = input.value.trim();
-    if (!nn || nn.toLowerCase() === tag.toLowerCase()) { render(); return; }
-    const doRename = () => {
-      // Registry mit umbenennen (Zusammenführen = Dedupe)
-      const seenReg = new Set();
-      data.tags = (data.tags || [])
-        .map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g))
-        .filter((g) => { const k = g.toLowerCase(); if (seenReg.has(k)) return false; seenReg.add(k); return true; });
-      // Umbenennen; Ziel existiert bereits (case-insensitive) = Zusammenführen
-      for (const t of data.tasks) {
-        if (!(t.tags || []).some((g) => g.toLowerCase() === tag.toLowerCase())) continue;
-        const seen = new Set();
-        t.tags = (t.tags || [])
-          .map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g))
-          .filter((g) => { const k = g.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
-      }
-      filterTags = filterTags.map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g));
-      tagsOpen.clear();
-      window.api.renameTag(tag, nn).catch((e) => console.error('[renameTag]', e));
-      render();
-    };
-    const clash = allTagCounts().find((x) => x.tag.toLowerCase() === nn.toLowerCase() && x.tag.toLowerCase() !== tag.toLowerCase());
-    if (clash) {
-      askConfirm(tr('"{tag}" existiert bereits — die Aufgaben werden zusammengeführt?', { tag: clash.tag }), doRename, tr('Zusammenführen'));
-    } else {
-      doRename();
-    }
-  };
-  input.onkeydown = (e) => {
-    e.stopPropagation();
-    if (e.key === 'Enter') { e.preventDefault(); commit(); }
-    if (e.key === 'Escape') { done = true; render(); }
-  };
-  input.onblur = commit;
-}
 
 /* ----- Diary ----- */
-function renderDiary(main) {
-  main.innerHTML = `
-    <h1>${iconSvg('calendar-days', 'icon-diary title-icon')}DIARY</h1>
-    <div class="subtitle">${tr('Was habe ich wann gemacht – pro Tag gespeichert')}</div>
-    <div class="day-grid" id="day-grid"></div>
-  `;
-  const grid = $('#day-grid');
-  const today = todayStr();
-  const days = new Set([today]);
-  for (const t of data.tasks) {
-    if (t.completedAt) days.add(t.completedAt.slice(0, 10));
-    days.add(t.createdAt.slice(0, 10));
-  }
-  for (const d of Object.keys(data.days)) days.add(d);
-  const sorted = [...days].sort().reverse().slice(0, 60);
 
-  for (const d of sorted) {
-    const { done, worked } = dayTasks(d);
-    if (d !== today && !done.length && !worked.length && !(data.days[d]?.notes || '').trim()) continue;
-    const row = document.createElement('div');
-    row.className = 'day-row' + (d === today ? ' today' : '');
-    const label = d === today ? tr('Heute · {date}', { date: fmtDate(d) }) : fmtDate(d);
-    const wochentag = new Intl.DateTimeFormat(i18n.getLocale(), { weekday: 'long' }).format(new Date(d + 'T12:00:00'));
-    row.innerHTML = `
-      <span class="d-name">${label}</span>
-      <span class="d-info">${wochentag}</span>
-      ${done.length ? `<span class="d-chip">${iconSvg('circle-check', 'icon-done chip-icon')}${done.length} ${tr('erledigt')}</span>` : ''}
-      ${worked.length ? `<span class="d-chip worked">${iconSvg('wrench', 'icon-worked chip-icon')}${worked.length}</span>` : ''}
-      ${dayHours(d) > 0 ? `<span class="d-chip hours">${iconSvg('clock', 'icon-hours chip-icon')}${fmtHours(dayHours(d))}</span>` : ''}
-      ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip note">${iconSvg('file-text', 'icon-notes chip-icon')}${tr('Notiz')}</span>` : ''}
-    `;
-    row.onclick = () => { view = { type: 'day', date: d }; render(); };
-    grid.appendChild(row);
-  }
-}
-
-function renderWeek(main, anchorDateStr) {
-  const dates = weekDates(anchorDateStr);
-  const mon = dates[0];
-  const sun = dates[6];
-  const monD = new Date(mon + 'T12:00:00');
-  const sunD = new Date(sun + 'T12:00:00');
-  const prevAnchor = localDateStr(new Date(monD.getTime() - 864e5));
-  const nextAnchor = localDateStr(new Date(sunD.getTime() + 864e5));
-  const rangeLabel = `${fmtDate(mon)} – ${fmtDate(sun)}`;
-  const kw = isoWeek(mon);
-
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-  main.innerHTML = `
-    <div class="day-head">
-      <button class="day-nav" id="w-prev" title="${tr('Vorherige Woche')}">‹</button>
-      <div>
-        <h1>${iconSvg('calendar-days', 'icon-diary title-icon')}${tr('Wochenansicht · KW {week}', { week: kw })}</h1>
-        <div class="subtitle">${rangeLabel}</div>
-      </div>
-      <button class="day-nav" id="w-next" title="${tr('Nächste Woche')}">›</button>
-      <span style="flex:1"></span>
-      <button class="ghost-btn" id="w-back-diary" type="button">${tr('Tagebuch')}</button>
-    </div>
-    <div class="week-grid" id="week-grid"></div>
-  `;
-
-  $('#w-prev').onclick = () => { view = { type: 'week', date: prevAnchor }; render(); };
-  $('#w-next').onclick = () => { view = { type: 'week', date: nextAnchor }; render(); };
-  $('#w-back-diary').onclick = () => { view = { type: 'diary' }; render(); };
-
-  const grid = $('#week-grid');
-  for (let i = 0; i < dates.length; i++) {
-    const dateStr = dates[i];
-    const isWeekend = i >= 5;
-    const { worked } = dayTasks(dateStr);
-    const extras = ((data.days[dateStr] || {}).extras) || [];
-    const commentsFor = (t) => (t.comments || [])
-      .filter((c) => c.createdAt.startsWith(dateStr))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const hasComments = worked.some((t) => commentsFor(t).length > 0);
-    const hasActivity = worked.length > 0 || extras.length > 0 || hasComments;
-    if (isWeekend && !hasActivity) continue;
-
-    const d = new Date(dateStr + 'T12:00:00');
-    const weekday = new Intl.DateTimeFormat(i18n.getLocale(), { weekday: 'long' }).format(d);
-    const isToday = dateStr === todayStr();
-    const totalHours = dayHours(dateStr);
-
-    const dayEl = document.createElement('section');
-    dayEl.className = 'week-day' + (isToday ? ' today' : '') + (!hasActivity ? ' empty' : '');
-
-    let itemsHtml = '';
-    if (!hasActivity) {
-      itemsHtml = `<div class="week-empty">${tr('Keine Einträge')}</div>`;
-    } else {
-      for (const t of worked) {
-        const hours = getHours(t, dateStr);
-        const hoursTxt = hours > 0 ? `<span class="week-hours">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(hours))}</span>` : '';
-        const cs = commentsFor(t);
-        const commentsHtml = cs.length ? `
-          <div class="week-comments">
-            ${cs.map((c) => `
-              <div class="week-comment">
-                <span class="week-comment-text">${esc(c.text)}</span>
-                <span class="week-comment-time">${esc(fmtTime(c.createdAt))}</span>
-              </div>`).join('')}
-          </div>` : '';
-        itemsHtml += `
-          <div class="week-item">
-            <div class="week-item-head">
-              <span class="week-item-title">${esc(t.title || '(ohne Titel)')}</span>
-              ${hoursTxt}
-            </div>
-            ${commentsHtml}
-          </div>`;
-      }
-      for (const ex of extras) {
-        const hoursTxt = ex.hours ? `<span class="week-hours">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(ex.hours))}</span>` : '';
-        itemsHtml += `
-          <div class="week-item week-item-extra">
-            <div class="week-item-head">
-              <span class="week-item-title">${iconSvg('globe', 'icon-overview chip-icon')}${esc(ex.title || '(ohne Titel)')}</span>
-              ${hoursTxt}
-            </div>
-          </div>`;
-      }
-    }
-
-    dayEl.innerHTML = `
-      <div class="week-day-head">
-        <div class="week-day-name">${esc(weekday)}${isToday ? tr(' · Heute') : ''}</div>
-        <div class="week-day-date">${esc(fmtDate(dateStr))}</div>
-        <div class="week-day-meta">
-          ${totalHours > 0 ? `<span class="d-chip hours">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(totalHours))}</span>` : ''}
-          ${worked.length ? `<span class="d-chip worked">${iconSvg('wrench', 'icon-worked chip-icon')}${worked.length}</span>` : ''}
-        </div>
-      </div>
-      <div class="week-day-body">${itemsHtml}</div>
-    `;
-    grid.appendChild(dayEl);
-  }
-}
 
 function renderDay(main, dateStr) {
   const { done, worked } = dayTasks(dateStr);

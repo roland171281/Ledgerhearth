@@ -76,10 +76,20 @@ test('UI contract: core/api.js exposes the API surface used by the frontend', ()
   assert.match(api, /new EventSource\(/);
 });
 
-test('UI contract: app.js contains the central render/interaction functions', () => {
+test('UI contract: UI modules contain the central render/interaction functions', () => {
   // Coarse structural contract for the refactor: these functions are the load-bearing pillars.
   // Wenn sie verschwinden/umbenannt werden, muss das bewusst passieren (und Tests folgen).
-  const app = read('public/js/main.js');
+  const files = [read('public/js/main.js')];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const rel = dir + '/' + entry.name;
+      if (entry.isDirectory()) walk(rel);
+      else if (entry.name.endsWith('.js')) files.push(read(rel));
+    }
+  };
+  walk('public/js/components');
+  walk('public/js/views');
+  const app = files.join('\n');
 
   const requiredFns = [
     'function render(',
@@ -106,11 +116,11 @@ test('UI contract: app.js contains the central render/interaction functions', ()
   ];
 
   for (const sig of requiredFns) {
-    assert.ok(app.includes(sig), `app.js muss ${sig} enthalten`);
+    assert.ok(app.includes(sig), `UI-Module müssen ${sig} enthalten`);
   }
 });
 
-test('UI-Contract: app.js verdrahtet die wichtigsten UI-IDs/Events', () => {
+test('UI-Contract: main.js verdrahtet die wichtigsten UI-IDs/Events', () => {
   // Diese Selektoren koppeln HTML, Rendering und Event-Wiring. Ein Refactor soll sie bewusst pflegen.
   const app = read('public/js/main.js');
   const ids = [
@@ -128,7 +138,7 @@ test('UI-Contract: app.js verdrahtet die wichtigsten UI-IDs/Events', () => {
     '#ov-del',
   ];
   for (const sel of ids) {
-    assert.ok(app.includes(sel), `app.js referenziert erwarteten Selektor ${sel}`);
+    assert.ok(app.includes(sel), `main.js referenziert erwarteten Selektor ${sel}`);
   }
 });
 
