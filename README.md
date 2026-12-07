@@ -154,7 +154,7 @@ Die Desktop-App lädt die Oberfläche direkt von deinem Server (keine lokale Dat
 # oder direkt: MYTODOS_URL=http://127.0.0.1:3000 npm start
 ```
 
-Beim ersten Start ohne gesetzte Server-URL erscheint [connect.html](connect.html), um die Server-Adresse einzutragen (gespeichert in `userData/config.json`, jederzeit unter *Konto → Server-URL ändern* anpassbar).
+Beim ersten Start ohne gesetzte Server-URL erscheint [desktop/connect.html](desktop/connect.html), um die Server-Adresse einzutragen (gespeichert in `userData/config.json`, jederzeit unter *Konto → Server-URL ändern* anpassbar).
 
 Ein portables Windows-Paket lässt sich weiterhin bauen:
 ```sh
@@ -243,6 +243,8 @@ myTODOs/
 │  │                       tag-editor, rich-editor, modals
 │  ├─ js/views/          ← list, overview, task-overlay, diary, week, tags
 │  └─ styles/            ← main.css + @layer-Partials (tokens/base/layout/components/views/overlays)
-├─ main.js / preload.js / connect.html  ← Electron Thin Client
-└─ mcp-server.js         ← MCP-Server (stdio -> REST API)
+├─ desktop/              ← Electron Thin Client (main, ipc, window, config, preload, connect)
+├─ mcp/                  ← MCP-Server (client, tools, JSON-RPC/stdio)
+├─ main.js / preload.js  ← Thin Wrapper (Abwärtskompatibilität)
+└─ mcp-server.js         ← MCP-Einstiegspunkt (Abwärtskompatibilität)
 ```

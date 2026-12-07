@@ -9,6 +9,7 @@ COPY server ./server
 COPY scripts ./scripts
 COPY public ./public
 COPY mcp-server.js ./
+COPY mcp ./mcp
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \

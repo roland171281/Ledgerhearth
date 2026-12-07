@@ -10,8 +10,8 @@ mkdir -p "$STAGE/myTODOs"
 
 # App-Dateien (Electron Thin Client)
 cd "$DIR"
-cp main.js preload.js connect.html mcp-server.js package.json README.md "$STAGE/myTODOs/"
-cp -r public "$STAGE/myTODOs/"
+cp main.js preload.js mcp-server.js package.json README.md "$STAGE/myTODOs/"
+cp -r public desktop mcp "$STAGE/myTODOs/"
 
 # Windows-Electron (win32/x64) laden
 mkdir -p /tmp/win-electron && cd /tmp/win-electron

@@ -156,7 +156,7 @@ MYTODOS_URL=https://todos.example.org npm start
 ./start.sh
 ```
 
-- Beim ersten Start ohne konfigurierte URL erscheint der Connect-Dialog (`connect.html`).
+- Beim ersten Start ohne konfigurierte URL erscheint der Connect-Dialog (`desktop/connect.html`).
 - Server-URL wird in `userData/config.json` gespeichert; änderbar über **Konto → Server-URL ändern**.
 - Windows-Paket bauen: `./build-win.sh` (erzeugt `dist-win/myTODOs-windows.zip`).
 
