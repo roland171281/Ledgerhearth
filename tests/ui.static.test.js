@@ -11,7 +11,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 test('UI contract: index.html contains central app mountpoints and loads scripts in correct order', () => {
   // Der Refactor darf die grundlegende Seitenstruktur nicht brechen:
   // app.js erwartet diese IDs/Container. Wenn sie fehlen, startet die UI nicht.
-  const html = read('index.html');
+  const html = read('public/index.html');
 
   // Zentrale Mountpoints, die app.js per querySelector/getElementById nutzt.
   for (const id of ['sidebar', 'main', 'theme-btn', 'new-task-btn', 'nav', 'account-bar']) {
@@ -24,11 +24,12 @@ test('UI contract: index.html contains central app mountpoints and loads scripts
   assert.ok(webApiIdx !== -1, 'web-api.js muss eingebunden sein');
   assert.ok(appIdx !== -1, 'app.js muss eingebunden sein');
   assert.ok(webApiIdx < appIdx, 'web-api.js muss vor app.js geladen werden');
+  assert.match(html, /href="styles\/main\.css"/, 'index.html muss das Layer-Stylesheet laden');
 });
 
 test('UI contract: web-api.js exposes the API surface used by the frontend', () => {
   // app.js ruft diese Methoden direkt auf. Fehlende Namen = Laufzeitfehler im Browser.
-  const api = read('web-api.js');
+  const api = read('public/web-api.js');
 
   const requiredMethods = [
     'getSession', 'setupFirstUser', 'login', 'logout', 'changePassword',
@@ -60,7 +61,7 @@ test('UI contract: web-api.js exposes the API surface used by the frontend', () 
 test('UI contract: app.js contains the central render/interaction functions', () => {
   // Coarse structural contract for the refactor: these functions are the load-bearing pillars.
   // Wenn sie verschwinden/umbenannt werden, muss das bewusst passieren (und Tests folgen).
-  const app = read('app.js');
+  const app = read('public/app.js');
 
   const requiredFns = [
     'function render(',
@@ -93,7 +94,7 @@ test('UI contract: app.js contains the central render/interaction functions', ()
 
 test('UI-Contract: app.js verdrahtet die wichtigsten UI-IDs/Events', () => {
   // Diese Selektoren koppeln HTML, Rendering und Event-Wiring. Ein Refactor soll sie bewusst pflegen.
-  const app = read('app.js');
+  const app = read('public/app.js');
   const ids = [
     '#new-task-btn',
     '#theme-btn',
@@ -110,5 +111,18 @@ test('UI-Contract: app.js verdrahtet die wichtigsten UI-IDs/Events', () => {
   ];
   for (const sel of ids) {
     assert.ok(app.includes(sel), `app.js referenziert erwarteten Selektor ${sel}`);
+  }
+});
+
+test('UI contract: layered stylesheet entry imports all partials', () => {
+  // The CSS split must stay wired up; missing imports would silently drop whole views.
+  const main = read('public/styles/main.css');
+  const partials = ['tokens', 'base', 'layout', 'components', 'views', 'overlays'];
+
+  assert.match(main, /@layer tokens, base, layout, components, views, overlays;/);
+  for (const name of partials) {
+    assert.ok(main.includes(`@import './${name}.css';`), `main.css muss ${name}.css importieren`);
+    const css = read(`public/styles/${name}.css`);
+    assert.ok(css.includes(`@layer ${name} {`), `${name}.css muss in @layer ${name} liegen`);
   }
 });

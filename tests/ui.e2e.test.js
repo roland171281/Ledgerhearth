@@ -402,6 +402,13 @@ test('UI E2E: Task history preview/restore and trash recovery work end-to-end', 
     await page.locator('#h-list .h-item').first().waitFor();
     assert.ok((await page.locator('#h-list .h-item').count()) >= 2);
 
+    // Restoring a revision must not reuse the destructive "Löschen" label.
+    await page.locator('#h-list .h-item').last().locator('.h-btns button', { hasText: 'Wiederherstellen' }).click();
+    await page.locator('.confirm-backdrop .c-yes').waitFor();
+    assert.equal(((await page.locator('.confirm-backdrop .c-yes').textContent()) || '').trim(), 'Wiederherstellen');
+    assert.equal(((await page.locator('.confirm-backdrop .c-no').textContent()) || '').trim(), 'Abbrechen');
+    await page.locator('.confirm-backdrop .c-no').click();
+
     // Preview oldest revision (#1) and restore it.
     await page.locator('#h-list .h-item').last().locator('.h-btns button', { hasText: 'Ansehen' }).click();
     await page.locator('.rev-preview-box').waitFor();
@@ -635,6 +642,8 @@ test('UI E2E: Overlay tag chips and TAGS admin rename/merge update tasks and reg
     await renameInp.fill('alt-tag');
     await renameInp.press('Enter');
 
+    await page.locator('.confirm-backdrop .c-yes').waitFor();
+    assert.equal(((await page.locator('.confirm-backdrop .c-yes').textContent()) || '').trim(), 'Zusammenführen');
     await page.locator('.confirm-backdrop .c-yes').click();
     await page.waitForTimeout(300);
 

@@ -7,7 +7,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY server ./server
 COPY scripts ./scripts
-COPY index.html app.js web-api.js style.css mcp-server.js ./
+COPY public ./public
+COPY mcp-server.js ./
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \

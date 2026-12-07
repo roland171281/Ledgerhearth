@@ -271,7 +271,7 @@ function reopenTask(t) {
 /* ---------- In-App-Bestätigungsdialog ---------- */
 // Ersetzt window.confirm: das native Fenster klaut unter Wayland den Fokus,
 // danach reagieren Felder/Tastatur nicht mehr.
-function askConfirm(msg, onYes, yesLabel = 'Löschen', noLabel = 'Abbrechen') {
+function askConfirm(msg, onYes, yesLabel = 'OK', noLabel = 'Abbrechen') {
   document.querySelector('.confirm-backdrop')?.remove();
   const d = document.createElement('div');
   d.className = 'confirm-backdrop';
@@ -526,7 +526,7 @@ function buildOverlay(t) {
       deleteTaskRemote(t.id);
       overlay = null;
       render();
-    });
+    }, 'Löschen');
   };
 
   // Felder (integriert, volle Breite unter dem Titel)
@@ -1200,7 +1200,7 @@ function buildHistory(c, t) {
               await loadAllData();
               render();
               if (!c.classList.contains('collapsed')) refresh();
-            });
+            }, 'Wiederherstellen');
           };
           btns.appendChild(restBtn);
         }
@@ -2033,7 +2033,7 @@ function taskRow(t) {
     askConfirm(`Aufgabe „${t.title || 'Ohne Titel'}“ wirklich löschen?`, () => {
       data.tasks = data.tasks.filter((x) => x.id !== t.id);
       deleteTaskRemote(t.id); render();
-    });
+    }, 'Löschen');
   };
   el.querySelector('.work-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -2135,7 +2135,7 @@ function renderTags(main) {
         tagsOpen.clear();
         window.api.deleteTag(tag).catch((e) => console.error('[deleteTag]', e));
         render();
-      });
+      }, 'Entfernen');
     };
     list.appendChild(row);
 
@@ -2188,7 +2188,7 @@ function startTagRename(row, tag) {
     };
     const clash = allTagCounts().find((x) => x.tag.toLowerCase() === nn.toLowerCase() && x.tag.toLowerCase() !== tag.toLowerCase());
     if (clash) {
-      askConfirm(`"${clash.tag}" existiert bereits — die Aufgaben werden zusammengeführt?`, doRename);
+      askConfirm(`"${clash.tag}" existiert bereits — die Aufgaben werden zusammengeführt?`, doRename, 'Zusammenführen');
     } else {
       doRename();
     }

@@ -1,0 +1,17 @@
+/* Base element styles. */
+@layer base {
+/* Buttons/Eingabefelder erben Farben (sonst: schwarz auf dunkel im Darkmode) */
+button { color: inherit; font-family: inherit; }
+input, select, textarea { color: var(--text); font-family: inherit; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+
+body {
+  display: flex;
+  height: 100vh;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+}

@@ -10,7 +10,7 @@ app.whenReady().then(async () => {
     width: 1280, height: 860, show: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
   });
-  await win.loadFile('index.html');
+  await win.loadFile('public/index.html');
   await new Promise((r) => setTimeout(r, 800));
 
   const snap = async (name) => {

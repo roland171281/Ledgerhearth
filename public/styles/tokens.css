@@ -1,0 +1,129 @@
+/* Design tokens: colors, dark mode, icons. */
+@layer tokens {
+:root {
+  --bg: #f4f2ee;
+  --card: #ffffff;
+  --border: #e3e0d8;
+  --text: #2c2f36;
+  --muted: #8a8f98;
+  --accent: #4a7dff;
+  --accent-dark: #3459c0;
+  --danger: #d64545;
+  --sidebar-bg: #23262e;
+  --sidebar-text: #c8ccd4;
+  --hover: #eceae4;
+  --toolbar-bg: #faf9f6;
+  --check-border: #c5c9d0;
+  --check-hover-bg: #e7f6ee;
+  --danger-hover-bg: #fdecec;
+  --danger-border: #f3c4c4;
+  --chip-green-bg: #e7f6ee;  --chip-green-text: #1d7a43;
+  --chip-amber-bg: #fff3d6;  --chip-amber-text: #9a7413;
+  --chip-orange-bg: #fdf1e2; --chip-orange-text: #9a6a1a;
+  --chip-blue-bg: #e8edff;   --chip-blue-text: #3459c0;
+  --chip-sky-bg: #e2f0fd;    --chip-sky-text: #1a5a9a;
+  --kcol-bg: #eceae3;
+  --kcount-bg: #ddd9d0;
+  --prio-high-bg: #fde4e4;   --prio-high-text: #b32626;
+  --prio-med-bg: #ffefd8;    --prio-med-text: #a36a10;
+  --prio-low-bg: #e7f6ee;    --prio-low-text: #1d7a43;
+  --icon-inbox: #0369a1;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #c2410c;   --icon-nav-working: #fdba74;
+  --icon-backlog: #6d28d9;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #92400e;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #15803d;      --icon-nav-done: #86efac;
+  --icon-overview: #0e7490;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #a21caf;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #4338ca;      --icon-nav-tags: #a5b4fc;
+  --icon-theme: #fcd34d;
+  --icon-search: #606873;
+  /* Tagesansicht: dezente, kühle Karten-Tönungen (hell) */
+  --dc-work-bg: #f2f7fe;    --dc-work-head: #e4edfc;    --dc-work-border: #cfddef;
+  --dc-extras-bg: #f7f3fe;  --dc-extras-head: #ebe5fb;  --dc-extras-border: #d9d1f0;
+  --dc-notes-bg: #eefaf7;   --dc-notes-head: #dcf2ed;   --dc-notes-border: #c6e6df;
+  --dc-done-bg: #f4f5f8;    --dc-done-head: #e9ecf1;    --dc-done-border: #d8dde5;
+  --dc-work-accent: #4a7dff; --dc-extras-accent: #6f5bd6; --dc-notes-accent: #2a9d8f;
+  color-scheme: light;
+}
+
+/* ---------- Darkmode ---------- */
+body.dark {
+  --bg: #1a1c22;
+  --card: #23262d;
+  --border: #35393f;
+  --text: #d7dade;
+  --muted: #8b909a;
+  --accent: #5b8cff;
+  --accent-dark: #4067d8;
+  --danger: #e06c6c;
+  --sidebar-bg: #131519;
+  --sidebar-text: #b8bcc4;
+  --hover: #2c3038;
+  --toolbar-bg: #1f2229;
+  --check-border: #4a4f58;
+  --check-hover-bg: #21362a;
+  --danger-hover-bg: #3a2326;
+  --danger-border: #5a3038;
+  --chip-green-bg: #1d3a2a;  --chip-green-text: #7fd4a2;
+  --chip-amber-bg: #3d3117;  --chip-amber-text: #e0b35c;
+  --chip-orange-bg: #3d2c14; --chip-orange-text: #e8a04c;
+  --chip-blue-bg: #1c2c4e;   --chip-blue-text: #8fb3ff;
+  --chip-sky-bg: #14283e;    --chip-sky-text: #6fc3f5;
+  --kcol-bg: #1f2229;
+  --kcount-bg: #35393f;
+  --prio-high-bg: #3a2326;   --prio-high-text: #ff8a8a;
+  --prio-med-bg: #3d3117;    --prio-med-text: #e0b35c;
+  --prio-low-bg: #1d3a2a;    --prio-low-text: #7fd4a2;
+  --icon-inbox: #7dd3fc;
+  --icon-working: #fdba74;
+  --icon-backlog: #c4b5fd;
+  --icon-waiting: #fcd34d;
+  --icon-done: #86efac;
+  --icon-overview: #67e8f9;
+  --icon-diary: #f0abfc;
+  --icon-tags: #a5b4fc;
+  --icon-theme: #bfdbfe;
+  --icon-search: #b8bcc4;
+  /* Tagesansicht: dezente, kühle Karten-Tönungen (dunkel) */
+  --dc-work-bg: #232936;    --dc-work-head: #283141;    --dc-work-border: #354052;
+  --dc-extras-bg: #262531;  --dc-extras-head: #2d2b3a;  --dc-extras-border: #3b384b;
+  --dc-notes-bg: #212b2b;   --dc-notes-head: #263333;   --dc-notes-border: #324343;
+  --dc-done-bg: #24262b;    --dc-done-head: #292c32;    --dc-done-border: #363a41;
+  --dc-work-accent: #7ea2ff; --dc-extras-accent: #a99bf0; --dc-notes-accent: #6ccfba;
+  color-scheme: dark; /* native Controls (Datumspicker etc.) dunkel */
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+.ui-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  vertical-align: -0.15em;
+}
+.title-icon { width: 24px; height: 24px; margin-right: 6px; vertical-align: -5px; }
+.section-icon { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+.button-icon { width: 15px; height: 15px; vertical-align: -3px; }
+.chip-icon { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
+.inline-icon { width: 15px; height: 15px; margin-left: 4px; color: var(--icon-done); vertical-align: -3px; }
+.icon-inbox { color: var(--icon-inbox); }
+.icon-working { color: var(--icon-working); }
+.icon-backlog { color: var(--icon-backlog); }
+.icon-waiting { color: var(--icon-waiting); }
+.icon-done { color: var(--icon-done); }
+.icon-overview { color: var(--icon-overview); }
+.icon-diary { color: var(--icon-diary); }
+.icon-tags { color: var(--icon-tags); }
+.icon-accent, .icon-comments, .icon-history { color: var(--accent); }
+.icon-danger { color: var(--danger); }
+.icon-search { color: var(--icon-search); }
+.icon-work { color: var(--icon-working); }
+.icon-diary-nav { color: var(--icon-nav-diary); }
+.icon-worked { color: var(--chip-orange-text); }
+.icon-hours { color: var(--chip-sky-text); }
+.icon-notes { color: var(--chip-blue-text); }
+.icon-account { width: 15px; height: 15px; color: var(--icon-nav-backlog); }
+.icon-theme { color: var(--icon-theme); }
+
+}

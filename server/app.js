@@ -1,7 +1,5 @@
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
 const http = require('http');
 const { createStore } = require('./store');
 const { createAuthManager } = require('./auth');
@@ -16,15 +14,7 @@ const { createHistoryRoutes } = require('./routes/history-routes');
 const { createDiaryRoutes } = require('./routes/diary-routes');
 const { createTagRoutes } = require('./routes/tag-routes');
 const { createAttachmentRoutes } = require('./routes/attachment-routes');
-
-const ROOT_DIR = path.resolve(__dirname, '..');
-const STATIC_FILES = {
-  '/': { file: 'index.html', mime: 'text/html; charset=utf-8' },
-  '/index.html': { file: 'index.html', mime: 'text/html; charset=utf-8' },
-  '/app.js': { file: 'app.js', mime: 'application/javascript; charset=utf-8' },
-  '/web-api.js': { file: 'web-api.js', mime: 'application/javascript; charset=utf-8' },
-  '/style.css': { file: 'style.css', mime: 'text/css; charset=utf-8' },
-};
+const { serveStatic } = require('./router');
 
 function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit } = {}) {
   const store = createStore(db);
@@ -71,19 +61,8 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
     applySecurityHeaders(res);
 
     try {
-      // Static frontend assets (whitelist only)
-      if ((method === 'GET' || method === 'HEAD') && STATIC_FILES[pathname]) {
-        const asset = STATIC_FILES[pathname];
-        const filePath = path.join(ROOT_DIR, asset.file);
-        const content = fs.readFileSync(filePath);
-        res.writeHead(200, {
-          'Content-Type': asset.mime,
-          'Content-Length': content.length,
-          'Cache-Control': 'no-cache',
-        });
-        res.end(method === 'HEAD' ? undefined : content);
-        return;
-      }
+      // Static frontend assets (served from public/ with traversal protection)
+      if (serveStatic(req, res, pathname)) return;
 
       if ((method === 'GET' || method === 'HEAD') && pathname === '/healthz') {
         await db.query('SELECT 1');

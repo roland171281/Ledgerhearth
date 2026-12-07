@@ -218,6 +218,7 @@ myTODOs/
 │  ├─ domain.js          ← LISTS, normTags, clampHours, clampPriority, IDs
 │  ├─ errors.js          ← HttpError + stabile API-Fehlercodes
 │  ├─ http.js            ← JSON-Antworten, Body-Parsing, Security-Header
+│  ├─ router.js          ← Static-Serving aus public/ (MIME, ETag, Traversal-Schutz)
 │  ├─ sse.js             ← Server-Sent Events pro user_id
 │  ├─ store.js           ← Store-Fassade (komponiert Repositories)
 │  ├─ app.js             ← HTTP-Server, Middleware, Route-Dispatch
@@ -232,7 +233,10 @@ myTODOs/
 ├─ podman-compose.yml    ← Postgres 17 + myTODOs App (127.0.0.1:3000)
 ├─ .env.example
 ├─ start-server.sh       ← Lokaler Testserver ohne Podman
-├─ index.html / app.js / web-api.js / style.css
+├─ public/
+│  ├─ index.html
+│  ├─ app.js / web-api.js ← Browser-Frontend (wird in Schritt 5 in ES-Module zerlegt)
+│  └─ styles/            ← main.css + @layer-Partials (tokens/base/layout/components/views/overlays)
 ├─ main.js / preload.js / connect.html  ← Electron Thin Client
 └─ mcp-server.js         ← MCP-Server (stdio -> REST API)
 ```

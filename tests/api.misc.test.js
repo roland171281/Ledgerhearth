@@ -37,9 +37,26 @@ test('Health/Static: healthz, statische Assets und 404-Verhalten', async () => {
     assert.equal(appJs.status, 200);
     assert.match(appJs.headers.get('content-type') || '', /javascript/);
 
-    const css = await fetch(srv.baseUrl + '/style.css');
+    const css = await fetch(srv.baseUrl + '/styles/main.css');
     assert.equal(css.status, 200);
     assert.match(css.headers.get('content-type') || '', /text\/css/);
+
+    // CSS partials are served too (the entry uses @import).
+    const tokensCss = await fetch(srv.baseUrl + '/styles/tokens.css');
+    assert.equal(tokensCss.status, 200);
+    assert.match(tokensCss.headers.get('content-type') || '', /text\/css/);
+
+    // ETag revalidation keeps the zero-build assets cache-friendly.
+    const etag = css.headers.get('etag');
+    assert.ok(etag, 'Static assets should expose an ETag');
+    const notModified = await fetch(srv.baseUrl + '/styles/main.css', {
+      headers: { 'If-None-Match': etag },
+    });
+    assert.equal(notModified.status, 304);
+
+    // Encoded traversal must never reach files outside public/.
+    const traversal = await fetch(srv.baseUrl + '/..%2fpackage.json');
+    assert.equal(traversal.status, 404);
 
     // Unbekannter Pfad darf NICHT als statische Datei durchgereicht werden.
     const nope = await fetch(srv.baseUrl + '/does-not-exist.txt');
