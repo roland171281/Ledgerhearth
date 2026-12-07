@@ -14,6 +14,7 @@ import { askConfirm } from './components/modals.js';
 import { createSidebar } from './components/sidebar.js';
 import { createTagEditor } from './components/tag-editor.js';
 import { createFilterBar } from './components/filter-bar.js';
+import { hideKtTip, showKtTip } from './components/tooltip.js';
 import { createDragDrop } from './components/drag-drop.js';
 import { createTaskRow } from './components/task-row.js';
 import { consumeSuppressClick, setSuppressNextClick } from './components/drag-state.js';
@@ -1633,29 +1634,6 @@ function overviewTasks() {
 
 /* Tooltip für abgeschnittene Kartentitel: erscheint nach kurzem Verweilen,
    nur wenn der Titel tatsächlich mehr als 2 Zeilen braucht. */
-let ktTipEl = null;
-let ktTipTimer = null;
-function hideKtTip() {
-  clearTimeout(ktTipTimer);
-  ktTipTimer = null;
-  ktTipEl?.classList.remove('show');
-}
-function showKtTip(anchor, text) {
-  if (!ktTipEl) {
-    ktTipEl = document.createElement('div');
-    ktTipEl.className = 'kt-tip';
-    document.body.appendChild(ktTipEl);
-  }
-  ktTipEl.textContent = text;
-  ktTipEl.classList.add('show');
-  const a = anchor.getBoundingClientRect();
-  const t = ktTipEl.getBoundingClientRect();
-  let top = a.bottom + 6;
-  if (top + t.height > window.innerHeight - 8) top = Math.max(8, a.top - t.height - 6);
-  const left = Math.min(Math.max(8, a.left), window.innerWidth - t.width - 8);
-  ktTipEl.style.top = top + 'px';
-  ktTipEl.style.left = left + 'px';
-}
 
 function renderOverview(main) {
   const { tasks, total, tagCounts, listCounts, q } = overviewTasks();
