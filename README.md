@@ -237,10 +237,11 @@ myTODOs/
 ├─ public/
 │  ├─ index.html
 │  ├─ locales/           ← de.js / en.js (gettext-style Übersetzungen)
-│  ├─ js/main.js         ← ES-Modul-Entry: Bootstrap, State, Views (Split läuft)
-│  ├─ js/core/           ← api.js, i18n.js, icons.js, format.js, dates.js, history-diff.js
-│  ├─ js/components/     ← sidebar.js, tag-editor.js, rich-editor.js, modals.js (Drag&Drop folgt)
-│  ├─ js/views/          ← diary-view.js, week-view.js, tags-view.js (Listen/Overlay folgen)
+│  ├─ js/main.js         ← ES-Modul-Entry: Bootstrap, App-State, Verdrahtung
+│  ├─ js/core/           ← api, i18n, icons, format, dates, history-diff, sort, state
+│  ├─ js/components/     ← sidebar, filter-bar, task-row, drag-drop, drag-state, tooltip,
+│  │                       tag-editor, rich-editor, modals
+│  ├─ js/views/          ← list, overview, task-overlay, diary, week, tags
 │  └─ styles/            ← main.css + @layer-Partials (tokens/base/layout/components/views/overlays)
 ├─ main.js / preload.js / connect.html  ← Electron Thin Client
 └─ mcp-server.js         ← MCP-Server (stdio -> REST API)
