@@ -12,7 +12,7 @@ async function main() {
 
   const { server, store, close } = createApp({ db });
 
-  // Optional: Initial-User aus Umgebungsvariablen anlegen (idempotent)
+  // Optional: create initial user from environment variables (idempotent)
   const bootUser = process.env.BOOTSTRAP_USER;
   const bootPass = process.env.BOOTSTRAP_PASSWORD;
   if (bootUser && bootPass) {
@@ -23,15 +23,15 @@ async function main() {
         displayName: process.env.BOOTSTRAP_DISPLAY_NAME || bootUser,
         password: bootPass,
       });
-      console.log(`[myTODOs] Bootstrap-Benutzer "${bootUser}" angelegt.`);
+      console.log(`[myTODOs] Bootstrap user "${bootUser}" created.`);
     }
   }
 
   await new Promise((resolve) => server.listen(port, host, resolve));
-  console.log(`[myTODOs] Server läuft auf http://${host}:${port} (DB: ${db.getMode()})`);
+  console.log(`[myTODOs] Server running at http://${host}:${port} (DB: ${db.getMode()})`);
 
   const shutdown = async () => {
-    console.log('\n[myTODOs] Fahre herunter...');
+    console.log('\n[myTODOs] Shutting down...');
     await close();
     await db.close();
     process.exit(0);
@@ -41,6 +41,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[myTODOs] Start fehlgeschlagen:', err);
+  console.error('[myTODOs] Startup failed:', err);
   process.exit(1);
 });

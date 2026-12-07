@@ -102,6 +102,18 @@ function clampPriority(val) {
   return n;
 }
 
+function isCoalescableChangeSet(changes) {
+  const keys = Object.keys(changes);
+  if (!keys.length) return false;
+  for (const k of keys) {
+    if (!COALESCABLE_FIELDS.has(k)) return false;
+    if (k === 'subtasks' && !isTextOnlySubtaskChange(changes.subtasks.old, changes.subtasks.new)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function createStore(db) {
   async function ensureTag(q, userId, rawTag) {
     const clean = String(rawTag || '').trim();
@@ -375,17 +387,6 @@ function createStore(db) {
     return snap;
   }
 
-  function isCoalescableChangeSet(changes) {
-    const keys = Object.keys(changes);
-    if (!keys.length) return false;
-    for (const k of keys) {
-      if (!COALESCABLE_FIELDS.has(k)) return false;
-      if (k === 'subtasks' && !isTextOnlySubtaskChange(changes.subtasks.old, changes.subtasks.new)) {
-        return false;
-      }
-    }
-    return true;
-  }
 
   async function recordHistoryTx(tx, { userId, taskId, actor = 'system', action, oldSnap, newSnap }) {
     let changes;
@@ -1066,4 +1067,15 @@ function createStore(db) {
   };
 }
 
-module.exports = { createStore, LISTS };
+module.exports = {
+  createStore,
+  LISTS,
+  // Reine Helfer exportiert für Unit-Tests (kein Verhaltenseffekt in Produktion).
+  normTags,
+  clampHours,
+  clampPriority,
+  diffSnapshots,
+  isCoalescableChangeSet,
+  stableSubtasks,
+  parseJsonCol,
+};

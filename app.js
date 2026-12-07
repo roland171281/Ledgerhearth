@@ -471,9 +471,9 @@ function buildOverlay(t) {
   root.id = 'overlay-root';
   root.className = 'overlay-backdrop';
   root.innerHTML = `
-    <div class="overlay-card">
+    <div class="overlay-card" data-testid="task-overlay">
       <div class="overlay-head">
-        <button class="back-btn" id="ov-close" title="Schließen (Esc)">✕ Schließen</button>
+        <button class="back-btn" id="ov-close" data-testid="overlay-close" title="Schließen (Esc)">✕ Schließen</button>
         <div class="done-pill" id="f-done-pill" title="Aufgabe erledigen / wiedereröffnen">
           <span class="pill-check">✓</span><span class="pill-label">Erledigt</span>
           <input type="date" id="f-done-date" class="pill-date" title="Erledigt am (änderbar, zählt fürs Tagebuch)" />
@@ -481,9 +481,9 @@ function buildOverlay(t) {
         <button class="ghost-btn wait-btn" id="f-wait-btn" title="Wartet auf jemanden – setzt die Aufgabe nach WAITING"></button>
         <input type="text" class="wait-input" id="f-wait-input" placeholder="Wer wartet? (Enter)" style="display:none" />
         <span class="spacer"></span>
-        <button class="danger-btn" id="ov-del">Löschen</button>
+        <button class="danger-btn" id="ov-del" data-testid="overlay-delete">Löschen</button>
       </div>
-      <input id="detail-title" placeholder="Titel" />
+      <input id="detail-title" data-testid="overlay-title" placeholder="Titel" />
       <div class="fields" id="ov-fields"></div>
       <div class="overlay-body">
         <div class="sub-rail" id="ov-rail" style="display:none"></div>
@@ -1387,6 +1387,9 @@ function renderNav() {
     }
     el.innerHTML = `<span class="icon">${iconSvg(l.icon, `icon-${l.color} nav-icon`)}</span>${l.name}${count}`;
     el.dataset.list = l.id;
+    el.dataset.nav = l.id;
+    el.dataset.testid = 'nav-' + l.id;
+    el.id = 'nav-' + l.id;
     el.onclick = () => {
       if (l.id === 'kanban') { view = { type: 'kanban' }; filterTags = []; filterLists = []; listSearch = ''; filterPanelOpen = false; filterTagQuery = ''; }
       else { view = { type: 'list', list: l.id }; filterTags = []; filterLists = []; listSearch = ''; filterPanelOpen = false; filterTagQuery = ''; }
@@ -1490,6 +1493,9 @@ function renderNav() {
   // Tag-Verwaltung (unter DONE)
   const tagsItem = document.createElement('div');
   tagsItem.className = 'nav-item' + (view.type === 'tags' ? ' active' : '');
+  tagsItem.dataset.nav = 'tags';
+  tagsItem.dataset.testid = 'nav-tags';
+  tagsItem.id = 'nav-tags';
   tagsItem.innerHTML = `<span class="icon">${iconSvg('tag', 'icon-tags nav-icon')}</span>TAGS<span class="count">${allTagCounts().length}</span>`;
   tagsItem.onclick = () => { view = { type: 'tags' }; render(); };
   navBottom.appendChild(tagsItem);
@@ -1908,13 +1914,13 @@ function renderList(main, listId) {
       <div class="subtitle">${subText}${listId === 'done' ? ` · <button class="trash-link" id="open-trash-btn">${iconSvg('trash-2', 'icon-danger button-icon')} Papierkorb</button>` : ''}</div>
       ${(listId === 'working' || listId === 'done') ? '' : `
       <div class="quickadd">
-        <input id="qa" placeholder="Neue Aufgabe … (Enter)" autofocus />
-        <button id="qa-btn">Hinzufügen</button>
+        <input id="qa" data-testid="quick-add-input" placeholder="Neue Aufgabe … (Enter)" autofocus />
+        <button id="qa-btn" data-testid="quick-add-btn">Hinzufügen</button>
       </div>`}
     </div>
     <div class="search-row">
       <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-      <input id="list-search" placeholder="Aufgaben durchsuchen …" value="" />
+      <input id="list-search" data-testid="search-input" placeholder="Aufgaben durchsuchen …" value="" />
       ${listSearch ? `<button id="search-clear" title="Filter löschen">✕</button>` : ''}
     </div>
     <div class="list-toolbar">
@@ -1931,9 +1937,9 @@ function renderList(main, listId) {
       </div>
       <div class="active-filters" id="active-filters"></div>
       <span class="toolbar-spacer"></span>
-      <div class="sort-pills" id="sort-pills"></div>
+      <div class="sort-pills" id="sort-pills" data-testid="sort-pills"></div>
     </div>
-    <div class="task-list" id="task-list"></div>
+    <div class="task-list" id="task-list" data-testid="task-list"></div>
     <div class="empty" style="display:none">${q ? 'Nichts gefunden.' : `Nichts offen. ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>
   `;
   // Suchfeld mit Wert + Fokus/Caret wiederherstellen (render() baut neu)
@@ -1980,6 +1986,8 @@ function renderList(main, listId) {
 
 function taskRow(t) {
   const el = document.createElement('div');
+  el.dataset.testid = 'task-row';
+  el.dataset.taskId = t.id;
   el.className = 'task' + (t.done ? ' done' : '') +
     (view.type === 'list' && view.list === 'working' ? ' always-work' : '');
   // „angelegt“ nur in der Aufgaben-Detailansicht; in Listen: wartet auf + fällig
@@ -1998,9 +2006,9 @@ function taskRow(t) {
     ? `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">${iconSvg('play', 'icon-work button-icon')}</button>`
     : `<button class="work-btn work-btn-hidden" tabindex="-1" aria-hidden="true">${iconSvg('play', 'icon-work button-icon')}</button>`;
   el.innerHTML = `
-    <div class="check" title="Erledigt"></div>
+    <div class="check" data-testid="task-check" title="Erledigt"></div>
     <span class="prio-slot">${listIco}${prio}</span>
-    <span class="title"></span>
+    <span class="title" data-testid="task-title"></span>
     ${tags}${subs}
     <span class="meta">${meta}${dueSlot}</span>
     ${workBtn}
@@ -3139,7 +3147,7 @@ function renderOverview(main) {
       </div>
       <div class="search-field">
         <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-        <input id="list-search" placeholder="Aufgaben durchsuchen …" value="" />
+        <input id="list-search" data-testid="search-input" placeholder="Aufgaben durchsuchen …" value="" />
         ${listSearch ? `<button id="search-clear" title="Filter löschen">✕</button>` : ''}
       </div>
     </div>

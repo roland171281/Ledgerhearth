@@ -382,7 +382,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy } = {}) {
 
       return sendJson(res, 404, { error: 'Unbekannter Endpunkt' });
     } catch (err) {
-      const status = err.status || (err.message && /ungültig|leer|falsch|existiert|unbekannt/i.test(err.message) ? 400 : 500);
+      const status = err.status || (err.message && /ungültig|leer|falsch|existiert|unbekannt|mindestens|mind\./i.test(err.message) ? 400 : 500);
       if (status >= 500) console.error('[API Fehler]', err);
       if (!res.headersSent) {
         sendJson(res, status, { error: err.message || 'Interner Serverfehler' });
