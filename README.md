@@ -85,7 +85,7 @@ Danach **`http://127.0.0.1:3000`** im Browser öffnen. Beim ersten Start ohne Be
 npm test
 ```
 
-CI läuft über GitHub Actions (`.github/workflows/ci.yml`): Node 22, `npm ci`, Chrome für Playwright und anschließend `./scripts/run-tests.sh all --verbose`.
+CI läuft über GitHub Actions (`.github/workflows/ci.yml`): Node 22, `npm ci`, Chrome für Playwright, `./scripts/run-tests.sh all --verbose` und ein Electron-Smoke-Test unter Xvfb (`npm run test:desktop`).
 
 ---
 
@@ -250,6 +250,6 @@ myTODOs/
 │  └─ styles/            ← main.css + @layer-Partials (tokens/base/layout/components/views/overlays)
 ├─ desktop/              ← Electron Thin Client (main, ipc, window, config, preload, connect)
 ├─ mcp/                  ← MCP-Server (client, tools, JSON-RPC/stdio)
-├─ main.js / preload.js  ← Thin Wrapper (Abwärtskompatibilität)
+├─ main.js              ← Thin Wrapper (Abwärtskompatibilität)
 └─ mcp-server.js         ← MCP-Einstiegspunkt (Abwärtskompatibilität)
 ```

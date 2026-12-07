@@ -104,16 +104,11 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
       return sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Unbekannter Endpunkt');
     } catch (err) {
       const isHttpError = err instanceof HttpError;
-      const status = isHttpError
-        ? err.status
-        : (err.status || (err.message && /ungültig|leer|falsch|existiert|unbekannt|mindestens|mind\.|invalid|empty|wrong|exists|unknown|at least/i.test(err.message) ? 400 : 500));
-      const code = isHttpError
-        ? err.code
-        : (status >= 500 ? ERROR_CODES.INTERNAL_ERROR : ERROR_CODES.VALIDATION_ERROR);
+      const status = isHttpError ? err.status : 500;
+      const code = isHttpError ? err.code : ERROR_CODES.INTERNAL_ERROR;
       if (status >= 500) console.error('[API Fehler]', err);
       if (!res.headersSent) {
-        const message = status >= 500 ? 'Interner Serverfehler' : (err.message || 'Interner Serverfehler');
-        sendError(res, status, code, message);
+        sendError(res, status, code, isHttpError ? err.message : 'Interner Serverfehler');
       }
     }
   }

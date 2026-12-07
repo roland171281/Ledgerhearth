@@ -108,3 +108,19 @@ test('isCoalescableChangeSet: text changes yes, structural/list-related no', () 
   assert.equal(isCoalescableChangeSet({ priority: { old: 5, new: 1 } }), false);
   assert.equal(isCoalescableChangeSet({}), false);
 });
+
+
+test('createStore: composes repositories without silent method collisions', () => {
+  // The facade must fail loudly if two repositories ever expose the same method.
+  const store = storeMod.createStore({});
+  assert.equal(typeof store.getUserById, 'function');
+  assert.equal(typeof store.getTaskById, 'function');
+  assert.equal(typeof store.getTaskHistory, 'function');
+});
+
+test('composeStoreParts: rejects duplicate method names', () => {
+  assert.throws(
+    () => storeMod.composeStoreParts([{ same() {} }, { same() {} }]),
+    /Duplicate store method: same/
+  );
+});

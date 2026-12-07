@@ -47,3 +47,9 @@ jobs:
 
       - name: Run test suites
         run: ./scripts/run-tests.sh all --verbose
+
+      - name: Desktop smoke test (Electron + Xvfb)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          xvfb-run -a ./node_modules/electron/dist/electron tests/desktop.smoke.js --no-sandbox
