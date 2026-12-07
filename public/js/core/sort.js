@@ -2,6 +2,8 @@
 
 import { tr, i18n } from './format.js';
 
+export const KANBAN_COLS = ['inbox', 'waiting', 'backlog', 'working'];
+
 const SORT_STORE_KEY = 'mytodos.sort.v1';
 const deCollator = {
   compare: (a, b) => String(a).localeCompare(String(b), i18n.getLocale(), { sensitivity: 'base', numeric: true }),

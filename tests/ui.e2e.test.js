@@ -379,6 +379,11 @@ test('UI E2E: Overview switches Board/List, filters by tag, and sorts', async (t
     await page.waitForTimeout(150);
     const sorted = await page.locator('#task-list .task .title').allTextContents();
     assert.deepEqual(sorted, ['Alpha P5', 'Beta P1']);
+
+    // Category sorting was the blind spot: it reads KANBAN_COLS from core/sort.js.
+    await page.locator('#sort-pills .pill', { hasText: 'Kategorie' }).click();
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('#task-list .task').count(), 2);
   });
 });
 

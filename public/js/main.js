@@ -7,7 +7,8 @@ import {
 } from './core/format.js';
 import { buildTextDiffEl } from './core/history-diff.js';
 import { isoWeek } from './core/dates.js';
-import { sortTasks, setSort, buildSortPills } from './core/sort.js';
+import { collapsedDayCards } from './core/state.js';
+import { sortTasks, setSort, buildSortPills, KANBAN_COLS } from './core/sort.js';
 import { buildEditor } from './components/rich-editor.js';
 import { askConfirm } from './components/modals.js';
 import { createSidebar } from './components/sidebar.js';
@@ -28,7 +29,6 @@ let filterPanelOpen = false;      // Tag-Filter-Popover offen?
 let filterTagQuery = '';          // Suchtext im Tag-Popover
 let refocusFilterSearch = false;  // nach dem Re-Render Fokus ins Popover legen
 let diaryOpen = localStorage.getItem('diaryOpen') !== '0';
-const collapsedDayCards = new Set(); // Tagesansicht: eingeklappte Karten (work/extras/notes/done)
 let pickerOutsideHandler = null; // Klick außerhalb schließt den Add-Picker
 let currentUser = null;
 const pendingMutations = new Map(); // key -> { timer, fn }
@@ -1919,7 +1919,6 @@ function renderDay(main, dateStr) {
 }
 
 /* ----- Kanban-Board ----- */
-const KANBAN_COLS = ['inbox', 'waiting', 'backlog', 'working'];
 let overviewMode = (function () {
   try { return localStorage.getItem('overviewMode') === 'list' ? 'list' : 'kanban'; } catch { return 'kanban'; }
 })();
