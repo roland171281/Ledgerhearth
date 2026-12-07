@@ -197,3 +197,34 @@ test('Auth: Login-Rate-Limit blockt wiederholte Fehlversuche (429 + RATE_LIMITED
     await srv.close();
   }
 });
+
+test('Auth: X-Forwarded-For is ignored for rate limiting unless TRUST_PROXY is enabled', async () => {
+  // Default: a client cannot evade the per-IP login limit by spoofing proxy headers.
+  const srv = await startTestServer({ loginRateLimit: { windowMs: 60_000, max: 2 } });
+  try {
+    await srv.store.createUser({ username: 'alice', password: 'geheim' });
+    const client = createCookieClient(srv.baseUrl);
+    for (let i = 0; i < 2; i++) {
+      const res = await client('POST', '/api/auth/login', { username: 'alice', password: 'falsch' }, { 'X-Forwarded-For': `10.0.0.${i + 1}` });
+      assert.equal(res.status, 401);
+    }
+    const blocked = await client('POST', '/api/auth/login', { username: 'alice', password: 'falsch' }, { 'X-Forwarded-For': '10.0.0.99' });
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.data.code, 'RATE_LIMITED');
+  } finally {
+    await srv.close();
+  }
+
+  // Explicitly trusted proxy: distinct forwarded client IPs are separate buckets.
+  const trusted = await startTestServer({ trustProxy: true, loginRateLimit: { windowMs: 60_000, max: 2 } });
+  try {
+    await trusted.store.createUser({ username: 'alice', password: 'geheim' });
+    const client = createCookieClient(trusted.baseUrl);
+    for (let i = 0; i < 3; i++) {
+      const res = await client('POST', '/api/auth/login', { username: 'alice', password: 'falsch' }, { 'X-Forwarded-For': `10.0.1.${i + 1}` });
+      assert.equal(res.status, 401);
+    }
+  } finally {
+    await trusted.close();
+  }
+});

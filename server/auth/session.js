@@ -53,7 +53,7 @@ function verifySessionValue(value, secret) {
   }
 }
 
-function isSecureRequest(req, cookieSecure = process.env.COOKIE_SECURE || 'auto', trustProxy = process.env.TRUST_PROXY !== 'false') {
+function isSecureRequest(req, cookieSecure = process.env.COOKIE_SECURE || 'auto', trustProxy = process.env.TRUST_PROXY === 'true') {
   if (cookieSecure === 'true') return true;
   if (cookieSecure === 'false') return false;
   if (req.socket && req.socket.encrypted) return true;

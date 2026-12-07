@@ -60,6 +60,7 @@ myTODOs folgt **Getting Things Done (GTD)**: Alles landet erst in der **INBOX**,
 ### Multi-User & Sicherheit
 - Strikte Mandantentrennung per `user_id` auf allen Aufgaben, Tagen, Tags, Verläufen und Bild-Anhängen
 - Passwort-Hashing über `crypto.scrypt` (`timingSafeEqual`), signierte `HttpOnly`-Session-Cookies (`COOKIE_SECURE=auto`)
+- `TRUST_PROXY` ist standardmäßig **aus**: Proxy-Header werden nur hinter einem vertrauenswürdigen Reverse-Proxy berücksichtigt
 - **Konto-Verwaltung** in der Sidebar: Passwort ändern, **API-Tokens** (`mtd_...`) für `mcp-server.js` erzeugen/widerrufen, Abmelden
 - **Sprache (Deutsch/Englisch)** und **Darstellung (Theme + Akzentfarbe)** werden pro Benutzer gespeichert und geräteübergreifend synchronisiert
 

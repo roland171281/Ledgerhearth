@@ -18,12 +18,16 @@ const { serveStatic } = require('./router');
 
 function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit } = {}) {
   const store = createStore(db);
-  const auth = createAuthManager(store, { sessionSecret, cookieSecure, trustProxy });
+  // Safe by default: only trust proxy headers when explicitly enabled.
+  const trustProxyEnabled = trustProxy !== undefined
+    ? trustProxy === true
+    : process.env.TRUST_PROXY === 'true';
+  const auth = createAuthManager(store, { sessionSecret, cookieSecure, trustProxy: trustProxyEnabled });
   const sse = createSseHub();
   const authRateLimiter = createRateLimiter(loginRateLimit || { windowMs: 60_000, max: 10 });
 
   function clientKey(req) {
-    if (trustProxy !== false) {
+    if (trustProxyEnabled) {
       const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
       if (forwarded) return forwarded;
     }

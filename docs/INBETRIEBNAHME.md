@@ -41,6 +41,7 @@ SESSION_SECRET=<openssl rand -hex 32>
 
 # hinter Traefik/HTTPS: auto erkennt X-Forwarded-Proto
 COOKIE_SECURE=auto
+# nur setzen, wenn die App ausschließlich über einen vertrauenswürdigen Proxy erreichbar ist
 TRUST_PROXY=true
 
 # optional: ersten User beim ersten Start automatisch anlegen
@@ -55,7 +56,17 @@ Secret erzeugen:
 openssl rand -hex 32
 ```
 
-### 2.2 Stack starten
+### 2.2a `TRUST_PROXY` richtig setzen
+
+`TRUST_PROXY=true` bedeutet: Der Server glaubt `X-Forwarded-For` und `X-Forwarded-Proto`.
+Das ist nur korrekt, wenn ein vertrauenswürdiger Reverse-Proxy (hier Traefik) davorsteht und die App **nicht direkt** erreichbar ist.
+
+- **Hinter Traefik:** `TRUST_PROXY=true` (dieses Compose-Setup bindet die App nur an `127.0.0.1`).
+- **Direkt erreichbar / lokale Entwicklung:** `TRUST_PROXY=false`.
+- **Falsch:** `TRUST_PROXY=true` bei öffentlich erreichbarem App-Port — dann lassen sich Login-Rate-Limits per gefälschtem `X-Forwarded-For` umgehen.
+
+
+### 2.2b Stack starten
 
 ```bash
 podman compose up -d --build

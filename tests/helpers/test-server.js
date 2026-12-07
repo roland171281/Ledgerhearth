@@ -19,6 +19,7 @@ async function startTestServer(options = {}) {
     db,
     sessionSecret: options.sessionSecret || 'test-secret-key-123',
     cookieSecure: 'false',
+    trustProxy: options.trustProxy,
     loginRateLimit: options.loginRateLimit,
   });
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));

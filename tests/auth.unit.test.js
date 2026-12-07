@@ -108,10 +108,14 @@ test('createAuthManager: abgelaufenes Cookie und unbekannter User werden abgeleh
 });
 
 test('formatSessionCookie: Secure nur hinter HTTPS/Proxy', () => {
-  const auth = createAuthManager({}, { sessionSecret: 'unit-secret' });
+  const auth = createAuthManager({}, { sessionSecret: 'unit-secret', trustProxy: false });
   const plain = auth.formatSessionCookie({ headers: {}, socket: {} }, 'user-1');
-  const secure = auth.formatSessionCookie({ headers: { 'x-forwarded-proto': 'https' }, socket: {} }, 'user-1');
+  const spoofed = auth.formatSessionCookie({ headers: { 'x-forwarded-proto': 'https' }, socket: {} }, 'user-1');
   assert.doesNotMatch(plain, /; Secure/);
+  assert.doesNotMatch(spoofed, /; Secure/, 'proxy headers must be ignored by default');
+
+  const trusted = createAuthManager({}, { sessionSecret: 'unit-secret', trustProxy: true });
+  const secure = trusted.formatSessionCookie({ headers: { 'x-forwarded-proto': 'https' }, socket: {} }, 'user-1');
   assert.match(secure, /; Secure/);
   assert.equal(parseCookies(plain).mytodos_session.length > 0, true);
 });

@@ -28,6 +28,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-mytodos}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-mytodos}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET in .env setzen}
       COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      # Intended for the Traefik setup; keep false when exposing the app directly.
       TRUST_PROXY: ${TRUST_PROXY:-true}
       BOOTSTRAP_USER: ${BOOTSTRAP_USER:-}
       BOOTSTRAP_PASSWORD: ${BOOTSTRAP_PASSWORD:-}
