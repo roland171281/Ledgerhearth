@@ -1,13 +1,16 @@
 'use strict';
 
 const crypto = require('crypto');
+const { ERROR_CODES, HttpError } = require('./errors');
 
 const COOKIE_NAME = 'mytodos_session';
 const DEFAULT_TTL_SEC = 60 * 60 * 24 * 30; // 30 Tage
 
 function hashPassword(password) {
   const pw = String(password || '');
-  if (pw.length < 4) throw new Error('Passwort muss mindestens 4 Zeichen lang sein');
+  if (pw.length < 4) {
+    throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Passwort muss mindestens 4 Zeichen lang sein');
+  }
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(pw, salt, 64).toString('hex');
   return `scrypt:${salt}:${derived}`;

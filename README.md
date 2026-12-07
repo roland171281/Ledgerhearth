@@ -205,18 +205,27 @@ Ein portables Windows-Paket lässt sich weiterhin bauen:
 ```text
 myTODOs/
 ├─ server/
-│  ├─ sql/001_init.sql   ← PostgreSQL-Schema (Multi-User + History)
-│  ├─ db.js              ← pg.Pool (Produktion) / PGlite-Fallback (lokaler Test)
+│  ├─ db/
+│  │  ├─ client.js       ← pg.Pool (Produktion) / PGlite-Fallback (lokaler Test)
+│  │  ├─ migrator.js     ← Versionierte SQL-Migrationen (schema_migrations)
+│  │  └─ migrations/     ← 001_init.sql, 002_priority_invert.sql, 003_user_locale.sql
+│  ├─ repositories/      ← SQL-Zugriff: user, task, subtask, comment, diary, tag, history, attachment
+│  ├─ routes/            ← HTTP-Routen: auth, state, task, history, diary, tag, attachment
+│  ├─ services/
+│  │  └─ history-service.js ← Diff/Coalescing-Regeln (pure, ohne DB)
 │  ├─ auth.js            ← scrypt, HMAC-Session-Cookies, Bearer-Tokens
+│  ├─ auth/rate-limit.js ← In-Memory-Rate-Limit für Login/Setup
+│  ├─ domain.js          ← LISTS, normTags, clampHours, clampPriority, IDs
+│  ├─ errors.js          ← HttpError + stabile API-Fehlercodes
+│  ├─ http.js            ← JSON-Antworten, Body-Parsing, Security-Header
 │  ├─ sse.js             ← Server-Sent Events pro user_id
-│  ├─ store.js           ← Transaktionale DB-Logik + History/Coalescing
-│  ├─ app.js             ← HTTP-Router, Static Assets, REST-API
+│  ├─ store.js           ← Store-Fassade (komponiert Repositories)
+│  ├─ app.js             ← HTTP-Server, Middleware, Route-Dispatch
 │  └─ index.js           ← Server-Einstiegspunkt
 ├─ scripts/
 │  ├─ create-user.js     ← CLI zum Benutzer- & Token-Anlegen
 │  └─ migrate-json-to-pg.js ← Idempotenter Import von data.json + attachments
-├─ tests/
-│  └─ api.test.js        ← Integrationstests (Auth, Isolation, CRUD, History, Migration)
+├─ tests/                ← Unit-, API-/MCP-/Migrations- und Playwright-E2E-Tests
 ├─ deploy/
 │  └─ traefik-dynamic.example.yml
 ├─ Containerfile         ← Node 22 Alpine Image (Non-Root)

@@ -20,6 +20,7 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     // Invalid setup request (password too short) must return a clean 400.
     const badSetup = await alice('POST', '/api/auth/setup', { username: 'alice', password: '123' });
     assert.equal(badSetup.status, 400);
+    assert.equal(badSetup.data.code, 'VALIDATION_ERROR');
     assert.match(String(badSetup.data.error), /mindestens 4 Zeichen/);
 
     // Valid initial setup creates the user and returns a session immediately.
@@ -36,11 +37,13 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     // Second setup attempt is blocked (prevents takeover of a running instance).
     const setup2 = await alice('POST', '/api/auth/setup', { username: 'eve', password: 'geheim' });
     assert.equal(setup2.status, 403);
+    assert.equal(setup2.data.code, 'SETUP_ALREADY_DONE');
 
     // Login mit falschem Passwort darf keine Session liefern.
     const bob = createCookieClient(srv.baseUrl);
     const badLogin = await bob('POST', '/api/auth/login', { username: 'alice', password: 'falsch' });
     assert.equal(badLogin.status, 401);
+    assert.equal(badLogin.data.code, 'INVALID_CREDENTIALS');
 
     // Login mit korrektem Passwort funktioniert.
     const okLogin = await bob('POST', '/api/auth/login', { username: 'alice', password: 'geheim' });
@@ -50,6 +53,7 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     // Change password: wrong old password is rejected.
     const badPw = await alice('POST', '/api/auth/password', { oldPassword: 'nope', newPassword: 'neu1234' });
     assert.equal(badPw.status, 400);
+    assert.equal(badPw.data.code, 'INVALID_CREDENTIALS');
 
     // Change password: correct old password is accepted.
     const pwOk = await alice('POST', '/api/auth/password', { oldPassword: 'geheim', newPassword: 'neu1234' });
@@ -66,6 +70,7 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     assert.equal(logout.status, 200);
     const afterLogout = await alice('GET', '/api/state');
     assert.equal(afterLogout.status, 401);
+    assert.equal(afterLogout.data.code, 'AUTH_REQUIRED');
   } finally {
     await srv.close();
   }
@@ -148,6 +153,29 @@ test('Auth: Bearer-Token wird als Actor "(mcp)" in der Task-History protokollier
     const hist = await alice('GET', `/api/tasks/${created.id}/history`);
     assert.equal(hist.status, 200);
     assert.equal(hist.data.history[0].actor, 'alice (mcp)');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Auth: Login-Rate-Limit blockt wiederholte Fehlversuche (429 + RATE_LIMITED)', async () => {
+  // Brute-force protection: a small window/max is configured so the test stays fast.
+  const srv = await startTestServer({ loginRateLimit: { windowMs: 60_000, max: 3 } });
+  try {
+    await srv.store.createUser({ username: 'alice', password: 'geheim' });
+    const client = createCookieClient(srv.baseUrl);
+
+    for (let i = 0; i < 3; i++) {
+      const res = await client('POST', '/api/auth/login', { username: 'alice', password: 'falsch' });
+      assert.equal(res.status, 401);
+      assert.equal(res.data.code, 'INVALID_CREDENTIALS');
+    }
+
+    // Fourth attempt within the window is rejected, even with the correct password.
+    const blocked = await client('POST', '/api/auth/login', { username: 'alice', password: 'geheim' });
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.data.code, 'RATE_LIMITED');
+    assert.match(String(blocked.data.error), /Zu viele/);
   } finally {
     await srv.close();
   }

@@ -1,0 +1,173 @@
+'use strict';
+
+const { uid } = require('../domain');
+const {
+  HISTORY_COALESCE_MS,
+  parseJsonCol,
+  diffSnapshots,
+  isCoalescableChangeSet,
+} = require('../services/history-service');
+
+/**
+ * Trac-style task history: snapshots, revision writes/coalescing and queries.
+ * All write helpers operate on a caller-provided transaction (`tx`).
+ */
+function createHistoryRepo(db) {
+  async function buildTaskSnapshotTx(tx, userId, taskId) {
+    const tR = await tx.query('SELECT * FROM tasks WHERE id = $1 AND user_id = $2', [taskId, userId]);
+    const row = tR.rows[0];
+    if (!row) return null;
+
+    const [subsR, workR, tagsR] = await Promise.all([
+      tx.query('SELECT id, title, done, note FROM subtasks WHERE task_id = $1 AND user_id = $2 ORDER BY position ASC, id ASC', [taskId, userId]),
+      tx.query('SELECT work_date, hours FROM work_logs WHERE task_id = $1 AND user_id = $2 ORDER BY work_date ASC', [taskId, userId]),
+      tx.query('SELECT tag_name FROM task_tags WHERE task_id = $1 AND user_id = $2 ORDER BY tag_name ASC', [taskId, userId]),
+    ]);
+
+    const workDays = [];
+    const workHours = {};
+    for (const w of workR.rows) {
+      workDays.push(w.work_date);
+      const h = Number(w.hours || 0);
+      if (h > 0) workHours[w.work_date] = h;
+    }
+
+    return {
+      id: row.id,
+      title: row.title || '',
+      list: row.list || 'inbox',
+      done: !!row.done,
+      createdAt: row.created_at,
+      completedAt: row.completed_at || null,
+      waitingFor: row.waiting_for || '',
+      due: row.due || '',
+      note: row.note || '',
+      priority: Number(row.priority) || 5,
+      prevList: row.prev_list || null,
+      tags: tagsR.rows.map((r) => r.tag_name),
+      subtasks: subsR.rows.map((s) => ({
+        id: s.id,
+        title: s.title || '',
+        done: !!s.done,
+        note: s.note || '',
+      })),
+      workDays,
+      workHours,
+    };
+  }
+
+  async function recordHistoryTx(tx, { userId, taskId, actor = 'system', action, oldSnap, newSnap }) {
+    let changes;
+    let snapshot;
+    if (action === 'create') {
+      snapshot = newSnap;
+      changes = { created: { old: null, new: newSnap.title || '(ohne Titel)' } };
+    } else if (action === 'delete') {
+      snapshot = oldSnap;
+      changes = { deleted: { old: oldSnap.title || '(ohne Titel)', new: null } };
+    } else if (action === 'restore') {
+      snapshot = newSnap;
+      changes = { restored: { old: oldSnap ? (oldSnap.title || '(deleted)') : '(deleted)', new: newSnap.title || '(untitled)' } };
+    } else {
+      snapshot = newSnap;
+      changes = diffSnapshots(oldSnap, newSnap);
+      if (Object.keys(changes).length === 0) return;
+    }
+
+    const now = new Date().toISOString();
+    const latestR = await tx.query(
+      'SELECT id, rev, changed_at, actor, action, changes FROM task_history WHERE user_id = $1 AND task_id = $2 ORDER BY rev DESC LIMIT 1',
+      [userId, taskId]
+    );
+    const latest = latestR.rows[0];
+
+    if (
+      latest &&
+      action === 'update' &&
+      latest.action === 'update' &&
+      latest.actor === actor &&
+      (Date.now() - Date.parse(latest.changed_at)) <= HISTORY_COALESCE_MS
+    ) {
+      const prevChanges = parseJsonCol(latest.changes);
+      if (isCoalescableChangeSet(prevChanges) && isCoalescableChangeSet(changes)) {
+        const merged = { ...prevChanges };
+        for (const [k, delta] of Object.entries(changes)) {
+          if (merged[k]) {
+            merged[k] = { old: merged[k].old, new: delta.new };
+          } else {
+            merged[k] = delta;
+          }
+          if (JSON.stringify(merged[k].old) === JSON.stringify(merged[k].new)) {
+            delete merged[k];
+          }
+        }
+        if (Object.keys(merged).length > 0) {
+          await tx.query(
+            'UPDATE task_history SET changed_at = $1, changes = $2::jsonb, snapshot = $3::jsonb WHERE id = $4',
+            [now, JSON.stringify(merged), JSON.stringify(snapshot), latest.id]
+          );
+          return;
+        }
+      }
+    }
+
+    const nextRev = latest ? Number(latest.rev) + 1 : 1;
+    await tx.query(
+      `INSERT INTO task_history (id, user_id, task_id, rev, changed_at, actor, action, changes, snapshot)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)`,
+      [uid('h'), userId, taskId, nextRev, now, String(actor || 'system'), action, JSON.stringify(changes), JSON.stringify(snapshot)]
+    );
+  }
+
+  async function getTaskHistory(userId, taskId) {
+    const r = await db.query(
+      `SELECT id, task_id, rev, changed_at, actor, action, changes, snapshot
+       FROM task_history
+       WHERE user_id = $1 AND task_id = $2
+       ORDER BY rev DESC`,
+      [userId, taskId]
+    );
+    return r.rows.map((row) => ({
+      id: row.id,
+      taskId: row.task_id,
+      rev: Number(row.rev),
+      changedAt: row.changed_at,
+      actor: row.actor,
+      action: row.action,
+      changes: parseJsonCol(row.changes),
+      snapshot: parseJsonCol(row.snapshot),
+    }));
+  }
+
+  async function listDeletedTasks(userId) {
+    const r = await db.query(
+      `SELECT h.task_id, h.rev, h.changed_at, h.actor, h.snapshot
+       FROM task_history h
+       WHERE h.user_id = $1
+         AND h.action = 'delete'
+         AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = h.task_id AND t.user_id = h.user_id)
+         AND h.rev = (
+           SELECT MAX(h2.rev) FROM task_history h2 WHERE h2.user_id = h.user_id AND h2.task_id = h.task_id
+         )
+       ORDER BY h.changed_at DESC
+       LIMIT 50`,
+      [userId]
+    );
+    return r.rows.map((row) => ({
+      taskId: row.task_id,
+      rev: Number(row.rev),
+      deletedAt: row.changed_at,
+      actor: row.actor,
+      snapshot: parseJsonCol(row.snapshot),
+    }));
+  }
+
+  return {
+    buildTaskSnapshotTx,
+    recordHistoryTx,
+    getTaskHistory,
+    listDeletedTasks,
+  };
+}
+
+module.exports = { createHistoryRepo };

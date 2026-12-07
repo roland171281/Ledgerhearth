@@ -28,6 +28,11 @@ test('Health/Static: healthz, statische Assets und 404-Verhalten', async () => {
     const html = await index.text();
     assert.match(html, /<html/i);
 
+    // Security headers are applied to every response (static assets included).
+    assert.equal(index.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(index.headers.get('x-frame-options'), 'DENY');
+    assert.equal(index.headers.get('referrer-policy'), 'same-origin');
+
     const appJs = await fetch(srv.baseUrl + '/app.js');
     assert.equal(appJs.status, 200);
     assert.match(appJs.headers.get('content-type') || '', /javascript/);
@@ -44,6 +49,7 @@ test('Health/Static: healthz, statische Assets und 404-Verhalten', async () => {
     const nopeApi = await fetch(srv.baseUrl + '/api/nope');
     assert.equal(nopeApi.status, 401);
     const nopeJson = await nopeApi.json();
+    assert.equal(nopeJson.code, 'AUTH_REQUIRED');
     assert.match(String(nopeJson.error), /Nicht angemeldet/);
   } finally {
     await srv.close();

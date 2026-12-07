@@ -1,0 +1,99 @@
+'use strict';
+
+const { ERROR_CODES, HttpError } = require('../errors');
+const { DATE_RE, uid, clampHours } = require('../domain');
+
+/** Diary: work logs per task/day, day notes and "extras" (work without a task). */
+function createDiaryRepo(db, { history }) {
+  async function setWorkLog(userId, taskId, workDate, hours = 0, actor = 'system') {
+    if (!DATE_RE.test(String(workDate))) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Invalid date (YYYY-MM-DD expected)');
+    return db.transaction(async (tx) => {
+      const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
+      if (!oldSnap) return null;
+      const h = clampHours(hours);
+      await tx.query(
+        `INSERT INTO work_logs (user_id, task_id, work_date, hours)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (user_id, task_id, work_date) DO UPDATE SET hours = EXCLUDED.hours`,
+        [userId, taskId, workDate, h]
+      );
+      const newSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
+      await history.recordHistoryTx(tx, { userId, taskId, actor, action: 'update', oldSnap, newSnap });
+      return { taskId, date: workDate, hours: h };
+    });
+  }
+
+  async function deleteWorkLog(userId, taskId, workDate, actor = 'system') {
+    if (!DATE_RE.test(String(workDate))) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Invalid date (YYYY-MM-DD expected)');
+    return db.transaction(async (tx) => {
+      const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
+      if (!oldSnap) return false;
+      const r = await tx.query(
+        'DELETE FROM work_logs WHERE user_id = $1 AND task_id = $2 AND work_date = $3',
+        [userId, taskId, workDate]
+      );
+      if (r.rowCount > 0) {
+        const newSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
+        await history.recordHistoryTx(tx, { userId, taskId, actor, action: 'update', oldSnap, newSnap });
+        return true;
+      }
+      return false;
+    });
+  }
+
+  async function setDayNotes(userId, workDate, notes) {
+    if (!DATE_RE.test(String(workDate))) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Invalid date (YYYY-MM-DD expected)');
+    const html = String(notes || '');
+    await db.query(
+      `INSERT INTO days (user_id, work_date, notes)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, work_date) DO UPDATE SET notes = EXCLUDED.notes`,
+      [userId, workDate, html]
+    );
+    return { date: workDate, notes: html };
+  }
+
+  async function addExtra(userId, workDate, input = {}) {
+    if (!DATE_RE.test(String(workDate))) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Invalid date (YYYY-MM-DD expected)');
+    const title = String(input.title || '').trim();
+    if (!title) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Leerer Titel');
+    const id = input.id ? String(input.id) : uid('x');
+    const hours = clampHours(input.hours || 0);
+    const createdAt = input.createdAt || new Date().toISOString();
+    await db.query(
+      'INSERT INTO day_extras (id, user_id, work_date, title, hours, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
+      [id, userId, workDate, title, hours, createdAt]
+    );
+    return { id, date: workDate, title, hours };
+  }
+
+  async function updateExtra(userId, extraId, patch = {}) {
+    const sets = [];
+    const vals = [];
+    if (patch.title !== undefined) {
+      vals.push(String(patch.title));
+      sets.push(`title = $${vals.length}`);
+    }
+    if (patch.hours !== undefined) {
+      vals.push(clampHours(patch.hours));
+      sets.push(`hours = $${vals.length}`);
+    }
+    if (!sets.length) return null;
+    vals.push(extraId, userId);
+    const r = await db.query(
+      `UPDATE day_extras SET ${sets.join(', ')} WHERE id = $${vals.length - 1} AND user_id = $${vals.length} RETURNING id, work_date, title, hours`,
+      vals
+    );
+    if (!r.rows[0]) return null;
+    return { id: r.rows[0].id, date: r.rows[0].work_date, title: r.rows[0].title, hours: Number(r.rows[0].hours) };
+  }
+
+  async function deleteExtra(userId, extraId) {
+    const r = await db.query('DELETE FROM day_extras WHERE id = $1 AND user_id = $2', [extraId, userId]);
+    return r.rowCount > 0;
+  }
+
+  return { setWorkLog, deleteWorkLog, setDayNotes, addExtra, updateExtra, deleteExtra };
+}
+
+module.exports = { createDiaryRepo };

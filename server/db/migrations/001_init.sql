@@ -1,5 +1,5 @@
 -- myTODOs PostgreSQL Schema (Multi-User)
--- Kompatibel mit PostgreSQL 16/17 und @electric-sql/pglite
+-- Compatible with PostgreSQL 16/17 and @electric-sql/pglite
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -38,9 +38,6 @@ CREATE TABLE IF NOT EXISTS tasks (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS tasks_user_idx ON tasks (user_id, list, done);
-
--- Priority scale: P1 = critical ... P5 = low (default P5). The one-time
--- migration of existing data (legacy 0-10 + mirroring) runs in server/db.js.
 
 CREATE TABLE IF NOT EXISTS subtasks (
   id TEXT PRIMARY KEY,
