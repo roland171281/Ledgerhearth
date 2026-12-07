@@ -70,6 +70,7 @@ FAST_TESTS=(
   tests/api.tasks.test.js
   tests/auth.unit.test.js
   tests/db.migrator.test.js
+  tests/i18n.test.js
   tests/mcp.test.js
   tests/migration.test.js
   tests/store.unit.test.js
@@ -83,6 +84,7 @@ E2E_TESTS=(
 
 UNIT_TESTS=(
   tests/auth.unit.test.js
+  tests/i18n.test.js
   tests/store.unit.test.js
 )
 

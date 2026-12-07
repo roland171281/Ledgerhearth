@@ -135,28 +135,19 @@ function iconSvg(name, classNames = '') {
 }
 
 const $ = (sel) => document.querySelector(sel);
+const i18n = window.i18n;
+const tr = (key, vars) => i18n.t(key, vars);
+const trn = (key, count, vars) => i18n.tn(key, count, vars);
 const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const todayStr = () => localDateStr(new Date());
 function localDateStr(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-function fmtDate(iso) {
-  if (!iso) return '';
-  const [y, m, d] = iso.split('-');
-  return `${d}.${m}.${y}`;
-}
+function fmtDate(iso) { return i18n.formatDate(iso); }
 
 /* Kurzes Datum für Listen: „23.12.“, nur bei anderem Jahr mit Jahr */
-function fmtDateShort(iso) {
-  if (!iso) return '';
-  const [y, m, d] = iso.split('-');
-  return Number(y) === new Date().getFullYear() ? `${d}.${m}.` : `${d}.${m}.${String(y).slice(2)}`;
-}
-function fmtTime(isoTs) {
-  const d = new Date(isoTs);
-  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' +
-         d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-}
+function fmtDateShort(iso) { return i18n.formatDateShort(iso); }
+function fmtTime(isoTs) { return i18n.formatTime(isoTs); }
 
 /* ---------- Persistenz ---------- */
 // Mutationen werden granular über window.api an den Server gesendet.
@@ -223,9 +214,8 @@ function dayHours(dateStr) {
   return taskSum + extras.reduce((s, x) => s + (x.hours || 0), 0);
 }
 function fmtHours(h) {
-  // Immer genau eine Kommastelle (z. B. „2,0h“, „2,5h“) – keine weiteren Dezimalstellen
-  const n = Math.round((Number(h) || 0) * 10) / 10;
-  return n.toFixed(1).replace('.', ',') + 'h';
+  // Always exactly one decimal, localized (e.g. "2,0h" / "2.0h").
+  return i18n.formatHours(h);
 }
 
 /* ---------- Kommentare ---------- */
@@ -271,7 +261,7 @@ function reopenTask(t) {
 /* ---------- In-App-Bestätigungsdialog ---------- */
 // Ersetzt window.confirm: das native Fenster klaut unter Wayland den Fokus,
 // danach reagieren Felder/Tastatur nicht mehr.
-function askConfirm(msg, onYes, yesLabel = 'OK', noLabel = 'Abbrechen') {
+function askConfirm(msg, onYes, yesLabel = 'OK', noLabel) {
   document.querySelector('.confirm-backdrop')?.remove();
   const d = document.createElement('div');
   d.className = 'confirm-backdrop';
@@ -285,7 +275,7 @@ function askConfirm(msg, onYes, yesLabel = 'OK', noLabel = 'Abbrechen') {
     </div>
   `;
   d.querySelector('.c-yes').textContent = yesLabel;
-  d.querySelector('.c-no').textContent = noLabel;
+  d.querySelector('.c-no').textContent = noLabel || tr('Abbrechen');
   d.querySelector('.msg').textContent = msg;
   document.body.appendChild(d);
   const close = () => d.remove();
@@ -387,16 +377,16 @@ function closeOverlay() {
         return;
       }
       // Etwas eingetragen, aber kein Titel → nachfragen
-      askConfirm('Kein Titel vergeben – Aufgabe verwerfen?', () => {
+      askConfirm(tr('Kein Titel vergeben – Aufgabe verwerfen?'), () => {
         discardDraft(t);
         overlay = null;
         render();
-      }, 'Löschen', 'Zurück');
+      }, tr('Löschen'), tr('Zurück'));
       return;
     }
     // Aufgabe ohne Titel (auch bei Neuanlage) → nachfragen
     if (t && !String(t.title || '').trim()) {
-      askConfirm('Kein Titel vergeben – Aufgabe löschen?', () => {
+      askConfirm(tr('Kein Titel vergeben – Aufgabe löschen?'), () => {
         data.tasks = data.tasks.filter((x) => x.id !== t.id);
         deleteTaskRemote(t.id);
         overlay = null;
@@ -473,17 +463,17 @@ function buildOverlay(t) {
   root.innerHTML = `
     <div class="overlay-card" data-testid="task-overlay">
       <div class="overlay-head">
-        <button class="back-btn" id="ov-close" data-testid="overlay-close" title="Schließen (Esc)">✕ Schließen</button>
-        <div class="done-pill" id="f-done-pill" title="Aufgabe erledigen / wiedereröffnen">
-          <span class="pill-check">✓</span><span class="pill-label">Erledigt</span>
-          <input type="date" id="f-done-date" class="pill-date" title="Erledigt am (änderbar, zählt fürs Tagebuch)" />
+        <button class="back-btn" id="ov-close" data-testid="overlay-close" title="${tr('Schließen (Esc)')}">✕ ${tr('Schließen')}</button>
+        <div class="done-pill" id="f-done-pill" title="${tr('Aufgabe erledigen / wiedereröffnen')}">
+          <span class="pill-check">✓</span><span class="pill-label">${tr('Erledigt')}</span>
+          <input type="date" id="f-done-date" class="pill-date" title="${tr('Erledigt am (änderbar, zählt fürs Tagebuch)')}" />
         </div>
-        <button class="ghost-btn wait-btn" id="f-wait-btn" title="Wartet auf jemanden – setzt die Aufgabe nach WAITING"></button>
-        <input type="text" class="wait-input" id="f-wait-input" placeholder="Wer wartet? (Enter)" style="display:none" />
+        <button class="ghost-btn wait-btn" id="f-wait-btn" title="${tr('Wartet auf jemanden – setzt die Aufgabe nach WAITING')}"></button>
+        <input type="text" class="wait-input" id="f-wait-input" placeholder="${tr('Wer wartet? (Enter)')}" style="display:none" />
         <span class="spacer"></span>
-        <button class="danger-btn" id="ov-del" data-testid="overlay-delete">Löschen</button>
+        <button class="danger-btn" id="ov-del" data-testid="overlay-delete">${tr('Löschen')}</button>
       </div>
-      <input id="detail-title" data-testid="overlay-title" placeholder="Titel" />
+      <input id="detail-title" data-testid="overlay-title" placeholder="${tr('Titel')}" />
       <div class="fields" id="ov-fields"></div>
       <div class="overlay-body">
         <div class="sub-rail" id="ov-rail" style="display:none"></div>
@@ -508,7 +498,7 @@ function buildOverlay(t) {
     queueMutation('task-title:' + t.id, (opts) => patchTaskRemote(t.id, { title: t.title }, opts));
   };
   titleEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#ov-content .editor')?.focus(); } };
-  titleEl.title = 'Klick: Hauptinhalt anzeigen';
+  titleEl.title = tr('Klick: Hauptinhalt anzeigen');
   // Klick auf den Haupt-Titel = zurück zum Hauptinhalt (wenn gerade eine Unteraufgabe offen ist)
   titleEl.addEventListener('mousedown', (e) => {
     if (overlay && overlay.sub) {
@@ -521,36 +511,36 @@ function buildOverlay(t) {
 
   root.querySelector('#ov-close').onclick = () => closeOverlay();
   root.querySelector('#ov-del').onclick = () => {
-    askConfirm('Aufgabe wirklich löschen?', () => {
+    askConfirm(tr('Aufgabe wirklich löschen?'), () => {
       data.tasks = data.tasks.filter((x) => x.id !== t.id);
       deleteTaskRemote(t.id);
       overlay = null;
       render();
-    }, 'Löschen');
+    }, tr('Löschen'));
   };
 
   // Felder (integriert, volle Breite unter dem Titel)
   const fieldsEl = root.querySelector('#ov-fields');
   fieldsEl.innerHTML = `
-    <button class="ghost-btn" id="ov-add-sub">＋ Unteraufgabe</button>
-    <label class="field" title="Mausrad: Liste wechseln">Liste
-      <select id="f-list" ${t.list === 'done' ? 'disabled title="Zum Wiedereröffnen zuerst \"Erledigt\" abwählen"' : ''}>
+    <button class="ghost-btn" id="ov-add-sub">${tr('＋ Unteraufgabe')}</button>
+    <label class="field" title="${tr('Mausrad: Liste wechseln')}">${tr('Liste')}
+      <select id="f-list" ${t.list === 'done' ? `disabled title="${tr('Zum Wiedereröffnen zuerst "Erledigt" abwählen')}"` : ''}>
         <option value="inbox">INBOX</option>
         <option value="working">WORKING ON</option>
         <option value="backlog">BACKLOG</option>
         <option value="waiting">WAITING</option>
-        ${t.list === 'done' ? '<option value="done" selected>DONE (erledigt)</option>' : ''}
+        ${t.list === 'done' ? `<option value="done" selected>${tr('DONE (erledigt)')}</option>` : ''}
       </select>
     </label>
-    <label class="field" title="Mausrad: Priorität ändern">Priorität
+    <label class="field" title="${tr('Mausrad: Priorität ändern')}">${tr('Priorität')}
       <select id="f-prio">
-        ${[1,2,3,4,5].map((n) => `<option value="${n}">${n}${n === 1 ? ' (kritisch)' : n === 5 ? ' (niedrig)' : ''}</option>`).join('')}
+        ${[1,2,3,4,5].map((n) => `<option value="${n}">${n}${n === 1 ? ' ' + tr('(kritisch)') : n === 5 ? ' ' + tr('(niedrig)') : ''}</option>`).join('')}
       </select>
     </label>
-    <div class="field tags-field">Tags
+    <div class="field tags-field">${tr('Tags')}
       <div class="tag-editor" id="f-tags-editor"></div>
     </div>
-    <label class="field" title="Mausrad: Fälligkeitsdatum ±1 Tag (ohne Datum startet es bei heute)">Fällig
+    <label class="field" title="${tr('Mausrad: Fälligkeitsdatum ±1 Tag (ohne Datum startet es bei heute)')}">${tr('Fällig')}
       <input type="date" id="f-due" />
     </label>
   `;
@@ -618,7 +608,9 @@ function buildOverlay(t) {
   const waitInput = root.querySelector('#f-wait-input');
   const syncWait = () => {
     waitBtn.innerHTML = `${iconSvg('hourglass', 'icon-waiting button-icon')}<span class="wb-label"></span>`;
-    waitBtn.querySelector('.wb-label').textContent = t.waitingFor ? `Wartet auf: ${t.waitingFor}` : 'Wartet auf';
+    waitBtn.querySelector('.wb-label').textContent = t.waitingFor
+      ? tr('Wartet auf: {name}', { name: t.waitingFor })
+      : tr('Wartet auf');
     waitBtn.classList.toggle('on', !!t.waitingFor);
   };
   syncWait();
@@ -761,7 +753,7 @@ function buildTagEditor(wrap, t) {
       const x = document.createElement('button');
       x.className = 'chip-x';
       x.textContent = '✕';
-      x.title = 'Tag entfernen';
+      x.title = tr('Tag entfernen');
       x.onclick = (e) => {
         e.stopPropagation();
         t.tags = (t.tags || []).filter((z) => z !== g);
@@ -902,17 +894,17 @@ function syncOverlay(t, forceContent) {
     // „Übersicht“ = zurück zur Hauptaufgabe (oben, mit Trennstrich darunter)
     const ov = document.createElement('div');
     ov.className = 'rail-item overview' + (!overlay.sub ? ' sel' : '');
-    ov.innerHTML = `<span class="t"><b>Übersicht</b></span>`;
+    ov.innerHTML = `<span class="t"><b>${tr('Übersicht')}</b></span>`;
     ov.onclick = () => { overlay.sub = null; render(); };
     rail.appendChild(ov);
-    rail.insertAdjacentHTML('beforeend', `<div class="rail-sep"></div><div class="rail-label">Unteraufgaben</div>`);
+    rail.insertAdjacentHTML('beforeend', `<div class="rail-sep"></div><div class="rail-label">${tr('Unteraufgaben')}</div>`);
     const ordered = [...subs].sort((a, b) => (a.done === b.done) ? 0 : (a.done ? 1 : -1));
     for (const s of ordered) {
       const item = document.createElement('div');
       item.className = 'rail-item' + (s.done ? ' done' : '') + (overlay.sub === s.id ? ' sel' : '');
       item.dataset.sub = s.id;
-      item.innerHTML = `<span class="cb${s.done ? ' on' : ''}" title="Unteraufgabe erledigen / wiedereröffnen"></span><span class="t"></span><span class="rx" title="Unteraufgabe löschen">✕</span>`;
-      item.querySelector('.t').textContent = s.title || '(ohne Titel)';
+      item.innerHTML = `<span class="cb${s.done ? ' on' : ''}" title="${tr('Unteraufgabe erledigen / wiedereröffnen')}"></span><span class="t"></span><span class="rx" title="${tr('Unteraufgabe löschen')}">✕</span>`;
+      item.querySelector('.t').textContent = s.title || tr('(ohne Titel)');
       item.querySelector('.cb').onclick = (e) => {
         e.stopPropagation();
         s.done = !s.done;
@@ -939,11 +931,11 @@ function syncOverlay(t, forceContent) {
     }
     const add = document.createElement('div');
     add.className = 'addsub';
-    add.textContent = '＋ Unteraufgabe';
+    add.textContent = tr('＋ Unteraufgabe');
     add.onclick = () => addSubtask(t);
     rail.appendChild(add);
     const ndone = subs.filter((s) => s.done).length;
-    rail.insertAdjacentHTML('beforeend', `<div class="prog">${ndone === subs.length ? 'Fertig? → „Erledigt" oben setzen' : ndone + '/' + subs.length + ' erledigt'}</div>`);
+    rail.insertAdjacentHTML('beforeend', `<div class="prog">${ndone === subs.length ? tr('Fertig? → „Erledigt" oben setzen') : tr('{done}/{total} erledigt', { done: ndone, total: subs.length })}</div>`);
   }
 
   // Inhalt nur tauschen, wenn die Auswahl gewechselt hat
@@ -961,9 +953,9 @@ function buildContent(t, s) {
   c.innerHTML = '';
   if (s) {
     c.innerHTML = `
-      <input id="sub-title" placeholder="Titel der Unteraufgabe" />
+      <input id="sub-title" placeholder="${tr('Titel der Unteraufgabe')}" />
       <div id="editor-wrap"></div>
-      <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
+      <div class="editor-hint">${tr('Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen')}</div>
     `;
     const title = c.querySelector('#sub-title');
     title.value = s.title;
@@ -974,7 +966,7 @@ function buildContent(t, s) {
       );
       // Rail-Zeile live mitführen (ohne Re-Render, damit Fokus/Markierung bleibt)
       const railT = document.querySelector(`.rail-item[data-sub="${s.id}"] .t`);
-      if (railT) railT.textContent = s.title || '(ohne Titel)';
+      if (railT) railT.textContent = s.title || tr('(ohne Titel)');
     };
     title.onkeydown = (e) => {
       if (e.key === 'Enter') {
@@ -1012,18 +1004,18 @@ function buildContent(t, s) {
   });
   // „angelegt am“ rechts in der Editor-Toolbar neben den Bild-Buttons
   c.querySelector('#editor-wrap .toolbar')?.insertAdjacentHTML('beforeend',
-    `<span class="created-at" title="Angelegt am">angelegt: ${fmtTime(t.createdAt)}</span>`);
+    `<span class="created-at" title="${tr('Angelegt am')}">${tr('angelegt: {time}', { time: fmtTime(t.createdAt) })}</span>`);
 }
 
 // Kommentare: eigener Bereich unter dem Inhalt – von der Auswahl unabhängig
 function buildComments(c, t) {
   c.innerHTML = `
-    <h3 id="c-toggle" title="Ein-/Ausklappen">${iconSvg('message-square', 'icon-comments section-icon')}Kommentare <span class="kcount" id="c-count"></span><span class="c-caret">▾</span></h3>
+    <h3 id="c-toggle" title="${tr('Ein-/Ausklappen')}">${iconSvg('message-square', 'icon-comments section-icon')}${tr('Kommentare')} <span class="kcount" id="c-count"></span><span class="c-caret">▾</span></h3>
     <div class="c-body" id="c-body">
       <div class="c-list" id="c-list"></div>
       <div class="c-input-row">
-        <input id="c-input" placeholder="Kommentar schreiben … (Enter)" />
-        <button id="c-add" title="Kommentar hinzufügen">+</button>
+        <input id="c-input" placeholder="${tr('Kommentar schreiben … (Enter)')}" />
+        <button id="c-add" title="${tr('Kommentar hinzufügen')}">+</button>
       </div>
     </div>
   `;
@@ -1034,7 +1026,7 @@ function buildComments(c, t) {
     const cs = t.comments || [];
     c.querySelector('#c-count').textContent = cs.length ? String(cs.length) : '';
     if (!cs.length) {
-      list.innerHTML = '<div class="c-empty">Noch keine Kommentare</div>';
+      list.innerHTML = `<div class="c-empty">${tr('Noch keine Kommentare')}</div>`;
       return;
     }
     for (const co of cs) {
@@ -1048,7 +1040,7 @@ function buildComments(c, t) {
       stamp.textContent = fmtTime(co.createdAt);
       const del = document.createElement('button');
       del.className = 'mini-x';
-      del.title = 'Kommentar löschen';
+      del.title = tr('Kommentar löschen');
       del.textContent = '✕';
       del.onclick = () => {
         t.comments = (t.comments || []).filter((x) => x.id !== co.id);
@@ -1141,12 +1133,12 @@ const HISTORY_FIELD_LABELS = {
 function fmtFieldVal(k, v) {
   if (v === null || v === undefined || v === '') return '—';
   if (k === 'list') return LISTS.find((l) => l.id === v)?.name || String(v);
-  if (k === 'done') return v ? 'Erledigt' : 'Offen';
+  if (k === 'done') return v ? tr('Erledigt') : tr('Offen');
   if (k === 'priority') return v ? 'P' + v : '—';
   if (k === 'due') return fmtDate(v);
   if (k === 'completedAt') return fmtTime(v);
   if (k === 'tags') return (v || []).length ? v.map((g) => '#' + g).join(' ') : '—';
-  if (k === 'subtasks') return `${(v || []).filter((s) => s.done).length}/${(v || []).length} erledigt`;
+  if (k === 'subtasks') return tr('{done}/{total} erledigt', { done: (v || []).filter((s) => s.done).length, total: (v || []).length });
   if (k === 'work') {
     const days = (v && v.workDays) || [];
     const hrs = (v && v.workHours) || {};
@@ -1157,16 +1149,16 @@ function fmtFieldVal(k, v) {
 
 function buildHistory(c, t) {
   c.innerHTML = `
-    <h3 id="h-toggle" title="Änderungshistorie ein-/ausklappen">${iconSvg('history', 'icon-history section-icon')}Verlauf <span class="kcount" id="h-count"></span><span class="c-caret">▾</span></h3>
+    <h3 id="h-toggle" title="${tr('Änderungshistorie ein-/ausklappen')}">${iconSvg('history', 'icon-history section-icon')}${tr('Verlauf')} <span class="kcount" id="h-count"></span><span class="c-caret">▾</span></h3>
     <div class="c-body" id="h-body">
-      <div class="h-list" id="h-list"><div class="c-empty">Zum Laden aufklappen …</div></div>
+      <div class="h-list" id="h-list"><div class="c-empty">${tr('Zum Laden aufklappen …')}</div></div>
     </div>
   `;
   let loaded = false;
   const refresh = async () => {
     const listEl = c.querySelector('#h-list');
     if (!listEl) return;
-    listEl.innerHTML = '<div class="c-empty">Lade Verlauf …</div>';
+    listEl.innerHTML = `<div class="c-empty">${tr('Lade Verlauf …')}</div>`;
     try {
       const { history } = await window.api.getTaskHistory(t.id);
       loaded = true;
@@ -1174,7 +1166,7 @@ function buildHistory(c, t) {
       if (cntEl) cntEl.textContent = history.length ? String(history.length) : '';
       listEl.innerHTML = '';
       if (!history.length) {
-        listEl.innerHTML = '<div class="c-empty">Noch keine Änderungen protokolliert</div>';
+        listEl.innerHTML = `<div class="c-empty">${tr('Noch keine Änderungen protokolliert')}</div>`;
         return;
       }
       for (const entry of history) {
@@ -1188,19 +1180,19 @@ function buildHistory(c, t) {
         const btns = document.createElement('span');
         btns.className = 'h-btns';
         const viewBtn = document.createElement('button');
-        viewBtn.textContent = 'Ansehen';
+        viewBtn.textContent = tr('Ansehen');
         viewBtn.onclick = () => openRevisionPreview(t, entry);
         btns.appendChild(viewBtn);
         if (entry.rev < history[0].rev) {
           const restBtn = document.createElement('button');
-          restBtn.textContent = 'Wiederherstellen';
+          restBtn.textContent = tr('Wiederherstellen');
           restBtn.onclick = () => {
-            askConfirm(`Revision #${entry.rev} vom ${fmtTime(entry.changedAt)} wiederherstellen?`, async () => {
+            askConfirm(tr('Revision #{rev} vom {date} wiederherstellen?', { rev: entry.rev, date: fmtTime(entry.changedAt) }), async () => {
               await window.api.restoreTask(t.id, entry.rev);
               await loadAllData();
               render();
               if (!c.classList.contains('collapsed')) refresh();
-            }, 'Wiederherstellen');
+            }, tr('Wiederherstellen'));
           };
           btns.appendChild(restBtn);
         }
@@ -1213,7 +1205,7 @@ function buildHistory(c, t) {
           const row = document.createElement('div');
           row.className = 'h-change-row';
           const lbl = document.createElement('b');
-          lbl.textContent = (HISTORY_FIELD_LABELS[k] || k) + ': ';
+          lbl.textContent = tr(HISTORY_FIELD_LABELS[k] || k) + ': ';
           row.appendChild(lbl);
           if (k === 'note') {
             row.appendChild(buildTextDiffEl(delta.old, delta.new));
@@ -1236,7 +1228,7 @@ function buildHistory(c, t) {
         listEl.appendChild(item);
       }
     } catch (err) {
-      listEl.innerHTML = `<div class="c-empty">Fehler: ${err.message}</div>`;
+      listEl.innerHTML = `<div class="c-empty">${tr('Fehler: {message}', { message: i18n.errorMessage(err) })}</div>`;
     }
   };
   c.querySelector('#h-toggle').onclick = () => {
@@ -1254,10 +1246,10 @@ function openRevisionPreview(t, entry) {
   bd.innerHTML = `
     <div class="rev-preview-box">
       <div class="rev-banner">
-        <span>${iconSvg('clock', 'icon-accent button-icon')}Vorschau Revision #${entry.rev} · ${fmtTime(entry.changedAt)} (${entry.actor})</span>
+        <span>${iconSvg('clock', 'icon-accent button-icon')}${tr('Vorschau Revision #{rev} · {time} ({actor})', { rev: entry.rev, time: fmtTime(entry.changedAt), actor: entry.actor })}</span>
         <span class="spacer"></span>
-        <button id="rev-restore">Diesen Stand wiederherstellen</button>
-        <button id="rev-close">Schließen</button>
+        <button id="rev-restore">${tr('Diesen Stand wiederherstellen')}</button>
+        <button id="rev-close">${tr('Schließen')}</button>
       </div>
       <h2 id="rev-title"></h2>
       <div class="rev-meta" id="rev-meta"></div>
@@ -1265,14 +1257,14 @@ function openRevisionPreview(t, entry) {
       <div class="rev-subs" id="rev-subs"></div>
     </div>
   `;
-  bd.querySelector('#rev-title').textContent = s.title || '(ohne Titel)';
+  bd.querySelector('#rev-title').textContent = s.title || tr('(ohne Titel)');
   const metaBits = [
-    `Liste: ${fmtFieldVal('list', s.list)}`,
-    `Status: ${fmtFieldVal('done', s.done)}`,
-    s.priority ? `Priorität: P${s.priority}` : null,
-    s.due ? `Fällig: ${fmtDate(s.due)}` : null,
-    s.waitingFor ? `Warte auf: ${s.waitingFor}` : null,
-    (s.tags || []).length ? `Tags: ${s.tags.map((g) => '#' + g).join(' ')}` : null,
+    tr('Liste: {list}', { list: fmtFieldVal('list', s.list) }),
+    tr('Status: {status}', { status: fmtFieldVal('done', s.done) }),
+    s.priority ? tr('Priorität: P{priority}', { priority: s.priority }) : null,
+    s.due ? tr('Fällig: {date}', { date: fmtDate(s.due) }) : null,
+    s.waitingFor ? tr('Warte auf: {name}', { name: s.waitingFor }) : null,
+    (s.tags || []).length ? tr('Tags: {tags}', { tags: s.tags.map((g) => '#' + g).join(' ') }) : null,
   ].filter(Boolean);
   bd.querySelector('#rev-meta').textContent = metaBits.join(' · ');
 
@@ -1280,19 +1272,19 @@ function openRevisionPreview(t, entry) {
   if ((s.note || '').trim()) {
     noteEl.innerHTML = s.note;
   } else {
-    noteEl.innerHTML = '<div class="c-empty">Keine Beschreibung</div>';
+    noteEl.innerHTML = `<div class="c-empty">${tr('Keine Beschreibung')}</div>`;
   }
 
   const subsEl = bd.querySelector('#rev-subs');
   const subs = s.subtasks || [];
   if (subs.length) {
     const h = document.createElement('h4');
-    h.textContent = `Unteraufgaben (${subs.filter((x) => x.done).length}/${subs.length})`;
+    h.textContent = tr('Unteraufgaben ({done}/{total})', { done: subs.filter((x) => x.done).length, total: subs.length });
     subsEl.appendChild(h);
     for (const sub of subs) {
       const row = document.createElement('div');
       row.className = 'rev-sub-row';
-      row.textContent = `[${sub.done ? '✓' : ' '}] ${sub.title || '(ohne Titel)'}`;
+      row.textContent = `[${sub.done ? '✓' : ' '}] ${sub.title || tr('(ohne Titel)')}`;
       subsEl.appendChild(row);
     }
   }
@@ -1316,10 +1308,10 @@ async function openTrashModal() {
   bd.innerHTML = `
     <div class="account-box">
       <div class="account-head">
-        <h3>${iconSvg('trash-2', 'icon-danger section-icon')}Papierkorb (gelöschte Aufgaben)</h3>
-        <button class="acc-close" title="Schließen">✕</button>
+        <h3>${iconSvg('trash-2', 'icon-danger section-icon')}${tr('Papierkorb (gelöschte Aufgaben)')}</h3>
+        <button class="acc-close" title="${tr('Schließen')}">✕</button>
       </div>
-      <div id="trash-list" class="tok-list">Lade …</div>
+      <div id="trash-list" class="tok-list">${tr('Lade …')}</div>
     </div>
   `;
   document.body.appendChild(bd);
@@ -1331,7 +1323,7 @@ async function openTrashModal() {
   try {
     const { deleted } = await window.api.listTrash();
     if (!deleted.length) {
-      listEl.innerHTML = '<div class="c-empty">Papierkorb ist leer</div>';
+      listEl.innerHTML = `<div class="c-empty">${tr('Papierkorb ist leer')}</div>`;
       return;
     }
     listEl.innerHTML = '';
@@ -1340,10 +1332,14 @@ async function openTrashModal() {
       row.className = 'tok-row';
       const info = document.createElement('span');
       info.className = 'tok-info';
-      info.textContent = `${(item.snapshot && item.snapshot.title) || '(ohne Titel)'} · gelöscht ${fmtTime(item.deletedAt)} (${item.actor})`;
+      info.textContent = tr('{title} · gelöscht {time} ({actor})', {
+        title: (item.snapshot && item.snapshot.title) || tr('(ohne Titel)'),
+        time: fmtTime(item.deletedAt),
+        actor: item.actor,
+      });
       const btn = document.createElement('button');
       btn.className = 'acc-btn';
-      btn.textContent = 'Wiederherstellen';
+      btn.textContent = tr('Wiederherstellen');
       btn.onclick = async () => {
         await window.api.restoreTask(item.taskId, item.rev);
         await loadAllData();
@@ -1354,7 +1350,7 @@ async function openTrashModal() {
       listEl.appendChild(row);
     }
   } catch (err) {
-    listEl.textContent = err.message;
+    listEl.textContent = i18n.errorMessage(err);
   }
 }
 
@@ -1413,14 +1409,14 @@ function renderNav() {
   diaryHeadRow.className = 'nav-diary-head-row';
   const diaryHead = document.createElement('div');
   diaryHead.className = 'nav-diary-head';
-  diaryHead.textContent = 'Tagebuch';
-  diaryHead.title = 'Tagebuch-Übersicht öffnen';
+  diaryHead.textContent = tr('Tagebuch');
+  diaryHead.title = tr('Tagebuch-Übersicht öffnen');
   diaryHead.onclick = () => { view = { type: 'diary' }; render(); };
   const weekBtn = document.createElement('button');
   weekBtn.type = 'button';
   weekBtn.className = 'nav-week-btn' + (view.type === 'week' ? ' active' : '');
-  weekBtn.innerHTML = `${iconSvg('calendar-days', 'icon-diary-nav button-icon')}Woche`;
-  weekBtn.title = 'Wochenansicht öffnen';
+  weekBtn.innerHTML = `${iconSvg('calendar-days', 'icon-diary-nav button-icon')}${tr('Woche')}`;
+  weekBtn.title = tr('Wochenansicht öffnen');
   weekBtn.onclick = (e) => { e.stopPropagation(); view = { type: 'week', date: todayStr() }; render(); };
   diaryHeadRow.append(diaryHead, weekBtn);
   nav.appendChild(diaryHeadRow);
@@ -1442,7 +1438,7 @@ function renderNav() {
       weekGroup.style.setProperty('--wk', WEEK_TINTS[weekGroupIndex % WEEK_TINTS.length]);
       const kwLabel = document.createElement('div');
       kwLabel.className = 'nav-week-kw';
-      kwLabel.textContent = `KW ${week}`;
+      kwLabel.textContent = tr('KW {week}', { week });
       weekGroup.appendChild(kwLabel);
       navScroll.appendChild(weekGroup);
       weekGroupIndex++;
@@ -1456,19 +1452,19 @@ function renderNav() {
     const empty = hours === 0 && count === 0;
     const sub = document.createElement('div');
     sub.className = 'nav-sub nav-day' + (i === 0 ? ' today' : '') + (view.type === 'day' && view.date === dateStr ? ' active' : '');
-    const wd = d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '').toUpperCase();
-    const ddmm = d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+    const wd = i18n.formatWeekdayShort(d).replace('.', '').toUpperCase();
+    const ddmm = i18n.formatDateShort(localDateStr(d));
     const stat = empty ? '—' : `<span class="n-hrs">${iconSvg('clock', 'icon-nav-clock')}${fmtHours(hours).replace(/h$/, ' h')}</span> · <span class="n-cnt">${count}</span>`;
     sub.innerHTML = `<span class="d-wd">${wd}</span>` +
       `<span class="d-date">${ddmm}</span>` +
       `<span class="n${empty ? ' zero' : ''}" title="Gebuchte Stunden / erledigte oder bearbeitete Aufgaben & Sonstiges">${stat}</span>`;
-    if (i === 0) sub.title = 'Heute';
+    if (i === 0) sub.title = tr('Heute');
     sub.onclick = () => { view = { type: 'day', date: dateStr }; render(); };
     weekGroup.appendChild(sub);
   }
   const allDays = document.createElement('div');
   allDays.className = 'nav-sub nav-alldays';
-  allDays.textContent = 'alle Tage …';
+  allDays.textContent = tr('alle Tage …');
   allDays.onclick = () => { view = { type: 'diary' }; render(); };
   nav.appendChild(allDays);
 
@@ -1572,7 +1568,9 @@ function onDragEnd(e) {
 
 /* ----- Sortierung (pro Ansicht, in localStorage gespeichert) ----- */
 const SORT_STORE_KEY = 'mytodos.sort.v1';
-const deCollator = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
+const deCollator = {
+  compare: (a, b) => String(a).localeCompare(String(b), i18n.getLocale(), { sensitivity: 'base', numeric: true }),
+};
 
 function subRatio(t) {
   const subs = t.subtasks || [];
@@ -1674,10 +1672,10 @@ function buildSortPills(container, viewKey, onChange) {
     b.type = 'button';
     b.className = 'pill' + (active ? ' active' : '');
     b.setAttribute('aria-pressed', String(active));
-    b.innerHTML = `${def.label}${active ? ` <span class="pill-dir">${cfg.dir ? '↑' : '↓'}</span>` : ''}`;
+    b.innerHTML = `${tr(def.label)}${active ? ` <span class="pill-dir">${cfg.dir ? '↑' : '↓'}</span>` : ''}`;
     b.title = active
-      ? `${def.label}: ${def.dirs[cfg.dir]} – Klick kehrt die Richtung um`
-      : `Nach ${def.label} sortieren (${def.dirs[0]})`;
+      ? tr('{label}: {dir} – Klick kehrt die Richtung um', { label: tr(def.label), dir: tr(def.dirs[cfg.dir]) })
+      : tr('Nach {label} sortieren ({dir})', { label: tr(def.label), dir: tr(def.dirs[0]) });
     b.onclick = () => {
       if (active) onChange(key, cfg.dir ? 0 : 1);
       else onChange(key, 0);
@@ -1696,8 +1694,8 @@ function buildSortPills(container, viewKey, onChange) {
   more.setAttribute('aria-haspopup', 'menu');
   more.setAttribute('aria-expanded', 'false');
   more.innerHTML = moreActive
-    ? `${SORT_FIELDS[cfg.field].label} <span class="pill-dir">${cfg.dir ? '↑' : '↓'}</span>`
-    : 'Mehr <span class="pill-caret">▾</span>';
+    ? `${tr(SORT_FIELDS[cfg.field].label)} <span class="pill-dir">${cfg.dir ? '↑' : '↓'}</span>`
+    : `${tr('Mehr')} <span class="pill-caret">▾</span>`;
   const menu = document.createElement('div');
   menu.className = 'pill-menu';
   menu.setAttribute('role', 'menu');
@@ -1708,7 +1706,7 @@ function buildSortPills(container, viewKey, onChange) {
     item.type = 'button';
     item.setAttribute('role', 'menuitemradio');
     item.setAttribute('aria-checked', String(cfg.field === key));
-    item.innerHTML = `<span class="check">${cfg.field === key ? '✓' : ''}</span><span>${def.label}</span>`;
+    item.innerHTML = `<span class="check">${cfg.field === key ? '✓' : ''}</span><span>${tr(def.label)}</span>`;
     item.onclick = () => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); onChange(key, 0); };
     menu.appendChild(item);
   }
@@ -1757,16 +1755,16 @@ function renderTagFilter(main, tagCounts, listCounts = null) {
   if (!btn || !pop) return;
 
   const n = filterTags.length + (listCounts ? filterLists.length : 0);
-  btn.innerHTML = `${iconSvg('filter', 'icon-filter button-icon')}Filter${n ? ` <span class="filter-count">${n}</span>` : ' <span class="filter-caret">▾</span>'}`;
+  btn.innerHTML = `${iconSvg('filter', 'icon-filter button-icon')}${tr('Filter')}${n ? ` <span class="filter-count">${n}</span>` : ' <span class="filter-caret">▾</span>'}`;
   btn.classList.toggle('has-filters', n > 0);
   btn.setAttribute('aria-expanded', String(filterPanelOpen));
-  btn.setAttribute('aria-label', n ? `Filter, ${n} aktiv` : 'Filter nach Tags');
+  btn.setAttribute('aria-label', n ? tr('Filter, {n} aktiv', { n }) : tr('Nach Tags filtern'));
   pop.hidden = !filterPanelOpen;
 
   const tags = [...tagCounts.keys()].sort((a, b) => (tagCounts.get(b) - tagCounts.get(a)) || a.localeCompare(b, 'de'));
   let rowsHtml = '';
   if (listCounts) {
-    rowsHtml += '<div class="filter-section">Kategorien</div>';
+    rowsHtml += `<div class="filter-section">${tr('Kategorien')}</div>`;
     rowsHtml += KANBAN_COLS.map((id) => {
       const meta = LISTS.find((l) => l.id === id);
       const on = filterLists.includes(id);
@@ -1775,7 +1773,7 @@ function renderTagFilter(main, tagCounts, listCounts = null) {
         `<span class="filter-name"><span class="filter-cat-icon">${iconSvg(meta.icon, `icon-${meta.color}`)}</span>${meta.name}</span>` +
         `<span class="filter-num">${listCounts.get(id) || 0}</span></button>`;
     }).join('');
-    rowsHtml += '<div class="filter-section">Tags</div>';
+    rowsHtml += `<div class="filter-section">${tr('Tags')}</div>`;
   }
   if (tags.length) {
     rowsHtml += tags.map((tag) => {
@@ -1789,7 +1787,7 @@ function renderTagFilter(main, tagCounts, listCounts = null) {
   if (rowsHtml) {
     listEl.innerHTML = rowsHtml;
   } else {
-    listEl.innerHTML = '<div class="filter-none">Keine Tags in dieser Liste.</div>';
+    listEl.innerHTML = `<div class="filter-none">${tr('Keine Tags in dieser Liste.')}</div>`;
   }
 
   const applyQuery = () => {
@@ -1827,12 +1825,12 @@ function renderTagFilter(main, tagCounts, listCounts = null) {
     };
   }
 
-  foot.innerHTML = `<span class="filter-foot-count">${n ? `${n} aktiv` : 'keine Auswahl'}</span>`;
+  foot.innerHTML = `<span class="filter-foot-count">${n ? tr('{n} aktiv', { n }) : tr('keine Auswahl')}</span>`;
   if (n) {
     const clr = document.createElement('button');
     clr.type = 'button';
     clr.className = 'link-btn';
-    clr.textContent = 'Alle löschen';
+    clr.textContent = tr('Alle löschen');
     clr.onclick = () => { filterTags = []; filterLists = []; refocusFilterSearch = true; render(); };
     foot.appendChild(clr);
   }
@@ -1846,7 +1844,7 @@ function renderTagFilter(main, tagCounts, listCounts = null) {
       const c = document.createElement('button');
       c.type = 'button';
       c.className = 'pill active filter-pill';
-      c.setAttribute('aria-label', `Filter ${meta.name} entfernen`);
+      c.setAttribute('aria-label', tr('Filter {name} entfernen', { name: meta.name }));
       c.innerHTML = `<span class="filter-cat-icon">${iconSvg(meta.icon, `icon-${meta.color}`)}</span><span class="x" aria-hidden="true">×</span>`;
       c.querySelector('span:not(.x)').textContent = meta.name;
       c.onclick = () => { filterLists = filterLists.filter((x) => x !== id); render(); };
@@ -1857,7 +1855,7 @@ function renderTagFilter(main, tagCounts, listCounts = null) {
     const c = document.createElement('button');
     c.type = 'button';
     c.className = 'pill active filter-pill';
-    c.setAttribute('aria-label', `Filter ${tag} entfernen`);
+    c.setAttribute('aria-label', tr('Filter {tag} entfernen', { tag }));
     c.innerHTML = '<span></span><span class="x" aria-hidden="true">×</span>';
     c.firstElementChild.textContent = tag;
     c.onclick = () => { filterTags = filterTags.filter((x) => x !== tag); render(); };
@@ -1902,34 +1900,35 @@ function renderList(main, listId) {
   tasks = sortTasks(tasks, listId);
 
   const shown = tasks.length;
+  const taskWord = total === 1 ? tr('Aufgabe') : tr('Aufgaben');
   const subText = q || filterTags.length
-    ? `${shown} von ${total} ${total === 1 ? 'Aufgabe' : 'Aufgaben'} (gefiltert)`
+    ? tr('{shown} von {total} {tasks} (gefiltert)', { shown, total, tasks: taskWord })
     : (listId === 'done'
-      ? `${shown} erledigte ${shown === 1 ? 'Aufgabe' : 'Aufgaben'}`
-      : `${shown} offene ${shown === 1 ? 'Aufgabe' : 'Aufgaben'}`);
+      ? tr('{shown} erledigte {tasks}', { shown, tasks: shown === 1 ? tr('Aufgabe') : tr('Aufgaben') })
+      : tr('{shown} offene {tasks}', { shown, tasks: shown === 1 ? tr('Aufgabe') : tr('Aufgaben') }));
 
   main.innerHTML = `
     <div class="list-bar list-bar-${listId}">
       <h1>${iconSvg(meta.icon, `icon-${meta.color} title-icon`)}${meta.name}</h1>
-      <div class="subtitle">${subText}${listId === 'done' ? ` · <button class="trash-link" id="open-trash-btn">${iconSvg('trash-2', 'icon-danger button-icon')} Papierkorb</button>` : ''}</div>
+      <div class="subtitle">${subText}${listId === 'done' ? ` · <button class="trash-link" id="open-trash-btn">${iconSvg('trash-2', 'icon-danger button-icon')} ${tr('Papierkorb')}</button>` : ''}</div>
       ${(listId === 'working' || listId === 'done') ? '' : `
       <div class="quickadd">
-        <input id="qa" data-testid="quick-add-input" placeholder="Neue Aufgabe … (Enter)" autofocus />
-        <button id="qa-btn" data-testid="quick-add-btn">Hinzufügen</button>
+        <input id="qa" data-testid="quick-add-input" placeholder="${tr('Neue Aufgabe … (Enter)')}" autofocus />
+        <button id="qa-btn" data-testid="quick-add-btn">${tr('Hinzufügen')}</button>
       </div>`}
     </div>
     <div class="search-row">
       <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-      <input id="list-search" data-testid="search-input" placeholder="Aufgaben durchsuchen …" value="" />
-      ${listSearch ? `<button id="search-clear" title="Filter löschen">✕</button>` : ''}
+      <input id="list-search" data-testid="search-input" placeholder="${tr('Aufgaben durchsuchen …')}" value="" />
+      ${listSearch ? `<button id="search-clear" title="${tr('Filter löschen')}">✕</button>` : ''}
     </div>
     <div class="list-toolbar">
       <div class="filter-wrap">
         <button type="button" class="filter-btn" id="filter-btn" aria-haspopup="dialog" aria-expanded="false"></button>
-        <div class="filter-pop" id="filter-pop" role="dialog" aria-label="Nach Tags filtern" hidden>
+        <div class="filter-pop" id="filter-pop" role="dialog" aria-label="${tr('Nach Tags filtern')}" hidden>
           <div class="filter-search">
             <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-            <input id="filter-search" placeholder="Tag filtern …" value="" aria-label="Tags durchsuchen" />
+            <input id="filter-search" placeholder="${tr('Tag filtern …')}" value="" aria-label="${tr('Tags durchsuchen …')}" />
           </div>
           <div class="filter-list" id="filter-list" role="listbox" aria-multiselectable="true"></div>
           <div class="filter-foot" id="filter-foot"></div>
@@ -1940,7 +1939,7 @@ function renderList(main, listId) {
       <div class="sort-pills" id="sort-pills" data-testid="sort-pills"></div>
     </div>
     <div class="task-list" id="task-list" data-testid="task-list"></div>
-    <div class="empty" style="display:none">${q ? 'Nichts gefunden.' : `Nichts offen. ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>
+    <div class="empty" style="display:none">${q ? tr('Nichts gefunden.') : `${tr('Nichts offen.')} ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>
   `;
   // Suchfeld mit Wert + Fokus/Caret wiederherstellen (render() baut neu)
   $('#open-trash-btn')?.addEventListener('click', openTrashModal);
@@ -1991,7 +1990,7 @@ function taskRow(t) {
   el.className = 'task' + (t.done ? ' done' : '') +
     (view.type === 'list' && view.list === 'working' ? ' always-work' : '');
   // „angelegt“ nur in der Aufgaben-Detailansicht; in Listen: wartet auf + fällig
-  let meta = t.done ? `erledigt ${fmtTime(t.completedAt)}` : (t.waitingFor ? `wartet auf ${t.waitingFor} · ` : '');
+  let meta = t.done ? `${tr('erledigt')} ${fmtTime(t.completedAt)}` : (t.waitingFor ? `${tr('wartet auf')} ${t.waitingFor} · ` : '');
   // Fällig bleibt rechts; ohne Fälligkeit wird der Platz reserviert (bündig untereinander)
   const dueSlot = t.done ? '' : `<span class="due-slot">${t.due ? `${iconSvg('calendar-days', 'icon-due')}${fmtDateShort(t.due)}` : ''}</span>`;
   const prio = `<span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
@@ -2003,16 +2002,16 @@ function taskRow(t) {
   const workBtnActive = !(t.done || t.list === 'working');
   // Platzhalter (unsichtbar) halten die rechte Spalte bündig, auch wenn es keinen Arbeit-Button gibt
   const workBtn = workBtnActive
-    ? `<button class="work-btn" title="Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)">${iconSvg('play', 'icon-work button-icon')}</button>`
+    ? `<button class="work-btn" title="${tr('Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)')}">${iconSvg('play', 'icon-work button-icon')}</button>`
     : `<button class="work-btn work-btn-hidden" tabindex="-1" aria-hidden="true">${iconSvg('play', 'icon-work button-icon')}</button>`;
   el.innerHTML = `
-    <div class="check" data-testid="task-check" title="Erledigt"></div>
+    <div class="check" data-testid="task-check" title="${tr('Erledigt')}"></div>
     <span class="prio-slot">${listIco}${prio}</span>
     <span class="title" data-testid="task-title"></span>
     ${tags}${subs}
     <span class="meta">${meta}${dueSlot}</span>
     ${workBtn}
-    <button class="del" title="Löschen">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
+    <button class="del" title="${tr('Löschen')}">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
   `;
   el.querySelector('.title').textContent = t.title;
   for (const g of el.querySelectorAll('.tag')) {
@@ -2030,10 +2029,10 @@ function taskRow(t) {
   };
   el.querySelector('.del').onclick = (e) => {
     e.stopPropagation();
-    askConfirm(`Aufgabe „${t.title || 'Ohne Titel'}“ wirklich löschen?`, () => {
+    askConfirm(tr('Aufgabe „{title}“ wirklich löschen?', { title: t.title || tr('(ohne Titel)') }), () => {
       data.tasks = data.tasks.filter((x) => x.id !== t.id);
       deleteTaskRemote(t.id); render();
-    }, 'Löschen');
+    }, tr('Löschen'));
   };
   el.querySelector('.work-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -2078,13 +2077,13 @@ function renderTags(main) {
 
   main.innerHTML = `
     <h1>${iconSvg('tag', 'icon-tags title-icon')}TAGS</h1>
-    <div class="subtitle">${tags.length} Tag${tags.length === 1 ? '' : 's'}${q ? ` (gefiltert aus ${all.length})` : ''}</div>
+    <div class="subtitle">${tags.length} ${tr(tags.length === 1 ? 'Tag' : 'Tags')}${q ? tr(' (gefiltert aus {n})', { n: all.length }) : ''}</div>
     <div class="search-row">
       <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-      <input id="tags-search" placeholder="Tags durchsuchen …" />
+      <input id="tags-search" placeholder="${tr('Tags durchsuchen …')}" />
     </div>
     <div class="tag-admin-list" id="tag-admin-list"></div>
-    <div class="empty" style="display:none">Keine Tags gefunden.</div>
+    <div class="empty" style="display:none">${tr('Keine Tags gefunden.')}</div>
   `;
 
   const searchInput = $('#tags-search');
@@ -2113,8 +2112,8 @@ function renderTags(main) {
     row.innerHTML = `
       <span class="t"></span>
       <span class="meta">${count} ${count === 1 ? 'Task' : 'Tasks'}</span>
-      <button class="adm-rename" title="Umbenennen (Name eines vorhandenen Tags = zusammenführen)">${iconSvg('pencil-line', 'icon-accent button-icon')}</button>
-      <button class="adm-del" title="Tag von allen Aufgaben entfernen">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
+      <button class="adm-rename" title="${tr('Umbenennen (Name eines vorhandenen Tags = zusammenführen)')}">${iconSvg('pencil-line', 'icon-accent button-icon')}</button>
+      <button class="adm-del" title="${tr('Tag von allen Aufgaben entfernen')}">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
     `;
     row.querySelector('.t').textContent = '#' + tag;
     row.onclick = () => {
@@ -2124,7 +2123,10 @@ function renderTags(main) {
     row.querySelector('.adm-rename').onclick = (e) => { e.stopPropagation(); startTagRename(row, tag); };
     row.querySelector('.adm-del').onclick = (e) => {
       e.stopPropagation();
-      askConfirm(count > 0 ? `Tag "${tag}" von ${count} Aufgabe(n) entfernen?` : `Tag "${tag}" entfernen?`, () => {
+      const removeMsg = count > 0
+        ? tr('Tag "{tag}" von {count} Aufgabe(n) entfernen?', { tag, count })
+        : tr('Tag "{tag}" entfernen?', { tag });
+      askConfirm(removeMsg, () => {
         for (const t of data.tasks) {
           t.tags = (t.tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
           if (!t.tags.length) delete t.tags;
@@ -2135,7 +2137,7 @@ function renderTags(main) {
         tagsOpen.clear();
         window.api.deleteTag(tag).catch((e) => console.error('[deleteTag]', e));
         render();
-      }, 'Entfernen');
+      }, tr('Entfernen'));
     };
     list.appendChild(row);
 
@@ -2188,7 +2190,7 @@ function startTagRename(row, tag) {
     };
     const clash = allTagCounts().find((x) => x.tag.toLowerCase() === nn.toLowerCase() && x.tag.toLowerCase() !== tag.toLowerCase());
     if (clash) {
-      askConfirm(`"${clash.tag}" existiert bereits — die Aufgaben werden zusammengeführt?`, doRename, 'Zusammenführen');
+      askConfirm(tr('"{tag}" existiert bereits — die Aufgaben werden zusammengeführt?', { tag: clash.tag }), doRename, tr('Zusammenführen'));
     } else {
       doRename();
     }
@@ -2205,7 +2207,7 @@ function startTagRename(row, tag) {
 function renderDiary(main) {
   main.innerHTML = `
     <h1>${iconSvg('calendar-days', 'icon-diary title-icon')}DIARY</h1>
-    <div class="subtitle">Was habe ich wann gemacht – pro Tag gespeichert</div>
+    <div class="subtitle">${tr('Was habe ich wann gemacht – pro Tag gespeichert')}</div>
     <div class="day-grid" id="day-grid"></div>
   `;
   const grid = $('#day-grid');
@@ -2223,15 +2225,15 @@ function renderDiary(main) {
     if (d !== today && !done.length && !worked.length && !(data.days[d]?.notes || '').trim()) continue;
     const row = document.createElement('div');
     row.className = 'day-row' + (d === today ? ' today' : '');
-    const label = d === today ? 'Heute · ' + fmtDate(d) : fmtDate(d);
-    const wochentag = new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long' });
+    const label = d === today ? tr('Heute · {date}', { date: fmtDate(d) }) : fmtDate(d);
+    const wochentag = new Intl.DateTimeFormat(i18n.getLocale(), { weekday: 'long' }).format(new Date(d + 'T12:00:00'));
     row.innerHTML = `
       <span class="d-name">${label}</span>
       <span class="d-info">${wochentag}</span>
-      ${done.length ? `<span class="d-chip">${iconSvg('circle-check', 'icon-done chip-icon')}${done.length} erledigt</span>` : ''}
+      ${done.length ? `<span class="d-chip">${iconSvg('circle-check', 'icon-done chip-icon')}${done.length} ${tr('erledigt')}</span>` : ''}
       ${worked.length ? `<span class="d-chip worked">${iconSvg('wrench', 'icon-worked chip-icon')}${worked.length}</span>` : ''}
       ${dayHours(d) > 0 ? `<span class="d-chip hours">${iconSvg('clock', 'icon-hours chip-icon')}${fmtHours(dayHours(d))}</span>` : ''}
-      ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip note">${iconSvg('file-text', 'icon-notes chip-icon')}Notiz</span>` : ''}
+      ${(data.days[d]?.notes || '').trim() ? `<span class="d-chip note">${iconSvg('file-text', 'icon-notes chip-icon')}${tr('Notiz')}</span>` : ''}
     `;
     row.onclick = () => { view = { type: 'day', date: d }; render(); };
     grid.appendChild(row);
@@ -2253,14 +2255,14 @@ function renderWeek(main, anchorDateStr) {
 
   main.innerHTML = `
     <div class="day-head">
-      <button class="day-nav" id="w-prev" title="Vorherige Woche">‹</button>
+      <button class="day-nav" id="w-prev" title="${tr('Vorherige Woche')}">‹</button>
       <div>
-        <h1>${iconSvg('calendar-days', 'icon-diary title-icon')}Wochenansicht · KW ${kw}</h1>
+        <h1>${iconSvg('calendar-days', 'icon-diary title-icon')}${tr('Wochenansicht · KW {week}', { week: kw })}</h1>
         <div class="subtitle">${rangeLabel}</div>
       </div>
-      <button class="day-nav" id="w-next" title="Nächste Woche">›</button>
+      <button class="day-nav" id="w-next" title="${tr('Nächste Woche')}">›</button>
       <span style="flex:1"></span>
-      <button class="ghost-btn" id="w-back-diary" type="button">Tagebuch</button>
+      <button class="ghost-btn" id="w-back-diary" type="button">${tr('Tagebuch')}</button>
     </div>
     <div class="week-grid" id="week-grid"></div>
   `;
@@ -2283,7 +2285,7 @@ function renderWeek(main, anchorDateStr) {
     if (isWeekend && !hasActivity) continue;
 
     const d = new Date(dateStr + 'T12:00:00');
-    const weekday = d.toLocaleDateString('de-DE', { weekday: 'long' });
+    const weekday = new Intl.DateTimeFormat(i18n.getLocale(), { weekday: 'long' }).format(d);
     const isToday = dateStr === todayStr();
     const totalHours = dayHours(dateStr);
 
@@ -2292,7 +2294,7 @@ function renderWeek(main, anchorDateStr) {
 
     let itemsHtml = '';
     if (!hasActivity) {
-      itemsHtml = '<div class="week-empty">Keine Einträge</div>';
+      itemsHtml = `<div class="week-empty">${tr('Keine Einträge')}</div>`;
     } else {
       for (const t of worked) {
         const hours = getHours(t, dateStr);
@@ -2329,7 +2331,7 @@ function renderWeek(main, anchorDateStr) {
 
     dayEl.innerHTML = `
       <div class="week-day-head">
-        <div class="week-day-name">${esc(weekday)}${isToday ? ' · Heute' : ''}</div>
+        <div class="week-day-name">${esc(weekday)}${isToday ? tr(' · Heute') : ''}</div>
         <div class="week-day-date">${esc(fmtDate(dateStr))}</div>
         <div class="week-day-meta">
           ${totalHours > 0 ? `<span class="d-chip hours">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(totalHours))}</span>` : ''}
@@ -2352,28 +2354,28 @@ function renderDay(main, dateStr) {
     <div class="day-head">
       <button class="day-nav" id="d-prev">‹</button>
       <div>
-        <h1>${d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</h1>
-        <div class="subtitle">${done.length} erledigt · ${worked.length + ((data.days[dateStr] || {}).extras || []).length} bearbeitet</div>
+        <h1>${new Intl.DateTimeFormat(i18n.getLocale(), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(d)}</h1>
+        <div class="subtitle">${tr('{done} erledigt · {worked} bearbeitet', { done: done.length, worked: worked.length + ((data.days[dateStr] || {}).extras || []).length })}</div>
       </div>
       <button class="day-nav" id="d-next">›</button>
-      <span class="day-total" id="day-total" title="Gesamtstunden an diesem Tag (Aufgaben + Sonstiges)"></span>
+      <span class="day-total" id="day-total" title="${tr('Gesamtstunden an diesem Tag (Aufgaben + Sonstiges)')}"></span>
     </div>
 
     <section class="day-card dc-work" data-card="work">
       <div class="day-card-head" role="button" tabindex="0">
         <span class="dc-chev" aria-hidden="true">▾</span>
-        <h3>${iconSvg('wrench', 'icon-working section-icon')}AUFGABEN</h3>
+        <h3>${iconSvg('wrench', 'icon-working section-icon')}${tr('AUFGABEN')}</h3>
         <span class="dc-spacer"></span>
         <span class="dc-badge" id="worked-total"></span>
-        <span class="dc-count" title="Aufgaben an diesem Tag">${worked.length}</span>
+        <span class="dc-count" title="${tr('Aufgaben an diesem Tag')}">${worked.length}</span>
       </div>
       <div class="day-card-body">
         <div id="sec-worked"></div>
         <div class="add-work-row">
           <div class="add-picker" id="add-picker">
-            <button class="add-toggle" id="add-toggle">+ Aufgabe zu diesem Tag hinzufügen …</button>
+            <button class="add-toggle" id="add-toggle">${tr('+ Aufgabe zu diesem Tag hinzufügen …')}</button>
             <div class="add-panel" id="add-panel" style="display:none">
-              <input id="add-search" placeholder="Suchen …" />
+              <input id="add-search" placeholder="${tr('Suchen …')}" />
               <div id="add-groups"></div>
             </div>
           </div>
@@ -2383,23 +2385,23 @@ function renderDay(main, dateStr) {
     <section class="day-card dc-extras" data-card="extras">
       <div class="day-card-head" role="button" tabindex="0">
         <span class="dc-chev" aria-hidden="true">▾</span>
-        <h3>${iconSvg('globe', 'icon-overview section-icon')}Sonstiges (ohne Task)</h3>
+        <h3>${iconSvg('globe', 'icon-overview section-icon')}${tr('Sonstiges (ohne Task)')}</h3>
         <span class="dc-spacer"></span>
         <span class="dc-badge" id="extras-total"></span>
-        <span class="dc-count" id="extras-count" title="Einträge ohne Aufgabe">${((data.days[dateStr] || {}).extras || []).length}</span>
+        <span class="dc-count" id="extras-count" title="${tr('Einträge ohne Aufgabe')}">${((data.days[dateStr] || {}).extras || []).length}</span>
       </div>
       <div class="day-card-body">
         <div id="sec-extras"></div>
         <div class="add-extra-row">
-          <input id="extra-input" placeholder="Was war es? z.B. SCRUM RETRO, Meeting, Support … (Enter)" />
-          <button id="extra-add">+ Eintrag</button>
+          <input id="extra-input" placeholder="${tr('Was war es? z.B. SCRUM RETRO, Meeting, Support … (Enter)')}" />
+          <button id="extra-add">${tr('+ Eintrag')}</button>
         </div>
       </div>
     </section>
     <section class="day-card dc-notes" data-card="notes">
       <div class="day-card-head" role="button" tabindex="0">
         <span class="dc-chev" aria-hidden="true">▾</span>
-        <h3>${iconSvg('file-text', 'icon-notes section-icon')}Notizen zum Tag</h3>
+        <h3>${iconSvg('file-text', 'icon-notes section-icon')}${tr('Notizen zum Tag')}</h3>
       </div>
       <div class="day-card-body">
         <div id="day-editor"></div>
@@ -2408,9 +2410,9 @@ function renderDay(main, dateStr) {
     <section class="day-card dc-done" data-card="done">
       <div class="day-card-head" role="button" tabindex="0">
         <span class="dc-chev" aria-hidden="true">▾</span>
-        <h3>${iconSvg('circle-check', 'icon-done section-icon')}Erledigt an diesem Tag</h3>
+        <h3>${iconSvg('circle-check', 'icon-done section-icon')}${tr('Erledigt an diesem Tag')}</h3>
         <span class="dc-spacer"></span>
-        <span class="dc-count" title="Erledigte Aufgaben">${done.length}</span>
+        <span class="dc-count" title="${tr('Erledigte Aufgaben')}">${done.length}</span>
       </div>
       <div class="day-card-body">
         <div id="sec-done"></div>
@@ -2450,13 +2452,13 @@ function renderDay(main, dateStr) {
       row.className = 'mini-task' + (t.done ? ' done' : '');
       const stamp = isDone && t.completedAt ? `<span class="stamp">${fmtTime(t.completedAt)}</span>`
         : `<span class="stamp">in ${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
-      const hours = isDone ? '' : `<span class="hours-wrap" title="Stunden an diesem Tag (Mausrad = ±0,5h)">
+      const hours = isDone ? '' : `<span class="hours-wrap" title="${tr('Stunden an diesem Tag (Mausrad = ±0,5h)')}">
         <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
                value="${fmtHours(getHours(t, dateStr)).slice(0, -1)}" /> h</span>`;
       const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
       const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}${cCount || ''}</button>`;
       const subsBadge = subBadge(t);
-      row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${hours}${cBtn}<button class="mini-x" title="Aus diesem Tag ausblenden">✕</button>`;
+      row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
       row.querySelector('.t').textContent = t.title;
       row.querySelector('.mini-x').onclick = (e) => {
         e.stopPropagation();
@@ -2579,10 +2581,10 @@ function renderDay(main, dateStr) {
       const row = document.createElement('div');
       row.className = 'mini-task extra-row';
       row.innerHTML = `<span class="t"></span>
-        <span class="hours-wrap" title="Stunden (Mausrad = ±0,5h)">
+        <span class="hours-wrap" title="${tr('Stunden (Mausrad = ±0,5h)')}">
           <input class="hours-input extra-hours" type="text" inputmode="decimal" data-xid="${x.id}"
                  value="${fmtHours(x.hours || 0).slice(0, -1)}" /> h</span>
-        <button class="mini-x" title="Eintrag löschen">✕</button>`;
+        <button class="mini-x" title="${tr('Eintrag löschen')}">✕</button>`;
       const tEl = row.querySelector('.t');
       tEl.textContent = x.title;
       tEl.contentEditable = 'true';
@@ -2727,16 +2729,16 @@ let shotPoll = null;
 function buildEditor(wrap, getHtml, setHtml) {
   wrap.innerHTML = `
     <div class="toolbar">
-      <button data-cmd="bold" title="Fett"><b>B</b></button>
-      <button data-cmd="italic" title="Kursiv"><i>I</i></button>
-      <button data-cmd="underline" title="Unterstrichen"><u>U</u></button>
-      <button data-cmd="insertUnorderedList" title="Aufzählung">• Liste</button>
-      <button data-cmd="insertOrderedList" title="nummerierte Liste">1. Liste</button>
-      <button data-block="checklist" title="Checkliste">${iconSvg('list-checks', 'icon-accent button-icon')} Check</button>
-      <button data-block="h2" title="Überschrift (an/aus)">H2</button>
-      <button data-act="link" title="Link einfügen (https://…)">${iconSvg('link', 'icon-accent button-icon')} Link</button>
-      <button data-act="image" title="Bild einfügen">${iconSvg('image', 'icon-accent button-icon')} Bild</button>
-      <button data-act="shot" title="Startet das Screenshot-Tool des Systems und fügt das neue Bild am Cursor ein. Unter Windows öffnet sich das Snipping-Overlay (Win+Shift+S-UI); unter Linux das Capture-Tool (gnome-screenshot/spectacle/flameshot/grim – überschreibbar mit MYTODOS_SCREENSHOT_CMD)">${iconSvg('camera', 'icon-accent button-icon')} Screenshot</button>
+      <button data-cmd="bold" title="${tr('Fett')}"><b>B</b></button>
+      <button data-cmd="italic" title="${tr('Kursiv')}"><i>I</i></button>
+      <button data-cmd="underline" title="${tr('Unterstrichen')}"><u>U</u></button>
+      <button data-cmd="insertUnorderedList" title="${tr('Aufzählung')}">• ${tr('Liste')}</button>
+      <button data-cmd="insertOrderedList" title="${tr('nummerierte Liste')}">1. ${tr('Liste')}</button>
+      <button data-block="checklist" title="${tr('Checkliste')}">${iconSvg('list-checks', 'icon-accent button-icon')} Check</button>
+      <button data-block="h2" title="${tr('Überschrift (an/aus)')}">H2</button>
+      <button data-act="link" title="${tr('Link einfügen (https://…)')}">${iconSvg('link', 'icon-accent button-icon')} Link</button>
+      <button data-act="image" title="${tr('Bild einfügen')}">${iconSvg('image', 'icon-accent button-icon')} Bild</button>
+      <button data-act="shot" title="${tr('Startet das Screenshot-Tool des Systems und fügt das neue Bild am Cursor ein. Unter Windows öffnet sich das Snipping-Overlay (Win+Shift+S-UI); unter Linux das Capture-Tool (gnome-screenshot/spectacle/flameshot/grim – überschreibbar mit MYTODOS_SCREENSHOT_CMD)')}">${iconSvg('camera', 'icon-accent button-icon')} Screenshot</button>
     </div>
     <div class="editor" contenteditable="true"></div>
     <input type="file" accept="image/*" style="display:none" />
@@ -2771,7 +2773,7 @@ function buildEditor(wrap, getHtml, setHtml) {
       wrap.appendChild(imgFrame);
       imgHandle = document.createElement('div');
       imgHandle.className = 'img-handle';
-      imgHandle.title = 'Ziehen zum Ändern der Bildgröße';
+      imgHandle.title = tr('Ziehen zum Ändern der Bildgröße');
       imgHandle.addEventListener('mousedown', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -3132,32 +3134,33 @@ function showKtTip(anchor, text) {
 function renderOverview(main) {
   const { tasks, total, tagCounts, listCounts, q } = overviewTasks();
   const shown = tasks.length;
+  const taskWord = total === 1 ? tr('Aufgabe') : tr('Aufgaben');
   const subText = (q || filterTags.length)
-    ? `${shown} von ${total} ${total === 1 ? 'Aufgabe' : 'Aufgaben'} (gefiltert)`
-    : `${shown} offene ${shown === 1 ? 'Aufgabe' : 'Aufgaben'}`;
+    ? tr('{shown} von {total} {tasks} (gefiltert)', { shown, total, tasks: taskWord })
+    : tr('{shown} offene {tasks}', { shown, tasks: shown === 1 ? tr('Aufgabe') : tr('Aufgaben') });
   main.innerHTML = `
     <div class="list-bar list-bar-overview">
       <h1>${iconSvg('layout-dashboard', 'icon-overview title-icon')}OVERVIEW</h1>
-      <div class="subtitle">${subText}${overviewMode === 'kanban' ? ' · Mit der Maus zwischen den Spalten ziehen · Sortierung gilt für alle Spalten' : ''}</div>
+      <div class="subtitle">${subText}${overviewMode === 'kanban' ? tr(' · Mit der Maus zwischen den Spalten ziehen · Sortierung gilt für alle Spalten') : ''}</div>
     </div>
     <div class="search-row">
-      <div class="view-toggle" id="view-toggle" title="Ansicht umschalten">
+      <div class="view-toggle" id="view-toggle" title="${tr('Ansicht umschalten')}">
         <button type="button" data-mode="kanban">Board</button>
-        <button type="button" data-mode="list">Liste</button>
+        <button type="button" data-mode="list">${tr('Liste')}</button>
       </div>
       <div class="search-field">
         <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-        <input id="list-search" data-testid="search-input" placeholder="Aufgaben durchsuchen …" value="" />
-        ${listSearch ? `<button id="search-clear" title="Filter löschen">✕</button>` : ''}
+        <input id="list-search" data-testid="search-input" placeholder="${tr('Aufgaben durchsuchen …')}" value="" />
+        ${listSearch ? `<button id="search-clear" title="${tr('Filter löschen')}">✕</button>` : ''}
       </div>
     </div>
     <div class="list-toolbar">
       <div class="filter-wrap">
         <button type="button" class="filter-btn" id="filter-btn" aria-haspopup="dialog" aria-expanded="false"></button>
-        <div class="filter-pop" id="filter-pop" role="dialog" aria-label="Nach Tags filtern" hidden>
+        <div class="filter-pop" id="filter-pop" role="dialog" aria-label="${tr('Nach Tags filtern')}" hidden>
           <div class="filter-search">
             <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-            <input id="filter-search" placeholder="Tag filtern …" value="" aria-label="Tags durchsuchen" />
+            <input id="filter-search" placeholder="${tr('Tag filtern …')}" value="" aria-label="${tr('Tags durchsuchen …')}" />
           </div>
           <div class="filter-list" id="filter-list" role="listbox" aria-multiselectable="true"></div>
           <div class="filter-foot" id="filter-foot"></div>
@@ -3169,7 +3172,7 @@ function renderOverview(main) {
     </div>
     ${overviewMode === 'kanban' ? '<div class="kanban" id="kanban"></div>' : `
     <div class="task-list" id="task-list"></div>
-    <div class="empty" style="display:none">${q ? 'Nichts gefunden.' : `Nichts offen. ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>`}
+    <div class="empty" style="display:none">${q ? tr('Nichts gefunden.') : `${tr('Nichts offen.')} ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>`}
   `;
   // Suchfeld mit Wert + Fokus/Caret wiederherstellen (render() baut neu)
   const searchInput = $('#list-search');
@@ -3291,10 +3294,68 @@ function applyAccent(base) {
   body.style.setProperty('--accent-dark', accentDark);
   body.style.setProperty('--accent-ring', hexToRgba(accent, 0.18));
 }
+let prefSyncTimer = null;
+function syncPreference(patch) {
+  if (!currentUser) return;
+  clearTimeout(prefSyncTimer);
+  prefSyncTimer = setTimeout(() => {
+    window.api.updatePreferences(patch)
+      .then((res) => { if (res && res.user) currentUser = res.user; })
+      .catch((e) => console.error('[prefs]', e));
+  }, 150);
+}
+
 function setAccent(hex) {
   if (hex) localStorage.setItem('accent', hex);
   else localStorage.removeItem('accent');
   applyAccent(hex || null);
+  syncPreference({ accent: hex || '' });
+}
+
+function applyTheme(dark, { persist = true, sync = true } = {}) {
+  document.body.classList.toggle('dark', dark);
+  const btn = $('#theme-btn');
+  if (btn) {
+    btn.innerHTML = `${iconSvg(dark ? 'sun' : 'moon', 'icon-theme button-icon')}${dark ? tr('Hell') : tr('Dark')}`;
+    btn.title = tr('Hell/Dunkel umschalten');
+  }
+  if (persist) {
+    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch { /* ignore */ }
+  }
+  // Keep the stored accent color adapted to the current theme.
+  applyAccent(localStorage.getItem('accent') || null);
+  if (/Windows/.test(navigator.userAgent) && window.api.setTitleBarOverlay) {
+    window.api.setTitleBarOverlay({
+      color: dark ? '#1a1c22' : '#f4f2ee',
+      symbolColor: dark ? '#d7dade' : '#2c2f36',
+      height: 34,
+    }).catch(() => {});
+  }
+  if (sync) syncPreference({ theme: dark ? 'dark' : 'light' });
+}
+
+function applyStaticI18n() {
+  const newBtn = $('#new-task-btn');
+  if (newBtn) {
+    newBtn.textContent = tr('Neue Aufgabe');
+    newBtn.title = tr('Neue Aufgabe anlegen (direkt auf der Aufgabenseite)');
+  }
+  applyTheme(document.body.classList.contains('dark'), { persist: false, sync: false });
+}
+
+/** Applies server-synced user preferences after login/session bootstrap. */
+function applyUserPreferences(user) {
+  if (!user) return;
+  if (user.locale) i18n.setLocale(user.locale);
+  // Empty server values mean "no explicit choice" -> keep the local preference.
+  const dark = user.theme ? user.theme === 'dark' : localStorage.getItem('theme') === 'dark';
+  applyTheme(dark, { sync: false });
+  if (user.accent) {
+    try { localStorage.setItem('accent', user.accent); } catch { /* ignore */ }
+    applyAccent(user.accent);
+  } else {
+    applyAccent(localStorage.getItem('accent') || null);
+  }
 }
 
 /* ---------- Auth & Konto ---------- */
@@ -3313,7 +3374,8 @@ function renderAccountBar() {
   name.title = '@' + currentUser.username;
   const btn = document.createElement('button');
   btn.className = 'acc-btn';
-  btn.textContent = 'Konto';
+  btn.textContent = tr('Konto');
+  btn.dataset.testid = 'account-btn';
   btn.onclick = openAccountModal;
 
   // Kleine Akzentfarbe-Auswahl direkt neben „Konto“
@@ -3321,8 +3383,8 @@ function renderAccountBar() {
   color.type = 'color';
   color.className = 'acc-color';
   color.value = localStorage.getItem('accent') || effectiveAccent();
-  color.title = 'Akzentfarbe wählen';
-  color.setAttribute('aria-label', 'Akzentfarbe');
+  color.title = tr('Akzentfarbe wählen');
+  color.setAttribute('aria-label', tr('Akzentfarbe'));
   color.addEventListener('input', () => setAccent(color.value));
   color.addEventListener('change', () => setAccent(color.value));
 
@@ -3336,19 +3398,19 @@ function showAuthGate(needsSetup) {
     bd.className = 'auth-backdrop';
     bd.innerHTML = `
       <form class="auth-card">
-        <h2>${needsSetup ? 'Ersteinrichtung' : 'Anmeldung'}</h2>
+        <h2>${needsSetup ? tr('Ersteinrichtung') : tr('Anmeldung')}</h2>
         <div class="auth-sub">${needsSetup
-          ? 'Ersten Benutzer für diese myTODOs-Instanz anlegen.'
-          : 'Bitte mit deinem Konto anmelden.'}</div>
-        <label>Benutzername
+          ? tr('Ersten Benutzer für diese myTODOs-Instanz anlegen.')
+          : tr('Bitte mit deinem Konto anmelden.')}</div>
+        <label>${tr('Benutzername')}
           <input id="auth-user" autocomplete="username" required />
         </label>
-        ${needsSetup ? '<label>Anzeigename (optional)<input id="auth-display" /></label>' : ''}
-        <label>Passwort
+        ${needsSetup ? `<label>${tr('Anzeigename (optional)')}<input id="auth-display" /></label>` : ''}
+        <label>${tr('Passwort')}
           <input id="auth-pass" type="password" autocomplete="${needsSetup ? 'new-password' : 'current-password'}" required />
         </label>
         <div class="auth-err" id="auth-err"></div>
-        <button type="submit" class="auth-submit">${needsSetup ? 'Benutzer anlegen & starten' : 'Anmelden'}</button>
+        <button type="submit" class="auth-submit">${needsSetup ? tr('Benutzer anlegen & starten') : tr('Anmelden')}</button>
       </form>
     `;
     document.body.appendChild(bd);
@@ -3367,10 +3429,11 @@ function showAuthGate(needsSetup) {
           ? await window.api.setupFirstUser(username, password, displayName)
           : await window.api.login(username, password);
         currentUser = res.user;
+        applyUserPreferences(currentUser);
         bd.remove();
         resolve(currentUser);
       } catch (err) {
-        errEl.textContent = err.message || 'Anmeldung fehlgeschlagen';
+        errEl.textContent = i18n.errorMessage(err) || tr('Anmeldung fehlgeschlagen');
       }
     };
   });
@@ -3383,30 +3446,36 @@ async function openAccountModal() {
   bd.innerHTML = `
     <div class="account-box">
       <div class="account-head">
-        <h3>Konto & MCP-Tokens (${currentUser?.username || ''})</h3>
+        <h3>${tr('Konto & MCP-Tokens ({user})', { user: currentUser?.username || '' })}</h3>
         <button class="acc-close" title="Schließen">✕</button>
       </div>
       <div class="acc-section">
-        <h4>MCP / API-Tokens</h4>
+        <h4>${tr('MCP / API-Tokens')}</h4>
         <div class="acc-token-create">
-          <input id="tok-label" placeholder="Label (z. B. Arbeits-Laptop)" />
-          <button id="tok-add">Token erzeugen</button>
+          <input id="tok-label" placeholder="${tr('Label (z. B. Arbeits-Laptop)')}" />
+          <button id="tok-add">${tr('Token erzeugen')}</button>
         </div>
         <div id="tok-created" class="tok-created" style="display:none"></div>
-        <div id="tok-list" class="tok-list">Lade…</div>
+        <div id="tok-list" class="tok-list">${tr('Lade…')}</div>
       </div>
       <div class="acc-section">
-        <h4>Passwort ändern</h4>
+        <h4>${tr('Passwort ändern')}</h4>
         <div class="acc-pw-row">
-          <input id="pw-old" type="password" placeholder="Aktuelles Passwort" />
-          <input id="pw-new" type="password" placeholder="Neues Passwort (min. 4 Zeichen)" />
-          <button id="pw-save">Speichern</button>
+          <input id="pw-old" type="password" placeholder="${tr('Aktuelles Passwort')}" />
+          <input id="pw-new" type="password" placeholder="${tr('Neues Passwort (min. 4 Zeichen)')}" />
+          <button id="pw-save">${tr('Speichern')}</button>
         </div>
         <div id="pw-msg" class="acc-msg"></div>
       </div>
+      <div class="acc-section">
+        <h4>${tr('Sprache')}</h4>
+        <select id="acc-locale" data-testid="locale-select" class="acc-locale">
+          ${i18n.availableLocales().map((l) => `<option value="${l.id}"${l.id === i18n.getLocale() ? ' selected' : ''}>${l.label}</option>`).join('')}
+        </select>
+      </div>
       <div class="acc-actions">
-        ${window.api.hasElectronBridge?.() ? '<button id="acc-server">Server-URL ändern</button>' : ''}
-        <button id="acc-logout" class="danger">Abmelden</button>
+        ${window.api.hasElectronBridge?.() ? `<button id="acc-server">${tr('Server-URL ändern')}</button>` : ''}
+        <button id="acc-logout" class="danger">${tr('Abmelden')}</button>
       </div>
     </div>
   `;
@@ -3419,24 +3488,24 @@ async function openAccountModal() {
     const listEl = bd.querySelector('#tok-list');
     try {
       const { tokens } = await window.api.listTokens();
-      if (!tokens.length) { listEl.innerHTML = '<div class="c-empty">Noch keine Tokens vorhanden</div>'; return; }
+      if (!tokens.length) { listEl.innerHTML = `<div class="c-empty">${tr('Noch keine Tokens vorhanden')}</div>`; return; }
       listEl.innerHTML = '';
       for (const tok of tokens) {
         const row = document.createElement('div');
         row.className = 'tok-row';
         const info = document.createElement('span');
         info.className = 'tok-info';
-        info.textContent = `${tok.label || 'Token'} · ${fmtTime(tok.createdAt)}${tok.lastUsedAt ? ' · zuletzt ' + fmtTime(tok.lastUsedAt) : ''}`;
+        info.textContent = `${tok.label || 'Token'} · ${fmtTime(tok.createdAt)}${tok.lastUsedAt ? ` · ${tr('zuletzt')} ` + fmtTime(tok.lastUsedAt) : ''}`;
         const del = document.createElement('button');
         del.className = 'mini-x';
         del.textContent = '✕';
-        del.title = 'Token widerrufen';
+        del.title = tr('Token widerrufen');
         del.onclick = async () => { await window.api.deleteToken(tok.id); loadTokens(); };
         row.append(info, del);
         listEl.appendChild(row);
       }
     } catch (err) {
-      listEl.textContent = err.message;
+      listEl.textContent = i18n.errorMessage(err);
     }
   };
   loadTokens();
@@ -3451,11 +3520,11 @@ async function openAccountModal() {
     const txt = document.createElement('code');
     txt.textContent = created.token;
     const cp = document.createElement('button');
-    cp.textContent = 'Kopieren';
-    cp.onclick = () => { navigator.clipboard?.writeText(created.token); cp.textContent = 'Kopiert ✓'; };
+    cp.textContent = tr('Kopieren');
+    cp.onclick = () => { navigator.clipboard?.writeText(created.token); cp.textContent = tr('Kopiert ✓'); };
     const hint = document.createElement('div');
     hint.className = 'tok-hint';
-    hint.textContent = 'Nur jetzt sichtbar — als MYTODOS_API_TOKEN für mcp-server.js verwenden.';
+    hint.textContent = tr('Nur jetzt sichtbar — als MYTODOS_API_TOKEN für mcp-server.js verwenden.');
     box.append(txt, cp, hint);
     loadTokens();
   };
@@ -3467,10 +3536,24 @@ async function openAccountModal() {
       await window.api.changePassword(bd.querySelector('#pw-old').value, bd.querySelector('#pw-new').value);
       bd.querySelector('#pw-old').value = '';
       bd.querySelector('#pw-new').value = '';
-      msg.textContent = 'Passwort geändert ✓';
+      msg.textContent = tr('Passwort geändert ✓');
     } catch (err) {
-      msg.textContent = err.message;
+      msg.textContent = i18n.errorMessage(err);
     }
+  };
+
+  bd.querySelector('#acc-locale').onchange = async (e) => {
+    const locale = e.target.value;
+    i18n.setLocale(locale);
+    try {
+      const res = await window.api.updatePreferences({ locale });
+      if (res && res.user) currentUser = res.user;
+    } catch (err) {
+      console.error('[prefs]', err);
+    }
+    close();
+    renderAccountBar();
+    render();
   };
 
   bd.querySelector('#acc-server')?.addEventListener('click', () => {
@@ -3516,22 +3599,6 @@ async function loadAllData() {
 /* ---------- Start ---------- */
 (async function init() {
   $('#new-task-btn')?.addEventListener('click', newTask);
-  // Theme: hell/dunkel, Auswahl wird gemerkt
-  const applyTheme = (dark) => {
-    document.body.classList.toggle('dark', dark);
-    $('#theme-btn').innerHTML = `${iconSvg(dark ? 'sun' : 'moon', 'icon-theme button-icon')}${dark ? 'Hell' : 'Dark'}`;
-    localStorage.setItem('theme', dark ? 'dark' : 'light');
-    // gespeicherte Akzentfarbe an das Theme anpassen
-    applyAccent(localStorage.getItem('accent') || null);
-    // Windows: Fenster-Overlay-Buttons an Theme anpassen
-    if (/Windows/.test(navigator.userAgent) && window.api.setTitleBarOverlay) {
-      window.api.setTitleBarOverlay({
-        color: dark ? '#1a1c22' : '#f4f2ee',
-        symbolColor: dark ? '#d7dade' : '#2c2f36',
-        height: 34,
-      }).catch(() => {});
-    }
-  };
   // Windows: Titelleiste ausgeblendet -> echte Ziehleiste am oberen Rand einfügen
   if (/Windows/.test(navigator.userAgent)) {
     document.body.classList.add('win');
@@ -3540,7 +3607,9 @@ async function loadAllData() {
     document.body.appendChild(strip);
   }
 
-  applyTheme(localStorage.getItem('theme') === 'dark');
+  i18n.onChange(() => { applyStaticI18n(); renderAccountBar(); render(); });
+  applyTheme(localStorage.getItem('theme') === 'dark', { sync: false });
+  applyStaticI18n();
   $('#theme-btn').onclick = () => applyTheme(!document.body.classList.contains('dark'));
 
   // Esc schließt Overlay bzw. das Filter-Popover
@@ -3582,6 +3651,7 @@ async function loadAllData() {
   const sess = await window.api.getSession();
   if (sess.authenticated) {
     currentUser = sess.user;
+    applyUserPreferences(currentUser);
   } else {
     render();
     await showAuthGate(!!sess.needsSetup);

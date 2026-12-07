@@ -2,7 +2,12 @@
 
 const { hashPassword, verifyPassword, hashToken, generateApiToken } = require('../auth');
 const { ERROR_CODES, HttpError } = require('../errors');
-const { uid } = require('../domain');
+const {
+  uid,
+  SUPPORTED_LOCALES,
+  SUPPORTED_THEMES,
+  HEX_COLOR_RE,
+} = require('../domain');
 
 /** Users and API tokens (auth data). */
 function createUserRepo(db) {
@@ -32,7 +37,7 @@ function createUserRepo(db) {
 
   async function getUserById(id) {
     const r = await db.query(
-      'SELECT id, username, display_name, auth_source, is_active, created_at FROM users WHERE id = $1',
+      'SELECT id, username, display_name, auth_source, is_active, created_at, locale, theme, accent FROM users WHERE id = $1',
       [id]
     );
     return r.rows[0] || null;
@@ -40,7 +45,7 @@ function createUserRepo(db) {
 
   async function getUserByUsername(username) {
     const r = await db.query(
-      'SELECT id, username, display_name, password_hash, auth_source, is_active, created_at FROM users WHERE LOWER(username) = LOWER($1)',
+      'SELECT id, username, display_name, password_hash, auth_source, is_active, created_at, locale, theme, accent FROM users WHERE LOWER(username) = LOWER($1)',
       [String(username || '').trim()]
     );
     return r.rows[0] || null;
@@ -57,6 +62,9 @@ function createUserRepo(db) {
       auth_source: user.auth_source,
       is_active: user.is_active,
       created_at: user.created_at,
+      locale: user.locale || 'de',
+      theme: user.theme || '',
+      accent: user.accent || '',
     };
   }
 
@@ -104,7 +112,8 @@ function createUserRepo(db) {
 
   async function getUserByTokenHash(tokenHash) {
     const r = await db.query(
-      `SELECT u.id, u.username, u.display_name, u.auth_source, u.is_active, u.created_at, t.id AS token_id
+      `SELECT u.id, u.username, u.display_name, u.auth_source, u.is_active, u.created_at,
+              u.locale, u.theme, u.accent, t.id AS token_id
        FROM api_tokens t
        JOIN users u ON u.id = t.user_id
        WHERE t.token_hash = $1`,
@@ -121,7 +130,55 @@ function createUserRepo(db) {
       auth_source: row.auth_source,
       is_active: row.is_active,
       created_at: row.created_at,
+      locale: row.locale || 'de',
+      theme: row.theme || '',
+      accent: row.accent || '',
     };
+  }
+
+  /** Updates supported per-user preferences (locale/theme/accent). */
+  async function updateUserPreferences(userId, patch = {}) {
+    const sets = [];
+    const vals = [];
+    const addSet = (col, value) => {
+      vals.push(value);
+      sets.push(`${col} = $${vals.length}`);
+    };
+
+    if (patch.locale !== undefined) {
+      const locale = String(patch.locale || '').trim().toLowerCase();
+      if (!SUPPORTED_LOCALES.has(locale)) {
+        throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Unsupported locale: ' + patch.locale);
+      }
+      addSet('locale', locale);
+    }
+
+    if (patch.theme !== undefined) {
+      const theme = String(patch.theme || '').trim().toLowerCase();
+      if (!SUPPORTED_THEMES.has(theme)) {
+        throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Unsupported theme: ' + patch.theme);
+      }
+      addSet('theme', theme);
+    }
+
+    if (patch.accent !== undefined) {
+      const accent = String(patch.accent || '').trim();
+      if (accent && !HEX_COLOR_RE.test(accent)) {
+        throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Invalid accent color: ' + patch.accent);
+      }
+      addSet('accent', accent.toLowerCase());
+    }
+
+    if (sets.length) {
+      vals.push(userId);
+      const r = await db.query(
+        `UPDATE users SET ${sets.join(', ')} WHERE id = $${vals.length}`,
+        vals
+      );
+      if (!r.rowCount) throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
+    }
+
+    return getUserById(userId);
   }
 
   return {
@@ -135,6 +192,7 @@ function createUserRepo(db) {
     listApiTokens,
     deleteApiToken,
     getUserByTokenHash,
+    updateUserPreferences,
   };
 }
 

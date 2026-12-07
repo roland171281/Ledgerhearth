@@ -18,11 +18,17 @@ test('UI contract: index.html contains central app mountpoints and loads scripts
     assert.match(html, new RegExp(`id="${id}"`), `index.html muss #${id} enthalten`);
   }
 
-  // Skript-Reihenfolge ist kritisch: web-api.js muss window.api definieren, bevor app.js startet.
+  // Script order is critical: locales -> i18n -> api bridge -> app.
+  const localesIdx = html.indexOf('src="locales/en.js"');
+  const i18nIdx = html.indexOf('src="js/core/i18n.js"');
   const webApiIdx = html.indexOf('src="web-api.js"');
   const appIdx = html.indexOf('src="app.js"');
+  assert.ok(localesIdx !== -1, 'locales/en.js muss eingebunden sein');
+  assert.ok(i18nIdx !== -1, 'js/core/i18n.js muss eingebunden sein');
   assert.ok(webApiIdx !== -1, 'web-api.js muss eingebunden sein');
   assert.ok(appIdx !== -1, 'app.js muss eingebunden sein');
+  assert.ok(localesIdx < i18nIdx, 'locales müssen vor i18n geladen werden');
+  assert.ok(i18nIdx < webApiIdx, 'i18n muss vor web-api.js geladen werden');
   assert.ok(webApiIdx < appIdx, 'web-api.js muss vor app.js geladen werden');
   assert.match(html, /href="styles\/main\.css"/, 'index.html muss das Layer-Stylesheet laden');
 });
@@ -32,7 +38,7 @@ test('UI contract: web-api.js exposes the API surface used by the frontend', () 
   const api = read('public/web-api.js');
 
   const requiredMethods = [
-    'getSession', 'setupFirstUser', 'login', 'logout', 'changePassword',
+    'getSession', 'setupFirstUser', 'login', 'logout', 'changePassword', 'updatePreferences',
     'listTokens', 'createToken', 'deleteToken',
     'load', 'save',
     'createTask', 'patchTask', 'deleteTask',
@@ -54,6 +60,8 @@ test('UI contract: web-api.js exposes the API surface used by the frontend', () 
 
   // Sicherheits-/Sync-relevant: Client-ID Header und same-origin Credentials.
   assert.match(api, /X-Client-Id/);
+  // Server error codes must reach the i18n layer (err.code = json.code).
+  assert.match(api, /err\.code\s*=\s*json\.code/);
   assert.match(api, /credentials:\s*'same-origin'/);
   assert.match(api, /new EventSource\(/);
 });

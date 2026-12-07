@@ -8,6 +8,11 @@ const LISTS = new Set(['inbox', 'working', 'backlog', 'waiting', 'done']);
 /** ISO date (YYYY-MM-DD) used by diary/work-log endpoints. */
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Supported UI locales and themes. */
+const SUPPORTED_LOCALES = new Set(['de', 'en']);
+const SUPPORTED_THEMES = new Set(['light', 'dark']);
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+
 /** Short, collision-resistant IDs for rows created by the app. */
 function uid(prefix = 't') {
   return prefix + Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
@@ -47,4 +52,14 @@ function clampPriority(val) {
   return n;
 }
 
-module.exports = { LISTS, DATE_RE, uid, normTags, clampHours, clampPriority };
+module.exports = {
+  LISTS,
+  DATE_RE,
+  SUPPORTED_LOCALES,
+  SUPPORTED_THEMES,
+  HEX_COLOR_RE,
+  uid,
+  normTags,
+  clampHours,
+  clampPriority,
+};

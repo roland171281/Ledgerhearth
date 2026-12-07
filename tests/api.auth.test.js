@@ -45,10 +45,27 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     assert.equal(badLogin.status, 401);
     assert.equal(badLogin.data.code, 'INVALID_CREDENTIALS');
 
+    // Per-user preferences (locale/theme/accent) are validated and persisted.
+    const prefs = await alice('PATCH', '/api/auth/preferences', {
+      locale: 'en',
+      theme: 'dark',
+      accent: '#ff8800',
+    });
+    assert.equal(prefs.status, 200);
+    assert.equal(prefs.data.user.locale, 'en');
+    assert.equal(prefs.data.user.theme, 'dark');
+    assert.equal(prefs.data.user.accent, '#ff8800');
+    const prefsSession = await alice('GET', '/api/auth/session');
+    assert.equal(prefsSession.data.user.locale, 'en');
+    const badPrefs = await alice('PATCH', '/api/auth/preferences', { locale: 'xx' });
+    assert.equal(badPrefs.status, 400);
+    assert.equal(badPrefs.data.code, 'VALIDATION_ERROR');
+
     // Login mit korrektem Passwort funktioniert.
     const okLogin = await bob('POST', '/api/auth/login', { username: 'alice', password: 'geheim' });
     assert.equal(okLogin.status, 200);
     assert.equal(okLogin.data.user.username, 'alice');
+    assert.equal(okLogin.data.user.locale, 'en');
 
     // Change password: wrong old password is rejected.
     const badPw = await alice('POST', '/api/auth/password', { oldPassword: 'nope', newPassword: 'neu1234' });

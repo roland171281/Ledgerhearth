@@ -64,6 +64,13 @@ function createAuthRoutes({ store, auth, enforceAuthRateLimit }) {
       return true;
     }
 
+    if (method === 'PATCH' && pathname === '/api/auth/preferences') {
+      const body = await readJsonBody(req);
+      const user = await store.updateUserPreferences(userId, body);
+      sendJson(res, 200, { user });
+      return true;
+    }
+
     if (method === 'GET' && pathname === '/api/auth/tokens') {
       const tokens = await store.listApiTokens(userId);
       sendJson(res, 200, { tokens });

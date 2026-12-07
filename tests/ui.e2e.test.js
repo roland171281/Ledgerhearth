@@ -658,3 +658,32 @@ test('UI E2E: Overlay tag chips and TAGS admin rename/merge update tasks and reg
     assert.deepEqual(savedSecond.data.tags, ['alt-tag']);
   });
 });
+
+test('UI E2E: language switch de → en persists and updates the UI', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.waitForFunction(() => document.querySelector('#new-task-btn')?.textContent?.trim() === 'Neue Aufgabe');
+
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('#acc-locale').selectOption('en');
+    await page.waitForFunction(() => document.querySelector('#new-task-btn')?.textContent?.trim() === 'New task');
+
+    assert.equal((await page.locator('#new-task-btn').textContent() || '').trim(), 'New task');
+    assert.equal((await page.locator('[data-testid="account-btn"]').textContent() || '').trim(), 'Account');
+    assert.match((await page.locator('.nav-diary-head').textContent()) || '', /Diary/);
+
+    // Reload: locale is restored from localStorage and the server session.
+    await page.reload();
+    await page.locator('[data-nav="inbox"]').waitFor();
+    await page.waitForFunction(() => document.querySelector('#new-task-btn')?.textContent?.trim() === 'New task');
+
+    // Switch back and verify German is restored.
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('#acc-locale').selectOption('de');
+    await page.waitForFunction(() => document.querySelector('#new-task-btn')?.textContent?.trim() === 'Neue Aufgabe');
+  });
+});

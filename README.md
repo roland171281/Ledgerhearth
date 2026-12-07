@@ -59,6 +59,7 @@ myTODOs folgt **Getting Things Done (GTD)**: Alles landet erst in der **INBOX**,
 - Strikte Mandantentrennung per `user_id` auf allen Aufgaben, Tagen, Tags, Verläufen und Bild-Anhängen
 - Passwort-Hashing über `crypto.scrypt` (`timingSafeEqual`), signierte `HttpOnly`-Session-Cookies (`COOKIE_SECURE=auto`)
 - **Konto-Verwaltung** in der Sidebar: Passwort ändern, **API-Tokens** (`mtd_...`) für `mcp-server.js` erzeugen/widerrufen, Abmelden
+- **Sprache (Deutsch/Englisch)** und **Darstellung (Theme + Akzentfarbe)** werden pro Benutzer gespeichert und geräteübergreifend synchronisiert
 
 ---
 
@@ -208,7 +209,7 @@ myTODOs/
 │  ├─ db/
 │  │  ├─ client.js       ← pg.Pool (Produktion) / PGlite-Fallback (lokaler Test)
 │  │  ├─ migrator.js     ← Versionierte SQL-Migrationen (schema_migrations)
-│  │  └─ migrations/     ← 001_init.sql, 002_priority_invert.sql, 003_user_locale.sql
+│  │  └─ migrations/     ← 001_init … 005_theme_unset (Schema + User-Preferences)
 │  ├─ repositories/      ← SQL-Zugriff: user, task, subtask, comment, diary, tag, history, attachment
 │  ├─ routes/            ← HTTP-Routen: auth, state, task, history, diary, tag, attachment
 │  ├─ services/
@@ -235,6 +236,8 @@ myTODOs/
 ├─ start-server.sh       ← Lokaler Testserver ohne Podman
 ├─ public/
 │  ├─ index.html
+│  ├─ locales/           ← de.js / en.js (gettext-style Übersetzungen)
+│  ├─ js/core/i18n.js    ← t(), Intl-Formatter, Locale-Switch
 │  ├─ app.js / web-api.js ← Browser-Frontend (wird in Schritt 5 in ES-Module zerlegt)
 │  └─ styles/            ← main.css + @layer-Partials (tokens/base/layout/components/views/overlays)
 ├─ main.js / preload.js / connect.html  ← Electron Thin Client

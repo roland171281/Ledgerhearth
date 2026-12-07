@@ -43,6 +43,7 @@
     if (!res.ok) {
       const err = new Error(json.error || `HTTP ${res.status}`);
       err.status = res.status;
+      err.code = json.code;
       throw err;
     }
     return json;
@@ -75,6 +76,7 @@
     },
     changePassword: (oldPassword, newPassword) =>
       request('POST', '/api/auth/password', { oldPassword, newPassword }),
+    updatePreferences: (patch) => request('PATCH', '/api/auth/preferences', patch),
     listTokens: () => request('GET', '/api/auth/tokens'),
     createToken: (label) => request('POST', '/api/auth/tokens', { label }),
     deleteToken: (id) => request('DELETE', `/api/auth/tokens/${encodeURIComponent(id)}`),

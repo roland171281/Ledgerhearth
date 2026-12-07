@@ -499,4 +499,10 @@ body.dark .done-pill { color: #7dc79a; }
   z-index: 600;
 }
 
+
+/* Language selector in the account modal */
+.acc-locale {
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 160px;
+}
 }
