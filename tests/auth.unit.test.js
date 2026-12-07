@@ -10,6 +10,8 @@ const {
   generateApiToken,
   createSessionValue,
   verifySessionValue,
+  parseCookies,
+  createAuthManager,
 } = require('../server/auth');
 
 test('hashPassword/verifyPassword: akzeptiert korrektes Passwort und lehnt falsches ab', () => {
@@ -72,4 +74,44 @@ test('verifySessionValue: abgelaufene Session wird abgelehnt', () => {
   const secret = 'test-secret';
   const expired = createSessionValue('user-1', secret, -10);
   assert.equal(verifySessionValue(expired, secret), null);
+});
+
+
+test('createAuthManager: Bearer-Token und Session-Cookie werden korrekt aufgelöst', async () => {
+  const user = { id: 'user-1', username: 'alice', is_active: true };
+  const store = {
+    getUserByTokenHash: async (hash) => (hash === hashToken('mtd_test') ? user : null),
+    getUserById: async (id) => (id === user.id ? user : null),
+  };
+  const auth = createAuthManager(store, { sessionSecret: 'unit-secret' });
+
+  const bearer = await auth.authenticateRequest({ headers: { authorization: 'Bearer mtd_test' } });
+  assert.deepEqual(bearer, { user, authType: 'token' });
+
+  const missing = await auth.authenticateRequest({ headers: { authorization: 'Bearer falsch' } });
+  assert.equal(missing, null);
+
+  const cookieHeader = auth.formatSessionCookie({ headers: {}, socket: {} }, user.id);
+  const session = await auth.authenticateRequest({ headers: { cookie: cookieHeader } });
+  assert.deepEqual(session, { user, authType: 'cookie' });
+});
+
+test('createAuthManager: abgelaufenes Cookie und unbekannter User werden abgelehnt', async () => {
+  const store = {
+    getUserByTokenHash: async () => null,
+    getUserById: async () => null,
+  };
+  const auth = createAuthManager(store, { sessionSecret: 'unit-secret' });
+  const expired = createSessionValue('user-1', 'unit-secret', -10);
+  const header = 'mytodos_session=' + encodeURIComponent(expired);
+  assert.equal(await auth.authenticateRequest({ headers: { cookie: header } }), null);
+});
+
+test('formatSessionCookie: Secure nur hinter HTTPS/Proxy', () => {
+  const auth = createAuthManager({}, { sessionSecret: 'unit-secret' });
+  const plain = auth.formatSessionCookie({ headers: {}, socket: {} }, 'user-1');
+  const secure = auth.formatSessionCookie({ headers: { 'x-forwarded-proto': 'https' }, socket: {} }, 'user-1');
+  assert.doesNotMatch(plain, /; Secure/);
+  assert.match(secure, /; Secure/);
+  assert.equal(parseCookies(plain).mytodos_session.length > 0, true);
 });

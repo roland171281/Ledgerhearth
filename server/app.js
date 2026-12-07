@@ -112,7 +112,8 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
         : (status >= 500 ? ERROR_CODES.INTERNAL_ERROR : ERROR_CODES.VALIDATION_ERROR);
       if (status >= 500) console.error('[API Fehler]', err);
       if (!res.headersSent) {
-        sendError(res, status, code, err.message || 'Interner Serverfehler');
+        const message = status >= 500 ? 'Interner Serverfehler' : (err.message || 'Interner Serverfehler');
+        sendError(res, status, code, message);
       }
     }
   }

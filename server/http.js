@@ -33,7 +33,7 @@ function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
     req.on('data', (chunk) => {
       size += chunk.length;
       if (size > maxBytes) {
-        reject(new HttpError(413, ERROR_CODES.PAYLOAD_TOO_LARGE, 'Request body too large'));
+        reject(new HttpError(413, ERROR_CODES.PAYLOAD_TOO_LARGE, 'Anfrage zu groß'));
         req.destroy();
         return;
       }
@@ -45,7 +45,7 @@ function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
       try {
         resolve(JSON.parse(raw));
       } catch {
-        reject(new HttpError(400, ERROR_CODES.INVALID_JSON, 'Invalid JSON'));
+        reject(new HttpError(400, ERROR_CODES.INVALID_JSON, 'Ungültiges JSON'));
       }
     });
     req.on('error', reject);
@@ -54,7 +54,11 @@ function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
 
 /** Decodes a path parameter captured by a route regex. */
 function decodeParam(value) {
-  return decodeURIComponent(value);
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Ungültiger URL-Parameter');
+  }
 }
 
 module.exports = { sendJson, sendError, applySecurityHeaders, readJsonBody, decodeParam };

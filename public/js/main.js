@@ -1,26 +1,15 @@
 /* myTODOs – Renderer */
 import { api } from './core/api.js';
-import { iconSvg } from './core/icons.js';
-import {
-  $, i18n, tr, trn, uid, todayStr, localDateStr,
-  fmtDate, fmtDateShort, fmtTime, fmtHours, prioClass, escapeHtml,
-} from './core/format.js';
-import { buildTextDiffEl } from './core/history-diff.js';
-import { isoWeek } from './core/dates.js';
-import { collapsedDayCards } from './core/state.js';
+import { $, i18n } from './core/format.js';
 import { createPreferences } from './core/prefs.js';
 import { createTaskStore } from './core/task-store.js';
-import { sortTasks, setSort, buildSortPills, KANBAN_COLS } from './core/sort.js';
-import { buildEditor } from './components/rich-editor.js';
-import { askConfirm } from './components/modals.js';
+import { KANBAN_COLS } from './core/sort.js';
 import { createSidebar } from './components/sidebar.js';
 import { createTagEditor } from './components/tag-editor.js';
 import { createFilterBar } from './components/filter-bar.js';
-import { hideKtTip } from './components/tooltip.js';
 import { createOverviewView, getOverviewMode } from './views/overview-view.js';
 import { createDragDrop } from './components/drag-drop.js';
 import { createTaskRow } from './components/task-row.js';
-import { consumeSuppressClick, setSuppressNextClick } from './components/drag-state.js';
 import { createDiaryView } from './views/diary-view.js';
 import { createWeekView } from './views/week-view.js';
 import { createTagsView } from './views/tags-view.js';
@@ -29,8 +18,6 @@ import { createTaskOverlay } from './views/task-overlay.js';
 import { createDayView } from './views/day-view.js';
 import { createAccountUI } from './components/account.js';
 
-// Compatibility while remaining code still reads window.api.
-window.api = api;
 'use strict';
 
 /* ---------- State ---------- */
@@ -49,7 +36,6 @@ const filterState = {
   get tagQuery() { return filterTagQuery; }, set tagQuery(v) { filterTagQuery = v; },
   get refocus() { return refocusFilterSearch; }, set refocus(v) { refocusFilterSearch = v; },
 };
-let diaryOpen = localStorage.getItem('diaryOpen') !== '0';
 let currentUser = null;
 
 const { effectiveAccent, setAccent, applyTheme, applyStaticI18n, applyUserPreferences } = createPreferences({
@@ -107,7 +93,6 @@ const {
   completeTask,
 });
 
-
 /* ---------- Rendering ---------- */
 function render() {
   renderSidebar();
@@ -162,7 +147,6 @@ const overviewView = createOverviewView({
   setListSearch: (v) => { listSearch = v; },
 });
 
-
 const { renderAccountBar, showAuthGate, openAccountModal } = createAccountUI({
   getUser: () => currentUser,
   setUser: (user) => { currentUser = user; },
@@ -174,7 +158,6 @@ const { renderAccountBar, showAuthGate, openAccountModal } = createAccountUI({
   flushMutations,
   setOverlay,
 });
-
 
 const dayView = createDayView({
   getData: () => data,
@@ -253,21 +236,8 @@ const weekView = createWeekView({
   getHours,
 });
 
-/* ----- Overlay: schwebendes Aufgaben-Fenster ----- */
-// Persistentes Overlay: Gerüst wird einmal gebaut, Wechsel zwischen
-// Hauptinhalt und Unteraufgaben tauschen nur den Inhalt (kein Flackern).
-
-/* ----- Manuelles Drag&Drop (mausbasiert, robust unter Wayland/X11) ----- */
-
-/* ----- Sortierung (pro Ansicht, in localStorage gespeichert) ----- */
-
-/* ----- Listenansicht ----- */
-
-
 let listSearch = ''; // Textfilter für Listenansichten (case-insensitiv)
 let filterLists = []; // Kategorie-Filter (nur OVERVIEW): ausgewählte Listen-IDs
-
-
 
 function matchesSearch(t, q) {
   const noteText = (t.note || '').replace(/<[^>]*>/g, ' ').toLowerCase();
@@ -276,12 +246,6 @@ function matchesSearch(t, q) {
     (t.waitingFor || '').toLowerCase().includes(q) ||
     noteText.includes(q);
 }
-
-
-
-/* Tag-Filter: aktive Chips bleiben sichtbar, alle Tags im Popover (mit Suche + Zähler).
-   Mit listCounts (OVERVIEW) kommt zusätzlich ein Kategorie-Abschnitt hinzu. */
-
 
 /* ----- Tag-Verwaltung ----- */
 // Tag-Registry: bekannte Tags bleiben bestehen, auch wenn kein Task sie mehr verwendet
@@ -301,11 +265,6 @@ function allTagCounts() {
   return [...map.entries()].map(([tag, count]) => ({ tag, count }))
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
-
-
-/* ----- Diary ----- */
-
-
 
 async function loadAllData() {
   data = JSON.parse(await window.api.load());
