@@ -123,7 +123,17 @@ test('UI contract: UI modules contain the central render/interaction functions',
 
 test('UI-Contract: main.js verdrahtet die wichtigsten UI-IDs/Events', () => {
   // Diese Selektoren koppeln HTML, Rendering und Event-Wiring. Ein Refactor soll sie bewusst pflegen.
-  const app = read('public/js/main.js');
+  const files = [read('public/js/main.js')];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const rel = dir + '/' + entry.name;
+      if (entry.isDirectory()) walk(rel);
+      else if (entry.name.endsWith('.js')) files.push(read(rel));
+    }
+  };
+  walk('public/js/components');
+  walk('public/js/views');
+  const app = files.join('\n');
   const ids = [
     '#new-task-btn',
     '#theme-btn',
