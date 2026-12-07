@@ -222,3 +222,215 @@ test('UI E2E: Tags-Ansicht rendert und zeigt vorhandene Tags', async (t) => {
     assert.match(mainText || '', /dringend/);
   });
 });
+
+/**
+ * Returns local YYYY-MM-DD strings for Monday and Saturday of the current ISO week.
+ */
+function currentIsoWeekBounds() {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+  const isoDay = (d.getDay() + 6) % 7; // Mon=0 .. Sun=6
+  const mon = new Date(d.getTime() - isoDay * 864e5);
+  const sat = new Date(mon.getTime() + 5 * 864e5);
+  const fmt = (x) =>
+    x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+  return { monStr: fmt(mon), satStr: fmt(sat) };
+}
+
+test('UI E2E: Week view shows Mon-Fri, hides quiet weekends, excludes day notes, and is read-only', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const { monStr, satStr } = currentIsoWeekBounds();
+  const tMon = await alice('POST', '/api/tasks', { title: 'Montags-Aufgabe', list: 'working' });
+  await alice('PUT', `/api/tasks/${tMon.data.id}/work/${monStr}`, { hours: 2 });
+  await alice('POST', `/api/tasks/${tMon.data.id}/comments`, {
+    text: 'Montag-Kommentar',
+    createdAt: `${monStr}T10:00:00`,
+  });
+  await alice('PUT', `/api/days/${monStr}/notes`, { notes: '<p>Geheime Tagesnotiz</p>' });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.nav-week-btn').click();
+    await page.locator('.week-grid').waitFor();
+
+    // Quiet Sat/Sun must be hidden -> only 5 weekday cards rendered.
+    assert.equal(await page.locator('.week-day').count(), 5);
+    const weekText = await page.locator('.week-grid').textContent();
+    assert.match(weekText || '', /Montags-Aufgabe/);
+    assert.match(weekText || '', /Montag-Kommentar/);
+    assert.doesNotMatch(weekText || '', /Geheime Tagesnotiz/);
+
+    // Read-only contract: no inputs/editors inside the week grid.
+    assert.equal(await page.locator('.week-grid input, .week-grid textarea, .week-grid [contenteditable="true"]').count(), 0);
+
+    // Log Saturday work via API -> reload week view -> Saturday appears (6 cards).
+    const tSat = await alice('POST', '/api/tasks', { title: 'Samstags-Einsatz', list: 'backlog' });
+    await alice('PUT', `/api/tasks/${tSat.data.id}/work/${satStr}`, { hours: 1.5 });
+    await page.locator('#w-prev').click();
+    await page.locator('#w-next').click();
+    await page.locator('.week-day').nth(5).waitFor();
+    assert.equal(await page.locator('.week-day').count(), 6);
+    assert.match((await page.locator('.week-grid').textContent()) || '', /Samstags-Einsatz/);
+  });
+});
+
+test('UI E2E: Day view logs task hours, extras, and inline comments', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const now = new Date();
+  const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  const task = await alice('POST', '/api/tasks', { title: 'Diary-Task', list: 'working' });
+  await alice('PUT', `/api/tasks/${task.data.id}/work/${today}`, { hours: 1 });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.nav-diary-head').click();
+    await page.locator('.day-row.today').click();
+    await page.locator('#sec-worked .hours-input').waitFor();
+
+    // Update task hours and verify day total recalculates.
+    const hoursInp = page.locator('#sec-worked .hours-input').first();
+    await hoursInp.fill('2,5');
+    await hoursInp.dispatchEvent('change');
+    await page.waitForTimeout(300);
+    assert.match((await page.locator('#day-total').textContent()) || '', /2,5h/);
+
+    // Add an extra ("Sonstiges ohne Task") entry.
+    await page.locator('#extra-input').fill('Team-Sync');
+    await page.locator('#extra-add').click();
+    await page.locator('#sec-extras .extra-row').waitFor();
+    assert.match((await page.locator('#sec-extras').textContent()) || '', /Team-Sync/);
+
+    // Add inline comment on worked task.
+    await page.locator('#sec-worked .c-btn').first().click();
+    await page.locator('.mini-comments input').fill('Fortschritt dokumentiert');
+    await page.locator('.mini-comments input').press('Enter');
+    await page.waitForTimeout(300);
+
+    const state = await alice('GET', '/api/state');
+    const savedTask = state.data.tasks.find((x) => x.id === task.data.id);
+    assert.equal(savedTask.workHours[today], 2.5);
+    assert.ok((savedTask.comments || []).some((c) => c.text === 'Fortschritt dokumentiert'));
+    assert.ok((state.data.days[today]?.extras || []).some((e) => e.title === 'Team-Sync'));
+  });
+});
+
+test('UI E2E: Overview switches Board/List, filters by tag, and sorts', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  await alice('POST', '/api/tasks', { title: 'Alpha P5', list: 'inbox', priority: 5, tags: ['backend'] });
+  await alice('POST', '/api/tasks', { title: 'Beta P1', list: 'backlog', priority: 1, tags: ['frontend'] });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="kanban"]').click();
+    await page.locator('#kanban .kcol').first().waitFor();
+    assert.equal(await page.locator('#kanban .kcol').count(), 4);
+
+    // Switch Overview from Board to List mode.
+    await page.locator('#view-toggle button[data-mode="list"]').click();
+    await page.locator('#task-list .task').first().waitFor();
+    assert.equal(await page.locator('#task-list .task').count(), 2);
+
+    // Filter by tag "frontend" via filter popover.
+    await page.locator('#filter-btn').click();
+    await page.locator('#filter-pop .filter-row[data-tag="frontend"]').click();
+    await page.waitForTimeout(150);
+    const filtered = await page.locator('#task-list .task .title').allTextContents();
+    assert.deepEqual(filtered, ['Beta P1']);
+
+    // Clear filter and sort by title ascending.
+    await page.locator('#filter-pop .filter-row[data-tag="frontend"]').click();
+    await page.locator('#sort-pills .pill', { hasText: 'Titel' }).click();
+    await page.waitForTimeout(150);
+    const sorted = await page.locator('#task-list .task .title').allTextContents();
+    assert.deepEqual(sorted, ['Alpha P5', 'Beta P1']);
+  });
+});
+
+test('UI E2E: Task history preview/restore and trash recovery work end-to-end', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const created = await alice('POST', '/api/tasks', { title: 'Historie-Aufgabe', list: 'inbox', priority: 4 });
+  const taskId = created.data.id;
+  await alice('PATCH', `/api/tasks/${taskId}`, { list: 'working', prevList: 'inbox', priority: 1 });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="working"]').click();
+    await page.locator('.task .title', { hasText: 'Historie-Aufgabe' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+
+    // Open history section and preview revision #1 (original inbox / P4 state).
+    await page.locator('#h-toggle').click();
+    await page.locator('#h-list .h-item').first().waitFor();
+    assert.ok((await page.locator('#h-list .h-item').count()) >= 2);
+
+    // Preview oldest revision (#1) and restore it.
+    await page.locator('#h-list .h-item').last().locator('.h-btns button', { hasText: 'Ansehen' }).click();
+    await page.locator('.rev-preview-box').waitFor();
+    assert.match((await page.locator('.rev-preview-box').textContent()) || '', /Revision #1/);
+    await page.locator('#rev-restore').click();
+    await page.waitForTimeout(300);
+
+    let afterRestore = await alice('GET', `/api/tasks/${taskId}`);
+    assert.equal(afterRestore.data.list, 'inbox');
+    assert.equal(afterRestore.data.priority, 4);
+
+    // Delete task from overlay, then restore it from Done -> Papierkorb.
+    await page.locator('#ov-del').click();
+    await page.locator('.confirm-backdrop .c-yes').click();
+    await page.waitForTimeout(300);
+
+    await page.locator('[data-nav="done"]').click();
+    await page.locator('#open-trash-btn').click();
+    await page.locator('.trash-backdrop .tok-row button', { hasText: 'Wiederherstellen' }).click();
+    await page.waitForTimeout(300);
+
+    const restoredFromTrash = await alice('GET', `/api/tasks/${taskId}`);
+    assert.equal(restoredFromTrash.status, 200);
+    assert.equal(restoredFromTrash.data.title, 'Historie-Aufgabe');
+  });
+});
+
+test('UI E2E: Account modal creates API token and SSE syncs external changes live', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+
+    // Create an API token via Account modal.
+    await page.locator('#account-bar .acc-btn').click();
+    await page.locator('.account-box').waitFor();
+    await page.locator('#tok-label').fill('Laptop-MCP');
+    await page.locator('#tok-add').click();
+    await page.locator('#tok-created code').waitFor();
+    const token = (await page.locator('#tok-created code').textContent()) || '';
+    assert.match(token, /^mtd_/);
+    await page.locator('.account-box .acc-close').click();
+
+    // External creation via Bearer token must appear in open Inbox via SSE without reload.
+    const apiRes = await fetch(srv.baseUrl + '/api/tasks', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ title: 'Live via SSE', list: 'inbox' }),
+    });
+    assert.equal(apiRes.status, 201);
+
+    await page.locator('.task .title', { hasText: 'Live via SSE' }).waitFor({ timeout: 5000 });
+  });
+});

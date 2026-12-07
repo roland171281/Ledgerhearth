@@ -69,6 +69,7 @@ FAST_TESTS=(
   tests/api.tags.test.js
   tests/api.tasks.test.js
   tests/auth.unit.test.js
+  tests/mcp.test.js
   tests/migration.test.js
   tests/store.unit.test.js
   tests/ui.static.test.js
@@ -91,6 +92,7 @@ API_TESTS=(
   tests/api.misc.test.js
   tests/api.tags.test.js
   tests/api.tasks.test.js
+  tests/mcp.test.js
   tests/migration.test.js
 )
 

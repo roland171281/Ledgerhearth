@@ -312,7 +312,8 @@ async function handleToolCall(name, args) {
           (t.title || '').toLowerCase().includes(q) ||
           (t.note || '').toLowerCase().replace(/<[^>]*>/g, ' ').includes(q));
       }
-      tasks.sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.createdAt.localeCompare(b.createdAt));
+      // Priority scale is 1 (critical) .. 5 (low); missing/legacy defaults to 5.
+      tasks.sort((a, b) => (a.priority || 5) - (b.priority || 5) || a.createdAt.localeCompare(b.createdAt));
       const limit = args.limit || 50;
       const lines = tasks.slice(0, limit).map(taskLine);
       return out(`${tasks.length} Aufgabe(n)${tasks.length > limit ? ` (erste ${limit} angezeigt)` : ''}:\n\n${lines.join('\n') || '— keine —'}`);
