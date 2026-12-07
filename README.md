@@ -239,7 +239,7 @@ myTODOs/
 │  ├─ index.html
 │  ├─ locales/           ← de.js / en.js (gettext-style Übersetzungen)
 │  ├─ js/main.js         ← ES-Modul-Entry: Bootstrap, App-State, Verdrahtung
-│  ├─ js/core/           ← api, i18n, icons, format, dates, history-diff, sort, state, prefs
+│  ├─ js/core/           ← api, i18n, icons, format, dates, history-diff, sort, state, prefs, task-store
 │  ├─ js/components/     ← sidebar, filter-bar, task-row, drag-drop, drag-state, tooltip,
 │  │                       tag-editor, rich-editor, modals, account
 │  ├─ js/views/          ← list, overview, task-overlay, day, diary, week, tags
