@@ -54,7 +54,7 @@ test('UI contract: core/api.js exposes the API surface used by the frontend', ()
   for (const name of requiredMethods) {
     // Allows both `name: ...` and `async name(...) { ... }` shorthand methods.
     const re = new RegExp(`\\b${name}\\s*[:(]`);
-    assert.match(api, re, `window.api.${name} fehlt in core/api.js`);
+    assert.match(api, re, `api.${name} fehlt in core/api.js`);
   }
 
   // Security/sync relevant: client-ID header and same-origin credentials.

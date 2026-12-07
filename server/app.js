@@ -19,9 +19,9 @@ const { serveStatic } = require('./router');
 function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit } = {}) {
   const store = createStore(db);
   // Safe by default: only trust proxy headers when explicitly enabled.
-  const trustProxyEnabled = trustProxy !== undefined
-    ? trustProxy === true
-    : process.env.TRUST_PROXY === 'true';
+  const trustProxyEnabled = trustProxy === undefined
+    ? process.env.TRUST_PROXY === 'true'
+    : trustProxy === true || trustProxy === 'true';
   const auth = createAuthManager(store, { sessionSecret, cookieSecure, trustProxy: trustProxyEnabled });
   const sse = createSseHub();
   const authRateLimiter = createRateLimiter(loginRateLimit || { windowMs: 60_000, max: 10 });
