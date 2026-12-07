@@ -13,17 +13,17 @@ function renderList(main, listId) {
   let tasks = tasksIn(listId);
   const total = tasks.length;
 
-  // Textfilter (Groß-/Kleinschreibung egal): Titel, Tags, Warte-auf, Notiz-Text
+  // Text filter (case-insensitive): title, tags, waiting-for, note text
   const q = state.search.trim().toLowerCase();
   if (q) tasks = tasks.filter((t) => matchesSearch(t, q));
 
-  // Tag-Zähler: nach Suche, vor Tag-Filter (zeigt, was die Auswahl bringt)
+  // Tag counts: after search, before tag filter (shows what selecting a tag would yield)
   const tagCounts = new Map();
   for (const t of tasks) for (const g of t.tags || []) tagCounts.set(g, (tagCounts.get(g) || 0) + 1);
   state.tags = state.tags.filter((g) => tagCounts.has(g));
   if (state.tags.length) tasks = tasks.filter((t) => state.tags.every((g) => (t.tags || []).includes(g)));
 
-  // Sortierung nach gespeicherter Wahl dieser Liste
+  // Sorting by this list's saved choice
   tasks = sortTasks(tasks, listId);
 
   const shown = tasks.length;
@@ -68,7 +68,7 @@ function renderList(main, listId) {
     <div class="task-list" id="task-list" data-testid="task-list"></div>
     <div class="empty" style="display:none">${q ? tr('Nichts gefunden.') : `${tr('Nichts offen.')} ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>
   `;
-  // Suchfeld mit Wert + Fokus/Caret wiederherstellen (render() baut neu)
+  // Restore search field value + focus/caret (render() rebuilds the DOM)
   $('#open-trash-btn')?.addEventListener('click', openTrashModal);
   const searchInput = $('#list-search');
   searchInput.value = state.search;

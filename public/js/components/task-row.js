@@ -16,18 +16,18 @@ function taskRow(t) {
   el.dataset.taskId = t.id;
   el.className = 'task' + (t.done ? ' done' : '') +
     (getView().type === 'list' && getView().list === 'working' ? ' always-work' : '');
-  // „angelegt“ nur in der Aufgaben-Detailansicht; in Listen: wartet auf + fällig
+  // "created" only in the task detail view; in lists: waiting for + due
   let meta = t.done ? `${tr('erledigt')} ${fmtTime(t.completedAt)}` : (t.waitingFor ? `${tr('wartet auf')} ${t.waitingFor} · ` : '');
-  // Fällig bleibt rechts; ohne Fälligkeit wird der Platz reserviert (bündig untereinander)
+  // Due stays on the right; without a due date the space is reserved (aligned with each other)
   const dueSlot = t.done ? '' : `<span class="due-slot">${t.due ? `${iconSvg('calendar-days', 'icon-due')}${fmtDateShort(t.due)}` : ''}</span>`;
   const prio = `<span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
-  // Kategorie-Icon vor der Priorität – nur in der OVERVIEW-Listenansicht (Aufgaben aus verschiedenen Listen)
+  // Category icon before the priority - only in OVERVIEW list mode (tasks from different lists)
   const listMeta = (getView().type === 'kanban' && getOverviewMode() === 'list') ? LISTS.find((l) => l.id === t.list) : null;
   const listIco = listMeta ? `<span class="list-ico" title="${listMeta.name}">${iconSvg(listMeta.icon, `icon-${listMeta.color}`)}</span>` : '';
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
   const subs = subBadge(t);
   const workBtnActive = !(t.done || t.list === 'working');
-  // Platzhalter (unsichtbar) halten die rechte Spalte bündig, auch wenn es keinen Arbeit-Button gibt
+  // Invisible placeholders keep the right column aligned even when there is no work button
   const workBtn = workBtnActive
     ? `<button class="work-btn" title="${tr('Daran arbeiten (wechsel nach WORKING ON, heute protokollieren)')}">${iconSvg('play', 'icon-work button-icon')}</button>`
     : `<button class="work-btn work-btn-hidden" tabindex="-1" aria-hidden="true">${iconSvg('play', 'icon-work button-icon')}</button>`;

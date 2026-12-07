@@ -48,12 +48,12 @@ function flushMutations() {
 window.addEventListener('beforeunload', flushMutations);
 
 function patchTaskRemote(taskId, patch, opts) {
-  // Entwurf (noch ohne Titel): nur lokal ändern – Remote-Aufruf folgt mit der Erzeugung
+  // Draft (no title yet): change locally only - the remote call follows on creation
   if (draftTask && draftTask.id === taskId) return Promise.resolve();
   return afterTaskCreated(taskId, () => api.patchTask(taskId, patch, opts)).catch((e) => console.error('[patchTask]', e));
 }
 
-/* Draft → echte Aufgabe: lokal vorbereitetes Task auf den Server legen */
+/* Draft -> real task: persist the locally prepared task on the server */
 function promoteDraft(t) {
   if (!t || !t._draft) return;
   t._draft = false;
@@ -65,7 +65,7 @@ function promoteDraft(t) {
   pendingTaskCreates.set(t.id, p);
 }
 
-/* Draft verwerfen (ohne Titel geschlossen): queued Mutations abbrechen, nichts anlegen */
+/* Discard draft (closed without a title): cancel queued mutations, create nothing */
 function discardDraft(t) {
   draftTask = null;
   pendingTaskCreates.delete(t.id);
@@ -99,7 +99,7 @@ function addTask(title, list, draft = false) {
     prevList: list === 'working' ? 'backlog' : list,
   };
   if (draft) {
-    // Entwurf: existiert nur lokal, wird erst bei Titel-Eingabe wirklich erzeugt
+    // Draft: exists only locally and is created only once a title is entered
     t._draft = true;
     draftTask = t;
     return t;
@@ -118,7 +118,7 @@ function tasksIn(list) {
 }
 function doneCount(list) { return getData().tasks.filter((t) => t.list === list && t.done).length; }
 
-// Arbeit protokollieren: workDays = Tage, an denen an der Aufgabe gearbeitet wurde
+// Log work: workDays = days on which work was done on the task
 function toggleWorkDay(t, dateStr, on) {
   t.workDays = t.workDays || [];
   const has = t.workDays.includes(dateStr);
@@ -136,7 +136,7 @@ function toggleWorkDay(t, dateStr, on) {
 function getHours(t, dateStr) {
   return (t.workHours && t.workHours[dateStr]) || 0;
 }
-// Summe der Stunden eines Tages über alle Aufgaben
+// Sum of a day's hours across all tasks
 function dayHours(dateStr) {
   const taskSum = getData().tasks.reduce((sum, t) =>
     sum + ((t.workDays || []).includes(dateStr) ? getHours(t, dateStr) : 0), 0);
@@ -145,14 +145,14 @@ function dayHours(dateStr) {
 }
 
 
-/* ---------- Kommentare ---------- */
+/* ---------- Comments ---------- */
 function addComment(t, text, dateStr) {
   text = String(text || '').trim();
   if (!text) return;
   if (t._draft) promoteDraft(t); // Kommentar = klare Absicht: Aufgabe jetzt anlegen
   let createdAt = new Date().toISOString();
   if (dateStr && dateStr !== todayStr()) {
-    // Im Diary rückwirkend notiert: Kommentar dem gewählten Tag zuordnen
+    // Noted retrospectively in the diary: assign the comment to the selected day
     createdAt = dateStr + 'T' + new Date().toTimeString().slice(0, 8);
   }
   t.comments = t.comments || [];
@@ -170,7 +170,7 @@ function startWork(t) {
   toggleWorkDay(t, todayStr(), true);
 }
 
-// Erledigen: Aufgabe wandert in die DONE-Kategorie (Herkunft wird gemerkt)
+// Complete: the task moves to the DONE category (origin is remembered)
 function completeTask(t) {
   if (t.list !== 'done') { t.prevList = t.list; t.list = 'done'; }
   t.done = true;
@@ -185,9 +185,9 @@ function reopenTask(t) {
   patchTaskRemote(t.id, { list: t.list, prevList: null, done: false, completedAt: null });
 }
 
-/* ---------- In-App-Bestätigungsdialog ---------- */
-// Ersetzt window.confirm: das native Fenster klaut unter Wayland den Fokus,
-// danach reagieren Felder/Tastatur nicht mehr.
+/* ---------- In-app confirmation dialog ---------- */
+// Replaces window.confirm: the native window steals focus under Wayland,
+// after which fields/keyboard stop responding.
 
 function subBadge(t) {
   const subs = t.subtasks || [];
@@ -205,13 +205,13 @@ function dayTasks(dateStr) {
 }
 
 
-/* ---------- Neue Aufgabe ---------- */
+/* ---------- New task ---------- */
 function isEmptyTask(t) {
   return !t.title.trim() && !(t.note || '').trim() && !(t.tags || []).length &&
          !t.due && !t.waitingFor && t.priority === 5 && !t.done && !(t.workDays || []).length;
 }
 function newTask() {
-  // Neue Aufgabe dort anlegen, wo man gerade steht (Listenansicht als Default im Dropdown)
+  // Create a new task where the user currently is (list view as the default in the dropdown)
   const cur = (getView().type === 'list' && LISTS.some((l) => l.id === getView().list)) ? getView().list : 'inbox';
   const t = addTask('', cur, true); // Entwurf: ohne Titel wird nichts angelegt
   setOverlay({ id: t.id, isNew: true, sub: null });
@@ -219,7 +219,7 @@ function newTask() {
   $('#detail-title')?.focus();
 }
 
-// Aufgabe als schwebendes Overlay öffnen (Ansicht dahinter bleibt stehen)
+// Open the task as a floating overlay (the view behind it stays in place)
 
 
   return {

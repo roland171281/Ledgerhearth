@@ -1,4 +1,4 @@
-/* myTODOs – Renderer */
+/* myTODOs - Renderer */
 import { api } from './core/api.js';
 import { $, i18n } from './core/format.js';
 import { createPreferences } from './core/prefs.js';
@@ -247,8 +247,8 @@ function matchesSearch(t, q) {
     noteText.includes(q);
 }
 
-/* ----- Tag-Verwaltung ----- */
-// Tag-Registry: bekannte Tags bleiben bestehen, auch wenn kein Task sie mehr verwendet
+/* ----- Tag management ----- */
+// Tag registry: known tags persist even when no task uses them anymore
 function registerTags(tags) {
   for (const g of tags || []) {
     if (!g) continue;
@@ -287,7 +287,7 @@ async function loadAllData() {
 /* ---------- Start ---------- */
 (async function init() {
   $('#new-task-btn')?.addEventListener('click', newTask);
-  // Windows: Titelleiste ausgeblendet -> echte Ziehleiste am oberen Rand einfügen
+  // Windows: title bar hidden -> add a real drag strip at the top edge
   if (/Windows/.test(navigator.userAgent)) {
     document.body.classList.add('win');
     const strip = document.createElement('div');
@@ -300,7 +300,7 @@ async function loadAllData() {
   applyStaticI18n();
   $('#theme-btn').onclick = () => applyTheme(!document.body.classList.contains('dark'));
 
-  // Esc schließt Overlay bzw. das Filter-Popover
+  // Esc closes the overlay or the filter popover
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     const ov = getOverlay();
@@ -315,7 +315,7 @@ async function loadAllData() {
     }
   });
 
-  // Klick außerhalb schließt Filter-Popover und „Mehr“-Sortiermenü
+  // Clicking outside closes the filter popover and the "More" sort menu
   document.addEventListener('click', (e) => {
     if (!document.contains(e.target)) return; // Klick aus bereits neu gerendertem DOM
     const filterWrap = document.querySelector('.filter-wrap');
@@ -336,7 +336,7 @@ async function loadAllData() {
     }
   });
 
-  // Session prüfen / Login
+  // Check session / login
   const sess = await api.getSession();
   if (sess.authenticated) {
     currentUser = sess.user;
@@ -365,7 +365,7 @@ async function loadAllData() {
     render();
   });
 
-  // Externe Änderungen (MCP-Server, anderes Browserfenster) live übernehmen
+  // Apply external changes (MCP server, another browser window) live
   api.onDataChanged(async () => {
     await loadAllData();
     render();

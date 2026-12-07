@@ -40,13 +40,13 @@ function closeOverlay() {
     const t = getTask(overlay.id);
     if (t && t._draft) {
       if (isEmptyTask(t)) {
-        // Alles leer: still verwerfen, nichts anlegen
+        // Everything empty: discard silently, create nothing
         discardDraft(t);
         overlay = null;
         render();
         return;
       }
-      // Etwas eingetragen, aber kein Titel → nachfragen
+      // Something entered but no title -> ask
       askConfirm(tr('Kein Titel vergeben – Aufgabe verwerfen?'), () => {
         discardDraft(t);
         overlay = null;
@@ -54,7 +54,7 @@ function closeOverlay() {
       }, tr('Löschen'), tr('Zurück'));
       return;
     }
-    // Aufgabe ohne Titel (auch bei Neuanlage) → nachfragen
+    // Task without a title (also on creation) -> ask
     if (t && !String(t.title || '').trim()) {
       askConfirm(tr('Kein Titel vergeben – Aufgabe löschen?'), () => {
         getData().tasks = getData().tasks.filter((x) => x.id !== t.id);
@@ -98,7 +98,7 @@ function renderOverlay() {
     overlay = null;
     return;
   }
-  // Gleiches Fenster schon offen? -> nur synchronisieren (kein Flackern)
+  // Same window already open? -> just synchronize (no flicker)
   if (overlayDom && overlayDom.builtFor === t.id && document.contains(overlayDom.root)) {
     syncOverlay(t);
     return;
@@ -143,7 +143,7 @@ function buildOverlay(t) {
   titleEl.oninput = () => {
     t.title = titleEl.value;
     if (t._draft) {
-      // Erst mit Titel wird die Aufgabe wirklich angelegt; vorher nur lokal
+      // The task is really created only once it has a title; before that it is local only
       if (t.title.trim()) promoteDraft(t);
       return;
     }
@@ -151,7 +151,7 @@ function buildOverlay(t) {
   };
   titleEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#ov-content .editor')?.focus(); } };
   titleEl.title = tr('Klick: Hauptinhalt anzeigen');
-  // Klick auf den Haupt-Titel = zurück zum Hauptinhalt (wenn gerade eine Unteraufgabe offen ist)
+  // Clicking the main title = back to the main content (when a subtask is currently open)
   titleEl.addEventListener('mousedown', (e) => {
     if (overlay && overlay.sub) {
       e.preventDefault();
@@ -171,7 +171,7 @@ function buildOverlay(t) {
     }, tr('Löschen'));
   };
 
-  // Felder (integriert, volle Breite unter dem Titel)
+  // Fields (integrated, full width below the title)
   const fieldsEl = root.querySelector('#ov-fields');
   fieldsEl.innerHTML = `
     <button class="ghost-btn" id="ov-add-sub">${tr('＋ Unteraufgabe')}</button>
@@ -216,7 +216,7 @@ function buildOverlay(t) {
   prio.value = String(t.priority || 5);
   prio.onchange = () => { t.priority = Number(prio.value); patchTaskRemote(t.id, { priority: t.priority }); render(); };
 
-  // Mausrad auf Liste / Priorität / Fällig: Wert direkt am Feld ändern (wie Stunden im Tagebuch)
+  // Mouse wheel on list / priority / due: change the value directly on the field (like hours in the diary)
   const wheelStep = (el, fn) => el.addEventListener('wheel', (e) => {
     e.preventDefault();
     fn(e.deltaY < 0 ? 1 : -1);
@@ -233,8 +233,8 @@ function buildOverlay(t) {
     if (String(v) !== prio.value) { prio.value = String(v); prio.onchange(); }
   });
   wheelStep(due, (dir) => {
-    // Leer = nichts eingestellt: die erste Radbewegung setzt heute als Default,
-    // danach ±1 Tag pro Rasterung
+    // Empty = nothing set: the first wheel movement defaults to today,
+    // then ±1 day per step
     if (!due.value) { due.value = localDateStr(new Date()); due.onchange(); return; }
     const base = new Date(due.value + 'T12:00:00');
     base.setDate(base.getDate() + dir);
@@ -244,7 +244,7 @@ function buildOverlay(t) {
 
   tagEditor(fieldsEl.querySelector('#f-tags-editor'), t);
 
-  // Erledigt oben rechts: großes Häkchen + Datum des Erledigt-Zeitpunkts (rückdatierbar)
+  // Done in the top right: large check + completion timestamp (backdatable)
   const donePill = root.querySelector('#f-done-pill');
   const doneDate = root.querySelector('#f-done-date');
   const syncDone = () => {
@@ -255,7 +255,7 @@ function buildOverlay(t) {
   syncDone();
   doneDate.addEventListener('click', (e) => e.stopPropagation()); // Datum-Klick = kein Toggle
 
-  // „Wartet auf“-Button im Kopf: Klick → Texteingabe → Aufgabe nach WAITING (leer + Enter = zurück)
+  // "Waiting for" button in the header: click -> text input -> task to WAITING (empty + Enter = back)
   const waitBtn = root.querySelector('#f-wait-btn');
   const waitInput = root.querySelector('#f-wait-input');
   const syncWait = () => {
@@ -283,7 +283,7 @@ function buildOverlay(t) {
     if (v) {
       if (t.list !== 'waiting') { t.prevList = t.list; t.list = 'waiting'; }
     } else if (t.list === 'waiting') {
-      // Leerer Eintrag = warten beendet → zurück in die vorige Liste
+      // Empty entry = waiting ended -> back to the previous list
       t.list = t.prevList || 'backlog';
       t.prevList = undefined;
     }
@@ -308,10 +308,10 @@ function buildOverlay(t) {
     render();
   };
 
-  // Kommentare – außerhalb des schwenkbaren Inhalts, immer sichtbar
+  // Comments - outside the scrollable content, always visible
   buildComments(root.querySelector('#ov-comments'), t);
 
-  // Trac-Verlauf – standardmäßig eingeklappt, lädt bei Aufklappen
+  // Trac history - collapsed by default, loads when expanded
   buildHistory(root.querySelector('#ov-history'), t);
 
   const card = root.querySelector('.overlay-card');
@@ -328,7 +328,7 @@ function buildOverlay(t) {
   if (overlay && overlay.isNew) titleEl.focus();
 }
 
-// Unteraufgaben in der Leiste per Maus umsortieren (manuell, robust unter Wayland/X11)
+// Reorder subtasks in the rail with the mouse (manual, robust under Wayland/X11)
 function makeSubDraggable(item, rail, t, s) {
   item.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
@@ -391,28 +391,28 @@ function makeSubDraggable(item, rail, t, s) {
   });
 }
 
-// Tag-Editor im Overlay: Chips + Vorschlags-Dropdown (eine Quelle: allTagCounts)
+// Tag editor in the overlay: chips + suggestion dropdown (one source: allTagCounts)
 
-// Synchronisieren ohne Fenster-Neubau: Titel, Leiste, Inhalt
+// Synchronize without rebuilding the window: title, rail, content
 function syncOverlay(t, forceContent) {
   if (!overlayDom || !document.contains(overlayDom.root)) return;
   const subs = t.subtasks || [];
 
-  // Titel nur aktualisieren, wenn er nicht gerade bearbeitet wird
+  // Update the title only when it is not currently being edited
   if (document.activeElement !== overlayDom.titleEl && overlayDom.titleEl.value !== t.title) {
     overlayDom.titleEl.value = t.title;
   }
   overlayDom.card.classList.toggle('sub-open', !!overlay.sub);
 
-  // Erledigt-Status (Häkchen + Datum) mithalten
+  // Keep the done status (check + date) in sync
   overlayDom.syncDone && overlayDom.syncDone();
 
-  // Leiste (klein – wird bei jedem Sync neu gezeichnet, ohne Fokusverlust)
+  // Rail (small - redrawn on every sync without losing focus)
   const rail = overlayDom.railEl;
   rail.style.display = subs.length ? '' : 'none';
   rail.innerHTML = '';
   if (subs.length) {
-    // „Übersicht“ = zurück zur Hauptaufgabe (oben, mit Trennstrich darunter)
+    // "Overview" = back to the main task (top, with a divider below)
     const ov = document.createElement('div');
     ov.className = 'rail-item overview' + (!overlay.sub ? ' sel' : '');
     ov.innerHTML = `<span class="t"><b>${tr('Übersicht')}</b></span>`;
@@ -459,7 +459,7 @@ function syncOverlay(t, forceContent) {
     rail.insertAdjacentHTML('beforeend', `<div class="prog">${ndone === subs.length ? tr('Fertig? → „Erledigt" oben setzen') : tr('{done}/{total} erledigt', { done: ndone, total: subs.length })}</div>`);
   }
 
-  // Inhalt nur tauschen, wenn die Auswahl gewechselt hat
+  // Swap content only when the selection has changed
   const wantedSub = overlay.sub || null;
   if (forceContent || overlayDom.shownSub !== wantedSub) {
     overlayDom.shownSub = wantedSub;
@@ -467,8 +467,8 @@ function syncOverlay(t, forceContent) {
   }
 }
 
-// Inhalt rechts (schwenkbar): Hauptbeschreibung oder Unteraufgabe.
-// Kommentare leben außerhalb (immer sichtbar am Fensterrand unten).
+// Content on the right (scrollable): main description or subtask.
+// Comments live outside (always visible at the bottom edge of the window).
 function buildContent(t, s) {
   const c = overlayDom.contentEl;
   c.innerHTML = '';
@@ -485,7 +485,7 @@ function buildContent(t, s) {
       queueMutation('sub-title:' + s.id, (opts) =>
         afterTaskCreated(t.id, () => api.patchSubtask(s.id, { title: s.title }, opts))
       );
-      // Rail-Zeile live mitführen (ohne Re-Render, damit Fokus/Markierung bleibt)
+      // Keep the rail row in sync live (without re-render so focus/selection stays)
       const railT = document.querySelector(`.rail-item[data-sub="${s.id}"] .t`);
       if (railT) railT.textContent = s.title || tr('(ohne Titel)');
     };
@@ -493,7 +493,7 @@ function buildContent(t, s) {
       if (e.key === 'Enter') {
         e.preventDefault();
         if (!title.value.trim()) {
-          // Leere Zeile + Enter = fertig: zurück zum Hauptinhalt
+          // Empty row + Enter = done: back to the main content
           t.subtasks = (t.subtasks || []).filter((x) => x.id !== s.id);
           overlay.sub = null;
           cancelMutation('sub-title:' + s.id);
@@ -514,7 +514,7 @@ function buildContent(t, s) {
     return;
   }
 
-  // Hauptinhalt
+  // Main content
   c.innerHTML = `
     <div id="editor-wrap"></div>
     <div class="editor-hint">Bilder einfügen: Strg+V (Screenshot kopieren) oder Datei hierher ziehen</div>
@@ -523,12 +523,12 @@ function buildContent(t, s) {
     t.note = html;
     queueMutation('task-note:' + t.id, (opts) => patchTaskRemote(t.id, { note: t.note }, opts));
   });
-  // „angelegt am“ rechts in der Editor-Toolbar neben den Bild-Buttons
+  // "created on" on the right in the editor toolbar next to the image buttons
   c.querySelector('#editor-wrap .toolbar')?.insertAdjacentHTML('beforeend',
     `<span class="created-at" title="${tr('Angelegt am')}">${tr('angelegt: {time}', { time: fmtTime(t.createdAt) })}</span>`);
 }
 
-// Kommentare: eigener Bereich unter dem Inhalt – von der Auswahl unabhängig
+// Comments: separate area below the content - independent of the selection
 function buildComments(c, t) {
   c.innerHTML = `
     <h3 id="c-toggle" title="${tr('Ein-/Ausklappen')}">${iconSvg('message-square', 'icon-comments section-icon')}${tr('Kommentare')} <span class="kcount" id="c-count"></span><span class="c-caret">▾</span></h3>
@@ -578,7 +578,7 @@ function buildComments(c, t) {
   c.querySelector('#c-toggle').onclick = () => c.classList.toggle('collapsed');
 }
 
-/* ---------- Task-History (Trac-Stil) ---------- */
+/* ---------- Task history (Trac style) ---------- */
 
 const HISTORY_FIELD_LABELS = {
   title: 'Titel',

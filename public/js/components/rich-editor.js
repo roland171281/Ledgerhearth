@@ -8,7 +8,7 @@ import { tr } from '../core/format.js';
 let selHandler = null;
 
 /* ---------- Editor (contenteditable) ---------- */
-/* Läuft gerade ein Screenshot-Clipboard-Poll? (verhindert Doppel-Starts) */
+/* Is a screenshot clipboard poll currently running? (prevents double starts) */
 let shotPoll = null;
 
 function buildEditor(wrap, getHtml, setHtml) {
@@ -31,8 +31,8 @@ function buildEditor(wrap, getHtml, setHtml) {
   const ed = wrap.querySelector('.editor');
   ed.innerHTML = getHtml() || '';
 
-  // Bildgröße: Bild anklicken -> Auswahlrahmen + Ziehpunkt unten rechts, dynamisch ziehen;
-  // Rahmen/Griff sind schwebende Overlays (verunreinigen die Notiz-HTML nicht), Breite (%) bleibt im HTML
+  // Image size: click an image -> selection frame + handle in the bottom right, drag dynamically;
+  // Frame/handle are floating overlays (they do not pollute the note HTML); width (%) stays in the HTML
   let imgHandle = null, imgFrame = null, imgCur = null, imgDrag = null;
   const hideImgHandle = () => {
     if (imgHandle) { imgHandle.remove(); imgHandle = null; }
@@ -88,12 +88,12 @@ function buildEditor(wrap, getHtml, setHtml) {
     const img = e.target.closest && e.target.closest('img');
     if (img && ed.contains(img)) selectImg(img); else hideImgHandle();
   });
-  // Rahmen/Griff entfernen, sobald das markierte Bild aus dem Editor verschwindet
-  // (z. B. Rücktaste/Entf, Inhaltsaustausch via setHtml)
+  // Remove the frame/handle as soon as the selected image disappears from the editor
+  // (e.g. Backspace/Delete, content swap via setHtml)
   new MutationObserver(() => {
     if (imgCur && !imgCur.isConnected) hideImgHandle();
   }).observe(ed, { childList: true, subtree: true });
-  // Markiertes Bild per Entf/Rücktaste löschen (Esc hebt die Markierung auf)
+  // Delete the selected image with Delete/Backspace (Esc clears the selection)
   ed.addEventListener('keydown', (e) => {
     if (!imgCur) return;
     if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -117,7 +117,7 @@ function buildEditor(wrap, getHtml, setHtml) {
 
   let savedRange = null;
   const selValid = (r) => r && r.startContainer && r.startContainer.isConnected && ed.contains(r.startContainer);
-  // Selektion immer aktuell mitschneiden (auch nach DOM-Tausch im Toggle)
+  // Keep the selection up to date (also after a DOM swap in the toggle)
   if (selHandler) document.removeEventListener('selectionchange', selHandler);
   selHandler = () => {
     const s = window.getSelection();
@@ -139,7 +139,7 @@ function buildEditor(wrap, getHtml, setHtml) {
   ed.onkeyup = saveSel;
   ed.onmouseup = saveSel;
 
-  // Checkliste: Klick auf Punkt toggelt
+  // Checklist: clicking an item toggles it
   ed.addEventListener('click', (e) => {
     const li = e.target.closest('li');
     if (li && li.parentElement.classList.contains('checklist')) {
@@ -157,7 +157,7 @@ function buildEditor(wrap, getHtml, setHtml) {
       if (btn.dataset.cmd) {
         document.execCommand(btn.dataset.cmd, false, btn.dataset.value || null);
       } else if (btn.dataset.block === 'h2') {
-        // Toggle ohne execCommand (Chromium hinterlässt sonst leere Überschriftenreste)
+        // Toggle without execCommand (otherwise Chromium leaves empty heading remnants)
         const sel = window.getSelection();
         const node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
         const block0 = node ? node.closest('h1, h2, h3, h4, h5, h6, p, div') : null;
@@ -175,7 +175,7 @@ function buildEditor(wrap, getHtml, setHtml) {
         } else {
           document.execCommand('formatBlock', false, 'h2');
         }
-        // leere Überschriftenreste aufräumen (verursachen große Lücken)
+        // Clean up empty heading remnants (they cause large gaps)
         for (const h of ed.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
           if (!h.textContent.trim() && !h.querySelector('img')) h.remove();
         }
@@ -189,7 +189,7 @@ function buildEditor(wrap, getHtml, setHtml) {
           setHtml(ed.innerHTML);
         }
       } else if (btn.dataset.act === 'link') {
-        // Inline-URL-Eingabe (Electron kennt kein window.prompt)
+        // Inline URL input (Electron has no window.prompt)
         const oldBar = wrap.querySelector('.link-bar');
         if (oldBar) oldBar.remove();
         const bar = document.createElement('div');
@@ -219,7 +219,7 @@ function buildEditor(wrap, getHtml, setHtml) {
       } else if (btn.dataset.act === 'image') {
         const file = wrap.querySelector('input[type=file]');
         file.onchange = async () => {
-          // Wie Paste/Drop: Bild am gespeicherten Cursor in den Editor einfügen
+          // Like paste/drop: insert the image into the editor at the saved cursor
           if (file.files[0]) await insertImageFile(file.files[0], (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
           file.value = '';
         };
@@ -234,12 +234,12 @@ function buildEditor(wrap, getHtml, setHtml) {
           try { launched = !!(await window.electronBridge?.launchScreenshot?.()); } catch {}
           if (!launched) launched = launchScreenshotViaScheme(); // Browser-Fallback über URL-Schema
           if (launched) {
-            // Tool gestartet: warten, bis ein NEUES Bild (andere Signatur) in der Zwischenablage landet
+            // Tool started: wait until a NEW image (different signature) lands in the clipboard
             await waitForShot((sig) => sig !== (before?.sig || ''), insert, 60000);
           } else if (before) {
             await uploadAndInsertShot(before, insert);
           } else {
-            // Kein Tool startbar und kein Bild da: warten, bis eines auftaucht (z. B. Nutzer macht Shot jetzt)
+            // No tool available and no image yet: wait until one appears (e.g. the user takes a screenshot now)
             await waitForShot(() => true, insert, 15000);
           }
         })().finally(() => { btn.disabled = false; });
@@ -248,11 +248,11 @@ function buildEditor(wrap, getHtml, setHtml) {
     };
   }
 
-  // Bilder einfügen (Paste & Drop)
+  // Insert images (paste & drop)
   ed.addEventListener('paste', async (e) => {
     const items = [...(e.clipboardData?.items || [])].filter((i) => i.type.startsWith('image/'));
     if (!items.length) {
-      // Nackte URL in der Zwischenablage -> automatisch als Link einfügen
+      // Bare URL in the clipboard -> insert it automatically as a link
       const text = (e.clipboardData?.getData('text/plain') || '').trim();
       if (text && /^https?:\/\/\S+$/i.test(text)) {
         e.preventDefault();
@@ -271,7 +271,7 @@ function buildEditor(wrap, getHtml, setHtml) {
     }
   });
 
-  // Klick auf einen Link im Editor -> externer Browser
+  // Clicking a link in the editor -> external browser
   ed.addEventListener('click', (e) => {
     const a = e.target.closest('a');
     if (a && a.href) {
@@ -309,10 +309,11 @@ async function insertImageFile(file, insert) {
   insert(`<img src="${src}"><br>`);
 }
 
-/* Screenshot-Button: startet (in Electron) das Capture-Tool des Systems und fuegt danach das
-   neue Bild aus der Zwischenablage am Cursor ein. Im Browser ueber URL-Schema
-   (Windows: ms-screenclip:, Linux: mytodos-shot:, ueber localStorage 'mytodos-shot-scheme'
-   ueberschreibbar); ohne Schema: vorhandenes Bild sofort einfuegen, sonst max. 15 s warten. */
+/* Screenshot button: starts the system capture tool (in Electron) and then inserts the
+   new clipboard image at the cursor. In the browser via URL scheme
+   (Windows: ms-screenclip:, Linux: mytodos-shot:, override via localStorage
+   'mytodos-shot-scheme'); without a scheme: insert an existing image immediately,
+   otherwise wait up to 15 s. */
 async function readClipboardShot() {
   try {
     if (window.electronBridge?.readClipboardImage) return await window.electronBridge.readClipboardImage();
@@ -326,7 +327,7 @@ async function uploadAndInsertShot(img, insert) {
   insert?.(`<img src="${src}"><br>`);
 }
 
-/* Browser: Capture-Tool per registriertem URL-Schema starten (der Browser fragt ggf. nach) */
+/* Browser: start the capture tool via a registered URL scheme (the browser may ask first) */
 function launchScreenshotViaScheme() {
   const url = /Windows/i.test(navigator.userAgent)
     ? 'ms-screenclip:'
@@ -343,7 +344,7 @@ function launchScreenshotViaScheme() {
   } catch { return false; }
 }
 
-/* Wartet, bis ein Bild in der Zwischenablage liegt, das accepted(sig) erfuellt, und fuegt es ein */
+/* Waits until an image matching accepted(sig) is in the clipboard, then inserts it */
 function waitForShot(accepted, insert, timeoutMs) {
   return new Promise((resolve) => {
     const started = Date.now();

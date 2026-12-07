@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 
 test('Health/Static: healthz, statische Assets und 404-Verhalten', async () => {
-  // Basale Infrastruktur-Contracts: Monitoring (healthz), Auslieferung der Web-App
+  // Basic infrastructure contracts: monitoring (healthz), serving the web app
   // and clean 404 responses for unknown paths.
   const srv = await startTestServer();
   try {
@@ -61,7 +61,7 @@ test('Health/Static: healthz, statische Assets und 404-Verhalten', async () => {
     const traversal = await fetch(srv.baseUrl + '/..%2fpackage.json');
     assert.equal(traversal.status, 404);
 
-    // Unbekannter Pfad darf NICHT als statische Datei durchgereicht werden.
+    // An unknown path must NOT be passed through as a static file.
     const nope = await fetch(srv.baseUrl + '/does-not-exist.txt');
     assert.equal(nope.status, 404);
 
@@ -88,8 +88,8 @@ test('SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen C
     const alice = createCookieClient(srv.baseUrl);
     await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' });
 
-    // Cookie aus dem eingeloggten Client extrahieren, um raw fetch mit SSE zu nutzen.
-    // Wir loggen dazu einen frischen Client ein und lesen den Set-Cookie-Header.
+    // Extract the cookie from the logged-in client to use raw fetch with SSE.
+    // To do so we log in a fresh client and read the Set-Cookie header.
     const loginRes = await fetch(srv.baseUrl + '/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -120,7 +120,7 @@ test('SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen C
         ]);
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        // SSE-Events sind durch Leerzeile getrennt.
+        // SSE events are separated by a blank line.
         const parts = buffer.split('\n\n');
         buffer = parts.pop() || '';
         for (const part of parts) {
@@ -130,11 +130,11 @@ test('SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen C
       throw new Error(`SSE Event "${eventName}" nicht empfangen`);
     }
 
-    // Initiales "connected"-Event muss kommen.
+    // The initial "connected" event must arrive.
     const connected = await readUntilEvent('connected');
     assert.match(connected, /client-a/);
 
-    // Mutation durch anderen Client (client-b) soll bei client-a als data-changed ankommen.
+    // A mutation by another client (client-b) must arrive at client-a as data-changed.
     const createRes = await fetch(srv.baseUrl + '/api/tasks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie, 'x-client-id': 'client-b' },
@@ -145,7 +145,7 @@ test('SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen C
     const changed = await readUntilEvent('data-changed');
     assert.match(changed, /task:create/);
 
-    // Mutation vom selben Client (client-a) darf NICHT als Echo ankommen.
+    // A mutation from the same client (client-a) must NOT arrive as an echo.
     // We trigger a change and verify that no event arrives within a short time.
     const selfMutation = await fetch(srv.baseUrl + '/api/tasks', {
       method: 'POST',
@@ -159,7 +159,7 @@ test('SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen C
       await readUntilEvent('data-changed', 400);
       gotUnexpected = true;
     } catch (e) {
-      // Erwartet: Timeout, kein Echo.
+      // Expected: timeout, no echo.
       assert.match(String(e.message), /timeout/i);
     }
     assert.equal(gotUnexpected, false, 'Eigener Client darf kein Echo-Event erhalten');

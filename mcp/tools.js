@@ -2,7 +2,7 @@
 
 const { LISTS, LIST_NAMES, todayStr, localDateStr, normTags, api } = require('./client');
 
-/* ---------- Tool-Definitionen ---------- */
+/* ---------- Tool definitions ---------- */
 const TOOLS = [
   {
     name: 'list_tasks',

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-// Wir testen die rein regelbasierten Helfer direkt, damit Refactorings an der
+// We test the purely rule-based helpers directly so refactorings of the
 // store logic immediately. That's why we export the helpers explicitly.
 const storeMod = require('../server/store');
 
@@ -29,7 +29,7 @@ function snap(overrides = {}) {
 }
 
 test('normTags: trims, removes empties, dedupes case-insensitively and keeps first spelling', () => {
-  // Absicherung der Tag-Normalisierung, weil sie beim Schreiben/Filtern zentral ist.
+  // Safeguard for tag normalization because it is central for writes/filtering.
   const normTags = storeMod.normTags;
   assert.deepEqual(normTags(['  Job  ', 'job', 'JOB', '', 'Privat', ' privat ']), ['Job', 'Privat']);
   assert.deepEqual(normTags('a, b, A, ,c'), ['a', 'b', 'c']);
@@ -54,7 +54,7 @@ test('clampPriority: neue Skala 1..5, Default 5, Legacy 6..10 wird semantisch ge
   assert.equal(clampPriority(5), 5);
   assert.equal(clampPriority(0), 5);
   assert.equal(clampPriority(undefined), 5);
-  // Legacy: 6→3, 7→2, 8→2, 9→1, 10→1 (alte "hoch" -> neue "kritisch")
+  // Legacy: 6->3, 7->2, 8->2, 9->1, 10->1 (old "high" -> new "critical")
   assert.equal(clampPriority(6), 3);
   assert.equal(clampPriority(7), 2);
   assert.equal(clampPriority(8), 2);
@@ -84,7 +84,7 @@ test('diffSnapshots: identische Snapshots erzeugen leeres Changeset', () => {
 });
 
 test('isCoalescableChangeSet: text changes yes, structural/list-related no', () => {
-  // Koaleszenz soll Tippen zusammenfassen, aber echte Statuswechsel nicht verschlucken.
+  // Coalescing should merge typing but not swallow real status changes.
   const { isCoalescableChangeSet } = storeMod;
   assert.equal(isCoalescableChangeSet({ title: { old: 'a', new: 'b' } }), true);
   assert.equal(isCoalescableChangeSet({ note: { old: '', new: 'x' } }), true);
@@ -103,7 +103,7 @@ test('isCoalescableChangeSet: text changes yes, structural/list-related no', () 
       new: [{ id: 's1', title: 'S neu', done: false, note: 'x' }],
     },
   }), true);
-  // Listen-/Feldwechsel sind nicht koaleszierbar.
+  // List/field changes are not coalescable.
   assert.equal(isCoalescableChangeSet({ list: { old: 'inbox', new: 'working' } }), false);
   assert.equal(isCoalescableChangeSet({ priority: { old: 5, new: 1 } }), false);
   assert.equal(isCoalescableChangeSet({}), false);

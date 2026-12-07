@@ -23,12 +23,12 @@ test('hashPassword/verifyPassword: akzeptiert korrektes Passwort und lehnt falsc
 });
 
 test('hashPassword: rejects too-short passwords', () => {
-  // Eingabevalidierung muss konsistent mit der API-Fehlermeldung sein.
+  // Input validation must be consistent with the API error message.
   assert.throws(() => hashPassword('abc'), /mindestens 4 Zeichen/);
 });
 
 test('verifyPassword: ist robust gegen kaputte/fehlende Hashes', () => {
-  // Darf bei korrupten Daten nicht werfen, sondern sicher "false" liefern.
+  // Must not throw on corrupt data, but safely return "false".
   assert.equal(verifyPassword('x', null), false);
   assert.equal(verifyPassword('x', ''), false);
   assert.equal(verifyPassword('x', 'plain'), false);
@@ -37,7 +37,7 @@ test('verifyPassword: ist robust gegen kaputte/fehlende Hashes', () => {
 });
 
 test('hashToken/generateApiToken: token is random, hashable and stably verifiable', () => {
-  // API-Tokens werden nur gehasht gespeichert; der Rohwert muss eindeutig und vergleichbar sein.
+  // API tokens are stored hashed only; the raw value must be unique and comparable.
   const t1 = generateApiToken();
   const t2 = generateApiToken();
   assert.match(t1, /^mtd_[A-Za-z0-9_-]+$/);

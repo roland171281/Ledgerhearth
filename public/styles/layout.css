@@ -24,9 +24,9 @@
 }
 .logo-icon { width: 19px; height: 19px; color: var(--icon-nav-inbox); flex: 0 0 auto; }
 #main h1 { -webkit-app-region: drag; -webkit-user-select: none; user-select: none; }
-/* Windows: echte Ziehleiste am oberen Rand (Pseudo-Elemente ignoriert app-region!) */
-/* Fixe Geometrie ohne env(): volle Breite über die Kante; die nativen Fenster-Buttons
-   liegen als Overlay ÜBER dem Web-Inhalt und bleiben klickbar */
+/* Windows: real drag strip at the top edge (pseudo-elements ignore app-region!) */
+/* Fixed geometry without env(): full width across the edge; the native window buttons
+   sit as an overlay ABOVE the web content and remain clickable */
 #drag-strip {
   position: fixed;
   top: 0;
@@ -36,7 +36,7 @@
   -webkit-app-region: drag;
   z-index: 3000;
 }
-/* „Neue Aufgabe“ im Stil der Hinzufügen-Buttons: dezenter Rahmen, Akzenttext */
+/* "New task" in the style of the add buttons: subtle border, accent text */
 .new-btn {
   display: flex; align-items: center; justify-content: center; gap: 7px;
   margin: 0 4px 14px; padding: 9px 12px;
@@ -165,9 +165,9 @@
   white-space: nowrap;
 }
 .nav-day .n svg { width: 11px; height: 11px; opacity: .65; }
-/* Task-/Sonstiges-Zähler: Platz für zweistellige Zahlen, damit alle Zeilen bündig bleiben */
+/* Task/extras counters: room for two-digit numbers so all rows stay aligned */
 .nav-day .n .n-cnt { display: inline-block; min-width: 2ch; text-align: left; }
-/* Stunden-Anteil ebenso: rechtsbündig in fester Breite, das „·“ steht immer an gleicher Stelle */
+/* Hours share likewise: right-aligned in a fixed width, the "·" always stays in the same place */
 .nav-day .n .n-hrs { display: inline-flex; align-items: center; gap: 4px; min-width: 6ch; justify-content: flex-end; }
 .nav-day .n.zero { opacity: .35; }
 .nav-day .n.zero svg { display: none; }
@@ -283,7 +283,7 @@
 h1 { font-size: 24px; margin-bottom: 4px; }
 .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
 
-/* Quick-Add */
+/* Quick add */
 .quickadd {
   display: flex; gap: 8px; margin-bottom: 22px;
 }
@@ -314,7 +314,7 @@ h1 { font-size: 24px; margin-bottom: 4px; }
   border-color: var(--accent);
 }
 
-/* Kategorie-Balken: getönter Hintergrund nur hinter Titel + „Neue Aufgabe“ */
+/* Category bar: tinted background only behind the title + "New task" */
 .list-bar {
   --lb-hue: var(--icon-inbox);
   background: color-mix(in srgb, var(--lb-hue) 8%, var(--card));
@@ -328,7 +328,7 @@ h1 { font-size: 24px; margin-bottom: 4px; }
 .list-bar-waiting { --lb-hue: var(--icon-waiting); }
 .list-bar-done    { --lb-hue: var(--icon-done); }
 .list-bar-overview { --lb-hue: var(--icon-overview); }
-/* Hell: kräftigere Tönung, damit die Kategorien klar unterscheidbar sind */
+/* Light: stronger tint so categories are clearly distinguishable */
 body:not(.dark) .list-bar {
   background: color-mix(in srgb, var(--lb-hue) 15%, var(--card));
 }
@@ -365,15 +365,15 @@ body:not(.dark) .list-bar {
 .task.done .title { text-decoration: line-through; color: var(--muted); }
 .task .title { font-size: 13px; font-weight: 400; line-height: 1.3; flex: 1; }
 .task .meta { font-size: 11px; color: var(--muted); white-space: nowrap; }
-/* Priorität fest zwischen Checkbox und Titel; auch ohne Priorität Platz reservieren */
+/* Priority fixed between checkbox and title; reserve space even without a priority */
 .task .prio-slot { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; flex: none; gap: 5px; }
-/* Kategorie-Icon vor dem Prioritäts-Badge (in allen Listenansichten) */
+/* Category icon before the priority badge (in all list views) */
 .task .list-ico { display: inline-flex; }
 .task .list-ico .ui-icon { width: 13px; height: 13px; }
-/* Fällig-Datum: fester Platz (Icon + kurzes Datum), rechtsbündig im Slot → Daten untereinander, nah an den Buttons */
+/* Due date: fixed slot (icon + short date), right-aligned in the slot -> dates align, close to the buttons */
 .task .due-slot { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 54px; }
 .task .due-slot .icon-due { width: 12px; height: 12px; color: var(--muted); }
-/* Hinten kompakt: Abstand zwischen Tags/Unteraufgaben/Wartet/Fällig/Buttons verkleinern (12px Gap → ~4px) */
+/* Compact trailing area: reduce spacing between tags/subtasks/waiting/due/buttons (12px gap -> ~4px) */
 .task .tag, .task .sub-badge, .task .meta, .task .work-btn, .task .del { margin-left: -8px; }
 .task .badge {
   font-size: 11px; padding: 2px 8px; border-radius: 10px;

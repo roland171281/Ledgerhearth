@@ -37,7 +37,7 @@
   --icon-tags: #4338ca;      --icon-nav-tags: #a5b4fc;
   --icon-theme: #fcd34d;
   --icon-search: #606873;
-  /* Tagesansicht: dezente, kühle Karten-Tönungen (hell) */
+  /* Day view: subtle, cool card tints (light) */
   --dc-work-bg: #f2f7fe;    --dc-work-head: #e4edfc;    --dc-work-border: #cfddef;
   --dc-extras-bg: #f7f3fe;  --dc-extras-head: #ebe5fb;  --dc-extras-border: #d9d1f0;
   --dc-notes-bg: #eefaf7;   --dc-notes-head: #dcf2ed;   --dc-notes-border: #c6e6df;
@@ -46,7 +46,7 @@
   color-scheme: light;
 }
 
-/* ---------- Darkmode ---------- */
+/* ---------- Dark mode ---------- */
 body.dark {
   --bg: #1a1c22;
   --card: #23262d;
@@ -84,7 +84,7 @@ body.dark {
   --icon-tags: #a5b4fc;
   --icon-theme: #bfdbfe;
   --icon-search: #b8bcc4;
-  /* Tagesansicht: dezente, kühle Karten-Tönungen (dunkel) */
+  /* Day view: subtle, cool card tints (dark) */
   --dc-work-bg: #232936;    --dc-work-head: #283141;    --dc-work-border: #354052;
   --dc-extras-bg: #262531;  --dc-extras-head: #2d2b3a;  --dc-extras-border: #3b384b;
   --dc-notes-bg: #212b2b;   --dc-notes-head: #263333;   --dc-notes-border: #324343;

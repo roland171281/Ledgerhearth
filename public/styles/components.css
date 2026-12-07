@@ -3,7 +3,7 @@
 /* ---------- Detail ---------- */
 .detail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
 
-/* Schwebendes Aufgaben-Overlay */
+/* Floating task overlay */
 .overlay-backdrop {
   position: fixed;
   inset: 0;
@@ -26,7 +26,7 @@
   animation: overlay-in .15s ease-out;
   min-height: 0;
 }
-/* Neues Overlay-Layout: Fenster = Aufgabe (keine Karte im Fenster) */
+/* New overlay layout: the window is the task (no card inside the window) */
 .overlay-card .overlay-head { flex-shrink: 0; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .overlay-card .overlay-head .spacer { flex: 1; }
 .overlay-card #detail-title {
@@ -59,7 +59,7 @@
 }
 .overlay-card .editor { flex: 1; min-height: 120px; }
 
-/* Übersicht-Knopf oben in der Leiste */
+/* Overview button at the top of the rail */
 .rail-item.overview .t { font-size: 12.5px; letter-spacing: .02em; }
 
 #sub-title {
@@ -82,7 +82,7 @@
 }
 #sub-title::placeholder { color: var(--muted); font-weight: 500; }
 
-/* Unteraufgaben-Leiste im Overlay */
+/* Subtask rail in the overlay */
 .sub-rail {
   width: 218px;
   flex-shrink: 0;
@@ -143,8 +143,8 @@
   text-align: center; padding: 8px 4px 2px;
 }
 
-/* Erledigt oben rechts: großes Häkchen + Datum */
-/* Erledigt-Pill im Stil der Kopf-Buttons, dezent grün; erledigt = grün gefüllt + Datum */
+/* Done in the top right: large check + date */
+/* Done pill in the style of the header buttons, subtly green; done = green fill + date */
 .done-pill {
   display: inline-flex; align-items: center; gap: 7px;
   border: 1px solid var(--border); background: transparent;
@@ -170,7 +170,7 @@ body.dark .done-pill { color: #7dc79a; }
 }
 .done-pill.on .pill-date::-webkit-datetime-edit { color: #fff; }
 .done-pill.on .pill-date::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .85; }
-/* „Wartet auf“-Button im Overlay-Kopf + Inline-Eingabe */
+/* "Waiting for" button in the overlay header + inline input */
 .wait-btn.on { border-color: color-mix(in srgb, var(--icon-waiting) 55%, var(--border)); color: var(--icon-waiting); }
 .wait-input {
   border: 1px solid var(--border); background: var(--card); color: var(--text);
@@ -179,7 +179,7 @@ body.dark .done-pill { color: #7dc79a; }
 }
 .wait-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring, rgba(74,125,255,.15)); }
 
-/* Kopf-Buttons im Overlay: einheitlich, ruhig */
+/* Header buttons in the overlay: consistent, calm */
 .overlay-head .back-btn,
 .overlay-head .ghost-btn,
 .overlay-head .danger-btn,
@@ -205,7 +205,7 @@ body.dark .done-pill { color: #7dc79a; }
 .overlay-card .fields > .ghost-btn { align-self: center; }
 .overlay-head .danger-btn:hover { background: var(--danger-hover-bg); color: var(--danger); }
 
-/* Kommentare: fester Bereich am unteren Fensterrand (immer sichtbar) */
+/* Comments: fixed area at the bottom edge of the window (always visible) */
 .overlay-comments {
   flex-shrink: 0;
   margin-top: 14px;
@@ -221,7 +221,7 @@ body.dark .done-pill { color: #7dc79a; }
 .overlay-comments.collapsed .c-body { display: none; }
 .overlay-comments .c-list { max-height: 150px; }
 
-/* In-App-Bestätigungsdialog (ersetzt natives confirm) */
+/* In-app confirmation dialog (replaces native confirm) */
 .confirm-backdrop {
   position: fixed; inset: 0; z-index: 2000;
   background: rgba(0,0,0,.45);
@@ -248,7 +248,7 @@ body.dark .done-pill { color: #7dc79a; }
 }
 .confirm-btns .c-yes:hover { background: var(--danger-hover-bg); color: var(--danger); }
 
-/* Tag-Verwaltung */
+/* Tag management */
 .tag-admin-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .tag-admin-row {
   display: flex; align-items: center; gap: 10px;
@@ -283,7 +283,7 @@ body.dark .done-pill { color: #7dc79a; }
   outline: none; min-width: 160px;
 }
 
-/* Tag-Editor im Overlay (Chips + Dropdown) */
+/* Tag editor in the overlay (chips + dropdown) */
 .tags-field { align-items: flex-start; }
 .tag-editor {
   display: flex; align-items: center;
@@ -335,7 +335,7 @@ body.dark .done-pill { color: #7dc79a; }
 .tag-dd-item.new { color: var(--muted); }
 .tag-dd-item.new.sel { color: #fff; }
 
-/* Fortschritts-Badge an Aufgaben */
+/* Progress badge on tasks */
 .sub-badge {
   font-size: 10.5px; color: var(--muted);
   background: var(--card); border: 1px solid var(--border);
@@ -354,7 +354,7 @@ body.dark .done-pill { color: #7dc79a; }
   to { opacity: 1; transform: none; }
 }
 
-/* Link-Einfügen */
+/* Link insertion */
 .link-bar {
   display: flex; gap: 6px;
   padding: 7px 8px;
@@ -391,7 +391,7 @@ body.dark .done-pill { color: #7dc79a; }
   outline: none;
   font-size: 20px; font-weight: 600;
   color: var(--text);
-  /* Wie Unteraufgaben-Titel: Rahmen in Akzentfarbe, etwas dicker, Hintergrund leicht getönt */
+  /* Like subtask titles: accent-colored border, slightly thicker, lightly tinted background */
   border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--border));
   background: color-mix(in srgb, var(--accent) 5%, var(--card));
   border-radius: 10px;
@@ -409,7 +409,7 @@ body.dark .done-pill { color: #7dc79a; }
   display: flex; align-items: center; gap: 8px;
   margin-bottom: 12px;
 }
-/* Lupe sitzt IM Feld (links, absolut positioniert) und bleibt beim Tippen sichtbar */
+/* Magnifier sits INSIDE the field (left, absolutely positioned) and stays visible while typing */
 .search-row .search-icon {
   position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
   display: inline-flex; align-items: center;
@@ -434,7 +434,7 @@ body.dark .done-pill { color: #7dc79a; }
 .search-row button:hover { background: var(--hover); color: var(--text); }
 
 .fields { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
-/* „angelegt am“ rechtsbündig in der Editor-Toolbar */
+/* "created on" right-aligned in the editor toolbar */
 .created-at { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; align-self: center; }
 .field { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .field select, .field input {
@@ -471,7 +471,7 @@ body.dark .done-pill { color: #7dc79a; }
 .editor.drop-active { outline: 2px dashed var(--accent); outline-offset: -4px; }
 .editor h1, .editor h2, .editor h3 { margin: 8px 0 4px; line-height: 1.2; }
 
-/* Checklisten in contenteditable */
+/* Checklists in contenteditable */
 .checklist { list-style: none; padding-left: 4px !important; }
 .checklist li { cursor: pointer; user-select: text; }
 .checklist li::before { content: '☐ '; font-size: 15px; }

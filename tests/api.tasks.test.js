@@ -18,19 +18,19 @@ async function setupTwoUsers(srv) {
 }
 
 test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () => {
-  // Kernvertrag der Task-API: Felder, Defaults, Fehlercodes und strikte User-Trennung.
+  // Core contract of the task API: fields, defaults, error codes and strict user isolation.
   const srv = await startTestServer();
   try {
     const { alice, bob } = await setupTwoUsers(srv);
 
-    // Leerer Titel muss abgelehnt werden (Server-seitige Validierung).
+    // An empty title must be rejected (server-side validation).
     const bad = await alice('POST', '/api/tasks', { title: '' });
-    // createTask akzeptiert zwar leere Strings, aber fachlich ist ein fehlender Titel meist invalid;
+    // createTask accepts empty strings, but a missing title is usually invalid in domain terms;
     // we verify actual behavior here: task is created (current contract), so this is documented explicitly.
-    // Wenn du strenger validieren willst, ist das ein bewusster Vertragswechsel.
+    // If you want stricter validation, that is a deliberate contract change.
     assert.equal(bad.status, 201);
 
-    // Normale Anlage mit Defaults/Clamping.
+    // Normal creation with defaults/clamping.
     const created = await alice('POST', '/api/tasks', {
       title: '  Erster Task  ',
       list: 'inbox',
@@ -44,7 +44,7 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
     assert.ok([1, 2, 3, 4, 5].includes(created.data.priority));
     assert.deepEqual(created.data.tags, ['Job', 'Privat']);
 
-    // GET by id liefert den Task.
+    // GET by id returns the task.
     const got = await alice('GET', `/api/tasks/${created.data.id}`);
     assert.equal(got.status, 200);
     assert.equal(got.data.id, created.data.id);
@@ -71,7 +71,7 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
     assert.equal(state.status, 200);
     assert.ok(state.data.tasks.some((t) => t.id === created.data.id));
 
-    // Bob sieht den Task nicht (Mandantentrennung auf Listen- und Einzelzugriff).
+    // Bob does not see the task (tenant isolation for list and single access).
     const bobState = await bob('GET', '/api/state');
     assert.equal(bobState.data.tasks.length, 0);
     const bobGet = await bob('GET', `/api/tasks/${created.data.id}`);
@@ -88,7 +88,7 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
     const after = await alice('GET', `/api/tasks/${created.data.id}`);
     assert.equal(after.status, 404);
 
-    // Unbekannte Liste wird abgelehnt.
+    // Unknown list is rejected.
     const badList = await alice('POST', '/api/tasks', { title: 'x', list: 'does-not-exist' });
     // Current contract: unknown list falls back to 'inbox'.
     assert.equal(badList.status, 201);
@@ -99,7 +99,7 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
 });
 
 test('Tasks: Subtasks, Kommentare, Worklogs und Tagesnotizen/Extras inkl. Isolation', async () => {
-  // Deckt die verschachtelten Ressourcen einer Aufgabe ab, die im Refactor leicht brechen.
+  // Covers a task's nested resources, which easily break during refactoring.
   const srv = await startTestServer();
   try {
     const { alice, bob } = await setupTwoUsers(srv);
@@ -107,7 +107,7 @@ test('Tasks: Subtasks, Kommentare, Worklogs und Tagesnotizen/Extras inkl. Isolat
     const t = await alice('POST', '/api/tasks', { title: 'Mit Details', list: 'inbox' });
     const taskId = t.data.id;
 
-    // Subtask CRUD + Reorder.
+    // Subtask CRUD + reorder.
     const s1 = await alice('POST', `/api/tasks/${taskId}/subtasks`, { title: 'A' });
     const s2 = await alice('POST', `/api/tasks/${taskId}/subtasks`, { title: 'B' });
     assert.equal(s1.status, 201);
@@ -130,14 +130,14 @@ test('Tasks: Subtasks, Kommentare, Worklogs und Tagesnotizen/Extras inkl. Isolat
     const delSub = await alice('DELETE', `/api/subtasks/${s2.data.id}`);
     assert.equal(delSub.status, 200);
 
-    // Kommentare.
+    // Comments.
     const c = await alice('POST', `/api/tasks/${taskId}/comments`, { text: 'Hallo' });
     assert.equal(c.status, 201);
     assert.equal((await bob('DELETE', `/api/comments/${c.data.id}`)).status, 404);
     assert.equal((await alice('DELETE', `/api/comments/${c.data.id}`)).status, 200);
     assert.equal((await alice('DELETE', `/api/comments/${c.data.id}`)).status, 404);
 
-    // Worklogs (Upsert/Delete) inkl. Datumsvalidierung.
+    // Work logs (upsert/delete) including date validation.
     const wl = await alice('PUT', `/api/tasks/${taskId}/work/2026-12-01`, { hours: 1.25 });
     assert.equal(wl.status, 200);
     assert.equal(wl.data.hours, 1.25);

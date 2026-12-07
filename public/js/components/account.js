@@ -9,7 +9,7 @@ export function createAccountUI({
   getUser, setUser, render, applyUserPreferences, effectiveAccent, setAccent,
   loadAllData, flushMutations, setOverlay,
 }) {
-/* ---------- Auth & Konto ---------- */
+/* ---------- Auth & Account ---------- */
 function renderAccountBar() {
   const bar = $('#account-bar');
   if (!bar) return;
@@ -29,7 +29,7 @@ function renderAccountBar() {
   btn.dataset.testid = 'account-btn';
   btn.onclick = openAccountModal;
 
-  // Kleine Akzentfarbe-Auswahl direkt neben „Konto“
+  // Small accent-color picker right next to the account button
   const color = document.createElement('input');
   color.type = 'color';
   color.className = 'acc-color';

@@ -6,7 +6,7 @@ import { $, tr, i18n } from './format.js';
 import { iconSvg } from './icons.js';
 
 export function createPreferences({ getCurrentUser, setCurrentUser }) {
-/* ---------- Akzentfarbe ---------- */
+/* ---------- Accent color ---------- */
 function hexToRgb(hex) {
   const h = hex.replace('#', '');
   const n = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
@@ -28,9 +28,9 @@ function effectiveAccent() {
   const v = getComputedStyle(document.body).getPropertyValue('--accent').trim();
   return /^#[0-9a-f]{6}$/i.test(v) ? v : '#4a7dff';
 }
-// Setzt die Akzentfarbe; `base` = hex oder null (Standard des Themes).
-// Wichtig: auf <body> setzen, da `body.dark` eigene --accent-Werte definiert
-// und Inline-Styles dort diese Überschreiben (auf <html> würden sie verdeckt).
+// Sets the accent color; `base` = hex or null (theme default).
+// Important: set it on <body>, because `body.dark` defines its own --accent values
+// and inline styles there override them (on <html> they would be hidden).
 function applyAccent(base) {
   const html = document.documentElement;
   const body = document.body;

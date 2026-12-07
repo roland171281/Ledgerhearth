@@ -70,7 +70,7 @@ function renderTags(main) {
           t.tags = (t.tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
           if (!t.tags.length) delete t.tags;
         }
-        // Registry: Tag endgültig entfernen
+        // Registry: remove the tag permanently
         getData().tags = (getData().tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
         setFilterTags(getFilterTags().filter((g) => g.toLowerCase() !== tag.toLowerCase()));
         tagsOpen.clear();
@@ -109,12 +109,12 @@ function startTagRename(row, tag) {
     const nn = input.value.trim();
     if (!nn || nn.toLowerCase() === tag.toLowerCase()) { render(); return; }
     const doRename = () => {
-      // Registry mit umbenennen (Zusammenführen = Dedupe)
+      // Rename in the registry too (merging = dedupe)
       const seenReg = new Set();
       getData().tags = (getData().tags || [])
         .map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g))
         .filter((g) => { const k = g.toLowerCase(); if (seenReg.has(k)) return false; seenReg.add(k); return true; });
-      // Umbenennen; Ziel existiert bereits (case-insensitive) = Zusammenführen
+      // Rename; target already exists (case-insensitive) = merge
       for (const t of getData().tasks) {
         if (!(t.tags || []).some((g) => g.toLowerCase() === tag.toLowerCase())) continue;
         const seen = new Set();

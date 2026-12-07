@@ -95,7 +95,7 @@ function renderDay(main, dateStr) {
     </section>
   `;
 
-  // Karten ein-/ausklappen (Zustand überlebt Re-Renders)
+  // Expand/collapse cards (state survives re-renders)
   for (const head of main.querySelectorAll('.day-card-head')) {
     const card = head.parentElement;
     const id = card.dataset.card;
@@ -118,7 +118,7 @@ function renderDay(main, dateStr) {
   const fill = (elId, arr, isDone) => {
     const el = $(elId);
     if (!arr.length) {
-      // Leer: keinen Platzhalter-Strich zeigen, damit Folgezeilen direkt unter der Überschrift stehen
+      // Empty: show no placeholder dash so following rows sit directly below the heading
       el.innerHTML = '';
       return;
     }
@@ -140,10 +140,10 @@ function renderDay(main, dateStr) {
         toggleWorkDay(t, dateStr, false);
         render();
       };
-      // Eingabefelder in der Zeile nicht als Drag/Klick auf die Aufgabe werten
+      // Do not treat input fields in the row as a drag/click on the task
       row.querySelector('.hours-input')?.addEventListener('mousedown', (e) => e.stopPropagation());
       row.querySelector('.hours-input')?.addEventListener('click', (e) => e.stopPropagation());
-      // Kommentare des gewählten Tages inline auf- und zuklappen
+      // Expand/collapse the selected day's comments inline
       row.querySelector('.c-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         const old = el.querySelector('.mini-comments[data-for="' + t.id + '"]');
@@ -196,13 +196,13 @@ function renderDay(main, dateStr) {
 
 
 
-  // Zeiterfassung: Mausrad = ±0,5h, Tippen frei (auf 0,25h gerundet)
+  // Time tracking: mouse wheel = ±0.5h, typing free-form (rounded to 0.25h)
   const updateHoursTotal = () => {
-    // Aufgaben-Stunden (Σ an der AUFGABEN-Karte)
+    // Task hours (Σ on the TASKS card)
     const workedSum = worked.reduce((s, t) => s + getHours(t, dateStr), 0);
     const el = $('#worked-total');
     if (el) el.textContent = workedSum > 0 ? 'Σ ' + fmtHours(workedSum) : '';
-    // Gesamtstunden des Tages (Aufgaben + Sonstiges) – groß im Tageskopf
+    // Total hours of the day (tasks + extras) - large in the day header
     const total = dayHours(dateStr);
     const tot = $('#day-total');
     if (tot) {
@@ -234,7 +234,7 @@ function renderDay(main, dateStr) {
   }
   updateHoursTotal();
 
-  // Sonstiges (ohne Task): Titel + Stunden, tages-lokal in getData().days
+  // Extras (without a task): title + hours, day-local in getData().days
   const getExtras = () => (getData().days[dateStr] && getData().days[dateStr].extras) || [];
   const updateExtrasTotal = () => {
     const el = $('#extras-total');
@@ -244,7 +244,7 @@ function renderDay(main, dateStr) {
     }
     const cnt = $('#extras-count');
     if (cnt) cnt.textContent = getExtras().length;
-    // Tagessumme (Σ an der AUFGABEN-Überschrift) enthält auch „Sonstiges“ – sofort mitziehen
+    // Day total (Σ in the TASKS heading) also includes "extras" - update immediately
     updateHoursTotal();
   };
   const fillExtras = () => {
@@ -316,7 +316,7 @@ function renderDay(main, dateStr) {
   $('#extra-add').onclick = addExtra;
   $('#extra-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addExtra(); } };
 
-  // Picker: Textsuche + ausklappbare Kategorien (WORKING ON zuerst, danach Trennlinie)
+  // Picker: text search + expandable categories (WORKING ON first, then a divider)
   const GROUP_ORDER = ['working', 'inbox', 'backlog', 'waiting', 'done'];
   const panel = $('#add-panel');
   const toggle = $('#add-toggle');

@@ -12,12 +12,12 @@ test('Tags: create, rename/merge, delete und Normalisierung', async () => {
     const alice = createCookieClient(srv.baseUrl);
     await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' });
 
-    // Tag anlegen.
+    // Create tag.
     const c1 = await alice('POST', '/api/tags', { name: 'Arbeit' });
     assert.equal(c1.status, 201);
     assert.equal(c1.data.name, 'Arbeit');
 
-    // Duplikat (case-insensitiv) darf nicht doppelt erscheinen.
+    // A duplicate (case-insensitive) must not appear twice.
     await alice('POST', '/api/tags', { name: 'arbeit' });
     const t1 = await alice('POST', '/api/tasks', { title: 'T1', tags: ['Arbeit'] });
     assert.deepEqual(t1.data.tags, ['Arbeit']);
@@ -43,7 +43,7 @@ test('Tags: create, rename/merge, delete und Normalisierung', async () => {
     const t1gone = await alice('GET', `/api/tasks/${t1.data.id}`);
     assert.deepEqual(t1gone.data.tags, []);
 
-    // Unbekannter Tag => 404.
+    // Unknown tag => 404.
     const delMissing = await alice('DELETE', `/api/tags/${encodeURIComponent('Nope')}`);
     assert.equal(delMissing.status, 404);
   } finally {

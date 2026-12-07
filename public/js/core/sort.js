@@ -53,7 +53,7 @@ const SORT_FIELDS = {
   },
   list: {
     label: 'Kategorie', dirs: ['INBOX → WAITING', 'WAITING → INBOX'],
-    // Reihenfolge wie im Board: INBOX, WORKING ON, BACKLOG, WAITING; Gleichstand über Titel
+    // Order as on the board: INBOX, WORKING ON, BACKLOG, WAITING; ties broken by title
     cmp: (a, b) => (KANBAN_COLS.indexOf(a.list) - KANBAN_COLS.indexOf(b.list)) ||
       deCollator.compare(a.title || '', b.title || ''),
     empty: () => false,
@@ -75,7 +75,7 @@ function setSort(viewKey, field, dir) {
   try { localStorage.setItem(SORT_STORE_KEY, JSON.stringify(sortState)); } catch (e) { /* Speicher voll/blockiert */ }
 }
 
-// Leere Werte immer ans Ende; Gleichstand stabil über createdAt + id
+// Empty values always last; ties stable via createdAt + id
 function sortTasks(tasks, viewKey) {
   const cfg = getSort(viewKey);
   const f = SORT_FIELDS[cfg.field] || SORT_FIELDS.priority;
@@ -120,7 +120,7 @@ function buildSortPills(container, viewKey, onChange) {
     container.appendChild(b);
   }
 
-  // Rest hinter „Mehr ▾“
+  // Rest behind "More ▾"
   const moreActive = SORT_MORE.includes(cfg.field);
   const wrap = document.createElement('div');
   wrap.className = 'pill-more';

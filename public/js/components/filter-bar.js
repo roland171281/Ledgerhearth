@@ -72,7 +72,7 @@ function renderTagFilter(main, tagCounts, listCounts = null) {
   for (const row of listEl.querySelectorAll('.filter-row')) {
     row.onclick = () => {
       if (row.dataset.list) {
-        // Kategorie-Filter (OVERVIEW)
+        // Category filter (OVERVIEW)
         const id = row.dataset.list;
         state.lists = state.lists.includes(id) ? state.lists.filter((x) => x !== id) : [...state.lists, id];
       } else {
@@ -94,7 +94,7 @@ function renderTagFilter(main, tagCounts, listCounts = null) {
     foot.appendChild(clr);
   }
 
-  // Aktive Filter immer sichtbar – auch wenn das Popover zu ist
+  // Active filters stay visible even when the popover is closed
   activeEl.innerHTML = '';
   if (listCounts) {
     for (const id of state.lists) {

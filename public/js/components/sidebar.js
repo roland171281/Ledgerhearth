@@ -49,11 +49,11 @@ function renderNav() {
     parent.appendChild(el);
   };
 
-  // Oben: INBOX, WORKING ON
+  // Top: INBOX, WORKING ON
   addItem(LISTS.find((l) => l.id === 'inbox'));
   addItem(LISTS.find((l) => l.id === 'working'));
 
-  // Trennlinie, dann Überschrift „Tagebuch“ mit Strich, darunter der scrollbare Tagesbereich
+  // Divider, then the "Diary" heading with a rule, below it the scrollable day area
   const topSep = document.createElement('div');
   topSep.className = 'nav-top-sep';
   nav.appendChild(topSep);
@@ -73,13 +73,13 @@ function renderNav() {
   diaryHeadRow.append(diaryHead, weekBtn);
   nav.appendChild(diaryHeadRow);
   nav.appendChild(navScroll);
-  // i = -1 -> auch der nächste Tag (Vorausplanung)
+  // i = -1 -> also the next day (forward planning)
   const WEEK_TINTS = ['#f0abfc', '#67e8f9', '#86efac', '#fcd34d'];
   let weekGroup = null;
   let weekGroupIndex = 0;
   let lastWeek = null;
-  // i = -1 -> auch der nächste Tag (Vorausplanung); großzügig rendern,
-  // sichtbar ist so viel, wie in die Höhe passt (wächst mit dem Fenster)
+  // i = -1 -> also the next day (forward planning); render generously,
+  // only as much is visible as fits the height (grows with the window)
   for (let i = -1; i < 59; i++) {
     const d = new Date(); d.setDate(d.getDate() - i);
     const dateStr = localDateStr(d);
@@ -131,14 +131,14 @@ function renderNav() {
   navFadeObserver.observe(navScroll);
   requestAnimationFrame(updateDayFade);
 
-  // Unten (über dem Theme-Button), umgedrehte Reihenfolge: OVERVIEW zuerst, DONE direkt über dem Theme-Button
+  // Bottom (above the theme button), reversed order: OVERVIEW first, DONE directly above the theme button
   nav.appendChild(navBottom);
   addItem(LISTS.find((l) => l.id === 'kanban'), navBottom);
   addItem(LISTS.find((l) => l.id === 'backlog'), navBottom);
   addItem(LISTS.find((l) => l.id === 'waiting'), navBottom);
   addItem(LISTS.find((l) => l.id === 'done'), navBottom);
 
-  // Tag-Verwaltung (unter DONE)
+  // Tag management (below DONE)
   const tagsItem = document.createElement('div');
   tagsItem.className = 'nav-item' + (currentView.type === 'tags' ? ' active' : '');
   tagsItem.dataset.nav = 'tags';
@@ -149,7 +149,7 @@ function renderNav() {
   navBottom.appendChild(tagsItem);
 }
 
-/* Sortierung: Priorität (kritisch = P1 zuerst), dann Alter */
+/* Sorting: priority (critical = P1 first), then age */
 
   return renderNav;
 }

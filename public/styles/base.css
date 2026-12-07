@@ -1,6 +1,6 @@
 /* Base element styles. */
 @layer base {
-/* Buttons/Eingabefelder erben Farben (sonst: schwarz auf dunkel im Darkmode) */
+/* Buttons/input fields inherit colors (otherwise black on dark in dark mode) */
 button { color: inherit; font-family: inherit; }
 input, select, textarea { color: var(--text); font-family: inherit; }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }

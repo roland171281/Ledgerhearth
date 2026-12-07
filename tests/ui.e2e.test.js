@@ -7,13 +7,13 @@ const { chromium } = require('playwright-core');
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 
 /**
- * Browser-E2E-Tests (Playwright, Stand der Technik) gegen die echte laufende App.
+ * Browser E2E tests (Playwright, state of the art) against the real running app.
  *
- * - echter myTODOs-Server (In-Memory-PGlite) auf localhost
+ * - real myTODOs server (in-memory PGlite) on localhost
  * - echter Chromium/Chrome-Browser via Playwright (System-Chrome, headless)
- * - the UI runs as in real operation (index.html + web-api.js + app.js)
+ * - the UI runs as in real operation (index.html + js/main.js)
  *
- * Die Tests sichern die wichtigsten Nutzer-Flows refactor-sicher ab.
+ * The tests safeguard the most important user flows against refactoring breakage.
  */
 const CHROME = process.env.CHROME_BIN || '/usr/bin/google-chrome-stable';
 
@@ -70,7 +70,7 @@ async function loginInBrowser(page, baseUrl, { username = 'alice', password = 'g
   await page.locator('#auth-user').fill(username);
   await page.locator('#auth-pass').fill(password);
   await page.locator('.auth-submit').click();
-  // Nach Login muss die App-Shell sichtbar werden.
+  // After login the app shell must become visible.
   await page.locator('[data-nav="inbox"]').waitFor();
   await page.locator('#main').waitFor();
 }
@@ -87,7 +87,7 @@ test('UI E2E: Login-Screen, erfolgreicher Login und leere Inbox', async (t) => {
     await assert.doesNotReject(() => page.locator('#auth-user').waitFor({ timeout: 2000 }));
     await assert.doesNotReject(() => page.locator('#auth-pass').waitFor({ timeout: 2000 }));
 
-    // Falsches Passwort zeigt Fehler.
+    // Wrong password shows an error.
     await page.locator('#auth-user').fill('alice');
     await page.locator('#auth-pass').fill('falsch');
     await page.locator('.auth-submit').click();
@@ -96,12 +96,12 @@ test('UI E2E: Login-Screen, erfolgreicher Login und leere Inbox', async (t) => {
     const errText = await page.locator('#auth-err').textContent();
     assert.match(String(errText), /falsch|fehlgeschlagen|401|ungültig|Invalid|wrong|failed/i);
 
-    // Korrekter Login.
+    // Correct login.
     await page.locator('#auth-pass').fill('geheim');
     await page.locator('.auth-submit').click();
     await page.locator('[data-nav="inbox"]').waitFor();
     await assert.doesNotReject(() => page.locator('#main').waitFor({ timeout: 2000 }));
-    // Leere Inbox zeigt den Inbox-Kontext.
+    // Empty inbox shows the inbox context.
     const mainText = await page.locator('#main').textContent();
     assert.match(mainText || '', /Inbox/i);
   }, { allow401: true });
@@ -120,12 +120,12 @@ test('UI E2E: Task anlegen, im Backend vorhanden, abhaken -> Done, re-open', asy
     await page.locator('#qa').fill('Mein erster Task');
     await page.locator('#qa-btn').click();
 
-    // Task erscheint in der Liste.
+    // Task appears in the list.
     await page.locator('.task .title').waitFor();
     const titles = await page.locator('.task .title').allTextContents();
     assert.ok(titles.some((x) => x.includes('Mein erster Task')));
 
-    // Backend-Persistenz: Task existiert wirklich (echter API-State, nicht nur DOM).
+    // Backend persistence: the task really exists (real API state, not just DOM).
     const state = await alice('GET', '/api/state');
     assert.equal(state.status, 200);
     const created = (state.data.tasks || []).find((t) => t.title === 'Mein erster Task');
@@ -133,14 +133,14 @@ test('UI E2E: Task anlegen, im Backend vorhanden, abhaken -> Done, re-open', asy
     assert.equal(created.list, 'inbox');
     assert.equal(created.done, false);
 
-    // Abhaken.
+    // Check off.
     await page.locator('.task .check').first().click();
-    // Nach dem Abhaken verschwindet der Task aus der Inbox-Ansicht (nur offene).
+    // After checking off, the task disappears from the inbox view (open tasks only).
     await page.waitForTimeout(300);
     const inboxTitles = await page.locator('.task .title').allTextContents();
     assert.ok(!inboxTitles.some((x) => x.includes('Mein erster Task')));
 
-    // In Done muss er sichtbar sein.
+    // It must be visible in Done.
     await page.locator('[data-nav="done"]').click();
     await page.locator('.task .title').first().waitFor();
     const doneTitles = await page.locator('.task .title').allTextContents();
@@ -172,13 +172,13 @@ test('UI E2E: Suche filtert Tasks und leeren Zustand korrekt anzeigen', async (t
     let titles = await page.locator('.task .title').allTextContents();
     assert.equal(titles.length, 2);
 
-    // Suche nach "Alpha" filtert auf einen Treffer.
+    // Searching for "Alpha" filters down to one hit.
     await page.locator('#list-search').fill('Alpha');
     await page.waitForTimeout(200);
     titles = await page.locator('.task .title').allTextContents();
     assert.deepEqual(titles, ['Alpha planen']);
 
-    // Suche ohne Treffer zeigt leeren Zustand.
+    // A search without hits shows the empty state.
     await page.locator('#list-search').fill('zzzz-gibt-es-nicht');
     await page.waitForTimeout(200);
     const count = await page.locator('.task').count();
@@ -212,11 +212,11 @@ test('UI E2E: open task overlay, change title, save note, close', async (t) => {
     await page.locator('[data-testid="overlay-title"]').press('Tab');
     await page.waitForTimeout(400);
 
-    // Notiz eingeben (contenteditable-Editor im Overlay).
+    // Enter a note (contenteditable editor in the overlay).
     const editor = page.locator('#editor-wrap .editor[contenteditable="true"]');
     await editor.click();
     await page.keyboard.type('Notiz aus E2E');
-    // Autosave abwarten (debounced).
+    // Wait for autosave (debounced).
     await page.waitForTimeout(1200);
 
     // Close overlay.
@@ -229,7 +229,7 @@ test('UI E2E: open task overlay, change title, save note, close', async (t) => {
     const task = (state.data.tasks || []).find((t) => t.id === taskId);
     assert.ok(task);
     assert.equal(task.title, 'Overlay-Test changed');
-    // Backend speichert die Notiz im Feld `note` (HTML-String des Editors).
+    // The backend stores the note in the `note` field (the editor's HTML string).
     assert.match(task.note || '', /Notiz aus E2E/);
   });
 });
@@ -327,7 +327,7 @@ test('UI E2E: Day view logs task hours, extras, and inline comments', async (t) 
     await page.waitForTimeout(300);
     assert.match((await page.locator('#day-total').textContent()) || '', /2,5h/);
 
-    // Add an extra ("Sonstiges ohne Task") entry.
+    // Add an extra ("work without a task") entry.
     await page.locator('#extra-input').fill('Team-Sync');
     await page.locator('#extra-add').click();
     await page.locator('#sec-extras .extra-row').waitFor();
@@ -407,7 +407,7 @@ test('UI E2E: Task history preview/restore and trash recovery work end-to-end', 
     await page.locator('#h-list .h-item').first().waitFor();
     assert.ok((await page.locator('#h-list .h-item').count()) >= 2);
 
-    // Restoring a revision must not reuse the destructive "Löschen" label.
+    // Restoring a revision must not reuse the destructive "Delete" label.
     await page.locator('#h-list .h-item').last().locator('.h-btns button', { hasText: 'Wiederherstellen' }).click();
     await page.locator('.confirm-backdrop .c-yes').waitFor();
     assert.equal(((await page.locator('.confirm-backdrop .c-yes').textContent()) || '').trim(), 'Wiederherstellen');
@@ -425,7 +425,7 @@ test('UI E2E: Task history preview/restore and trash recovery work end-to-end', 
     assert.equal(afterRestore.data.list, 'inbox');
     assert.equal(afterRestore.data.priority, 4);
 
-    // Delete task from overlay, then restore it from Done -> Papierkorb.
+    // Delete task from overlay, then restore it from Done -> trash.
     await page.locator('#ov-del').click();
     await page.locator('.confirm-backdrop .c-yes').click();
     await page.waitForTimeout(300);

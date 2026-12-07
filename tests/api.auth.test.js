@@ -28,7 +28,7 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     assert.equal(setup.status, 201);
     assert.equal(setup.data.user.username, 'alice');
 
-    // Session-Endpoint muss den eingeloggten User melden.
+    // The session endpoint must report the logged-in user.
     const s1 = await alice('GET', '/api/auth/session');
     assert.equal(s1.status, 200);
     assert.equal(s1.data.authenticated, true);
@@ -39,7 +39,7 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     assert.equal(setup2.status, 403);
     assert.equal(setup2.data.code, 'SETUP_ALREADY_DONE');
 
-    // Login mit falschem Passwort darf keine Session liefern.
+    // Login with a wrong password must not return a session.
     const bob = createCookieClient(srv.baseUrl);
     const badLogin = await bob('POST', '/api/auth/login', { username: 'alice', password: 'falsch' });
     assert.equal(badLogin.status, 401);
@@ -61,7 +61,7 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     assert.equal(badPrefs.status, 400);
     assert.equal(badPrefs.data.code, 'VALIDATION_ERROR');
 
-    // Login mit korrektem Passwort funktioniert.
+    // Login with the correct password works.
     const okLogin = await bob('POST', '/api/auth/login', { username: 'alice', password: 'geheim' });
     assert.equal(okLogin.status, 200);
     assert.equal(okLogin.data.user.username, 'alice');
@@ -106,7 +106,7 @@ test('Auth: API token (Bearer) for MCP, listing/revocation, invalid token', asyn
     assert.match(created.data.token, /^mtd_/);
     assert.equal(created.data.label, 'MCP-Test');
 
-    // Listing zeigt Metadaten, aber nie den Roh-Token.
+    // Listing shows metadata but never the raw token.
     const listed = await alice('GET', '/api/auth/tokens');
     assert.equal(listed.status, 200);
     assert.equal(listed.data.tokens.length, 1);
@@ -137,7 +137,7 @@ test('Auth: API token (Bearer) for MCP, listing/revocation, invalid token', asyn
     });
     assert.equal(afterRevoke.status, 401);
 
-    // Unbekannte Token-ID => 404.
+    // Unknown token ID => 404.
     const delMissing = await alice('DELETE', '/api/auth/tokens/tok_gibt_es_nicht');
     assert.equal(delMissing.status, 404);
   } finally {
@@ -166,7 +166,7 @@ test('Auth: Bearer-Token wird als Actor "(mcp)" in der Task-History protokollier
     assert.equal(createRes.status, 201);
     const created = await createRes.json();
 
-    // History muss den Actor "alice (mcp)" tragen.
+    // History must carry the actor "alice (mcp)".
     const hist = await alice('GET', `/api/tasks/${created.id}/history`);
     assert.equal(hist.status, 200);
     assert.equal(hist.data.history[0].actor, 'alice (mcp)');

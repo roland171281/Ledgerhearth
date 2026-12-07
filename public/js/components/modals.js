@@ -30,5 +30,5 @@ function askConfirm(msg, onYes, yesLabel = 'OK', noLabel) {
   d.querySelector('.c-yes').focus();
 }
 
-/* ---------- Unteraufgaben ---------- */
+/* ---------- Subtasks ---------- */
 export { askConfirm };

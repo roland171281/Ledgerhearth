@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 
 test('History/Trash: Revisionen, Koaleszenz, Restore und Papierkorb', async () => {
-  // History ist das Sicherheitsnetz vorm Refactor: jeder Stand muss rekonstruierbar bleiben.
+  // History is the safety net before refactoring: every revision must remain reconstructible.
   const srv = await startTestServer();
   try {
     const alice = createCookieClient(srv.baseUrl);
@@ -43,7 +43,7 @@ test('History/Trash: Revisionen, Koaleszenz, Restore und Papierkorb', async () =
     const newest = histAfterRestore.data.history[0];
     assert.equal(newest.action, 'restore');
 
-    // Delete -> landet im Trash, kann wiederhergestellt werden.
+    // Delete -> lands in the trash and can be restored.
     const del = await alice('DELETE', `/api/tasks/${taskId}`);
     assert.equal(del.status, 200);
     const trash = await alice('GET', '/api/trash');
@@ -55,11 +55,11 @@ test('History/Trash: Revisionen, Koaleszenz, Restore und Papierkorb', async () =
     assert.equal(restoreDeleted.status, 200);
     assert.equal(restoreDeleted.data.id, taskId);
 
-    // Task ist wieder da.
+    // Task is back.
     const got = await alice('GET', `/api/tasks/${taskId}`);
     assert.equal(got.status, 200);
 
-    // Unbekannte Revision => 404.
+    // Unknown revision => 404.
     const badRestore = await alice('POST', `/api/tasks/${taskId}/restore`, { rev: 9999 });
     assert.equal(badRestore.status, 404);
   } finally {

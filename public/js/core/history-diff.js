@@ -19,7 +19,7 @@ function buildTextDiffEl(oldStr, newStr) {
   wrap.className = 'h-diff';
   const a = htmlToReadableText(oldStr).split(/(\s+)/);
   const b = htmlToReadableText(newStr).split(/(\s+)/);
-  // Kompakter LCS-Diff (mit Fallback bei sehr langen Texten)
+  // Compact LCS diff (with fallback for very long texts)
   if (a.length * b.length > 60000) {
     const del = document.createElement('div');
     del.className = 'h-diff-block del';

@@ -18,7 +18,7 @@ export function createOverviewView({
   getFilterTags, setFilterTags, getFilterLists, setFilterLists,
   getListSearch, setListSearch,
 }) {
-/* Alle offenen Aufgaben über die vier Listen (für OVERVIEW) */
+/* All open tasks across the four lists (for OVERVIEW) */
 function overviewTasks() {
   let tasks = [
     ...tasksIn('inbox'), ...tasksIn('working'),
@@ -31,7 +31,7 @@ function overviewTasks() {
   for (const t of tasks) for (const g of t.tags || []) tagCounts.set(g, (tagCounts.get(g) || 0) + 1);
   setFilterTags(getFilterTags().filter((g) => tagCounts.has(g)));
   if (getFilterTags().length) tasks = tasks.filter((t) => getFilterTags().every((g) => (t.tags || []).includes(g)));
-  // Kategorie-Filter (OVERVIEW): nur Aufgaben der gewählten Listen
+  // Category filter (OVERVIEW): only tasks from the selected lists
   const listCounts = new Map();
   for (const t of tasks) listCounts.set(t.list, (listCounts.get(t.list) || 0) + 1);
   setFilterLists(getFilterLists().filter((id) => listCounts.has(id)));
@@ -40,8 +40,8 @@ function overviewTasks() {
   return { tasks, total, tagCounts, listCounts, q };
 }
 
-/* Tooltip für abgeschnittene Kartentitel: erscheint nach kurzem Verweilen,
-   nur wenn der Titel tatsächlich mehr als 2 Zeilen braucht. */
+/* Tooltip for truncated card titles: appears after a short hover,
+   only when the title actually needs more than 2 lines. */
 
 function renderOverview(main) {
   const { tasks, total, tagCounts, listCounts, q } = overviewTasks();
@@ -86,7 +86,7 @@ function renderOverview(main) {
     <div class="task-list" id="task-list"></div>
     <div class="empty" style="display:none">${q ? tr('Nichts gefunden.') : `${tr('Nichts offen.')} ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>`}
   `;
-  // Suchfeld mit Wert + Fokus/Caret wiederherstellen (render() baut neu)
+  // Restore search field value + focus/caret (render() rebuilds the DOM)
   const searchInput = $('#list-search');
   searchInput.value = getListSearch();
   let caret = null;

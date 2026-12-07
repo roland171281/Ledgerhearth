@@ -26,8 +26,8 @@ function registerIpc() {
     };
   });
 
-  // Screenshot-Tool des Systems starten (der Button wartet danach aufs neue Bild in der Zwischenablage).
-  // Optional ueberschreibbar: Umgebungsvariable MYTODOS_SCREENSHOT_CMD (wird via Shell ausgefuehrt).
+  // Start the system screenshot tool (the button then waits for a new image in the clipboard).
+  // Optionally overridable: MYTODOS_SCREENSHOT_CMD environment variable (executed via shell).
   ipcMain.handle('launch-screenshot', async () => {
     const custom = (process.env.MYTODOS_SCREENSHOT_CMD || '').trim();
     if (custom) {
@@ -37,7 +37,7 @@ function registerIpc() {
       return true;
     }
     if (process.platform === 'win32') {
-      // Snipping-Tool im Bereichsmodus (dieselbe UI wie Win+Shift+S)
+      // Snipping tool in region mode (same UI as Win+Shift+S)
       spawn('cmd.exe', ['/d', '/s', '/c', 'start', '', 'ms-screenclip:'], { detached: true, stdio: 'ignore' }).unref();
       return true;
     }
@@ -45,7 +45,7 @@ function registerIpc() {
       spawn('screencapture', ['-i', '-c'], { detached: true, stdio: 'ignore' }).unref(); // Auswahl -> Zwischenablage
       return true;
     }
-    // Linux: passendes Tool je nach Desktop-Umgebung, dann generische Fallbacks
+    // Linux: suitable tool per desktop environment, then generic fallbacks
     const hasBin = (b) => { try { execSync(`command -v ${b}`, { shell: '/bin/sh', stdio: 'ignore' }); return true; } catch { return false; } };
     const de = (process.env.XDG_CURRENT_DESKTOP || '').toUpperCase();
     const candidates = [];

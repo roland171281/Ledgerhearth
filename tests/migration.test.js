@@ -11,7 +11,7 @@ const { createStore } = require('../server/store');
 const { migrateJsonToStore } = require('../scripts/migrate-json-to-pg');
 
 test('Migration: importiert Tasks/Extras/Tags/Attachments und schreibt appimg:// URLs um', async () => {
-  // Realistischer Migrationsfall: alte JSON-Daten + lokales attachments/-Verzeichnis.
+  // Realistic migration case: old JSON data + local attachments/ directory.
   // Important: image references must point to the new /api/attachments route.
   const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
   await db.initSchema();
@@ -19,7 +19,7 @@ test('Migration: importiert Tasks/Extras/Tags/Attachments und schreibt appimg://
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-mig-'));
   try {
-    // Fake-Bilddatei im alten Attachments-Ordner.
+    // Fake image file in the old attachments folder.
     fs.writeFileSync(path.join(tmpDir, 'demo.png'), Buffer.from('png-content'));
 
     const user = await store.createUser({ username: 'roland', password: 'pw1234' });
@@ -55,7 +55,7 @@ test('Migration: importiert Tasks/Extras/Tags/Attachments und schreibt appimg://
     assert.equal(stats1.tasksImported, 1);
     assert.equal(stats1.extrasImported, 1);
 
-    // Idempotenz: zweiter Lauf darf nichts duplizieren.
+    // Idempotency: a second run must not duplicate anything.
     const stats2 = await migrateJsonToStore(store, db, { userId: user.id, data: sample, attachmentsDir: tmpDir });
     assert.equal(stats2.attImported, 0);
     assert.equal(stats2.tasksImported, 0);
@@ -63,11 +63,11 @@ test('Migration: importiert Tasks/Extras/Tags/Attachments und schreibt appimg://
 
     const state = await store.getState(user.id);
     assert.equal(state.tasks.length, 1);
-    // appimg:// muss durch die neue API-URL ersetzt worden sein.
+    // appimg:// must have been replaced by the new API URL.
     assert.match(state.tasks[0].note, /\/api\/attachments\/att/);
     assert.match(state.tasks[0].subtasks[0].note, /\/api\/attachments\/att/);
     assert.match(state.days['2026-11-20'].notes, /\/api\/attachments\/att/);
-    // Unbenutzter Tag aus der Registry muss trotzdem importiert werden.
+    // An unused tag from the registry must still be imported.
     assert.ok(state.tags.includes('Unbenutzt'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -99,7 +99,7 @@ test('Migration: fehlende Attachments/kaputte Referenzen brechen den Import nich
       days: {},
     };
 
-    // Kein attachmentsDir mit der referenzierten Datei => Import muss trotzdem laufen.
+    // No attachments dir with the referenced file => import must still run.
     const stats = await migrateJsonToStore(store, db, { userId: user.id, data: sample, attachmentsDir: tmpDir });
     assert.equal(stats.tasksImported, 1);
     assert.equal(stats.attImported, 0);

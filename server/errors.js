@@ -22,7 +22,7 @@ const ERROR_CODES = Object.freeze({
 /**
  * Structured HTTP error carrying a stable `code` next to the HTTP status.
  *
- * Usage: `throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'Aufgabe nicht gefunden')`
+ * Usage: `throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'Task not found')`
  */
 class HttpError extends Error {
   constructor(status, code, message) {

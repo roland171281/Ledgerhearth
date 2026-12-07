@@ -6,8 +6,8 @@ const assert = require('node:assert/strict');
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 
 test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', async () => {
-  // Attachments werden als BLOB in der DB gespeichert und per user_id isoliert ausgeliefert.
-  // Fehler hier würden entweder Datenlecks oder kaputte Bilder im Frontend bedeuten.
+  // Attachments are stored as BLOBs in the DB and served isolated by user_id.
+  // Bugs here would mean either data leaks or broken images in the frontend.
   const srv = await startTestServer();
   try {
     const alice = createCookieClient(srv.baseUrl);
@@ -24,13 +24,13 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     assert.equal(up.data.url, `/api/attachments/${up.data.id}`);
     assert.equal(up.data.mime, 'image/png');
 
-    // Abruf liefert die Originalbytes und den korrekten Content-Type.
+    // Fetching returns the original bytes and the correct Content-Type.
     const got = await alice('GET', up.data.url);
     assert.equal(got.status, 200);
     assert.equal(got.headers.get('content-type'), 'image/png');
     assert.equal(Buffer.from(got.data).toString(), 'fake-png-bytes');
 
-    // Sicherheitsheader: Attachment darf nicht als aktive Seite interpretiert werden.
+    // Security headers: an attachment must not be interpreted as an active page.
     assert.equal(got.headers.get('x-content-type-options'), 'nosniff');
     assert.match(got.headers.get('content-security-policy') || '', /default-src 'none'/);
 
@@ -43,11 +43,11 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     assert.equal(badMime.status, 400);
     assert.match(String(badMime.data.error), /Unsupported image type/);
 
-    // Leere Daten werden abgelehnt.
+    // Empty data is rejected.
     const empty = await alice('POST', '/api/attachments', { mime: 'image/png', base64: '' });
     assert.equal(empty.status, 400);
 
-    // Unbekannte Attachment-ID => 404.
+    // Unknown attachment ID => 404.
     const missing = await alice('GET', '/api/attachments/att_gibt_es_nicht');
     assert.equal(missing.status, 404);
   } finally {

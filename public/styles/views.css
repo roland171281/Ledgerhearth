@@ -13,8 +13,8 @@
 
 /* Kanban */
 .kanban { display: flex; gap: 14px; align-items: flex-start; }
-/* OVERVIEW: Board füllt die Höhe, nur die Spalten scrollen (verhindert
-   den zweiten, äußeren Scrollbalken und Layoutsprünge bei breiten Scrollbars) */
+/* OVERVIEW: the board fills the height, only the columns scroll (prevents
+   a second, outer scrollbar and layout jumps with wide scrollbars) */
 #main.kanban-view { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 24px; }
 #main.kanban-view h1, #main.kanban-view .subtitle { flex-shrink: 0; }
 #main.kanban-view .kanban { flex: 1; min-height: 0; align-items: stretch; }
@@ -59,7 +59,7 @@
   overflow: hidden; overflow-wrap: anywhere; word-break: break-word;
 }
 
-/* Tooltip für abgeschnittene Kartentitel (OVERVIEW) */
+/* Tooltip for truncated card titles (OVERVIEW) */
 .kt-tip {
   position: fixed; z-index: 900; top: 0; left: 0;
   max-width: min(440px, calc(100vw - 16px));
@@ -110,7 +110,7 @@
 }
 .day-total.empty small { opacity: 1; }
 
-/* Tagesansicht: Karten mit dezenten Tönungen */
+/* Day view: cards with subtle tints */
 .day-card {
   border: 1px solid var(--dc-border);
   background: var(--dc-bg);
@@ -173,7 +173,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .mini-task:hover .mini-x { opacity: 1; }
 .mini-task .mini-x:hover { color: var(--danger); background: var(--danger-hover-bg); }
 
-/* Kommentare */
+/* Comments */
 .comments-block { margin-top: 16px; }
 .comments-block h3 {
   font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
@@ -203,7 +203,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 }
 .c-input-row button:hover { background: var(--accent-dark); }
 
-/* Inline-Kommentare im Diary */
+/* Inline comments in the diary */
 .mini-comments {
   background: var(--bg); border: 1px solid var(--border);
   border-radius: 8px; padding: 8px; margin: -1px 0 6px 0;
@@ -232,7 +232,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .mini-task .c-btn:hover { color: var(--accent); }
 .mini-task .c-btn.has-comments { opacity: 1; }
 
-/* Sonstiges (ohne Task) im Tagebuch */
+/* Extras (without a task) in the diary */
 .extra-row .t { cursor: text; outline: none; min-width: 80px; }
 .extra-row .t:focus { background: var(--hover); border-radius: 6px; }
 .add-extra-row { display: flex; gap: 6px; margin-top: 8px; }
@@ -250,7 +250,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 }
 .add-extra-row button:hover { color: var(--text); border-color: var(--muted); }
 
-/* Zeiterfassung im Diary */
+/* Time tracking in the diary */
 .hours-wrap {
   display: flex; align-items: center; gap: 3px;
   font-size: 11px; color: var(--muted);
@@ -320,7 +320,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .add-item .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .add-empty { color: var(--muted); font-size: 12px; padding: 4px 8px; font-style: italic; }
 
-/* Tags & Priorität */
+/* Tags & priority */
 .tag {
   font-size: 11px;
   background: var(--chip-blue-bg); color: var(--chip-blue-text);
@@ -331,7 +331,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 }
 .tag:hover { background: #d6defc; }
 .tag.active { background: var(--accent); color: #fff; }
-/* Liste: Filter-Popover + Sortier-Pills */
+/* List: filter popover + sort pills */
 .list-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .list-toolbar .toolbar-spacer { flex: 1; }
 
@@ -343,7 +343,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 }
 .filter-btn:hover { background: var(--hover); }
 .filter-btn.has-filters { border-color: var(--accent); color: var(--accent); }
-/* Abschnitts-Trenner im Filter-Popover (Kategorien/Tags) + Kategorie-Icons */
+/* Section dividers in the filter popover (categories/tags) + category icons */
 .filter-section {
   font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em;
   color: var(--muted); padding: 7px 10px 3px;
@@ -400,12 +400,12 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .link-btn:hover { text-decoration: underline; }
 
 .active-filters { display: flex; flex-wrap: wrap; gap: 6px; }
-/* Aktive Filter sehen exakt aus wie die Sortier-Pills */
+/* Active filters look exactly like the sort pills */
 .filter-pill:hover { background: var(--accent-dark); }
 .filter-pill .x { font-size: 12px; line-height: 1; opacity: .85; }
 .filter-pill:hover .x { opacity: 1; }
 
-/* Sortier-Pills */
+/* Sort pills */
 .sort-pills { display: flex; align-items: center; gap: 6px; }
 .pill {
   display: inline-flex; align-items: center; gap: 3px;
@@ -431,14 +431,14 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .pill-menu button:hover { background: var(--hover); }
 .pill-menu .check { width: 13px; color: var(--accent); }
 
-/* OVERVIEW: Sortierzeile über dem Board */
+/* OVERVIEW: sort row above the board */
 .board-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 #main.kanban-view .board-toolbar { flex-shrink: 0; }
-/* OVERVIEW-Kopf/Toolbar im Board-Modus fixieren */
+/* Pin the OVERVIEW header/toolbar in board mode */
 #main.kanban-view .list-bar,
 #main.kanban-view .search-row,
 #main.kanban-view .list-toolbar { flex-shrink: 0; }
-/* Board/Liste-Umschalter */
+/* Board/list toggle */
 .view-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
 .view-toggle button {
   border: none; background: transparent; color: var(--muted);
@@ -447,7 +447,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .view-toggle button + button { border-left: 1px solid var(--border); }
 .view-toggle button.on + button { border-left: none; } /* kein Trennstrich direkt am aktiven Button */
 .view-toggle button.on { background: var(--hover); color: var(--text); font-weight: 600; }
-/* In der Suchzeile: links neben dem Feld, in Feldhöhe */
+/* In the search row: left of the field, at field height */
 .search-row .view-toggle { flex: none; }
 .search-row .view-toggle button { padding: 8px 14px; }
 .search-row .search-field { position: relative; flex: 1; display: flex; align-items: center; }

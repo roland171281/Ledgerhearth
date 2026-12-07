@@ -6,7 +6,7 @@ export function createTagEditor({ allTagCounts, registerTags, patchTaskRemote })
 function buildTagEditor(wrap, t) {
   const renderChips = () => {
     wrap.innerHTML = '';
-    // Einzeilig: Chips + Eingabe in scrollbarer Zeile, Dropdown außerhalb (damit nicht abgeschnitten)
+    // Single line: chips + input in a scrollable row, dropdown outside (so it is not clipped)
     const box = document.createElement('div');
     box.className = 'tag-chips';
     for (const g of t.tags || []) {
@@ -34,7 +34,7 @@ function buildTagEditor(wrap, t) {
     wrap.appendChild(box);
     const toEnd = () => { box.scrollLeft = box.scrollWidth; };
 
-    // Dropdown mit Vorschlägen (außerhalb der Scroll-Box)
+    // Dropdown with suggestions (outside the scroll box)
     const dd = document.createElement('div');
     dd.className = 'tag-dd';
     dd.style.display = 'none';
@@ -50,7 +50,7 @@ function buildTagEditor(wrap, t) {
       items = allTagCounts().filter((c) =>
         !(t.tags || []).some((g) => g.toLowerCase() === c.tag.toLowerCase()) &&
         c.tag.toLowerCase().includes(ql));
-      // Beginnt ein vorhandener Tag mit der Eingabe? Dann nichts als „neu“ anbieten
+      // Does an existing tag start with the input? Then do not offer it as "new"
       const prefixExists = allTagCounts().some((c) => c.tag.toLowerCase().startsWith(ql));
       const showNew = q && !prefixExists;
       dd.innerHTML = '';
@@ -81,12 +81,12 @@ function buildTagEditor(wrap, t) {
     const accept = (raw) => {
       let tag = String(raw || '').trim();
       if (!tag) return;
-      // Kanonisieren: gibt es den Tag schon (case-insensitive), dessen Schreibweise verwenden
+      // Canonicalize: if the tag already exists (case-insensitive), use its spelling
       const canon = allTagCounts().find((c) => c.tag.toLowerCase() === tag.toLowerCase());
       if (canon) tag = canon.tag;
       registerTags([tag]);
       t.tags = t.tags || [];
-      // Case-insensitive Dedupe: vorhandene Schreibweise behalten
+      // Case-insensitive dedupe: keep the existing spelling
       const existing = t.tags.find((z) => z.toLowerCase() === tag.toLowerCase());
       if (!existing) t.tags.push(tag);
       patchTaskRemote(t.id, { tags: t.tags || [] });
@@ -103,7 +103,7 @@ function buildTagEditor(wrap, t) {
         const v = input.value.trim();
         if (open && sel >= 0 && items[sel]) accept(items[sel].tag);
         else if (v) {
-          // Keine Versehentlich-Doubletten: Text, der Präfix eines vorhandenen Tags ist, wird nicht neu angelegt
+          // No accidental duplicates: text that is a prefix of an existing tag is not created anew
           const isPrefix = allTagCounts().some((c) =>
             c.tag.toLowerCase().startsWith(v.toLowerCase()) && c.tag.toLowerCase() !== v.toLowerCase());
           if (!isPrefix) accept(v);

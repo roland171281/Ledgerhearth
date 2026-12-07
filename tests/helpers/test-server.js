@@ -5,12 +5,12 @@ const { createApp } = require('../../server/app');
 const { createStore } = require('../../server/store');
 
 /**
- * Startet einen vollständigen myTODOs-Testserver.
+ * Starts a complete myTODOs test server.
  *
- * Technik:
- * - PGlite im Speicher (`memory://`) => keine echten Dateien, kein Aufräumen nötig.
- * - Echter Node-HTTP-Server auf zufälligem Loopback-Port (0) => realistische HTTP-Verträge.
- * - `store` wird zusätzlich zurückgegeben, damit Tests gezielt Seed-Daten anlegen können.
+ * Technique:
+ * - PGlite in memory (`memory://`) => no real files, no cleanup required.
+ * - Real Node HTTP server on a random loopback port (0) => realistic HTTP contracts.
+ * - `store` is returned as well so tests can seed data directly.
  */
 async function startTestServer(options = {}) {
   const db = createDatabase({ databaseUrl: '', pgliteDir: options.pgliteDir || 'memory://' });
@@ -38,11 +38,11 @@ async function startTestServer(options = {}) {
 }
 
 /**
- * Kleiner HTTP-Client mit Cookie-Jar (für Session-Auth).
+ * Small HTTP client with a cookie jar (for session auth).
  *
- * - Speichert das `Set-Cookie` der Antwort und sendet es bei Folge-Requests.
- * - Sendet JSON-Bodies automatisch als `application/json`.
- * - Gibt `{ status, data, headers }` zurück; `data` ist JSON or a Buffer (for binary responses).
+ * - Stores the response `Set-Cookie` and sends it on subsequent requests.
+ * - Sends JSON bodies automatically as `application/json`.
+ * - Returns `{ status, data, headers }`; `data` is JSON or a Buffer (for binary responses).
  */
 function createCookieClient(baseUrl) {
   let cookie = '';
@@ -66,8 +66,8 @@ function createCookieClient(baseUrl) {
 }
 
 /**
- * Legt einen Benutzer direkt im Store an und liefert einen eingeloggten Cookie-Client zurück.
- * Praktisch für Tests, die nicht den Setup-/Login-Flow selbst prüfen wollen.
+ * Creates a user directly in the store and returns a logged-in cookie client.
+ * Useful for tests that do not want to exercise the setup/login flow themselves.
  */
 async function createLoggedInClient(srv, { username, password, displayName }) {
   await srv.store.createUser({ username, password, displayName: displayName || username });

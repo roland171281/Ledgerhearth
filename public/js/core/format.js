@@ -11,14 +11,14 @@ function localDateStr(d) {
 }
 function fmtDate(iso) { return i18n.formatDate(iso); }
 
-/* Kurzes Datum für Listen: „23.12.“, nur bei anderem Jahr mit Jahr */
+/* Short date for lists: "23.12.", with year only for a different year */
 function fmtDateShort(iso) { return i18n.formatDateShort(iso); }
 function fmtTime(isoTs) { return i18n.formatTime(isoTs); }
 
-/* ---------- Persistenz ---------- */
-// Mutationen werden granular über die API an den Server gesendet.
+/* ---------- Persistence ---------- */
+// Mutations are sent to the server granularly via the API.
 
-/* ---------- Aufgaben ---------- */
+/* ---------- Tasks ---------- */
 
 
 function fmtHours(h) {
@@ -27,7 +27,7 @@ function fmtHours(h) {
 }
 
 function prioClass(p) {
-  // Gespiegelte Skala: P1–2 = kritisch/hoch, P3 = mittel, P4–5 = niedrig
+  // Mirrored scale: P1-2 = critical/high, P3 = medium, P4-5 = low
   if (p <= 2) return 'p-high';
   if (p === 3) return 'p-medium';
   if (p >= 4) return 'p-low';

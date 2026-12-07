@@ -9,11 +9,11 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 test('UI contract: index.html contains central app mountpoints and loads scripts in correct order', () => {
-  // Der Refactor darf die grundlegende Seitenstruktur nicht brechen:
-  // app.js erwartet diese IDs/Container. Wenn sie fehlen, startet die UI nicht.
+  // The refactor must not break the basic page structure:
+  // app.js expects these IDs/containers. If they are missing, the UI does not start.
   const html = read('public/index.html');
 
-  // Zentrale Mountpoints, die app.js per querySelector/getElementById nutzt.
+  // Central mount points used by app.js via querySelector/getElementById.
   for (const id of ['sidebar', 'main', 'theme-btn', 'new-task-btn', 'nav', 'account-bar']) {
     assert.match(html, new RegExp(`id="${id}"`), `index.html muss #${id} enthalten`);
   }
@@ -33,7 +33,7 @@ test('UI contract: index.html contains central app mountpoints and loads scripts
 });
 
 test('UI contract: core/api.js exposes the API surface used by the frontend', () => {
-  // app.js ruft diese Methoden direkt auf. Fehlende Namen = Laufzeitfehler im Browser.
+  // app.js calls these methods directly. Missing names = runtime errors in the browser.
   const api = read('public/js/core/api.js');
 
   const requiredMethods = [
@@ -52,12 +52,12 @@ test('UI contract: core/api.js exposes the API surface used by the frontend', ()
   ];
 
   for (const name of requiredMethods) {
-    // Erlaubt sowohl `name: ...` als auch `async name(...) { ... }` Shorthand-Methoden.
+    // Allows both `name: ...` and `async name(...) { ... }` shorthand methods.
     const re = new RegExp(`\\b${name}\\s*[:(]`);
     assert.match(api, re, `window.api.${name} fehlt in core/api.js`);
   }
 
-  // Sicherheits-/Sync-relevant: Client-ID Header und same-origin Credentials.
+  // Security/sync relevant: client-ID header and same-origin credentials.
   assert.match(api, /X-Client-Id/);
   // Server error codes must reach the i18n layer (err.code = json.code).
   assert.match(api, /err\.code\s*=\s*json\.code/);
@@ -78,7 +78,7 @@ test('UI contract: core/api.js exposes the API surface used by the frontend', ()
 
 test('UI contract: UI modules contain the central render/interaction functions', () => {
   // Coarse structural contract for the refactor: these functions are the load-bearing pillars.
-  // Wenn sie verschwinden/umbenannt werden, muss das bewusst passieren (und Tests folgen).
+  // If they disappear or are renamed, that must happen deliberately (and tests follow).
   const files = [read('public/js/main.js')];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
@@ -122,7 +122,7 @@ test('UI contract: UI modules contain the central render/interaction functions',
 });
 
 test('UI-Contract: main.js verdrahtet die wichtigsten UI-IDs/Events', () => {
-  // Diese Selektoren koppeln HTML, Rendering und Event-Wiring. Ein Refactor soll sie bewusst pflegen.
+  // These selectors couple HTML, rendering and event wiring. A refactor must maintain them deliberately.
   const files = [read('public/js/main.js')];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
