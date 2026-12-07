@@ -1,0 +1,231 @@
+'use strict';
+
+import { $, tr, i18n, fmtTime } from '../core/format.js';
+import { iconSvg } from '../core/icons.js';
+
+export function createAccountUI({
+  getUser, setUser, render, applyUserPreferences, effectiveAccent, setAccent,
+  loadAllData, flushMutations, setOverlay,
+}) {
+/* ---------- Auth & Konto ---------- */
+function renderAccountBar() {
+  const bar = $('#account-bar');
+  if (!bar) return;
+  if (!getUser()) {
+    bar.innerHTML = '';
+    return;
+  }
+  bar.innerHTML = '';
+  const name = document.createElement('span');
+  name.className = 'acc-user';
+  name.innerHTML = `${iconSvg('user-round', 'icon-account')}<span class="acc-user-label"></span>`;
+  name.querySelector('.acc-user-label').textContent = getUser().display_name || getUser().username;
+  name.title = '@' + getUser().username;
+  const btn = document.createElement('button');
+  btn.className = 'acc-btn';
+  btn.textContent = tr('Konto');
+  btn.dataset.testid = 'account-btn';
+  btn.onclick = openAccountModal;
+
+  // Kleine Akzentfarbe-Auswahl direkt neben „Konto“
+  const color = document.createElement('input');
+  color.type = 'color';
+  color.className = 'acc-color';
+  color.value = localStorage.getItem('accent') || effectiveAccent();
+  color.title = tr('Akzentfarbe wählen');
+  color.setAttribute('aria-label', tr('Akzentfarbe'));
+  color.addEventListener('input', () => setAccent(color.value));
+  color.addEventListener('change', () => setAccent(color.value));
+
+  bar.append(name, color, btn);
+}
+
+function showAuthGate(needsSetup) {
+  return new Promise((resolve) => {
+    document.querySelector('.auth-backdrop')?.remove();
+    const bd = document.createElement('div');
+    bd.className = 'auth-backdrop';
+    bd.innerHTML = `
+      <form class="auth-card">
+        <h2>${needsSetup ? tr('Ersteinrichtung') : tr('Anmeldung')}</h2>
+        <div class="auth-sub">${needsSetup
+          ? tr('Ersten Benutzer für diese myTODOs-Instanz anlegen.')
+          : tr('Bitte mit deinem Konto anmelden.')}</div>
+        <label>${tr('Benutzername')}
+          <input id="auth-user" autocomplete="username" required />
+        </label>
+        ${needsSetup ? `<label>${tr('Anzeigename (optional)')}<input id="auth-display" /></label>` : ''}
+        <label>${tr('Passwort')}
+          <input id="auth-pass" type="password" autocomplete="${needsSetup ? 'new-password' : 'current-password'}" required />
+        </label>
+        <div class="auth-err" id="auth-err"></div>
+        <button type="submit" class="auth-submit">${needsSetup ? tr('Benutzer anlegen & starten') : tr('Anmelden')}</button>
+      </form>
+    `;
+    document.body.appendChild(bd);
+    const form = bd.querySelector('form');
+    const errEl = bd.querySelector('#auth-err');
+    const userInp = bd.querySelector('#auth-user');
+    userInp.focus();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      const username = userInp.value.trim();
+      const password = bd.querySelector('#auth-pass').value;
+      const displayName = bd.querySelector('#auth-display')?.value.trim() || username;
+      try {
+        const res = needsSetup
+          ? await window.api.setupFirstUser(username, password, displayName)
+          : await window.api.login(username, password);
+        setUser(res.user);
+        applyUserPreferences(getUser());
+        bd.remove();
+        resolve(getUser());
+      } catch (err) {
+        errEl.textContent = i18n.errorMessage(err) || tr('Anmeldung fehlgeschlagen');
+      }
+    };
+  });
+}
+
+async function openAccountModal() {
+  document.querySelector('.account-backdrop')?.remove();
+  const bd = document.createElement('div');
+  bd.className = 'confirm-backdrop account-backdrop';
+  bd.innerHTML = `
+    <div class="account-box">
+      <div class="account-head">
+        <h3>${tr('Konto & MCP-Tokens ({user})', { user: getUser()?.username || '' })}</h3>
+        <button class="acc-close" title="Schließen">✕</button>
+      </div>
+      <div class="acc-section">
+        <h4>${tr('MCP / API-Tokens')}</h4>
+        <div class="acc-token-create">
+          <input id="tok-label" placeholder="${tr('Label (z. B. Arbeits-Laptop)')}" />
+          <button id="tok-add">${tr('Token erzeugen')}</button>
+        </div>
+        <div id="tok-created" class="tok-created" style="display:none"></div>
+        <div id="tok-list" class="tok-list">${tr('Lade…')}</div>
+      </div>
+      <div class="acc-section">
+        <h4>${tr('Passwort ändern')}</h4>
+        <div class="acc-pw-row">
+          <input id="pw-old" type="password" placeholder="${tr('Aktuelles Passwort')}" />
+          <input id="pw-new" type="password" placeholder="${tr('Neues Passwort (min. 4 Zeichen)')}" />
+          <button id="pw-save">${tr('Speichern')}</button>
+        </div>
+        <div id="pw-msg" class="acc-msg"></div>
+      </div>
+      <div class="acc-section">
+        <h4>${tr('Sprache')}</h4>
+        <select id="acc-locale" data-testid="locale-select" class="acc-locale">
+          ${i18n.availableLocales().map((l) => `<option value="${l.id}"${l.id === i18n.getLocale() ? ' selected' : ''}>${l.label}</option>`).join('')}
+        </select>
+      </div>
+      <div class="acc-actions">
+        ${window.api.hasElectronBridge?.() ? `<button id="acc-server">${tr('Server-URL ändern')}</button>` : ''}
+        <button id="acc-logout" class="danger">${tr('Abmelden')}</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(bd);
+  const close = () => bd.remove();
+  bd.querySelector('.acc-close').onclick = close;
+  bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
+
+  const loadTokens = async () => {
+    const listEl = bd.querySelector('#tok-list');
+    try {
+      const { tokens } = await window.api.listTokens();
+      if (!tokens.length) { listEl.innerHTML = `<div class="c-empty">${tr('Noch keine Tokens vorhanden')}</div>`; return; }
+      listEl.innerHTML = '';
+      for (const tok of tokens) {
+        const row = document.createElement('div');
+        row.className = 'tok-row';
+        const info = document.createElement('span');
+        info.className = 'tok-info';
+        info.textContent = `${tok.label || 'Token'} · ${fmtTime(tok.createdAt)}${tok.lastUsedAt ? ` · ${tr('zuletzt')} ` + fmtTime(tok.lastUsedAt) : ''}`;
+        const del = document.createElement('button');
+        del.className = 'mini-x';
+        del.textContent = '✕';
+        del.title = tr('Token widerrufen');
+        del.onclick = async () => { await window.api.deleteToken(tok.id); loadTokens(); };
+        row.append(info, del);
+        listEl.appendChild(row);
+      }
+    } catch (err) {
+      listEl.textContent = i18n.errorMessage(err);
+    }
+  };
+  loadTokens();
+
+  bd.querySelector('#tok-add').onclick = async () => {
+    const label = bd.querySelector('#tok-label').value.trim() || 'MCP';
+    const created = await window.api.createToken(label);
+    bd.querySelector('#tok-label').value = '';
+    const box = bd.querySelector('#tok-created');
+    box.style.display = '';
+    box.innerHTML = '';
+    const txt = document.createElement('code');
+    txt.textContent = created.token;
+    const cp = document.createElement('button');
+    cp.textContent = tr('Kopieren');
+    cp.onclick = () => { navigator.clipboard?.writeText(created.token); cp.textContent = tr('Kopiert ✓'); };
+    const hint = document.createElement('div');
+    hint.className = 'tok-hint';
+    hint.textContent = tr('Nur jetzt sichtbar — als MYTODOS_API_TOKEN für mcp-server.js verwenden.');
+    box.append(txt, cp, hint);
+    loadTokens();
+  };
+
+  bd.querySelector('#pw-save').onclick = async () => {
+    const msg = bd.querySelector('#pw-msg');
+    msg.textContent = '';
+    try {
+      await window.api.changePassword(bd.querySelector('#pw-old').value, bd.querySelector('#pw-new').value);
+      bd.querySelector('#pw-old').value = '';
+      bd.querySelector('#pw-new').value = '';
+      msg.textContent = tr('Passwort geändert ✓');
+    } catch (err) {
+      msg.textContent = i18n.errorMessage(err);
+    }
+  };
+
+  bd.querySelector('#acc-locale').onchange = async (e) => {
+    const locale = e.target.value;
+    i18n.setLocale(locale);
+    try {
+      const res = await window.api.updatePreferences({ locale });
+      if (res && res.user) setUser(res.user);
+    } catch (err) {
+      console.error('[prefs]', err);
+    }
+    close();
+    renderAccountBar();
+    render();
+  };
+
+  bd.querySelector('#acc-server')?.addEventListener('click', () => {
+    close();
+    window.api.configureServer?.();
+  });
+
+  bd.querySelector('#acc-logout').onclick = async () => {
+    flushMutations();
+    await window.api.logout();
+    setUser(null);
+    data = { tasks: [], days: {}, tags: [] };
+    setOverlay(null);
+    close();
+    renderAccountBar();
+    render();
+    await showAuthGate(false);
+    await loadAllData();
+    window.api.connectEvents();
+    renderAccountBar();
+    render();
+  };
+}
+
+  return { renderAccountBar, showAuthGate, openAccountModal };
+}

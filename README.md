@@ -213,14 +213,15 @@ myTODOs/
 │  ├─ repositories/      ← SQL-Zugriff: user, task, subtask, comment, diary, tag, history, attachment
 │  ├─ routes/            ← HTTP-Routen: auth, state, task, history, diary, tag, attachment
 │  ├─ services/
-│  │  └─ history-service.js ← Diff/Coalescing-Regeln (pure, ohne DB)
-│  ├─ auth.js            ← scrypt, HMAC-Session-Cookies, Bearer-Tokens
-│  ├─ auth/rate-limit.js ← In-Memory-Rate-Limit für Login/Setup
+│  │  ├─ history-service.js ← Diff/Coalescing-Regeln (pure, ohne DB)
+│  │  └─ sse-hub.js      ← Server-Sent Events pro user_id
+│  ├─ auth/              ← password.js, session.js, middleware.js, rate-limit.js
+│  ├─ auth.js            ← Fassade für Abwärtskompatibilität
 │  ├─ domain.js          ← LISTS, normTags, clampHours, clampPriority, IDs
 │  ├─ errors.js          ← HttpError + stabile API-Fehlercodes
 │  ├─ http.js            ← JSON-Antworten, Body-Parsing, Security-Header
 │  ├─ router.js          ← Static-Serving aus public/ (MIME, ETag, Traversal-Schutz)
-│  ├─ sse.js             ← Server-Sent Events pro user_id
+│  ├─ sse.js             ← Fassade auf services/sse-hub.js
 │  ├─ store.js           ← Store-Fassade (komponiert Repositories)
 │  ├─ app.js             ← HTTP-Server, Middleware, Route-Dispatch
 │  └─ index.js           ← Server-Einstiegspunkt
@@ -238,10 +239,10 @@ myTODOs/
 │  ├─ index.html
 │  ├─ locales/           ← de.js / en.js (gettext-style Übersetzungen)
 │  ├─ js/main.js         ← ES-Modul-Entry: Bootstrap, App-State, Verdrahtung
-│  ├─ js/core/           ← api, i18n, icons, format, dates, history-diff, sort, state
+│  ├─ js/core/           ← api, i18n, icons, format, dates, history-diff, sort, state, prefs
 │  ├─ js/components/     ← sidebar, filter-bar, task-row, drag-drop, drag-state, tooltip,
-│  │                       tag-editor, rich-editor, modals
-│  ├─ js/views/          ← list, overview, task-overlay, diary, week, tags
+│  │                       tag-editor, rich-editor, modals, account
+│  ├─ js/views/          ← list, overview, task-overlay, day, diary, week, tags
 │  └─ styles/            ← main.css + @layer-Partials (tokens/base/layout/components/views/overlays)
 ├─ desktop/              ← Electron Thin Client (main, ipc, window, config, preload, connect)
 ├─ mcp/                  ← MCP-Server (client, tools, JSON-RPC/stdio)
