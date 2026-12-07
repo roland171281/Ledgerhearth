@@ -1,6 +1,6 @@
 #!/bin/sh
-# Baut das Windows-Testpaket: dist-win/myTODOs-windows.zip
-# Contains the app + Windows Electron — tester unpacks and runs start.cmd (no Node needed).
+# Builds the Windows test package: dist-win/myTODOs-windows.zip
+# Contains the app + Windows Electron; testers unpack and run start.cmd (no Node needed).
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 VERSION=$(node -e "console.log(require('$DIR/node_modules/electron/package.json').version)")
@@ -8,26 +8,26 @@ STAGE="$DIR/dist-win"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/myTODOs"
 
-# App-Dateien (Electron Thin Client)
+# App files (Electron thin client)
 cd "$DIR"
 cp main.js mcp-server.js package.json README.md "$STAGE/myTODOs/"
 cp -r public desktop mcp "$STAGE/myTODOs/"
 
-# Windows-Electron (win32/x64) laden
+# Download Windows Electron (win32/x64)
 mkdir -p /tmp/win-electron && cd /tmp/win-electron
 [ -f package.json ] || echo '{ "name": "electron-win", "version": "1.0.0" }' > package.json
 npm_config_platform=win32 npm_config_arch=x64 npm install --no-save "electron@$VERSION" >/dev/null 2>&1
 cp -r node_modules/electron/dist "$STAGE/myTODOs/electron"
 
-# Windows-Startskript
+# Windows start script
 cat > "$STAGE/myTODOs/start.cmd" <<'EOF'
 @echo off
-rem Startet myTODOs - Daten liegen im Ordner "data" neben dieser Datei
+rem Starts myTODOs - data lives in the "data" folder next to this file
 cd /d "%~dp0"
 start "" "electron\electron.exe" .
 EOF
 
-# Packen
+# Package
 cd "$STAGE"
 python3 - <<'EOF'
 import zipfile, os

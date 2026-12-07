@@ -1,4 +1,4 @@
-# Beispiel für Traefik File-Provider (z. B. /etc/traefik/dynamic/mytodos.yml)
+# Example for the Traefik file provider (e.g. /etc/traefik/dynamic/mytodos.yml)
 http:
   routers:
     mytodos:
@@ -14,7 +14,7 @@ http:
       loadBalancer:
         passHostHeader: true
         responseForwarding:
-          # Wichtig für SSE (/api/events): sofort durchleiten ohne Buffering
+          # Important for SSE (/api/events): forward immediately without buffering
           flushInterval: -1
         servers:
           - url: "http://127.0.0.1:3000"

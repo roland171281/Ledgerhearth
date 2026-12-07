@@ -1,7 +1,7 @@
 #!/bin/sh
-# Startet den lokalen myTODOs-Testserver auf http://127.0.0.1:3000
-# Verwendet automatisch PostgreSQL via @electric-sql/pglite in ./data/pg-dev,
-# falls keine DATABASE_URL gesetzt ist (kein Podman/Traefik lokal nötig).
+# Starts the local myTODOs test server on http://127.0.0.1:3000.
+# Uses embedded PostgreSQL via @electric-sql/pglite in ./data/pg-dev when
+# DATABASE_URL is unset (no Podman/Traefik required locally).
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
@@ -11,7 +11,7 @@ if command -v node >/dev/null 2>&1; then
 elif [ -x "$HOME/.local/share/pi-node/current/bin/node" ]; then
   NODE_BIN="$HOME/.local/share/pi-node/current/bin/node"
 else
-  echo "Node.js nicht gefunden." >&2
+  echo "Node.js not found." >&2
   exit 1
 fi
 

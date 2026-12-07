@@ -1,0 +1,150 @@
+# Security
+
+This document describes the security model and the operational settings that
+must match the deployment topology. It is not a substitute for a full review.
+
+## Assets and trust boundaries
+
+- User tasks, diary entries, comments, history, and attachments are private to
+  one user (`user_id`).
+- The browser/Electron session is authenticated by an `HttpOnly` session cookie.
+- MCP and scripts authenticate with a bearer API token.
+- PostgreSQL is reachable only by the app container in the Compose setup.
+- Traefik is the only public entry point in the documented production setup.
+
+The app assumes that a trusted reverse proxy terminates TLS and forwards only
+requests it has validated. That assumption is controlled by `TRUST_PROXY`.
+
+## Authentication
+
+### Passwords
+
+- Hashed with `crypto.scrypt` and a random salt.
+- Minimum length: 4 characters (application policy; choose a stronger password
+  operationally).
+- Verification uses `crypto.timingSafeEqual`.
+- Raw passwords are never stored or logged.
+
+### Sessions
+
+- Signed HMAC values containing `{ uid, exp }`.
+- Cookie attributes: `Path=/`, `HttpOnly`, `SameSite=Lax`, `Max-Age`.
+- `Secure` is added when `COOKIE_SECURE=true`, when the socket is TLS, or when
+  `COOKIE_SECURE=auto` and a trusted proxy reports `X-Forwarded-Proto: https`.
+- Logout sends an expired cookie.
+
+### API tokens
+
+- Raw token format: `mtd_...`.
+- Only the SHA-256 hash is stored.
+- The raw token is shown once in the account modal/CLI.
+- Tokens are scoped to one user and can be revoked.
+- Bearer auth is intended for MCP/scripts; the web UI uses session cookies.
+
+## Rate limiting
+
+Setup and login are protected by an in-memory sliding-window limiter:
+
+- default: 10 attempts per 60 seconds per client key
+- configurable via `createApp({ loginRateLimit })` (tests use a smaller limit)
+- applies to both successful and failed attempts
+- state is per process; multiple instances do not share buckets
+
+## Proxy trust
+
+`TRUST_PROXY` controls whether `X-Forwarded-For` and `X-Forwarded-Proto` are
+believed.
+
+- **Default: off.** Directly reachable instances ignore these headers.
+- **`true`:** only valid behind a trusted proxy that sanitizes or overwrites the
+  headers.
+
+Correct setup:
+
+```text
+Client -> HTTPS -> Traefik -> HTTP -> app (not publicly reachable)
+```
+
+Set:
+
+```env
+TRUST_PROXY=true
+COOKIE_SECURE=auto
+```
+
+Direct exposure or local development:
+
+```env
+TRUST_PROXY=false
+COOKIE_SECURE=false   # unless you terminate TLS yourself
+```
+
+Consequences of a wrong setting:
+
+- Spoofed `X-Forwarded-For` can create a new rate-limit bucket per request and
+  bypass login throttling.
+- Spoofed `X-Forwarded-Proto: https` over plain HTTP can make the server emit a
+  `Secure` cookie that the browser will not send back, causing login failures.
+
+### Residual risk: forwarded-header parsing
+
+The current implementation uses the **first** `X-Forwarded-For` value when proxy
+trust is enabled. A proxy that appends to a client-supplied header instead of
+overwriting it can therefore pass a spoofed leftmost value. A stricter future
+implementation should trust only configured proxy IPs/CIDRs and select the
+rightmost untrusted hop. Until then, ensure Traefik overwrites/sanitizes the
+headers and the app port is not directly reachable.
+
+## Tenant isolation
+
+Every repository query includes `user_id`. Routes derive the user from the
+authenticated session, never from request bodies. Tests cover list and
+single-object isolation, including attachments, subtasks, comments, history, and
+tags.
+
+## Attachments
+
+- Uploads are limited (15 MB JSON body, ~10 MB image).
+- MIME type is validated; only image types are accepted.
+- Downloads are scoped by user ID and served with
+  `Content-Security-Policy: default-src 'none'; sandbox`.
+- Attachment URLs are `GET /api/attachments/<id>`.
+
+## Web security headers
+
+Every response gets:
+
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: same-origin`
+- `X-Frame-Options: DENY`
+
+`public/index.html` adds a Content-Security-Policy for the UI. JSON responses use
+`Cache-Control: no-store`.
+
+## Secrets and configuration
+
+- `SESSION_SECRET` must be a long random value in production.
+- `POSTGRES_PASSWORD` must be strong and unique.
+- Never commit `.env` or tokens.
+- Remove `BOOTSTRAP_PASSWORD` after the first user is created.
+- Backups contain all user data; protect and encrypt them.
+
+## Production checklist
+
+- [ ] HTTPS only, via Traefik
+- [ ] App published on `127.0.0.1` or an internal network only
+- [ ] `TRUST_PROXY=true` only behind a trusted proxy
+- [ ] `COOKIE_SECURE=auto`/`true` with HTTPS
+- [ ] Strong `SESSION_SECRET`, `POSTGRES_PASSWORD`
+- [ ] Bootstrap credentials removed
+- [ ] Backups tested
+- [ ] `/healthz` monitored
+- [ ] Dependencies updated and CI green
+
+## Known hardening opportunities
+
+- Trusted-proxy CIDR/hop configuration and rightmost-hop selection for
+  `X-Forwarded-For`.
+- Shared rate-limit store for multi-instance deployments.
+- Optional TOTP/second factor.
+- Automatic dependency and container scanning in CI.

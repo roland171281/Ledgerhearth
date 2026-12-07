@@ -4,7 +4,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 ELECTRON="$DIR/node_modules/electron/dist/electron"
 
 if [ ! -x "$ELECTRON" ]; then
-  echo "Electron nicht gefunden – einmalig installieren:"
+  echo "Electron not found - install dependencies once:"
   echo "  ~/.local/share/pi-node/current/bin/npm install"
   exit 1
 fi
