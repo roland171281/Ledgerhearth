@@ -13,6 +13,7 @@ import { buildEditor } from './components/rich-editor.js';
 import { askConfirm } from './components/modals.js';
 import { createSidebar } from './components/sidebar.js';
 import { createTagEditor } from './components/tag-editor.js';
+import { createFilterBar } from './components/filter-bar.js';
 import { createDiaryView } from './views/diary-view.js';
 import { createWeekView } from './views/week-view.js';
 import { createTagsView } from './views/tags-view.js';
@@ -28,6 +29,14 @@ let filterTags = [];
 let filterPanelOpen = false;      // Tag-Filter-Popover offen?
 let filterTagQuery = '';          // Suchtext im Tag-Popover
 let refocusFilterSearch = false;  // nach dem Re-Render Fokus ins Popover legen
+
+const filterState = {
+  get tags() { return filterTags; }, set tags(v) { filterTags = v; },
+  get lists() { return filterLists; }, set lists(v) { filterLists = v; },
+  get panelOpen() { return filterPanelOpen; }, set panelOpen(v) { filterPanelOpen = v; },
+  get tagQuery() { return filterTagQuery; }, set tagQuery(v) { filterTagQuery = v; },
+  get refocus() { return refocusFilterSearch; }, set refocus(v) { refocusFilterSearch = v; },
+};
 let diaryOpen = localStorage.getItem('diaryOpen') !== '0';
 let pickerOutsideHandler = null; // Klick außerhalb schließt den Add-Picker
 let currentUser = null;
@@ -339,6 +348,8 @@ function render() {
   else if (view.type === 'tags') tagsView(main);
   renderOverlay();
 }
+
+const renderFilterBar = createFilterBar({ state: filterState, LISTS, KANBAN_COLS, render });
 
 const tagEditor = createTagEditor({
   allTagCounts,
@@ -1202,6 +1213,8 @@ function onDragEnd(e) {
 let listSearch = ''; // Textfilter für Listenansichten (case-insensitiv)
 let filterLists = []; // Kategorie-Filter (nur OVERVIEW): ausgewählte Listen-IDs
 
+
+
 function matchesSearch(t, q) {
   const noteText = (t.note || '').replace(/<[^>]*>/g, ' ').toLowerCase();
   return (t.title || '').toLowerCase().includes(q) ||
@@ -1214,141 +1227,6 @@ function matchesSearch(t, q) {
 
 /* Tag-Filter: aktive Chips bleiben sichtbar, alle Tags im Popover (mit Suche + Zähler).
    Mit listCounts (OVERVIEW) kommt zusätzlich ein Kategorie-Abschnitt hinzu. */
-function renderTagFilter(main, tagCounts, listCounts = null) {
-  const btn = main.querySelector('#filter-btn');
-  const pop = main.querySelector('#filter-pop');
-  const listEl = main.querySelector('#filter-list');
-  const foot = main.querySelector('#filter-foot');
-  const inp = main.querySelector('#filter-search');
-  const activeEl = main.querySelector('#active-filters');
-  if (!btn || !pop) return;
-
-  const n = filterTags.length + (listCounts ? filterLists.length : 0);
-  btn.innerHTML = `${iconSvg('filter', 'icon-filter button-icon')}${tr('Filter')}${n ? ` <span class="filter-count">${n}</span>` : ' <span class="filter-caret">▾</span>'}`;
-  btn.classList.toggle('has-filters', n > 0);
-  btn.setAttribute('aria-expanded', String(filterPanelOpen));
-  btn.setAttribute('aria-label', n ? tr('Filter, {n} aktiv', { n }) : tr('Nach Tags filtern'));
-  pop.hidden = !filterPanelOpen;
-
-  const tags = [...tagCounts.keys()].sort((a, b) => (tagCounts.get(b) - tagCounts.get(a)) || a.localeCompare(b, 'de'));
-  let rowsHtml = '';
-  if (listCounts) {
-    rowsHtml += `<div class="filter-section">${tr('Kategorien')}</div>`;
-    rowsHtml += KANBAN_COLS.map((id) => {
-      const meta = LISTS.find((l) => l.id === id);
-      const on = filterLists.includes(id);
-      return `<button type="button" class="filter-row" role="option" data-list="${id}" data-name="${meta.name.toLowerCase()}" aria-checked="${on}">` +
-        `<span class="filter-check">${on ? '✓' : ''}</span>` +
-        `<span class="filter-name"><span class="filter-cat-icon">${iconSvg(meta.icon, `icon-${meta.color}`)}</span>${meta.name}</span>` +
-        `<span class="filter-num">${listCounts.get(id) || 0}</span></button>`;
-    }).join('');
-    rowsHtml += `<div class="filter-section">${tr('Tags')}</div>`;
-  }
-  if (tags.length) {
-    rowsHtml += tags.map((tag) => {
-      const on = filterTags.includes(tag);
-      return `<button type="button" class="filter-row" role="option" data-tag="${escapeHtml(tag)}" aria-checked="${on}">` +
-        `<span class="filter-check">${on ? '✓' : ''}</span>` +
-        `<span class="filter-name">${escapeHtml(tag)}</span>` +
-        `<span class="filter-num">${tagCounts.get(tag)}</span></button>`;
-    }).join('');
-  }
-  if (rowsHtml) {
-    listEl.innerHTML = rowsHtml;
-  } else {
-    listEl.innerHTML = `<div class="filter-none">${tr('Keine Tags in dieser Liste.')}</div>`;
-  }
-
-  const applyQuery = () => {
-    const query = filterTagQuery.trim().toLowerCase();
-    for (const row of listEl.querySelectorAll('.filter-row')) {
-      const key = row.dataset.tag || row.dataset.name || '';
-      row.hidden = !!(query && !key.includes(query));
-    }
-  };
-  inp.value = filterTagQuery;
-  inp.oninput = () => { filterTagQuery = inp.value; applyQuery(); };
-  inp.onkeydown = (e) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      filterPanelOpen = false;
-      pop.hidden = true;
-      btn.setAttribute('aria-expanded', 'false');
-      btn.focus();
-    }
-  };
-  applyQuery();
-
-  for (const row of listEl.querySelectorAll('.filter-row')) {
-    row.onclick = () => {
-      if (row.dataset.list) {
-        // Kategorie-Filter (OVERVIEW)
-        const id = row.dataset.list;
-        filterLists = filterLists.includes(id) ? filterLists.filter((x) => x !== id) : [...filterLists, id];
-      } else {
-        const tag = row.dataset.tag;
-        filterTags = filterTags.includes(tag) ? filterTags.filter((x) => x !== tag) : [...filterTags, tag];
-      }
-      refocusFilterSearch = true;
-      render();
-    };
-  }
-
-  foot.innerHTML = `<span class="filter-foot-count">${n ? tr('{n} aktiv', { n }) : tr('keine Auswahl')}</span>`;
-  if (n) {
-    const clr = document.createElement('button');
-    clr.type = 'button';
-    clr.className = 'link-btn';
-    clr.textContent = tr('Alle löschen');
-    clr.onclick = () => { filterTags = []; filterLists = []; refocusFilterSearch = true; render(); };
-    foot.appendChild(clr);
-  }
-
-  // Aktive Filter immer sichtbar – auch wenn das Popover zu ist
-  activeEl.innerHTML = '';
-  if (listCounts) {
-    for (const id of filterLists) {
-      const meta = LISTS.find((l) => l.id === id);
-      if (!meta) continue;
-      const c = document.createElement('button');
-      c.type = 'button';
-      c.className = 'pill active filter-pill';
-      c.setAttribute('aria-label', tr('Filter {name} entfernen', { name: meta.name }));
-      c.innerHTML = `<span class="filter-cat-icon">${iconSvg(meta.icon, `icon-${meta.color}`)}</span><span class="x" aria-hidden="true">×</span>`;
-      c.querySelector('span:not(.x)').textContent = meta.name;
-      c.onclick = () => { filterLists = filterLists.filter((x) => x !== id); render(); };
-      activeEl.appendChild(c);
-    }
-  }
-  for (const tag of filterTags) {
-    const c = document.createElement('button');
-    c.type = 'button';
-    c.className = 'pill active filter-pill';
-    c.setAttribute('aria-label', tr('Filter {tag} entfernen', { tag }));
-    c.innerHTML = '<span></span><span class="x" aria-hidden="true">×</span>';
-    c.firstElementChild.textContent = tag;
-    c.onclick = () => { filterTags = filterTags.filter((x) => x !== tag); render(); };
-    activeEl.appendChild(c);
-  }
-
-  btn.onclick = () => {
-    filterPanelOpen = !filterPanelOpen;
-    if (filterPanelOpen) filterTagQuery = '';
-    pop.hidden = !filterPanelOpen;
-    btn.setAttribute('aria-expanded', String(filterPanelOpen));
-    if (filterPanelOpen) {
-      inp.value = '';
-      applyQuery();
-      setTimeout(() => inp.focus(), 0);
-    }
-  };
-
-  if (filterPanelOpen && refocusFilterSearch) {
-    refocusFilterSearch = false;
-    inp.focus();
-    inp.setSelectionRange(inp.value.length, inp.value.length);
-  }
-}
 
 function renderList(main, listId) {
   const meta = LISTS.find((l) => l.id === listId);
@@ -1432,7 +1310,7 @@ function renderList(main, listId) {
     setSort(listId, field, dir);
     render();
   });
-  renderTagFilter(main, tagCounts);
+  renderFilterBar(main, tagCounts);
 
   const listEl = $('#task-list');
   if (listId !== 'working' && listId !== 'done') {
@@ -2033,7 +1911,7 @@ function renderOverview(main) {
     setSort('overview', field, dir);
     render();
   });
-  renderTagFilter(main, tagCounts, listCounts);
+  renderFilterBar(main, tagCounts, listCounts);
   const vt = $('#view-toggle');
   for (const b of vt.querySelectorAll('button')) {
     b.classList.toggle('on', b.dataset.mode === overviewMode);
