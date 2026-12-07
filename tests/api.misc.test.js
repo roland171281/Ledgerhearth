@@ -33,9 +33,12 @@ test('Health/Static: healthz, statische Assets und 404-Verhalten', async () => {
     assert.equal(index.headers.get('x-frame-options'), 'DENY');
     assert.equal(index.headers.get('referrer-policy'), 'same-origin');
 
-    const appJs = await fetch(srv.baseUrl + '/app.js');
+    const appJs = await fetch(srv.baseUrl + '/js/main.js');
     assert.equal(appJs.status, 200);
     assert.match(appJs.headers.get('content-type') || '', /javascript/);
+    const apiJs = await fetch(srv.baseUrl + '/js/core/api.js');
+    assert.equal(apiJs.status, 200);
+    assert.match(apiJs.headers.get('content-type') || '', /javascript/);
 
     const css = await fetch(srv.baseUrl + '/styles/main.css');
     assert.equal(css.status, 200);

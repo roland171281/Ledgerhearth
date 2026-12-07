@@ -18,24 +18,23 @@ test('UI contract: index.html contains central app mountpoints and loads scripts
     assert.match(html, new RegExp(`id="${id}"`), `index.html muss #${id} enthalten`);
   }
 
-  // Script order is critical: locales -> i18n -> api bridge -> app.
+  // Script order is critical: locales -> i18n -> ES module entry.
   const localesIdx = html.indexOf('src="locales/en.js"');
   const i18nIdx = html.indexOf('src="js/core/i18n.js"');
-  const webApiIdx = html.indexOf('src="web-api.js"');
-  const appIdx = html.indexOf('src="app.js"');
+  const mainIdx = html.indexOf('type="module" src="js/main.js"');
   assert.ok(localesIdx !== -1, 'locales/en.js muss eingebunden sein');
   assert.ok(i18nIdx !== -1, 'js/core/i18n.js muss eingebunden sein');
-  assert.ok(webApiIdx !== -1, 'web-api.js muss eingebunden sein');
-  assert.ok(appIdx !== -1, 'app.js muss eingebunden sein');
+  assert.ok(mainIdx !== -1, 'js/main.js muss als Modul eingebunden sein');
   assert.ok(localesIdx < i18nIdx, 'locales müssen vor i18n geladen werden');
-  assert.ok(i18nIdx < webApiIdx, 'i18n muss vor web-api.js geladen werden');
-  assert.ok(webApiIdx < appIdx, 'web-api.js muss vor app.js geladen werden');
+  assert.ok(i18nIdx < mainIdx, 'i18n muss vor dem Modul-Entry geladen werden');
+  assert.doesNotMatch(html, /src="web-api\.js"/, 'web-api.js darf nicht mehr geladen werden');
+  assert.doesNotMatch(html, /src="app\.js"/, 'app.js darf nicht mehr geladen werden');
   assert.match(html, /href="styles\/main\.css"/, 'index.html muss das Layer-Stylesheet laden');
 });
 
-test('UI contract: web-api.js exposes the API surface used by the frontend', () => {
+test('UI contract: core/api.js exposes the API surface used by the frontend', () => {
   // app.js ruft diese Methoden direkt auf. Fehlende Namen = Laufzeitfehler im Browser.
-  const api = read('public/web-api.js');
+  const api = read('public/js/core/api.js');
 
   const requiredMethods = [
     'getSession', 'setupFirstUser', 'login', 'logout', 'changePassword', 'updatePreferences',
@@ -55,13 +54,24 @@ test('UI contract: web-api.js exposes the API surface used by the frontend', () 
   for (const name of requiredMethods) {
     // Erlaubt sowohl `name: ...` als auch `async name(...) { ... }` Shorthand-Methoden.
     const re = new RegExp(`\\b${name}\\s*[:(]`);
-    assert.match(api, re, `window.api.${name} fehlt in web-api.js`);
+    assert.match(api, re, `window.api.${name} fehlt in core/api.js`);
   }
 
   // Sicherheits-/Sync-relevant: Client-ID Header und same-origin Credentials.
   assert.match(api, /X-Client-Id/);
   // Server error codes must reach the i18n layer (err.code = json.code).
   assert.match(api, /err\.code\s*=\s*json\.code/);
+
+  // ES module entry must import existing, resolvable modules.
+  const main = read('public/js/main.js');
+  const importRe = /from\s+'([^']+)'/g;
+  let m;
+  while ((m = importRe.exec(main))) {
+    const rel = m[1];
+    if (!rel.startsWith('.')) continue;
+    const target = path.resolve(root, 'public/js', rel);
+    assert.ok(fs.existsSync(target), `main.js importiert fehlende Datei: ${rel}`);
+  }
   assert.match(api, /credentials:\s*'same-origin'/);
   assert.match(api, /new EventSource\(/);
 });
@@ -69,7 +79,7 @@ test('UI contract: web-api.js exposes the API surface used by the frontend', () 
 test('UI contract: app.js contains the central render/interaction functions', () => {
   // Coarse structural contract for the refactor: these functions are the load-bearing pillars.
   // Wenn sie verschwinden/umbenannt werden, muss das bewusst passieren (und Tests folgen).
-  const app = read('public/app.js');
+  const app = read('public/js/main.js');
 
   const requiredFns = [
     'function render(',
@@ -102,7 +112,7 @@ test('UI contract: app.js contains the central render/interaction functions', ()
 
 test('UI-Contract: app.js verdrahtet die wichtigsten UI-IDs/Events', () => {
   // Diese Selektoren koppeln HTML, Rendering und Event-Wiring. Ein Refactor soll sie bewusst pflegen.
-  const app = read('public/app.js');
+  const app = read('public/js/main.js');
   const ids = [
     '#new-task-btn',
     '#theme-btn',

@@ -237,8 +237,10 @@ myTODOs/
 ├─ public/
 │  ├─ index.html
 │  ├─ locales/           ← de.js / en.js (gettext-style Übersetzungen)
-│  ├─ js/core/i18n.js    ← t(), Intl-Formatter, Locale-Switch
-│  ├─ app.js / web-api.js ← Browser-Frontend (wird in Schritt 5 in ES-Module zerlegt)
+│  ├─ js/main.js         ← ES-Modul-Entry: Bootstrap, State, Views (Split läuft)
+│  ├─ js/core/           ← api.js, i18n.js, icons.js, format.js, history-diff.js
+│  ├─ js/components/     ← rich-editor.js (Sidebar/Modals/Drag&Drop folgen)
+│  ├─ js/views/          ← Listen/Overlay/Diary/Week/Tags (folgen)
 │  └─ styles/            ← main.css + @layer-Partials (tokens/base/layout/components/views/overlays)
 ├─ main.js / preload.js / connect.html  ← Electron Thin Client
 └─ mcp-server.js         ← MCP-Server (stdio -> REST API)

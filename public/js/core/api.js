@@ -1,5 +1,5 @@
-/* myTODOs – Browser/HTTP API Bridge */
-(function () {
+/* myTODOs – Browser/HTTP API bridge (ES module). */
+export const api = (() => {
   'use strict';
 
   const CLIENT_ID = (() => {
@@ -64,7 +64,7 @@
     }
   }
 
-  window.api = {
+  return {
     getSession: () => request('GET', '/api/auth/session', undefined, { ignoreUnauthorized: true }),
     setupFirstUser: (username, password, displayName) =>
       request('POST', '/api/auth/setup', { username, password, displayName }, { ignoreUnauthorized: true }),
@@ -159,3 +159,6 @@
     configureServer: () => window.electronBridge?.openConnect?.(),
   };
 })();
+
+// Compatibility while remaining UI code still reads window.api.
+window.api = api;

@@ -34,13 +34,27 @@ test('i18n: formats dates and hours per locale', () => {
   assert.equal(enI.formatHours(2.5), '2.5h');
 });
 
-test('i18n: every tr() key used in app.js exists in the English dictionary', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
+test('i18n: every tr() key used by the UI modules exists in the English dictionary', () => {
+  const base = path.join(__dirname, '..', 'public', 'js');
+  const files = [path.join(base, 'main.js')];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.js') && !full.endsWith(path.join('core', 'i18n.js'))) files.push(full);
+    }
+  };
+  walk(path.join(base, 'components'));
+  walk(path.join(base, 'views'));
+
   const keys = new Set();
   const re = /\btr\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
-  let match;
-  while ((match = re.exec(src))) {
-    keys.add(match[2].replace(/\\'/g, "'").replace(/\\"/g, '"'));
+  for (const file of files) {
+    const src = fs.readFileSync(file, 'utf8');
+    let match;
+    while ((match = re.exec(src))) {
+      keys.add(match[2].replace(/\\'/g, "'").replace(/\\"/g, '"'));
+    }
   }
 
   const missing = [...keys].filter((key) => !Object.prototype.hasOwnProperty.call(en, key));

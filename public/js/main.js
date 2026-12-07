@@ -1,4 +1,15 @@
 /* myTODOs – Renderer */
+import { api } from './core/api.js';
+import { iconSvg } from './core/icons.js';
+import {
+  $, i18n, tr, trn, uid, todayStr, localDateStr,
+  fmtDate, fmtDateShort, fmtTime, fmtHours, prioClass, escapeHtml,
+} from './core/format.js';
+import { buildTextDiffEl } from './core/history-diff.js';
+import { buildEditor } from './components/rich-editor.js';
+
+// Compatibility while remaining code still reads window.api.
+window.api = api;
 'use strict';
 
 /* ---------- State ---------- */
@@ -10,7 +21,6 @@ let filterTagQuery = '';          // Suchtext im Tag-Popover
 let refocusFilterSearch = false;  // nach dem Re-Render Fokus ins Popover legen
 let diaryOpen = localStorage.getItem('diaryOpen') !== '0';
 const collapsedDayCards = new Set(); // Tagesansicht: eingeklappte Karten (work/extras/notes/done)
-let selHandler = null; // selectionchange-Listener des aktiven Editors
 let pickerOutsideHandler = null; // Klick außerhalb schließt den Add-Picker
 let currentUser = null;
 const pendingMutations = new Map(); // key -> { timer, fn }
@@ -99,60 +109,8 @@ const LISTS = [
   { id: 'diary',   name: 'DIARY',      icon: 'calendar-days',    color: 'diary' },
 ];
 
-const ICON_PATHS = {
-  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
-  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',
-  layers: '<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
-  hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22"/><path d="M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/>',
-  'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
-  'layout-dashboard': '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
-  'calendar-days': '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>',
-  tag: '<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>',
-  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>',
-  filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54z"/>',
-  play: '<path d="m6 4 14 8-14 8V4z"/>',
-  'trash-2': '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
-  'message-square': '<path d="M21 15a4 4 0 0 1-4 4H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>',
-  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
-  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
-  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
-  'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h8"/>',
-  'list-checks': '<path d="m3 17 2 2 4-4"/><path d="M13 18h8"/><path d="M13 12h8"/><path d="M13 6h8"/><path d="M3 6h.01"/><path d="M3 12h.01"/>',
-  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
-  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
-  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2-3z"/><circle cx="12" cy="13" r="3"/>',
-  'user-round': '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
-  sparkles: '<path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
-  moon: '<path d="M20.9 13A9 9 0 0 1 11 3.1a9 9 0 1 0 9.9 9.9Z"/>',
-  'pencil-line': '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/><path d="m15 5 4 4"/>',
-};
 
-function iconSvg(name, classNames = '') {
-  const paths = ICON_PATHS[name];
-  if (!paths) throw new Error(`Unbekanntes Icon: ${name}`);
-  return `<svg class="ui-icon${classNames ? ` ${classNames}` : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-}
 
-const $ = (sel) => document.querySelector(sel);
-const i18n = window.i18n;
-const tr = (key, vars) => i18n.t(key, vars);
-const trn = (key, count, vars) => i18n.tn(key, count, vars);
-const uid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const todayStr = () => localDateStr(new Date());
-function localDateStr(d) {
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
-function fmtDate(iso) { return i18n.formatDate(iso); }
-
-/* Kurzes Datum für Listen: „23.12.“, nur bei anderem Jahr mit Jahr */
-function fmtDateShort(iso) { return i18n.formatDateShort(iso); }
-function fmtTime(isoTs) { return i18n.formatTime(isoTs); }
-
-/* ---------- Persistenz ---------- */
-// Mutationen werden granular über window.api an den Server gesendet.
-
-/* ---------- Aufgaben ---------- */
 function addTask(title, list, draft = false) {
   const t = {
     id: uid(),
@@ -213,10 +171,7 @@ function dayHours(dateStr) {
   const extras = (data.days[dateStr] && data.days[dateStr].extras) || [];
   return taskSum + extras.reduce((s, x) => s + (x.hours || 0), 0);
 }
-function fmtHours(h) {
-  // Always exactly one decimal, localized (e.g. "2,0h" / "2.0h").
-  return i18n.formatHours(h);
-}
+
 
 /* ---------- Kommentare ---------- */
 function addComment(t, text, dateStr) {
@@ -1058,60 +1013,6 @@ function buildComments(c, t) {
 }
 
 /* ---------- Task-History (Trac-Stil) ---------- */
-function htmlToReadableText(html) {
-  return String(html || '')
-    .replace(/<(br|\/p|\/div|\/li|\/h2)[^>]*>/gi, '\n')
-    .replace(/<li[^>]*>/gi, '• ')
-    .replace(/<img[^>]*>/gi, '[Bild]')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-function buildTextDiffEl(oldStr, newStr) {
-  const wrap = document.createElement('div');
-  wrap.className = 'h-diff';
-  const a = htmlToReadableText(oldStr).split(/(\s+)/);
-  const b = htmlToReadableText(newStr).split(/(\s+)/);
-  // Kompakter LCS-Diff (mit Fallback bei sehr langen Texten)
-  if (a.length * b.length > 60000) {
-    const del = document.createElement('div');
-    del.className = 'h-diff-block del';
-    del.textContent = '− ' + a.join('');
-    const ins = document.createElement('div');
-    ins.className = 'h-diff-block ins';
-    ins.textContent = '+ ' + b.join('');
-    wrap.append(del, ins);
-    return wrap;
-  }
-  const m = a.length, n = b.length;
-  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
-  for (let i = m - 1; i >= 0; i--) {
-    for (let j = n - 1; j >= 0; j--) {
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    }
-  }
-  let i = 0, j = 0;
-  const appendPart = (cls, txt) => {
-    if (!txt) return;
-    const span = document.createElement(cls ? (cls === 'del' ? 'del' : 'ins') : 'span');
-    if (cls) span.className = 'h-' + cls;
-    span.textContent = txt;
-    wrap.appendChild(span);
-  };
-  while (i < m && j < n) {
-    if (a[i] === b[j]) { appendPart('', a[i]); i++; j++; }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) { appendPart('del', a[i]); i++; }
-    else { appendPart('ins', b[j]); j++; }
-  }
-  while (i < m) appendPart('del', a[i++]);
-  while (j < n) appendPart('ins', b[j++]);
-  return wrap;
-}
 
 const HISTORY_FIELD_LABELS = {
   title: 'Titel',
@@ -1720,13 +1621,7 @@ function buildSortPills(container, viewKey, onChange) {
 }
 
 /* ----- Listenansicht ----- */
-function prioClass(p) {
-  // Gespiegelte Skala: P1–2 = kritisch/hoch, P3 = mittel, P4–5 = niedrig
-  if (p <= 2) return 'p-high';
-  if (p === 3) return 'p-medium';
-  if (p >= 4) return 'p-low';
-  return '';
-}
+
 
 let listSearch = ''; // Textfilter für Listenansichten (case-insensitiv)
 let filterLists = []; // Kategorie-Filter (nur OVERVIEW): ausgewählte Listen-IDs
@@ -1739,9 +1634,7 @@ function matchesSearch(t, q) {
     noteText.includes(q);
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
+
 
 /* Tag-Filter: aktive Chips bleiben sichtbar, alle Tags im Popover (mit Suche + Zähler).
    Mit listCounts (OVERVIEW) kommt zusätzlich ein Kategorie-Abschnitt hinzu. */
@@ -2719,361 +2612,6 @@ function renderDay(main, dateStr) {
   buildEditor($('#day-editor'), () => day.notes, (html) => {
     day.notes = html;
     queueMutation('day-notes:' + dateStr, (opts) => window.api.setDayNotes(dateStr, day.notes, opts));
-  });
-}
-
-/* ---------- Editor (contenteditable) ---------- */
-/* Läuft gerade ein Screenshot-Clipboard-Poll? (verhindert Doppel-Starts) */
-let shotPoll = null;
-
-function buildEditor(wrap, getHtml, setHtml) {
-  wrap.innerHTML = `
-    <div class="toolbar">
-      <button data-cmd="bold" title="${tr('Fett')}"><b>B</b></button>
-      <button data-cmd="italic" title="${tr('Kursiv')}"><i>I</i></button>
-      <button data-cmd="underline" title="${tr('Unterstrichen')}"><u>U</u></button>
-      <button data-cmd="insertUnorderedList" title="${tr('Aufzählung')}">• ${tr('Liste')}</button>
-      <button data-cmd="insertOrderedList" title="${tr('nummerierte Liste')}">1. ${tr('Liste')}</button>
-      <button data-block="checklist" title="${tr('Checkliste')}">${iconSvg('list-checks', 'icon-accent button-icon')} Check</button>
-      <button data-block="h2" title="${tr('Überschrift (an/aus)')}">H2</button>
-      <button data-act="link" title="${tr('Link einfügen (https://…)')}">${iconSvg('link', 'icon-accent button-icon')} Link</button>
-      <button data-act="image" title="${tr('Bild einfügen')}">${iconSvg('image', 'icon-accent button-icon')} Bild</button>
-      <button data-act="shot" title="${tr('Startet das Screenshot-Tool des Systems und fügt das neue Bild am Cursor ein. Unter Windows öffnet sich das Snipping-Overlay (Win+Shift+S-UI); unter Linux das Capture-Tool (gnome-screenshot/spectacle/flameshot/grim – überschreibbar mit MYTODOS_SCREENSHOT_CMD)')}">${iconSvg('camera', 'icon-accent button-icon')} Screenshot</button>
-    </div>
-    <div class="editor" contenteditable="true"></div>
-    <input type="file" accept="image/*" style="display:none" />
-  `;
-  const ed = wrap.querySelector('.editor');
-  ed.innerHTML = getHtml() || '';
-
-  // Bildgröße: Bild anklicken -> Auswahlrahmen + Ziehpunkt unten rechts, dynamisch ziehen;
-  // Rahmen/Griff sind schwebende Overlays (verunreinigen die Notiz-HTML nicht), Breite (%) bleibt im HTML
-  let imgHandle = null, imgFrame = null, imgCur = null, imgDrag = null;
-  const hideImgHandle = () => {
-    if (imgHandle) { imgHandle.remove(); imgHandle = null; }
-    if (imgFrame) { imgFrame.remove(); imgFrame = null; }
-    imgCur = null;
-  };
-  const positionImgHandle = () => {
-    if (!imgHandle || !imgCur || !imgCur.isConnected) return;
-    const wr = wrap.getBoundingClientRect(), ir = imgCur.getBoundingClientRect();
-    imgHandle.style.left = (ir.right - wr.left - 7) + 'px';
-    imgHandle.style.top = (ir.bottom - wr.top - 7) + 'px';
-    imgFrame.style.left = (ir.left - wr.left - 3) + 'px';
-    imgFrame.style.top = (ir.top - wr.top - 3) + 'px';
-    imgFrame.style.width = (ir.width + 4) + 'px';
-    imgFrame.style.height = (ir.height + 4) + 'px';
-  };
-  const selectImg = (img) => {
-    if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
-    imgCur = img;
-    if (!imgHandle) {
-      imgFrame = document.createElement('div');
-      imgFrame.className = 'img-frame';
-      wrap.appendChild(imgFrame);
-      imgHandle = document.createElement('div');
-      imgHandle.className = 'img-handle';
-      imgHandle.title = tr('Ziehen zum Ändern der Bildgröße');
-      imgHandle.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!imgCur || !imgCur.isConnected) return;
-        const ir = imgCur.getBoundingClientRect();
-        imgDrag = { startX: e.clientX, startW: ir.width, edW: ed.getBoundingClientRect().width };
-        document.body.style.cursor = 'nwse-resize';
-      });
-      wrap.appendChild(imgHandle);
-    }
-    positionImgHandle();
-  };
-  document.addEventListener('mousemove', (e) => {
-    if (!imgDrag || !imgCur || !imgCur.isConnected) return;
-    const pct = Math.min(100, Math.max(8, Math.round(((imgDrag.startW + e.clientX - imgDrag.startX) / imgDrag.edW) * 100)));
-    imgCur.style.width = pct + '%';
-    positionImgHandle();
-  });
-  document.addEventListener('mouseup', () => {
-    if (!imgDrag) return;
-    imgDrag = null;
-    document.body.style.cursor = '';
-    setHtml(ed.innerHTML); // Breite persistent speichern
-  });
-  wrap.addEventListener('scroll', positionImgHandle, true);
-  ed.addEventListener('click', (e) => {
-    const img = e.target.closest && e.target.closest('img');
-    if (img && ed.contains(img)) selectImg(img); else hideImgHandle();
-  });
-  // Rahmen/Griff entfernen, sobald das markierte Bild aus dem Editor verschwindet
-  // (z. B. Rücktaste/Entf, Inhaltsaustausch via setHtml)
-  new MutationObserver(() => {
-    if (imgCur && !imgCur.isConnected) hideImgHandle();
-  }).observe(ed, { childList: true, subtree: true });
-  // Markiertes Bild per Entf/Rücktaste löschen (Esc hebt die Markierung auf)
-  ed.addEventListener('keydown', (e) => {
-    if (!imgCur) return;
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault();
-      imgCur.remove();
-      hideImgHandle();
-      setHtml(ed.innerHTML);
-    } else if (e.key === 'Escape') {
-      hideImgHandle();
-    }
-  });
-
-  function placeCaretAtEnd(el) {
-    const r = document.createRange();
-    r.selectNodeContents(el);
-    r.collapse(false);
-    const s = window.getSelection();
-    s.removeAllRanges();
-    s.addRange(r);
-  }
-
-  let savedRange = null;
-  const selValid = (r) => r && r.startContainer && r.startContainer.isConnected && ed.contains(r.startContainer);
-  // Selektion immer aktuell mitschneiden (auch nach DOM-Tausch im Toggle)
-  if (selHandler) document.removeEventListener('selectionchange', selHandler);
-  selHandler = () => {
-    const s = window.getSelection();
-    if (s.rangeCount && selValid(s.getRangeAt(0))) savedRange = s.getRangeAt(0).cloneRange();
-  };
-  document.addEventListener('selectionchange', selHandler);
-  const saveSel = () => {
-    const s = window.getSelection();
-    if (s.rangeCount && selValid(s.getRangeAt(0))) savedRange = s.getRangeAt(0).cloneRange();
-  };
-  const restoreSel = () => {
-    const s = window.getSelection();
-    const cur = s.rangeCount ? s.getRangeAt(0) : null;
-    if (selValid(cur)) return; // aktuelle Selektion ist brauchbar, nichts restaurieren
-    if (selValid(savedRange)) { s.removeAllRanges(); s.addRange(savedRange); }
-  };
-
-  ed.oninput = () => { setHtml(ed.innerHTML); };
-  ed.onkeyup = saveSel;
-  ed.onmouseup = saveSel;
-
-  // Checkliste: Klick auf Punkt toggelt
-  ed.addEventListener('click', (e) => {
-    const li = e.target.closest('li');
-    if (li && li.parentElement.classList.contains('checklist')) {
-      li.classList.toggle('checked');
-      setHtml(ed.innerHTML);
-    }
-  });
-
-  // Toolbar
-  for (const btn of wrap.querySelectorAll('.toolbar button')) {
-    btn.onmousedown = (e) => e.preventDefault(); // Selection nicht verlieren
-    btn.onclick = () => {
-      ed.focus();
-      restoreSel();
-      if (btn.dataset.cmd) {
-        document.execCommand(btn.dataset.cmd, false, btn.dataset.value || null);
-      } else if (btn.dataset.block === 'h2') {
-        // Toggle ohne execCommand (Chromium hinterlässt sonst leere Überschriftenreste)
-        const sel = window.getSelection();
-        const node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
-        const block0 = node ? node.closest('h1, h2, h3, h4, h5, h6, p, div') : null;
-        const block = (block0 === ed) ? null : block0; // Editor-Container selbst niemals verschlucken!
-        if (block && /^H[1-6]$/.test(block.tagName)) {
-          const p = document.createElement('p');
-          p.innerHTML = block.innerHTML;
-          block.replaceWith(p);
-          placeCaretAtEnd(p);
-        } else if (block && block.tagName !== 'LI') {
-          const h2 = document.createElement('h2');
-          h2.innerHTML = block.innerHTML;
-          block.replaceWith(h2);
-          placeCaretAtEnd(h2);
-        } else {
-          document.execCommand('formatBlock', false, 'h2');
-        }
-        // leere Überschriftenreste aufräumen (verursachen große Lücken)
-        for (const h of ed.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
-          if (!h.textContent.trim() && !h.querySelector('img')) h.remove();
-        }
-      } else if (btn.dataset.block === 'checklist') {
-        document.execCommand('insertUnorderedList');
-        const sel = window.getSelection();
-        let li = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest('li') : null;
-        if (li) {
-          const ul = li.parentElement;
-          ul.classList.add('checklist');
-          setHtml(ed.innerHTML);
-        }
-      } else if (btn.dataset.act === 'link') {
-        // Inline-URL-Eingabe (Electron kennt kein window.prompt)
-        const oldBar = wrap.querySelector('.link-bar');
-        if (oldBar) oldBar.remove();
-        const bar = document.createElement('div');
-        bar.className = 'link-bar';
-        bar.innerHTML = `<input type="text" placeholder="URL (https://…)"><button class="ok">Einfügen</button><button class="cancel">Abbrechen</button>`;
-        wrap.querySelector('.toolbar').after(bar);
-        const input = bar.querySelector('input');
-        input.focus();
-        const apply = () => {
-          let url = input.value.trim();
-          if (!url) { bar.remove(); return; }
-          if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-          ed.focus();
-          restoreSel();
-          const s = window.getSelection();
-          if (s && !s.isCollapsed && ed.contains(s.anchorNode)) {
-            document.execCommand('createLink', false, url); // Markierung wird verlinkt
-          } else {
-            document.execCommand('insertHTML', false, `<a href="${url}" target="_blank">${url}</a>`);
-          }
-          bar.remove();
-          setHtml(ed.innerHTML);
-        };
-        bar.querySelector('.ok').onclick = apply;
-        bar.querySelector('.cancel').onclick = () => bar.remove();
-        input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } if (e.key === 'Escape') bar.remove(); };
-      } else if (btn.dataset.act === 'image') {
-        const file = wrap.querySelector('input[type=file]');
-        file.onchange = async () => {
-          // Wie Paste/Drop: Bild am gespeicherten Cursor in den Editor einfügen
-          if (file.files[0]) await insertImageFile(file.files[0], (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
-          file.value = '';
-        };
-        file.click();
-      } else if (btn.dataset.act === 'shot') {
-        if (shotPoll) return; // es läuft schon ein Warten auf einen Screenshot
-        btn.disabled = true;
-        const insert = (html) => { ed.focus(); restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); };
-        (async () => {
-          const before = await readClipboardShot();
-          let launched = false;
-          try { launched = !!(await window.electronBridge?.launchScreenshot?.()); } catch {}
-          if (!launched) launched = launchScreenshotViaScheme(); // Browser-Fallback über URL-Schema
-          if (launched) {
-            // Tool gestartet: warten, bis ein NEUES Bild (andere Signatur) in der Zwischenablage landet
-            await waitForShot((sig) => sig !== (before?.sig || ''), insert, 60000);
-          } else if (before) {
-            await uploadAndInsertShot(before, insert);
-          } else {
-            // Kein Tool startbar und kein Bild da: warten, bis eines auftaucht (z. B. Nutzer macht Shot jetzt)
-            await waitForShot(() => true, insert, 15000);
-          }
-        })().finally(() => { btn.disabled = false; });
-      }
-      setHtml(ed.innerHTML);
-    };
-  }
-
-  // Bilder einfügen (Paste & Drop)
-  ed.addEventListener('paste', async (e) => {
-    const items = [...(e.clipboardData?.items || [])].filter((i) => i.type.startsWith('image/'));
-    if (!items.length) {
-      // Nackte URL in der Zwischenablage -> automatisch als Link einfügen
-      const text = (e.clipboardData?.getData('text/plain') || '').trim();
-      if (text && /^https?:\/\/\S+$/i.test(text)) {
-        e.preventDefault();
-        saveSel();
-        restoreSel();
-        document.execCommand('insertHTML', false, `<a href="${text}" target="_blank">${text}</a>`);
-        setHtml(ed.innerHTML);
-      }
-      return;
-    }
-    e.preventDefault();
-    saveSel();
-    for (const item of items) {
-      const file = item.getAsFile();
-      if (file) await insertImageFile(file, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
-    }
-  });
-
-  // Klick auf einen Link im Editor -> externer Browser
-  ed.addEventListener('click', (e) => {
-    const a = e.target.closest('a');
-    if (a && a.href) {
-      e.preventDefault();
-      e.stopPropagation();
-      window.api.openExternal(a.href);
-    }
-  });
-
-  ed.addEventListener('dragover', (e) => { e.preventDefault(); ed.classList.add('drop-active'); });
-  ed.addEventListener('dragleave', () => ed.classList.remove('drop-active'));
-  ed.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    ed.classList.remove('drop-active');
-    saveSel();
-    const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
-    for (const f of files) {
-      await insertImageFile(f, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
-    }
-  });
-}
-
-async function insertImageFile(file, insert) {
-  const dataUrl = await new Promise((res) => {
-    const r = new FileReader();
-    r.onload = () => res(r.result);
-    r.readAsDataURL(file);
-  });
-  const [meta, b64] = dataUrl.split(',');
-  const mime = meta.match(/data:(.*?);/)[1];
-  const imgUrl = await window.api.saveImage(mime, b64, file.name);
-  const src = (imgUrl.startsWith('/') || imgUrl.startsWith('http') || imgUrl.startsWith('appimg:'))
-    ? imgUrl
-    : ('appimg:///' + imgUrl);
-  insert(`<img src="${src}"><br>`);
-}
-
-/* Screenshot-Button: startet (in Electron) das Capture-Tool des Systems und fuegt danach das
-   neue Bild aus der Zwischenablage am Cursor ein. Im Browser ueber URL-Schema
-   (Windows: ms-screenclip:, Linux: mytodos-shot:, ueber localStorage 'mytodos-shot-scheme'
-   ueberschreibbar); ohne Schema: vorhandenes Bild sofort einfuegen, sonst max. 15 s warten. */
-async function readClipboardShot() {
-  try {
-    if (window.electronBridge?.readClipboardImage) return await window.electronBridge.readClipboardImage();
-    return (await window.api.readClipboardImage?.()) || null;
-  } catch { return null; }
-}
-
-async function uploadAndInsertShot(img, insert) {
-  const url = await window.api.saveImage(img.mime, img.base64, img.filename || 'screenshot.png');
-  const src = (url.startsWith('/') || url.startsWith('http') || url.startsWith('appimg:')) ? url : ('appimg:///' + url);
-  insert?.(`<img src="${src}"><br>`);
-}
-
-/* Browser: Capture-Tool per registriertem URL-Schema starten (der Browser fragt ggf. nach) */
-function launchScreenshotViaScheme() {
-  const url = /Windows/i.test(navigator.userAgent)
-    ? 'ms-screenclip:'
-    : (localStorage.getItem('mytodos-shot-scheme') || 'mytodos-shot:');
-  if (!url) return false;
-  try {
-    const a = document.createElement('a');
-    a.href = url;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    return true;
-  } catch { return false; }
-}
-
-/* Wartet, bis ein Bild in der Zwischenablage liegt, das accepted(sig) erfuellt, und fuegt es ein */
-function waitForShot(accepted, insert, timeoutMs) {
-  return new Promise((resolve) => {
-    const started = Date.now();
-    const id = setInterval(async () => {
-      const img = await readClipboardShot();
-      if (img && accepted(img.sig || '')) {
-        clearInterval(id); if (shotPoll === id) shotPoll = null;
-        try { await uploadAndInsertShot(img, insert); } catch (err) { console.error('[screenshot]', err); }
-        resolve();
-      } else if (Date.now() - started > timeoutMs) {
-        clearInterval(id); if (shotPoll === id) shotPoll = null;
-        resolve();
-      }
-    }, 500);
-    shotPoll = id;
   });
 }
 
