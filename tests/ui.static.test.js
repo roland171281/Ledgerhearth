@@ -89,6 +89,7 @@ test('UI contract: UI modules contain the central render/interaction functions',
   };
   walk('public/js/components');
   walk('public/js/views');
+  walk('public/js/core');
   const app = files.join('\n');
 
   const requiredFns = [
