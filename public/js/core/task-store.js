@@ -1,5 +1,7 @@
 'use strict';
 
+import { api } from './api.js';
+
 import { uid, todayStr } from './format.js';
 
 export function createTaskStore({ getData, getView, LISTS, setOverlay, render }) {
@@ -48,7 +50,7 @@ window.addEventListener('beforeunload', flushMutations);
 function patchTaskRemote(taskId, patch, opts) {
   // Entwurf (noch ohne Titel): nur lokal ändern – Remote-Aufruf folgt mit der Erzeugung
   if (draftTask && draftTask.id === taskId) return Promise.resolve();
-  return afterTaskCreated(taskId, () => window.api.patchTask(taskId, patch, opts)).catch((e) => console.error('[patchTask]', e));
+  return afterTaskCreated(taskId, () => api.patchTask(taskId, patch, opts)).catch((e) => console.error('[patchTask]', e));
 }
 
 /* Draft → echte Aufgabe: lokal vorbereitetes Task auf den Server legen */
@@ -57,7 +59,7 @@ function promoteDraft(t) {
   t._draft = false;
   draftTask = null;
   getData().tasks.unshift(t);
-  const p = window.api.createTask(t)
+  const p = api.createTask(t)
     .catch((e) => console.error('[createTask]', e))
     .finally(() => { if (pendingTaskCreates.get(t.id) === p) pendingTaskCreates.delete(t.id); });
   pendingTaskCreates.set(t.id, p);
@@ -78,7 +80,7 @@ function deleteTaskRemote(taskId) {
   cancelMutation('task-title:' + taskId);
   cancelMutation('task-wait:' + taskId);
   cancelMutation('task-note:' + taskId);
-  return afterTaskCreated(taskId, () => window.api.deleteTask(taskId)).catch((e) => console.error('[deleteTask]', e));
+  return afterTaskCreated(taskId, () => api.deleteTask(taskId)).catch((e) => console.error('[deleteTask]', e));
 }
 
 function addTask(title, list, draft = false) {
@@ -103,7 +105,7 @@ function addTask(title, list, draft = false) {
     return t;
   }
   getData().tasks.unshift(t);
-  const p = window.api.createTask(t)
+  const p = api.createTask(t)
     .catch((e) => console.error('[createTask]', e))
     .finally(() => { if (pendingTaskCreates.get(t.id) === p) pendingTaskCreates.delete(t.id); });
   pendingTaskCreates.set(t.id, p);
@@ -122,13 +124,13 @@ function toggleWorkDay(t, dateStr, on) {
   const has = t.workDays.includes(dateStr);
   if (on && !has) {
     t.workDays.push(dateStr);
-    afterTaskCreated(t.id, () => window.api.setWork(t.id, dateStr, getHours(t, dateStr))).catch((e) => console.error('[setWork]', e));
+    afterTaskCreated(t.id, () => api.setWork(t.id, dateStr, getHours(t, dateStr))).catch((e) => console.error('[setWork]', e));
   }
   if (!on && has) {
     t.workDays = t.workDays.filter((d) => d !== dateStr);
     if (t.workHours) delete t.workHours[dateStr]; // Stunden mit entfernen
     cancelMutation('work:' + t.id + ':' + dateStr);
-    afterTaskCreated(t.id, () => window.api.deleteWork(t.id, dateStr)).catch((e) => console.error('[deleteWork]', e));
+    afterTaskCreated(t.id, () => api.deleteWork(t.id, dateStr)).catch((e) => console.error('[deleteWork]', e));
   }
 }
 function getHours(t, dateStr) {
@@ -156,7 +158,7 @@ function addComment(t, text, dateStr) {
   t.comments = t.comments || [];
   const co = { id: uid(), text, createdAt };
   t.comments.push(co);
-  afterTaskCreated(t.id, () => window.api.addComment(t.id, co)).catch((e) => console.error('[addComment]', e));
+  afterTaskCreated(t.id, () => api.addComment(t.id, co)).catch((e) => console.error('[addComment]', e));
 }
 
 function startWork(t) {

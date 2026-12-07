@@ -267,7 +267,7 @@ function allTagCounts() {
 }
 
 async function loadAllData() {
-  data = JSON.parse(await window.api.load());
+  data = JSON.parse(await api.load());
   if (!data.days) data.days = {};
   if (!data.tags) data.tags = [];
   for (const t of data.tasks) registerTags(t.tags);
@@ -337,7 +337,7 @@ async function loadAllData() {
   });
 
   // Session prüfen / Login
-  const sess = await window.api.getSession();
+  const sess = await api.getSession();
   if (sess.authenticated) {
     currentUser = sess.user;
     applyUserPreferences(currentUser);
@@ -348,25 +348,25 @@ async function loadAllData() {
 
   renderAccountBar();
   await loadAllData();
-  window.api.connectEvents();
+  api.connectEvents();
 
   let authPromptOpen = false;
   window.addEventListener('mytodos:auth-required', async () => {
     if (authPromptOpen) return;
     authPromptOpen = true;
-    window.api.disconnectEvents();
+    api.disconnectEvents();
     currentUser = null;
     renderAccountBar();
     await showAuthGate(false);
     authPromptOpen = false;
     renderAccountBar();
     await loadAllData();
-    window.api.connectEvents();
+    api.connectEvents();
     render();
   });
 
   // Externe Änderungen (MCP-Server, anderes Browserfenster) live übernehmen
-  window.api.onDataChanged(async () => {
+  api.onDataChanged(async () => {
     await loadAllData();
     render();
   });

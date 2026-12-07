@@ -16,7 +16,7 @@ function fmtDateShort(iso) { return i18n.formatDateShort(iso); }
 function fmtTime(isoTs) { return i18n.formatTime(isoTs); }
 
 /* ---------- Persistenz ---------- */
-// Mutationen werden granular über window.api an den Server gesendet.
+// Mutationen werden granular über die API an den Server gesendet.
 
 /* ---------- Aufgaben ---------- */
 

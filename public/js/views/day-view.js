@@ -1,5 +1,7 @@
 'use strict';
 
+import { api } from '../core/api.js';
+
 import { $, i18n, tr, localDateStr, fmtHours, fmtTime, prioClass, uid } from '../core/format.js';
 import { iconSvg } from '../core/icons.js';
 import { buildEditor } from '../components/rich-editor.js';
@@ -219,7 +221,7 @@ function renderDay(main, dateStr) {
       inp.value = fmtHours(v).slice(0, -1);
       updateHoursTotal();
       queueMutation('work:' + t.id + ':' + dateStr, (opts) =>
-        afterTaskCreated(t.id, () => window.api.setWork(t.id, dateStr, v)), 150);
+        afterTaskCreated(t.id, () => api.setWork(t.id, dateStr, v)), 150);
     };
     inp.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -264,7 +266,7 @@ function renderDay(main, dateStr) {
       tEl.spellcheck = false;
       tEl.oninput = () => {
         x.title = tEl.textContent.trim();
-        queueMutation('extra-title:' + x.id, (opts) => window.api.patchExtra(x.id, { title: x.title }, opts));
+        queueMutation('extra-title:' + x.id, (opts) => api.patchExtra(x.id, { title: x.title }, opts));
       };
       tEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); tEl.blur(); } };
       row.querySelector('.mini-x').onclick = () => {
@@ -273,7 +275,7 @@ function renderDay(main, dateStr) {
         if (!dd.extras.length) delete dd.extras;
         cancelMutation('extra-title:' + x.id);
         cancelMutation('extra-hours:' + x.id);
-        window.api.deleteExtra(x.id).catch((e) => console.error('[deleteExtra]', e));
+        api.deleteExtra(x.id).catch((e) => console.error('[deleteExtra]', e));
         render();
       };
       el.appendChild(row);
@@ -286,7 +288,7 @@ function renderDay(main, dateStr) {
         x.hours = v;
         inp.value = fmtHours(v).slice(0, -1);
         updateExtrasTotal();
-        queueMutation('extra-hours:' + x.id, (opts) => window.api.patchExtra(x.id, { hours: x.hours }, opts), 150);
+        queueMutation('extra-hours:' + x.id, (opts) => api.patchExtra(x.id, { hours: x.hours }, opts), 150);
       };
       inp.addEventListener('wheel', (e) => {
         e.preventDefault();
@@ -307,7 +309,7 @@ function renderDay(main, dateStr) {
     getData().days[dateStr].extras = getData().days[dateStr].extras || [];
     const ex = { id: uid(), title: v, hours: 0 };
     getData().days[dateStr].extras.push(ex);
-    window.api.addExtra(dateStr, ex).catch((e) => console.error('[addExtra]', e));
+    api.addExtra(dateStr, ex).catch((e) => console.error('[addExtra]', e));
     render();
     $('#extra-input')?.focus();
   };
@@ -391,7 +393,7 @@ function renderDay(main, dateStr) {
   const day = getData().days[dateStr] || (getData().days[dateStr] = { notes: '' });
   buildEditor($('#day-editor'), () => day.notes, (html) => {
     day.notes = html;
-    queueMutation('day-notes:' + dateStr, (opts) => window.api.setDayNotes(dateStr, day.notes, opts));
+    queueMutation('day-notes:' + dateStr, (opts) => api.setDayNotes(dateStr, day.notes, opts));
   });
 }
 

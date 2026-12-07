@@ -160,5 +160,3 @@ export const api = (() => {
   };
 })();
 
-// Compatibility while remaining UI code still reads window.api.
-window.api = api;

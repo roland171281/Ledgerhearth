@@ -1,5 +1,7 @@
 'use strict';
 
+import { api } from './api.js';
+
 import { $, tr, i18n } from './format.js';
 import { iconSvg } from './icons.js';
 
@@ -50,7 +52,7 @@ function syncPreference(patch) {
   if (!getCurrentUser()) return;
   clearTimeout(prefSyncTimer);
   prefSyncTimer = setTimeout(() => {
-    window.api.updatePreferences(patch)
+    api.updatePreferences(patch)
       .then((res) => { if (res && res.user) setCurrentUser(res.user); })
       .catch((e) => console.error('[prefs]', e));
   }, 150);
@@ -75,8 +77,8 @@ function applyTheme(dark, { persist = true, sync = true } = {}) {
   }
   // Keep the stored accent color adapted to the current theme.
   applyAccent(localStorage.getItem('accent') || null);
-  if (/Windows/.test(navigator.userAgent) && window.api.setTitleBarOverlay) {
-    window.api.setTitleBarOverlay({
+  if (/Windows/.test(navigator.userAgent) && api.setTitleBarOverlay) {
+    api.setTitleBarOverlay({
       color: dark ? '#1a1c22' : '#f4f2ee',
       symbolColor: dark ? '#d7dade' : '#2c2f36',
       height: 34,

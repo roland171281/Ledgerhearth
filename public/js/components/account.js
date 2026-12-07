@@ -1,5 +1,7 @@
 'use strict';
 
+import { api } from '../core/api.js';
+
 import { $, tr, i18n, fmtTime } from '../core/format.js';
 import { iconSvg } from '../core/icons.js';
 
@@ -75,8 +77,8 @@ function showAuthGate(needsSetup) {
       const displayName = bd.querySelector('#auth-display')?.value.trim() || username;
       try {
         const res = needsSetup
-          ? await window.api.setupFirstUser(username, password, displayName)
-          : await window.api.login(username, password);
+          ? await api.setupFirstUser(username, password, displayName)
+          : await api.login(username, password);
         setUser(res.user);
         applyUserPreferences(getUser());
         bd.remove();
@@ -123,7 +125,7 @@ async function openAccountModal() {
         </select>
       </div>
       <div class="acc-actions">
-        ${window.api.hasElectronBridge?.() ? `<button id="acc-server">${tr('Server-URL ändern')}</button>` : ''}
+        ${api.hasElectronBridge?.() ? `<button id="acc-server">${tr('Server-URL ändern')}</button>` : ''}
         <button id="acc-logout" class="danger">${tr('Abmelden')}</button>
       </div>
     </div>
@@ -136,7 +138,7 @@ async function openAccountModal() {
   const loadTokens = async () => {
     const listEl = bd.querySelector('#tok-list');
     try {
-      const { tokens } = await window.api.listTokens();
+      const { tokens } = await api.listTokens();
       if (!tokens.length) { listEl.innerHTML = `<div class="c-empty">${tr('Noch keine Tokens vorhanden')}</div>`; return; }
       listEl.innerHTML = '';
       for (const tok of tokens) {
@@ -149,7 +151,7 @@ async function openAccountModal() {
         del.className = 'mini-x';
         del.textContent = '✕';
         del.title = tr('Token widerrufen');
-        del.onclick = async () => { await window.api.deleteToken(tok.id); loadTokens(); };
+        del.onclick = async () => { await api.deleteToken(tok.id); loadTokens(); };
         row.append(info, del);
         listEl.appendChild(row);
       }
@@ -161,7 +163,7 @@ async function openAccountModal() {
 
   bd.querySelector('#tok-add').onclick = async () => {
     const label = bd.querySelector('#tok-label').value.trim() || 'MCP';
-    const created = await window.api.createToken(label);
+    const created = await api.createToken(label);
     bd.querySelector('#tok-label').value = '';
     const box = bd.querySelector('#tok-created');
     box.style.display = '';
@@ -182,7 +184,7 @@ async function openAccountModal() {
     const msg = bd.querySelector('#pw-msg');
     msg.textContent = '';
     try {
-      await window.api.changePassword(bd.querySelector('#pw-old').value, bd.querySelector('#pw-new').value);
+      await api.changePassword(bd.querySelector('#pw-old').value, bd.querySelector('#pw-new').value);
       bd.querySelector('#pw-old').value = '';
       bd.querySelector('#pw-new').value = '';
       msg.textContent = tr('Passwort geändert ✓');
@@ -195,7 +197,7 @@ async function openAccountModal() {
     const locale = e.target.value;
     i18n.setLocale(locale);
     try {
-      const res = await window.api.updatePreferences({ locale });
+      const res = await api.updatePreferences({ locale });
       if (res && res.user) setUser(res.user);
     } catch (err) {
       console.error('[prefs]', err);
@@ -207,12 +209,12 @@ async function openAccountModal() {
 
   bd.querySelector('#acc-server')?.addEventListener('click', () => {
     close();
-    window.api.configureServer?.();
+    api.configureServer?.();
   });
 
   bd.querySelector('#acc-logout').onclick = async () => {
     flushMutations();
-    await window.api.logout();
+    await api.logout();
     setUser(null);
     data = { tasks: [], days: {}, tags: [] };
     setOverlay(null);
@@ -221,7 +223,7 @@ async function openAccountModal() {
     render();
     await showAuthGate(false);
     await loadAllData();
-    window.api.connectEvents();
+    api.connectEvents();
     renderAccountBar();
     render();
   };

@@ -1,5 +1,7 @@
 'use strict';
 
+import { api } from '../core/api.js';
+
 import { iconSvg } from '../core/icons.js';
 import { $, i18n, tr, fmtDate, fmtTime, fmtHours, localDateStr, uid } from '../core/format.js';
 import { buildTextDiffEl } from '../core/history-diff.js';
@@ -28,7 +30,7 @@ function addSubtask(t) {
   t.subtasks = t.subtasks || [];
   const s = { id: uid(), title: '', done: false, note: '' };
   t.subtasks.push(s);
-  afterTaskCreated(t.id, () => window.api.addSubtask(t.id, s)).catch((e) => console.error('[addSubtask]', e));
+  afterTaskCreated(t.id, () => api.addSubtask(t.id, s)).catch((e) => console.error('[addSubtask]', e));
   overlay.sub = s.id;
   render();
   $('#sub-title')?.focus();
@@ -71,7 +73,7 @@ function closeOverlay() {
         for (const s of removed) {
           cancelMutation('sub-title:' + s.id);
           cancelMutation('sub-note:' + s.id);
-          window.api.deleteSubtask(s.id).catch((e) => console.error('[deleteSubtask]', e));
+          api.deleteSubtask(s.id).catch((e) => console.error('[deleteSubtask]', e));
         }
       }
       if (overlay.isNew && isEmptyTask(t)) {
@@ -378,7 +380,7 @@ function makeSubDraggable(item, rail, t, s) {
           if (fromIdx < toIdx) toIdx--;
           if (!before) toIdx++;
           t.subtasks.splice(toIdx, 0, moved);
-          afterTaskCreated(t.id, () => window.api.reorderSubtasks(t.id, t.subtasks.map((x) => x.id)))
+          afterTaskCreated(t.id, () => api.reorderSubtasks(t.id, t.subtasks.map((x) => x.id)))
             .catch((e) => console.error('[reorderSubtasks]', e));
         }
       }
@@ -427,7 +429,7 @@ function syncOverlay(t, forceContent) {
       item.querySelector('.cb').onclick = (e) => {
         e.stopPropagation();
         s.done = !s.done;
-        afterTaskCreated(t.id, () => window.api.patchSubtask(s.id, { done: s.done }))
+        afterTaskCreated(t.id, () => api.patchSubtask(s.id, { done: s.done }))
           .catch((e) => console.error('[patchSubtask]', e));
         render();
       };
@@ -437,7 +439,7 @@ function syncOverlay(t, forceContent) {
         if (overlay.sub === s.id) overlay.sub = null;
         cancelMutation('sub-title:' + s.id);
         cancelMutation('sub-note:' + s.id);
-        window.api.deleteSubtask(s.id).catch((e) => console.error('[deleteSubtask]', e));
+        api.deleteSubtask(s.id).catch((e) => console.error('[deleteSubtask]', e));
         render();
       };
       item.onclick = () => {
@@ -481,7 +483,7 @@ function buildContent(t, s) {
     title.oninput = () => {
       s.title = title.value;
       queueMutation('sub-title:' + s.id, (opts) =>
-        afterTaskCreated(t.id, () => window.api.patchSubtask(s.id, { title: s.title }, opts))
+        afterTaskCreated(t.id, () => api.patchSubtask(s.id, { title: s.title }, opts))
       );
       // Rail-Zeile live mitführen (ohne Re-Render, damit Fokus/Markierung bleibt)
       const railT = document.querySelector(`.rail-item[data-sub="${s.id}"] .t`);
@@ -496,7 +498,7 @@ function buildContent(t, s) {
           overlay.sub = null;
           cancelMutation('sub-title:' + s.id);
           cancelMutation('sub-note:' + s.id);
-          window.api.deleteSubtask(s.id).catch((e) => console.error('[deleteSubtask]', e));
+          api.deleteSubtask(s.id).catch((e) => console.error('[deleteSubtask]', e));
           render();
           return;
         }
@@ -506,7 +508,7 @@ function buildContent(t, s) {
     buildEditor(c.querySelector('#editor-wrap'), () => s.note, (html) => {
       s.note = html;
       queueMutation('sub-note:' + s.id, (opts) =>
-        afterTaskCreated(t.id, () => window.api.patchSubtask(s.id, { note: s.note }, opts))
+        afterTaskCreated(t.id, () => api.patchSubtask(s.id, { note: s.note }, opts))
       );
     });
     return;
@@ -563,7 +565,7 @@ function buildComments(c, t) {
       del.textContent = '✕';
       del.onclick = () => {
         t.comments = (t.comments || []).filter((x) => x.id !== co.id);
-        window.api.deleteComment(co.id).catch((e) => console.error('[deleteComment]', e));
+        api.deleteComment(co.id).catch((e) => console.error('[deleteComment]', e));
         renderComments();
       };
       item.append(txt, stamp, del);
@@ -625,7 +627,7 @@ function buildHistory(c, t) {
     if (!listEl) return;
     listEl.innerHTML = `<div class="c-empty">${tr('Lade Verlauf …')}</div>`;
     try {
-      const { history } = await window.api.getTaskHistory(t.id);
+      const { history } = await api.getTaskHistory(t.id);
       loaded = true;
       const cntEl = c.querySelector('#h-count');
       if (cntEl) cntEl.textContent = history.length ? String(history.length) : '';
@@ -653,7 +655,7 @@ function buildHistory(c, t) {
           restBtn.textContent = tr('Wiederherstellen');
           restBtn.onclick = () => {
             askConfirm(tr('Revision #{rev} vom {date} wiederherstellen?', { rev: entry.rev, date: fmtTime(entry.changedAt) }), async () => {
-              await window.api.restoreTask(t.id, entry.rev);
+              await api.restoreTask(t.id, entry.rev);
               await loadAllData();
               render();
               if (!c.classList.contains('collapsed')) refresh();
@@ -759,7 +761,7 @@ function openRevisionPreview(t, entry) {
   bd.querySelector('#rev-close').onclick = close;
   bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
   bd.querySelector('#rev-restore').onclick = async () => {
-    await window.api.restoreTask(t.id, entry.rev);
+    await api.restoreTask(t.id, entry.rev);
     await loadAllData();
     close();
     render();
@@ -786,7 +788,7 @@ async function openTrashModal() {
 
   const listEl = bd.querySelector('#trash-list');
   try {
-    const { deleted } = await window.api.listTrash();
+    const { deleted } = await api.listTrash();
     if (!deleted.length) {
       listEl.innerHTML = `<div class="c-empty">${tr('Papierkorb ist leer')}</div>`;
       return;
@@ -806,7 +808,7 @@ async function openTrashModal() {
       btn.className = 'acc-btn';
       btn.textContent = tr('Wiederherstellen');
       btn.onclick = async () => {
-        await window.api.restoreTask(item.taskId, item.rev);
+        await api.restoreTask(item.taskId, item.rev);
         await loadAllData();
         close();
         render();
