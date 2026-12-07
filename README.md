@@ -1,5 +1,7 @@
 # myTODOs (Hosting Edition)
 
+[![CI](https://github.com/roland171281/myTODOs/actions/workflows/ci.yml/badge.svg)](https://github.com/roland171281/myTODOs/actions/workflows/ci.yml)
+
 **Eine Multi-User GTD-To-do-App für Web & Desktop (Windows / Linux)** — mit Tagebuch, Zeiterfassung, Unteraufgaben, Tag-Verwaltung, **Trac-ähnlicher Aufgaben-Historie (inkl. Papierkorb)**, zentraler **PostgreSQL**-Datenbank und einem **MCP-Server**, über den eine KI (Claude, Cursor, Orca, …) deine Aufgaben direkt lesen, bearbeiten und alte Stände prüfen kann.
 
 > 🐘 Zentrale PostgreSQL-DB im Podman-Container · 🌐 Browser-UI hinter Traefik · 🖥️ Electron als Thin Client · 👥 Multi-User mit Login & API-Tokens · 🔄 Live-Sync via SSE
@@ -82,6 +84,8 @@ Danach **`http://127.0.0.1:3000`** im Browser öffnen. Beim ersten Start ohne Be
 ```sh
 npm test
 ```
+
+CI läuft über GitHub Actions (`.github/workflows/ci.yml`): Node 22, `npm ci`, Chrome für Playwright und anschließend `./scripts/run-tests.sh all --verbose`.
 
 ---
 
