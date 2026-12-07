@@ -24,4 +24,9 @@ function showKtTip(anchor, text) {
   ktTipEl.style.left = left + 'px';
 }
 
-export { hideKtTip, showKtTip };
+function showKtTipSoon(anchor, text, delay = 550) {
+  clearTimeout(ktTipTimer);
+  ktTipTimer = setTimeout(() => showKtTip(anchor, text), delay);
+}
+
+export { hideKtTip, showKtTip, showKtTipSoon };
