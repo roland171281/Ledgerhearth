@@ -17,12 +17,39 @@ const { startTestServer, createCookieClient } = require('./helpers/test-server')
  */
 const CHROME = process.env.CHROME_BIN || '/usr/bin/google-chrome-stable';
 
-async function withPage(t, fn) {
+async function withPage(t, fn, { allow401 = false } = {}) {
   const browser = await chromium.launch({ executablePath: CHROME, headless: true });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
+
+  const pageErrors = [];
+  const consoleErrors = [];
+  const badResponses = [];
+
+  page.on('pageerror', (err) => {
+    pageErrors.push(String(err && err.stack ? err.stack : err));
+  });
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    if (allow401 && /status of 401\b/i.test(text)) return;
+    consoleErrors.push(text);
+  });
+  page.on('response', (res) => {
+    const status = res.status();
+    const url = res.url();
+    if (status >= 500) {
+      badResponses.push(`${status} ${url}`);
+    } else if (status === 404 && !url.includes('/api/tasks/')) {
+      badResponses.push(`${status} ${url}`);
+    }
+  });
+
   try {
     await fn(page);
+    assert.deepEqual(pageErrors, [], `Unexpected uncaught pageerror(s): ${pageErrors.join(' | ')}`);
+    assert.deepEqual(consoleErrors, [], `Unexpected console.error(s): ${consoleErrors.join(' | ')}`);
+    assert.deepEqual(badResponses, [], `Unexpected HTTP 404/5xx response(s): ${badResponses.join(' | ')}`);
   } finally {
     await context.close();
     await browser.close();
@@ -77,7 +104,7 @@ test('UI E2E: Login-Screen, erfolgreicher Login und leere Inbox', async (t) => {
     // Leere Inbox zeigt den Inbox-Kontext.
     const mainText = await page.locator('#main').textContent();
     assert.match(mainText || '', /Inbox/i);
-  });
+  }, { allow401: true });
 });
 
 test('UI E2E: Task anlegen, im Backend vorhanden, abhaken -> Done, re-open', async (t) => {
@@ -432,5 +459,193 @@ test('UI E2E: Account modal creates API token and SSE syncs external changes liv
     assert.equal(apiRes.status, 201);
 
     await page.locator('.task .title', { hasText: 'Live via SSE' }).waitFor({ timeout: 5000 });
+  });
+});
+
+test('UI E2E: Subtasks, overlay comments, and Esc staircase persist cleanly', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const created = await alice('POST', '/api/tasks', { title: 'Subtask-Master', list: 'inbox' });
+  const taskId = created.data.id;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Subtask-Master' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+
+    // Add first subtask, type title and note.
+    await page.locator('#ov-add-sub').click();
+    await page.locator('#sub-title').waitFor();
+    await page.locator('#sub-title').fill('Schritt 1');
+    const subEditor = page.locator('#editor-wrap .editor[contenteditable="true"]');
+    await subEditor.click();
+    await page.keyboard.type('Detailnotiz Unteraufgabe');
+    await page.waitForTimeout(450);
+
+    // Add second subtask and toggle first subtask done.
+    await page.locator('#ov-add-sub').click();
+    await page.locator('#sub-title').fill('Schritt 2');
+    await page.waitForTimeout(450);
+    await page.locator('#ov-rail .rail-item[data-sub] .cb').first().click();
+
+    // Add a journal comment in overlay.
+    await page.locator('#c-input').fill('Overlay-Kommentar');
+    await page.locator('#c-add').click();
+    await page.locator('#c-list .c-item').waitFor();
+
+    // Esc staircase: first Esc returns from active subtask to main task overview; second Esc closes overlay.
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 1);
+    assert.equal(await page.locator('#sub-title').count(), 0);
+
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 0);
+
+    const saved = await alice('GET', `/api/tasks/${taskId}`);
+    assert.equal((saved.data.subtasks || []).length, 2);
+    const s1 = saved.data.subtasks.find((s) => s.title === 'Schritt 1');
+    assert.ok(s1 && s1.done === true);
+    assert.match(s1.note || '', /Detailnotiz Unteraufgabe/);
+    assert.ok((saved.data.comments || []).some((c) => c.text === 'Overlay-Kommentar'));
+  });
+});
+
+test('UI E2E: Image upload stores attachment, renders decoded image, and persists in task note', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const created = await alice('POST', '/api/tasks', { title: 'Bild-Aufgabe', list: 'inbox' });
+  const taskId = created.data.id;
+  // Valid 1x1 transparent PNG.
+  const pngBuffer = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64'
+  );
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Bild-Aufgabe' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+
+    // Focus editor so cursor selection is ready before file upload.
+    await page.locator('#editor-wrap .editor[contenteditable="true"]').click();
+
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#editor-wrap [data-act="image"]').click(),
+    ]);
+    await chooser.setFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: pngBuffer });
+
+    const img = page.locator('#editor-wrap .editor img').first();
+    await img.waitFor({ timeout: 5000 });
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#editor-wrap .editor img');
+      return !!el && el.complete && el.naturalWidth > 0;
+    });
+    const src = await img.getAttribute('src');
+    assert.match(String(src), /^\/api\/attachments\/att/);
+
+    // Close overlay (flushes debounced note save) and verify persistence in backend.
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.waitForTimeout(300);
+
+    const saved = await alice('GET', `/api/tasks/${taskId}`);
+    assert.match(saved.data.note || '', /\/api\/attachments\/att/);
+  });
+});
+
+test('UI E2E: Manual drag-and-drop moves Kanban card across columns and reload preserves state/prefs', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const created = await alice('POST', '/api/tasks', { title: 'Drag-Me', list: 'inbox' });
+  const taskId = created.data.id;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('#theme-btn').click();
+    assert.ok(await page.evaluate(() => document.body.classList.contains('dark')));
+
+    await page.locator('[data-nav="kanban"]').click();
+    const card = page.locator('#kanban .kcol[data-list="inbox"] .kcard', { hasText: 'Drag-Me' });
+    const targetCol = page.locator('#kanban .kcol[data-list="backlog"]');
+    await card.waitFor();
+
+    const cardBox = await card.boundingBox();
+    const targetBox = await targetCol.boundingBox();
+    assert.ok(cardBox && targetBox);
+
+    // Trigger manual mouse drag (>4px threshold used by makeDraggable).
+    await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(cardBox.x + cardBox.width / 2 + 12, cardBox.y + cardBox.height / 2);
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 80, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+
+    // Card must now sit in backlog column; switch to list mode and reload page.
+    await page.locator('#kanban .kcol[data-list="backlog"] .kcard', { hasText: 'Drag-Me' }).waitFor();
+    await page.locator('#view-toggle button[data-mode="list"]').click();
+
+    await page.reload();
+    await page.locator('[data-nav="backlog"]').waitFor();
+    assert.ok(await page.evaluate(() => document.body.classList.contains('dark')));
+
+    const saved = await alice('GET', `/api/tasks/${taskId}`);
+    assert.equal(saved.data.list, 'backlog');
+  });
+});
+
+test('UI E2E: Overlay tag chips and TAGS admin rename/merge update tasks and registry', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  await alice('POST', '/api/tasks', { title: 'Bestand-Task', list: 'inbox', tags: ['alt-tag'] });
+  const second = await alice('POST', '/api/tasks', { title: 'Tag-Ziel', list: 'inbox' });
+  const secondId = second.data.id;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Tag-Ziel' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+
+    // Add tag chip "#neu-tag" via overlay tag input.
+    const tagInp = page.locator('#f-tags-editor .tag-input');
+    await tagInp.fill('neu-tag');
+    await tagInp.press('Enter');
+    await page.locator('#f-tags-editor .tag-chip', { hasText: 'neu-tag' }).waitFor();
+
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.waitForTimeout(200);
+
+    // Open TAGS admin and rename "neu-tag" to existing "alt-tag" (triggers merge confirmation).
+    await page.locator('[data-nav="tags"]').click();
+    const row = page.locator('#tag-admin-list .tag-admin-row', { hasText: '#neu-tag' });
+    await row.waitFor();
+    await row.locator('.adm-rename').click();
+
+    const renameInp = page.locator('#tag-admin-list .rename-input');
+    await renameInp.fill('alt-tag');
+    await renameInp.press('Enter');
+
+    await page.locator('.confirm-backdrop .c-yes').click();
+    await page.waitForTimeout(300);
+
+    // "#neu-tag" must be gone and "#alt-tag" must show 2 tasks.
+    assert.equal(await page.locator('#tag-admin-list .tag-admin-row', { hasText: '#neu-tag' }).count(), 0);
+    assert.match(
+      (await page.locator('#tag-admin-list .tag-admin-row', { hasText: '#alt-tag' }).textContent()) || '',
+      /2 Tasks/
+    );
+
+    const savedSecond = await alice('GET', `/api/tasks/${secondId}`);
+    assert.deepEqual(savedSecond.data.tags, ['alt-tag']);
   });
 });
