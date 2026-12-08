@@ -151,6 +151,9 @@ instead of reading globals. Shared API access is imported from
 - `core/sort.js`: per-view sort state and sort pills.
 - `core/today.js`: pure derivation of the HEUTE groups (overdue, due today,
   working, worked today) from the task snapshot; no stored Today list.
+- `core/due-date.js`: pure due-date classification and labels (overdue, today,
+  tomorrow, next seven days, later) using date-only UTC day numbers; no
+  timestamp or timezone drift.
 - `core/state.js`: small shared UI state (for example collapsed day cards).
 - `main.js`: current view, filters, loaded data, render dispatch.
 

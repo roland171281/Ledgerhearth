@@ -225,6 +225,82 @@ test('regression: waiting-for entry lifecycle is exact', async (t) => {
   });
 });
 
+test('regression: due dates render overdue/today/later with accessible labels', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const today = localDate();
+  const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+  const later = new Date(); later.setDate(later.getDate() + 8);
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const nextWeek = new Date(); nextWeek.setDate(nextWeek.getDate() + 7);
+  const overdueDate = localDate(yesterday);
+  const laterDate = localDate(later);
+  await alice('POST', '/api/tasks', { title: 'Due overdue regression', list: 'inbox', due: overdueDate });
+  await alice('POST', '/api/tasks', { title: 'Due today regression', list: 'inbox', due: today });
+  await alice('POST', '/api/tasks', { title: 'Due later regression', list: 'inbox', due: laterDate });
+  const overlayTask = await alice('POST', '/api/tasks', { title: 'Due overlay regression', list: 'inbox', due: today });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    const overdueRow = page.locator('.task', { hasText: 'Due overdue regression' });
+    const todayRow = page.locator('.task', { hasText: 'Due today regression' });
+    const laterRow = page.locator('.task', { hasText: 'Due later regression' });
+    await overdueRow.waitFor();
+    await todayRow.waitFor();
+    await laterRow.waitFor();
+
+    assert.equal(await overdueRow.evaluate((el) => el.classList.contains('is-due-overdue')), true);
+    assert.equal(await todayRow.evaluate((el) => el.classList.contains('is-due-today')), true);
+    assert.equal(await laterRow.evaluate((el) => el.classList.contains('is-due-overdue')), false);
+    assert.equal(await laterRow.evaluate((el) => el.classList.contains('is-due-today')), false);
+
+    const overdueSlot = overdueRow.locator('.due-slot');
+    const todaySlot = todayRow.locator('.due-slot');
+    const laterSlot = laterRow.locator('.due-slot');
+    assert.equal(await overdueSlot.evaluate((el) => el.classList.contains('due-overdue')), true);
+    assert.match((await overdueSlot.textContent()) || '', /Überfällig|Overdue/);
+    assert.match((await overdueSlot.getAttribute('title')) || '', /Überfällig|Overdue/);
+    assert.match((await overdueSlot.getAttribute('title')) || '', /\d{2}\.\d{2}\.\d{4}/);
+    assert.equal(await todaySlot.evaluate((el) => el.classList.contains('due-today')), true);
+    assert.match((await todaySlot.textContent()) || '', /Heute|Today/);
+    assert.match((await todaySlot.getAttribute('title')) || '', /\d{2}\.\d{2}\.\d{4}/);
+    assert.equal(await laterSlot.evaluate((el) => el.classList.contains('due-later')), true);
+    assert.doesNotMatch((await laterSlot.textContent()) || '', /Heute|Morgen|Überfällig|Today|Tomorrow|Overdue/);
+
+    // Overlay: relative hint plus quick actions.
+    await page.locator('.task', { hasText: 'Due overlay regression' }).locator('.title').click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const hint = page.locator('#f-due-hint');
+    assert.match((await hint.textContent()) || '', /Heute|Today/);
+    await page.locator('#f-due-quick button[data-due-days="1"]').click();
+    await page.waitForTimeout(250);
+    assert.match((await hint.textContent()) || '', /Morgen|Tomorrow/);
+    let state = await alice('GET', '/api/state');
+    let saved = (state.data.tasks || []).find((x) => x.id === overlayTask.data.id);
+    assert.equal(saved.due, localDate(tomorrow));
+    await page.locator('#f-due-quick button[data-due-days="7"]').click();
+    await page.waitForTimeout(250);
+    assert.notEqual((await hint.textContent()) || '', '');
+    state = await alice('GET', '/api/state');
+    saved = (state.data.tasks || []).find((x) => x.id === overlayTask.data.id);
+    assert.equal(saved.due, localDate(nextWeek));
+    await page.locator('#f-due-quick button[data-due-clear="1"]').click();
+    await page.waitForTimeout(250);
+    assert.match((await hint.textContent()) || '', /Kein Fälligkeitsdatum|No due date/);
+    state = await alice('GET', '/api/state');
+    saved = (state.data.tasks || []).find((x) => x.id === overlayTask.data.id);
+    assert.equal(saved.due, '');
+    await page.locator('#ov-close').click();
+
+    // The HEUTE cockpit keeps its dedicated groups for real deadlines.
+    await page.locator('[data-nav="today"]').click();
+    await page.locator('#sec-worked').waitFor();
+    assert.equal(await page.locator('[data-group="overdue"] .mini-task', { hasText: 'Due overdue regression' }).count(), 1);
+    assert.equal(await page.locator('[data-group="due"] .mini-task', { hasText: 'Due today regression' }).count(), 1);
+  });
+});
+
 test('regression: global HEUTE comments toggle shows and hides all panels', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

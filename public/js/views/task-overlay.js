@@ -3,7 +3,8 @@
 import { api } from '../core/api.js';
 
 import { iconSvg } from '../core/icons.js';
-import { $, i18n, tr, fmtDate, fmtTime, fmtHours, localDateStr, uid } from '../core/format.js';
+import { $, i18n, tr, fmtDate, fmtDateShort, fmtTime, fmtHours, localDateStr, todayStr, uid } from '../core/format.js';
+import { dueDateInfo, parseDueDate } from '../core/due-date.js';
 import { buildTextDiffEl } from '../core/history-diff.js';
 import { buildEditor } from '../components/rich-editor.js';
 import { askConfirm } from '../components/modals.js';
@@ -196,9 +197,21 @@ function buildOverlay(t) {
     <div class="field tags-field">${tr('Tags')}
       <div class="tag-editor" id="f-tags-editor"></div>
     </div>
-    <label class="field" title="${tr('Mausrad: Fälligkeitsdatum ±1 Tag (ohne Datum startet es bei heute)')}">${tr('Fällig')}
-      <input type="date" id="f-due" />
-    </label>
+    <div class="field due-field" title="${tr('Mausrad: Fälligkeitsdatum ±1 Tag (ohne Datum startet es bei heute)')}">
+      <span class="field-label">${tr('Fällig')}</span>
+      <div class="due-editor">
+        <div class="due-input-row">
+          <input type="date" id="f-due" />
+          <span class="due-hint" id="f-due-hint"></span>
+        </div>
+        <div class="due-quick" id="f-due-quick">
+          <button type="button" data-due-days="0">${tr('Heute')}</button>
+          <button type="button" data-due-days="1">${tr('Morgen')}</button>
+          <button type="button" data-due-days="7">${tr('Nächste Woche')}</button>
+          <button type="button" data-due-clear="1">${tr('Leeren')}</button>
+        </div>
+      </div>
+    </div>
   `;
 
   const listSel = fieldsEl.querySelector('#f-list');
@@ -219,8 +232,39 @@ function buildOverlay(t) {
     render();
   };
   const due = fieldsEl.querySelector('#f-due');
+  const dueHint = fieldsEl.querySelector('#f-due-hint');
+  const dueLabelOptions = {
+    dateShort: fmtDateShort,
+    dateLong: fmtDate,
+    weekdayShort: (iso) => i18n.formatWeekdayShort(parseDueDate(iso)),
+    overdueLabel: tr('Überfällig'),
+    todayLabel: tr('Heute'),
+    tomorrowLabel: tr('Morgen'),
+    dueLabel: tr('Fällig'),
+  };
+  const updateDueHint = () => {
+    const info = t.due ? dueDateInfo(t.due, todayStr(), dueLabelOptions) : null;
+    dueHint.className = 'due-hint' + (info ? ` due-${info.state}` : '');
+    dueHint.textContent = info ? info.label : tr('Kein Fälligkeitsdatum');
+    dueHint.title = info ? info.title : '';
+  };
+  const setDue = (value) => {
+    t.due = value || '';
+    due.value = t.due;
+    updateDueHint();
+    patchTaskRemote(t.id, { due: t.due });
+  };
   due.value = t.due || '';
-  due.onchange = () => { t.due = due.value; patchTaskRemote(t.id, { due: t.due }); };
+  updateDueHint();
+  due.onchange = () => setDue(due.value);
+  for (const btn of fieldsEl.querySelectorAll('#f-due-quick button')) {
+    btn.onclick = () => {
+      if (btn.dataset.dueClear) { setDue(''); return; }
+      const d = new Date();
+      d.setDate(d.getDate() + Number(btn.dataset.dueDays));
+      setDue(localDateStr(d));
+    };
+  }
 
   const prio = fieldsEl.querySelector('#f-prio');
   prio.value = String(t.priority || 5);
@@ -245,11 +289,10 @@ function buildOverlay(t) {
   wheelStep(due, (dir) => {
     // Empty = nothing set: the first wheel movement defaults to today,
     // then ±1 day per step
-    if (!due.value) { due.value = localDateStr(new Date()); due.onchange(); return; }
+    if (!due.value) { setDue(localDateStr(new Date())); return; }
     const base = new Date(due.value + 'T12:00:00');
     base.setDate(base.getDate() + dir);
-    due.value = localDateStr(base);
-    due.onchange();
+    setDue(localDateStr(base));
   });
 
   tagEditor(fieldsEl.querySelector('#f-tags-editor'), t);
@@ -351,6 +394,8 @@ function buildOverlay(t) {
     shownSub: undefined,
     syncDone,
     syncWait,
+    syncDue: updateDueHint,
+    dueEl: due,
     listSel,
   };
 
@@ -437,6 +482,10 @@ function syncOverlay(t, forceContent) {
   overlayDom.syncDone && overlayDom.syncDone();
   overlayDom.syncWait && overlayDom.syncWait();
   if (overlayDom.listSel && overlayDom.listSel.value !== t.list) overlayDom.listSel.value = t.list;
+  if (overlayDom.dueEl && document.activeElement !== overlayDom.dueEl && overlayDom.dueEl.value !== (t.due || '')) {
+    overlayDom.dueEl.value = t.due || '';
+  }
+  overlayDom.syncDue && overlayDom.syncDue();
 
   // Rail (small - redrawn on every sync without losing focus)
   const rail = overlayDom.railEl;

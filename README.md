@@ -96,6 +96,9 @@ Start here: [docs/README.md](docs/README.md).
 ### Tasks and subtasks
 
 - Quick add directly in a list; new tasks land in the current context.
+- Due dates are deadlines, not reminders: relative labels (overdue, today,
+  tomorrow, next seven days), accessible full dates, and quick actions in the
+  overlay (`Today`, `Tomorrow`, `Next week`, `Clear`).
 - Floating task overlay with `Esc` to close.
 - Mouse wheel on list, priority, and due date in the overlay.
 - Rich-text notes: formatting, checklists, links, images (paste, drag & drop,

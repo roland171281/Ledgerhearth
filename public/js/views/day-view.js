@@ -298,6 +298,7 @@ function renderDay(main, dateStr) {
         const row = makeTaskRow(t, false);
         row.classList.add('today-task');
         if (g.key === 'overdue') row.classList.add('is-overdue');
+        if (g.key === 'due') row.classList.add('is-due-today');
         group.appendChild(row);
       }
       el.appendChild(group);

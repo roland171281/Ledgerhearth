@@ -440,6 +440,21 @@ body.dark .done-pill { color: #7dc79a; }
   border: 1px solid var(--border); border-radius: 7px;
   padding: 5px 8px; font-size: 13px; background: var(--bg); color: var(--text);
 }
+/* Due date in the overlay: date input + relative hint + quick actions. */
+.due-field { align-items: flex-start; }
+.due-field .field-label { padding-top: 6px; }
+.due-editor { display: flex; flex-direction: column; gap: 5px; }
+.due-input-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.due-hint { font-size: 11.5px; color: var(--muted); }
+.due-hint.due-overdue { color: var(--danger); font-weight: 600; }
+.due-hint.due-today { color: var(--chip-amber-text); font-weight: 600; }
+.due-hint.due-tomorrow, .due-hint.due-soon { color: var(--chip-sky-text); }
+.due-quick { display: flex; gap: 4px; flex-wrap: wrap; }
+.due-quick button {
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  border-radius: 999px; padding: 2px 8px; font-size: 11px; cursor: pointer;
+}
+.due-quick button:hover { background: var(--hover); color: var(--text); border-color: var(--muted); }
 
 /* ---------- Editor ---------- */
 .toolbar {

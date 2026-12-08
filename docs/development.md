@@ -116,6 +116,8 @@ the HEUTE cockpit and note-image editor:
 |---|---|
 | HEUTE must be the default view | `regression: HEUTE is the default landing view` |
 | WAITING button active fill | `regression: WAITING button gets an active filled style` |
+| WAITING lifecycle and clear action | `regression: waiting-for entry lifecycle is exact` |
+| Due-date labels, row cues and overlay actions | `regression: due dates render overdue/today/later with accessible labels` |
 | Global comments toggle | `regression: global HEUTE comments toggle shows and hides all panels` |
 | Comment count must not shift the row | `regression: adding a comment does not shift the task row` |
 | Comments editable inline/overlay | `regression: comments can be edited inline and in the task overlay` |
@@ -126,6 +128,9 @@ the HEUTE cockpit and note-image editor:
 | Image width/frame after resize | `regression: image resize keeps pixel width and the frame stays in the editor` |
 | Image move must not reset size | `regression: moving a framed image keeps width and disables native drag` |
 | Ctrl+X / Ctrl+V on a framed image | `regression: Ctrl+X / Ctrl+V work with a framed image` |
+
+Due-date classification is also unit-tested independently in
+`tests/due-date.unit.test.js` (month/year/leap-day and DST boundaries).
 
 Earlier refactor regressions are covered in the normal suites: overview
 category sorting (`ui.e2e`), auth middleware (`auth.unit`), proxy trust and

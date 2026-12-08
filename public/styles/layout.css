@@ -371,9 +371,36 @@ body:not(.dark) .list-bar {
 /* Category icon before the priority badge (in all list views) */
 .task .list-ico { display: inline-flex; }
 .task .list-ico .ui-icon { width: 13px; height: 13px; }
-/* Due date: fixed slot (icon + short date), right-aligned in the slot -> dates align, close to the buttons */
-.task .due-slot { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 54px; }
-.task .due-slot .icon-due { width: 12px; height: 12px; color: var(--muted); }
+/* Due date: fixed slot (icon + relative label), right-aligned in the slot -> dates align, close to the buttons */
+.task .due-slot {
+  display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px;
+  min-width: 54px; padding: 2px 7px; border: 1px solid transparent; border-radius: 999px;
+  white-space: nowrap;
+}
+.task .due-slot:empty { padding: 0; border-color: transparent; }
+.task .due-slot .icon-due { width: 12px; height: 12px; color: currentColor; }
+/* Deadline states: text + icon, never color alone. */
+.task .due-slot.due-overdue {
+  color: var(--danger); background: var(--danger-hover-bg); border-color: var(--danger-border);
+  font-weight: 600;
+}
+.task .due-slot.due-today {
+  color: var(--chip-amber-text); background: var(--chip-amber-bg);
+  border-color: color-mix(in srgb, var(--chip-amber-text) 22%, transparent);
+  font-weight: 600;
+}
+.task .due-slot.due-tomorrow,
+.task .due-slot.due-soon {
+  color: var(--chip-sky-text); background: var(--chip-sky-bg);
+  border-color: color-mix(in srgb, var(--chip-sky-text) 20%, transparent);
+}
+.task .due-slot.due-later { color: var(--muted); }
+/* Calm row cue: overdue gets a danger edge, due today a warmer edge. */
+.task.is-due-overdue {
+  border-left: 3px solid var(--danger);
+  background: color-mix(in srgb, var(--danger-hover-bg) 45%, var(--card));
+}
+.task.is-due-today { border-left: 3px solid var(--chip-amber-text); }
 /* Compact trailing area: reduce spacing between tags/subtasks/waiting/due/buttons (12px gap -> ~4px) */
 .task .tag, .task .sub-badge, .task .meta, .task .work-btn, .task .del { margin-left: -8px; }
 .task .badge {

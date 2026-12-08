@@ -26,9 +26,9 @@
 # Suites:
 #   all      (default) everything: "fast" (no browser E2E) first, then E2E
 #   fast     everything except browser E2E (API/Auth/History/Tags/Tasks/Misc/
-#            Attachments/Migration/Unit/UI-Contract) – quick, for refactors
+#            Attachments/Migration/Unit/Due dates/UI-Contract) – quick, for refactors
 #   api      API/integration tests + migration
-#   unit     pure unit tests (store/auth) – fastest
+#   unit     pure unit tests (store/auth/dates) – fastest
 #   ui       UI contract (static) + browser E2E (Playwright)
 #   static   UI contract only (static, no browser)
 #   e2e      browser E2E only (Playwright, real Chrome, real server)
@@ -70,6 +70,7 @@ FAST_TESTS=(
   tests/api.tasks.test.js
   tests/auth.unit.test.js
   tests/db.migrator.test.js
+  tests/due-date.unit.test.js
   tests/i18n.test.js
   tests/mcp.test.js
   tests/mcp.http.test.js
@@ -87,6 +88,7 @@ E2E_TESTS=(
 
 UNIT_TESTS=(
   tests/auth.unit.test.js
+  tests/due-date.unit.test.js
   tests/i18n.test.js
   tests/store.unit.test.js
   tests/today.unit.test.js

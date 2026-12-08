@@ -100,6 +100,11 @@ Task fields include `title`, `list`, `done`, `completedAt`, `waitingFor`, `due`,
 `note`, `priority`, `prevList`, `tags`, and nested `subtasks`/`comments`/
 `workDays`/`workHours`.
 
+`due` is a date-only deadline (`YYYY-MM-DD`), evaluated in the user's local
+calendar. It is **not** a reminder: there is no time of day and no scheduler.
+The UI derives relative labels (overdue, today, tomorrow, next seven days,
+later) from this field; reminders are a separate concept.
+
 Create example:
 
 ```sh
