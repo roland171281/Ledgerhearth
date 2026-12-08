@@ -545,6 +545,7 @@ test('regression: done tasks in HEUTE still accept hours', async (t) => {
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
   const task = await alice('POST', '/api/tasks', { title: 'Done hours regression', list: 'working' });
+  await alice('POST', `/api/tasks/${task.data.id}/comments`, { text: 'Done comment regression' });
   assert.equal((await alice('PATCH', `/api/tasks/${task.data.id}`, { done: true, completedAt: new Date().toISOString() })).status, 200);
 
   await withPage(t, async (page) => {
@@ -555,6 +556,10 @@ test('regression: done tasks in HEUTE still accept hours', async (t) => {
     await input.press('Enter');
     await page.waitForTimeout(400);
     assert.equal(await input.inputValue(), '2,5');
+    const doneRow = page.locator('[data-group="done"] .mini-task', { hasText: 'Done hours regression' });
+    assert.equal(await doneRow.locator('.c-btn.has-comments').count(), 1);
+    await doneRow.locator('.c-btn').click();
+    await page.locator('#sec-worked .mini-comments .mc-item', { hasText: 'Done comment regression' }).waitFor();
     assert.match((await page.locator('#worked-total').textContent()) || '', /2,5h/);
     const state = await alice('GET', '/api/state');
     const saved = (state.data.tasks || []).find((x) => x.id === task.data.id);

@@ -1035,6 +1035,16 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
     assert.equal(await doneRow.locator('.t').evaluate((el) => getComputedStyle(el).textDecorationLine), 'none');
     assert.notEqual(await doneRow.evaluate((el) => getComputedStyle(el).borderLeftColor), 'rgba(0, 0, 0, 0)');
     assert.notEqual(await workingRow.evaluate((el) => getComputedStyle(el).borderLeftColor), 'rgba(0, 0, 0, 0)');
+    assert.equal(
+      await page.locator('[data-group="working"] .today-dot').evaluate((el) => getComputedStyle(el).backgroundColor),
+      await workingRow.evaluate((el) => getComputedStyle(el).borderLeftColor),
+      'the IN ARBEIT dot and stripe must use the same working color'
+    );
+    assert.equal(await doneRow.locator('.c-btn').count(), 1, 'done tasks keep their comment action');
+    const workingHoursBox = await workingRow.locator('.hours-input').boundingBox();
+    const doneHoursBox = await doneRow.locator('.hours-input').boundingBox();
+    assert.ok(workingHoursBox && doneHoursBox && Math.abs(workingHoursBox.x - doneHoursBox.x) < 2,
+      'hours inputs must share the same column across HEUTE groups');
 
     // Notes maximize into an overlay and minimize back.
     await page.locator('[data-testid="notes-expand"]').click();

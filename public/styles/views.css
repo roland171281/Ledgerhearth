@@ -188,6 +188,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .today-dot.danger { background: var(--danger); }
 .today-dot.warn { background: var(--prio-med-text); }
 .today-dot.accent { background: var(--accent); }
+.today-dot.working { background: var(--icon-inbox); }
 .today-dot.worked { background: var(--icon-backlog); }
 .today-dot.done { background: var(--icon-done); }
 .today-count {

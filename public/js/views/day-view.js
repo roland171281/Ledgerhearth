@@ -31,7 +31,7 @@ function renderDay(main, dateStr) {
 
   function countCommentTasks() {
     if (!todayGroups) return 0;
-    return [...todayGroups.overdue, ...todayGroups.dueToday, ...todayGroups.working, ...todayGroups.worked]
+    return [...todayGroups.overdue, ...todayGroups.dueToday, ...todayGroups.working, ...todayGroups.worked, ...done]
       .filter((t) => (t.comments || []).some((c) => c.createdAt.startsWith(dateStr))).length;
   }
   const d = new Date(dateStr + 'T12:00:00');
@@ -251,7 +251,9 @@ function renderDay(main, dateStr) {
       <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
              value="${fmtHours(getHours(t, dateStr)).slice(0, -1)}" /> h</span>`;
     const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
-    const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
+    // Done tasks keep their comments too: the button also reserves the same
+    // width as open rows so the hours inputs stay aligned.
+    const cBtn = `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
     const subsBadge = subBadge(t);
     // Keep the due badge directly left of the hours input, even when subtasks are present.
     row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${due.html}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
@@ -291,7 +293,7 @@ function renderDay(main, dateStr) {
     const groups = [
       { key: 'overdue', label: tr('ÜBERFÄLLIG'), dot: 'danger', tasks: todayGroups.overdue },
       { key: 'due', label: tr('HEUTE FÄLLIG'), dot: 'warn', tasks: todayGroups.dueToday },
-      { key: 'working', label: tr('IN ARBEIT'), dot: 'accent', tasks: todayGroups.working },
+      { key: 'working', label: tr('IN ARBEIT'), dot: 'working', tasks: todayGroups.working },
       { key: 'worked', label: tr('HEUTE BEARBEITET'), dot: 'worked', tasks: todayGroups.worked },
       { key: 'done', label: tr('ERLEDIGT'), dot: 'done', tasks: done },
     ];
