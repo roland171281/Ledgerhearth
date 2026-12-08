@@ -278,6 +278,8 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .mini-task:hover .c-btn { opacity: 1; }
 .mini-task .c-btn:hover { color: var(--accent); }
 .mini-task .c-btn.has-comments { opacity: 1; }
+/* Reserve room for the count so adding the first comment does not shift the row. */
+.mini-task .c-btn .c-count { display: inline-block; min-width: 2ch; text-align: left; }
 
 /* Extras (without a task) in the diary */
 .extra-row .t { cursor: text; outline: none; min-width: 80px; }

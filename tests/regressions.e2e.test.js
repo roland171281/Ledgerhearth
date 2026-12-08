@@ -123,6 +123,27 @@ test('regression: global HEUTE comments toggle shows and hides all panels', asyn
   });
 });
 
+test('regression: adding a comment does not shift the task row', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Comment shift regression', list: 'working' });
+
+  await withPage(t, async (page) => {
+    await openToday(page, srv.baseUrl);
+    const row = page.locator('[data-group="working"] .mini-task', { hasText: 'Comment shift regression' });
+    const before = await row.locator('.stamp').boundingBox();
+    await row.locator('.c-btn').click();
+    const input = page.locator('.mini-comments input');
+    await input.fill('Neuer Kommentar');
+    await input.press('Enter');
+    await page.waitForTimeout(250);
+    const after = await row.locator('.stamp').boundingBox();
+    assert.ok(before && after);
+    assert.ok(Math.abs(before.x - after.x) < 1, 'comment count must not shift the row');
+  });
+});
+
 test('regression: HEUTE hours update the total and persist', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

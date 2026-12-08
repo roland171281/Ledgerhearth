@@ -166,7 +166,7 @@ function renderDay(main, dateStr) {
         list.appendChild(item);
       }
       const btn = row.querySelector('.c-btn');
-      if (btn) { btn.innerHTML = iconSvg('message-square', 'icon-comments button-icon') + (cs.length || ''); btn.classList.toggle('has-comments', !!cs.length); }
+      if (btn) { btn.innerHTML = iconSvg('message-square', 'icon-comments button-icon') + `<span class="c-count">${cs.length || ''}</span>`; btn.classList.toggle('has-comments', !!cs.length); }
     };
     renderPanel();
     const input = panel.querySelector('input');
@@ -205,7 +205,7 @@ function renderDay(main, dateStr) {
       <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
              value="${fmtHours(getHours(t, dateStr)).slice(0, -1)}" /> h</span>`;
     const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
-    const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}${cCount || ''}</button>`;
+    const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
     const subsBadge = subBadge(t);
     row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
     row.querySelector('.t').textContent = t.title;
