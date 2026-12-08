@@ -1,7 +1,8 @@
 'use strict';
 
 import { iconSvg } from '../core/icons.js';
-import { tr, $, fmtDate, prioClass } from '../core/format.js';
+import { tr, $, prioClass } from '../core/format.js';
+import { dueBadge } from '../components/due-badge.js';
 import { sortTasks, setSort, buildSortPills } from '../core/sort.js';
 import { consumeSuppressClick } from '../components/drag-state.js';
 import { hideKtTip, showKtTipSoon } from '../components/tooltip.js';
@@ -140,10 +141,14 @@ function renderOverview(main) {
       card.className = 'kcard';
       const prio = `<span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
       const tags = (t.tags || []).map((g) => `<span class="tag">${g}</span>`).join('');
-      let extra = '';
-      if (t.waitingFor) extra += ` · wartet auf ${t.waitingFor}`;
-      if (t.due) extra += ` · fällig ${fmtDate(t.due)}`;
-      card.innerHTML = `<div class="kt"></div><div class="kbadges">${prio}${tags}${subBadge(t)}</div><div class="kmeta">${extra}</div>`;
+      const due = dueBadge(t);
+      card.innerHTML = `<div class="kt"></div><div class="kbadges">${prio}${tags}${subBadge(t)}</div><div class="kmeta">${due.html}</div>`;
+      if (t.waitingFor) {
+        const wait = document.createElement('span');
+        wait.className = 'kmeta-text';
+        wait.textContent = `${tr('wartet auf')} ${t.waitingFor}`;
+        card.querySelector('.kmeta').prepend(wait);
+      }
       card.querySelector('.kt').textContent = t.title;
       const ktEl = card.querySelector('.kt');
       card.addEventListener('mouseenter', () => {

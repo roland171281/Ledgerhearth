@@ -8,6 +8,7 @@ import { buildEditor } from '../components/rich-editor.js';
 import { consumeSuppressClick } from '../components/drag-state.js';
 import { collapsedDayCards } from '../core/state.js';
 import { startCommentEdit } from '../components/comment-edit.js';
+import { dueBadge } from '../components/due-badge.js';
 import { selectToday } from '../core/today.js';
 
 function byPriority(a, b) {
@@ -242,13 +243,14 @@ function renderDay(main, dateStr) {
     row.dataset.taskId = t.id;
     const stamp = isDone && t.completedAt ? `<span class="stamp">${fmtTime(t.completedAt)}</span>`
       : `<span class="stamp">in ${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
+    const due = dueBadge(t, { compact: true });
     const hours = isDone ? '' : `<span class="hours-wrap" title="${tr('Stunden an diesem Tag (Mausrad = ±0,5h)')}">
       <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
              value="${fmtHours(getHours(t, dateStr)).slice(0, -1)}" /> h</span>`;
     const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
     const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
     const subsBadge = subBadge(t);
-    row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
+    row.innerHTML = `<span class="t"></span>${stamp}${due.html}${subsBadge}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
     row.querySelector('.t').textContent = t.title;
     row.querySelector('.mini-x').onclick = (e) => {
       e.stopPropagation();

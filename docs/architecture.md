@@ -154,6 +154,8 @@ instead of reading globals. Shared API access is imported from
 - `core/due-date.js`: pure due-date classification and labels (overdue, today,
   tomorrow, next seven days, later) using date-only UTC day numbers; no
   timestamp or timezone drift.
+- `components/due-badge.js`: shared badge for list rows, OVERVIEW board cards
+  and HEUTE rows (compact date in HEUTE, full relative label elsewhere).
 - `core/state.js`: small shared UI state (for example collapsed day cards).
 - `main.js`: current view, filters, loaded data, render dispatch.
 

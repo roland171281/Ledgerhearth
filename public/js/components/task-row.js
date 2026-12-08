@@ -1,8 +1,8 @@
 'use strict';
 
 import { iconSvg } from '../core/icons.js';
-import { tr, i18n, fmtDate, fmtDateShort, fmtTime, todayStr, prioClass } from '../core/format.js';
-import { dueDateInfo, parseDueDate } from '../core/due-date.js';
+import { tr, fmtTime, prioClass } from '../core/format.js';
+import { dueBadge } from './due-badge.js';
 import { askConfirm } from './modals.js';
 import { consumeSuppressClick } from './drag-state.js';
 
@@ -21,19 +21,10 @@ function taskRow(t) {
   let meta = t.done ? `${tr('erledigt')} ${fmtTime(t.completedAt)}` : (t.waitingFor ? `${tr('wartet auf')} ${t.waitingFor} · ` : '');
   // Due stays on the right; without a due date the space is reserved (aligned with each other).
   // A due date is a deadline: relative label + full date in the accessible title.
-  const dueInfo = !t.done && t.due ? dueDateInfo(t.due, todayStr(), {
-    dateShort: fmtDateShort,
-    dateLong: fmtDate,
-    weekdayShort: (iso) => i18n.formatWeekdayShort(parseDueDate(iso)),
-    overdueLabel: tr('Überfällig'),
-    todayLabel: tr('Heute'),
-    tomorrowLabel: tr('Morgen'),
-    dueLabel: tr('Fällig'),
-  }) : null;
-  const dueIcon = dueInfo && dueInfo.state === 'overdue' ? 'alert-triangle' : 'calendar-days';
-  const dueSlot = `<span class="due-slot${dueInfo ? ` due-${dueInfo.state}` : ''}"${dueInfo ? ` title="${dueInfo.title}" aria-label="${dueInfo.title}"` : ''}>${dueInfo ? `${iconSvg(dueIcon, 'icon-due')}${dueInfo.label}` : ''}</span>`;
-  if (dueInfo && dueInfo.state === 'overdue') el.classList.add('is-due-overdue');
-  if (dueInfo && dueInfo.state === 'today') el.classList.add('is-due-today');
+  const due = dueBadge(t);
+  const dueSlot = due.html;
+  if (due.state === 'overdue') el.classList.add('is-due-overdue');
+  if (due.state === 'today') el.classList.add('is-due-today');
   const prio = `<span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
   // Category icon before the priority - only in OVERVIEW list mode (tasks from different lists)
   const listMeta = (getView().type === 'kanban' && getOverviewMode() === 'list') ? LISTS.find((l) => l.id === t.list) : null;

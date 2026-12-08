@@ -296,8 +296,26 @@ test('regression: due dates render overdue/today/later with accessible labels', 
     // The HEUTE cockpit keeps its dedicated groups for real deadlines.
     await page.locator('[data-nav="today"]').click();
     await page.locator('#sec-worked').waitFor();
-    assert.equal(await page.locator('[data-group="overdue"] .mini-task', { hasText: 'Due overdue regression' }).count(), 1);
-    assert.equal(await page.locator('[data-group="due"] .mini-task', { hasText: 'Due today regression' }).count(), 1);
+    const todayOverdue = page.locator('[data-group="overdue"] .mini-task', { hasText: 'Due overdue regression' });
+    const todayDue = page.locator('[data-group="due"] .mini-task', { hasText: 'Due today regression' });
+    assert.equal(await todayOverdue.count(), 1);
+    assert.equal(await todayDue.count(), 1);
+    // HEUTE uses compact dates; the group supplies the relative context.
+    assert.match((await todayOverdue.locator('.due-slot').textContent()) || '', /\d{2}\.\d{2}\./);
+    assert.match((await todayOverdue.locator('.due-slot').getAttribute('title')) || '', /Überfällig|Overdue/);
+    assert.match((await todayDue.locator('.due-slot').textContent()) || '', /\d{2}\.\d{2}\./);
+    assert.match((await todayDue.locator('.due-slot').getAttribute('title')) || '', /Heute|Today/);
+
+    // OVERVIEW board cards use the same due badge as the list rows.
+    await page.locator('[data-nav="kanban"]').click();
+    await page.locator('.kcard').first().waitFor();
+    const overdueCard = page.locator('.kcard', { hasText: 'Due overdue regression' });
+    const todayCard = page.locator('.kcard', { hasText: 'Due today regression' });
+    assert.equal(await overdueCard.locator('.kmeta .due-slot.due-overdue').count(), 1);
+    assert.match((await overdueCard.locator('.kmeta .due-slot').textContent()) || '', /Überfällig|Overdue/);
+    assert.match((await overdueCard.locator('.kmeta .due-slot').getAttribute('title')) || '', /\d{2}\.\d{2}\.\d{4}/);
+    assert.equal(await todayCard.locator('.kmeta .due-slot.due-today').count(), 1);
+    assert.match((await todayCard.locator('.kmeta .due-slot').textContent()) || '', /Heute|Today/);
   });
 });
 

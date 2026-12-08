@@ -372,29 +372,30 @@ body:not(.dark) .list-bar {
 .task .list-ico { display: inline-flex; }
 .task .list-ico .ui-icon { width: 13px; height: 13px; }
 /* Due date: fixed slot (icon + relative label), right-aligned in the slot -> dates align, close to the buttons */
-.task .due-slot {
+.due-slot {
   display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px;
-  min-width: 54px; padding: 2px 7px; border: 1px solid transparent; border-radius: 999px;
-  white-space: nowrap;
+  padding: 2px 7px; border: 1px solid transparent; border-radius: 999px;
+  white-space: nowrap; font-size: 11px; line-height: 1.35; flex: none;
 }
-.task .due-slot:empty { padding: 0; border-color: transparent; }
-.task .due-slot .icon-due { width: 12px; height: 12px; color: currentColor; }
+.due-slot:empty { padding: 0; border-color: transparent; }
+.due-slot .icon-due { width: 12px; height: 12px; color: currentColor; }
+.task .due-slot { min-width: 54px; }
 /* Deadline states: text + icon, never color alone. */
-.task .due-slot.due-overdue {
+.due-slot.due-overdue {
   color: var(--danger); background: var(--danger-hover-bg); border-color: var(--danger-border);
   font-weight: 600;
 }
-.task .due-slot.due-today {
+.due-slot.due-today {
   color: var(--chip-amber-text); background: var(--chip-amber-bg);
   border-color: color-mix(in srgb, var(--chip-amber-text) 22%, transparent);
   font-weight: 600;
 }
-.task .due-slot.due-tomorrow,
-.task .due-slot.due-soon {
+.due-slot.due-tomorrow,
+.due-slot.due-soon {
   color: var(--chip-sky-text); background: var(--chip-sky-bg);
   border-color: color-mix(in srgb, var(--chip-sky-text) 20%, transparent);
 }
-.task .due-slot.due-later { color: var(--muted); }
+.due-slot.due-later { color: var(--muted); }
 /* Calm row cue: overdue gets a danger edge, due today a warmer edge. */
 .task.is-due-overdue {
   border-left: 3px solid var(--danger);
