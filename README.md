@@ -1,5 +1,7 @@
 # myTODOs (Hosting Edition)
 
+**A multi-user GTD app for web and desktop that helps you capture, plan, and finish your work — and then gets out of your way.**
+
 [![CI](https://github.com/roland171281/myTODOs/actions/workflows/ci.yml/badge.svg?branch=roland171281%2FHosting)](https://github.com/roland171281/myTODOs/actions/workflows/ci.yml)
 
 A multi-user **Getting Things Done** app for the web and desktop, with a diary,
