@@ -182,6 +182,19 @@ body.dark .h-diff .h-ins, body.dark .h-diff-block.ins { color: #86efac; }
 }
 .ghost-btn:hover { background: var(--hover); color: var(--text); }
 
+/* Active WAITING button: filled like the DONE pill. Must live in this layer
+   because the generic .ghost-btn rules here are later than components.css. */
+.overlay-head .wait-btn.on,
+.overlay-head .wait-btn.on:hover {
+  background: var(--icon-waiting);
+  border-color: var(--icon-waiting);
+  color: #fff;
+  font-weight: 600;
+}
+body.dark .overlay-head .wait-btn.on,
+body.dark .overlay-head .wait-btn.on:hover { color: #3b2a06; }
+.overlay-head .wait-btn.on .ui-icon { color: currentColor; }
+
 .week-grid { display: flex; flex-direction: column; gap: 12px; }
 .week-day {
   background: var(--card);

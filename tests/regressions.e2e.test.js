@@ -122,8 +122,12 @@ test('regression: WAITING button gets an active filled style', async (t) => {
     await button.waitFor();
     assert.equal(await button.evaluate((el) => el.classList.contains('on')), true);
     assert.match((await button.textContent()) || '', /Alex/);
-    const background = await button.evaluate((el) => getComputedStyle(el).backgroundColor);
-    assert.notEqual(background, 'rgba(0, 0, 0, 0)');
+    const styles = await button.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { background: s.backgroundColor, border: s.borderTopColor, color: s.color, cls: el.className, matches: el.matches('.overlay-head .wait-btn.on') };
+    });
+    assert.notEqual(styles.background, 'rgba(0, 0, 0, 0)');
+    assert.equal(styles.background, styles.border, JSON.stringify(styles));
     const state = await alice('GET', '/api/state');
     const saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
     assert.equal(saved.waitingFor, 'Alex');

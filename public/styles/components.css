@@ -171,14 +171,6 @@ body.dark .done-pill { color: #7dc79a; }
 .done-pill.on .pill-date::-webkit-datetime-edit { color: #fff; }
 .done-pill.on .pill-date::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .85; }
 /* "Waiting for" button in the overlay header + inline input */
-.wait-btn.on {
-  background: var(--icon-waiting);
-  border-color: var(--icon-waiting);
-  color: #fff;
-  font-weight: 600;
-}
-body.dark .wait-btn.on { color: #3b2a06; }
-.wait-btn.on .ui-icon { color: currentColor; }
 .wait-input {
   border: 1px solid var(--border); background: var(--card); color: var(--text);
   border-radius: 9px; padding: 6px 10px; font-size: 12.5px; width: 190px;
