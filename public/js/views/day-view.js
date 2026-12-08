@@ -56,7 +56,7 @@ function renderDay(main, dateStr) {
         <span class="dc-spacer"></span>
         <span class="dc-badge" id="worked-total"></span>
         ${isToday ? `<button type="button" class="pill comments-toggle${showAllComments ? ' active' : ''}${countCommentTasks() === 0 ? ' empty' : ''}" id="day-comments-toggle" aria-pressed="${showAllComments}" title="${tr('Alle Kommentare ein-/ausblenden')}">${iconSvg('message-square', 'icon-comments button-icon')} ${tr('Kommentare')}<span class="comments-toggle-count">${countCommentTasks()}</span></button>` : ''}
-        <span class="dc-count" title="${tr('Aufgaben an diesem Tag')}">${isToday ? todayGroups.total : worked.length}</span>
+        <span class="dc-count" title="${tr('Aufgaben an diesem Tag')}">${isToday ? todayGroups.total + done.length : worked.length}</span>
       </div>
       <div class="day-card-body">
         <div id="sec-worked"></div>
@@ -98,7 +98,7 @@ function renderDay(main, dateStr) {
         <div id="day-editor"></div>
       </div>
     </section>
-    <section class="day-card dc-done" data-card="done">
+    ${isToday ? '' : `<section class="day-card dc-done" data-card="done">
       <div class="day-card-head" role="button" tabindex="0">
         <span class="dc-chev" aria-hidden="true">▾</span>
         <h3>${iconSvg('circle-check', 'icon-done section-icon')}${tr('Erledigt an diesem Tag')}</h3>
@@ -108,7 +108,7 @@ function renderDay(main, dateStr) {
       <div class="day-card-body">
         <div id="sec-done"></div>
       </div>
-    </section>
+    </section>`}
     <div class="overlay-backdrop" id="day-notes-overlay" data-testid="notes-overlay" hidden>
       <div class="overlay-card notes-overlay-card">
         <div class="overlay-head">
@@ -240,6 +240,7 @@ function renderDay(main, dateStr) {
   const makeTaskRow = (t, isDone) => {
     const row = document.createElement('div');
     row.className = 'mini-task' + (t.done ? ' done' : '');
+    if (isDone) row.classList.add('is-done');
     row.dataset.taskId = t.id;
     const stamp = isDone && t.completedAt ? `<span class="stamp">${fmtTime(t.completedAt)}</span>`
       : `<span class="stamp">in ${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
@@ -292,6 +293,7 @@ function renderDay(main, dateStr) {
       { key: 'due', label: tr('HEUTE FÄLLIG'), dot: 'warn', tasks: todayGroups.dueToday },
       { key: 'working', label: tr('IN ARBEIT'), dot: 'accent', tasks: todayGroups.working },
       { key: 'worked', label: tr('HEUTE BEARBEITET'), dot: 'worked', tasks: todayGroups.worked },
+      { key: 'done', label: tr('ERLEDIGT'), dot: 'done', tasks: done },
     ];
     for (const g of groups) {
       if (!g.tasks.length) continue;
@@ -300,22 +302,25 @@ function renderDay(main, dateStr) {
       group.dataset.group = g.key;
       group.innerHTML = `<div class="today-group-head"><span class="today-dot ${g.dot}"></span>${g.label}<span class="today-count">${g.tasks.length}</span></div>`;
       for (const t of g.tasks) {
-        const row = makeTaskRow(t, false);
+        const isDoneGroup = g.key === 'done';
+        const row = makeTaskRow(t, isDoneGroup);
         row.classList.add('today-task');
         if (g.key === 'overdue') row.classList.add('is-overdue');
         if (g.key === 'due') row.classList.add('is-due-today');
+        if (g.key === 'working') row.classList.add('is-working');
+        if (isDoneGroup) row.classList.add('is-done');
         group.appendChild(row);
       }
       el.appendChild(group);
     }
   };
 
-  fill('#sec-done', done, true);
   if (isToday) {
     renderTodayGroups();
     if (showAllComments) renderAllComments();
   } else {
     fill('#sec-worked', worked, false);
+    fill('#sec-done', done, true);
   }
 
 

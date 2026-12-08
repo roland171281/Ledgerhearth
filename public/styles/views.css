@@ -189,6 +189,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .today-dot.warn { background: var(--prio-med-text); }
 .today-dot.accent { background: var(--accent); }
 .today-dot.worked { background: var(--icon-backlog); }
+.today-dot.done { background: var(--icon-done); }
 .today-count {
   margin-left: auto; font-size: calc(10.5px * var(--font-scale)); font-weight: 600; color: var(--muted);
   background: var(--card); border: 1px solid var(--dc-border);
@@ -218,6 +219,9 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .pill.comments-toggle.active .comments-toggle-count { opacity: .95; }
 .mini-task.today-task.is-overdue { border-left: 3px solid var(--danger); }
 .mini-task.today-task.is-due-today { border-left: 3px solid var(--chip-amber-text); }
+.mini-task.today-task.is-working { border-left: 3px solid var(--icon-inbox); }
+.mini-task.today-task.is-done { border-left: 3px solid var(--icon-done); }
+.mini-task.today-task.is-done .t { text-decoration: none; color: var(--text); }
 
 /* Notes: maximize into the same overlay pattern as tasks. */
 .notes-head-btn {

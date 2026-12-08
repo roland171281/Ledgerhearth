@@ -988,13 +988,14 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
     assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('#sec-worked .mini-comments').count(), 0);
 
-    // Done starts collapsed at the bottom and can be opened.
-    const doneCard = page.locator('[data-card="done"]');
-    assert.equal(await doneCard.evaluate((el) => el.classList.contains('collapsed')), true);
-    await doneCard.locator('.day-card-head').click();
-    await page.waitForTimeout(150);
-    assert.equal(await doneCard.evaluate((el) => el.classList.contains('collapsed')), false);
-    assert.ok((await page.locator('#sec-done .mini-task .t').allTextContents()).includes('Done cockpit task'));
+    // Done is a normal group inside AUFGABEN, not a separate collapsible card.
+    assert.equal(await page.locator('[data-card="done"]').count(), 0);
+    const doneGroup = page.locator('[data-group="done"]');
+    assert.ok((await doneGroup.locator('.mini-task .t').allTextContents()).includes('Done cockpit task'));
+    const doneRow = doneGroup.locator('.mini-task', { hasText: 'Done cockpit task' });
+    assert.equal(await doneRow.locator('.t').evaluate((el) => getComputedStyle(el).textDecorationLine), 'none');
+    assert.notEqual(await doneRow.evaluate((el) => getComputedStyle(el).borderLeftColor), 'rgba(0, 0, 0, 0)');
+    assert.notEqual(await workingRow.evaluate((el) => getComputedStyle(el).borderLeftColor), 'rgba(0, 0, 0, 0)');
 
     // Notes maximize into an overlay and minimize back.
     await page.locator('[data-testid="notes-expand"]').click();

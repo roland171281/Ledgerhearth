@@ -434,7 +434,7 @@ test('regression: global HEUTE comments toggle shows and hides all panels', asyn
     await toggle.click();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('#sec-worked .mini-comments').count(), 0);
-    assert.equal(await page.locator('[data-card="done"]').evaluate((el) => el.classList.contains('collapsed')), true);
+    assert.equal(await page.locator('[data-card="done"]').count(), 0);
   });
 });
 
@@ -549,8 +549,7 @@ test('regression: done tasks in HEUTE still accept hours', async (t) => {
 
   await withPage(t, async (page) => {
     await openToday(page, srv.baseUrl);
-    await page.locator('[data-card="done"] .day-card-head').click();
-    const input = page.locator('#sec-done .mini-task', { hasText: 'Done hours regression' }).locator('.hours-input');
+    const input = page.locator('[data-group="done"] .mini-task', { hasText: 'Done hours regression' }).locator('.hours-input');
     await input.waitFor();
     await input.fill('2,5');
     await input.press('Enter');

@@ -22,6 +22,7 @@
     'Zusammenführen': 'Merge',
     'Entfernen': 'Remove',
     'Erledigt': 'Done',
+    'ERLEDIGT': 'DONE',
     'Offen': 'Open',
     'Heute': 'Today',
     'Morgen': 'Tomorrow',
