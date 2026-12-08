@@ -99,8 +99,9 @@ Test types:
 | `e2e` | real browser user flows against a real server |
 | desktop smoke | Electron starts, loads connect dialog, preload bridge exists |
 
-The runner uses Electron as the Node runtime. Run suites in separate processes;
-combined runs can hang in some environments. Use `--verbose` for full TAP output.
+The runner uses Electron as the Node runtime by default; CI overrides
+`ELECTRON_BIN` to use Node 22. Run suites in separate processes; combined runs
+can hang in some environments. Use `--verbose` for full TAP output.
 
 Remote MCP is covered by `tests/mcp.http.test.js` (Streamable HTTP handshake,
 tools, per-user isolation, revoked tokens). Local stdio MCP remains covered by

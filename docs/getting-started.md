@@ -74,9 +74,10 @@ npm test                      # all suites (fast + E2E)
 ./scripts/run-tests.sh list   # show suite contents
 ```
 
-The runner uses Electron as the Node runtime, so a separate `node` on `PATH` is
-not required. Suites run sequentially in separate processes because combined
-runs with PGlite/Playwright can hang in some environments.
+By default the runner uses Electron as the Node runtime, so a separate `node` on
+`PATH` is not required locally. CI sets `ELECTRON_BIN` to Node 22. Suites run
+sequentially in separate processes because combined runs with
+PGlite/Playwright can hang in some environments.
 
 ### Browser E2E prerequisites
 

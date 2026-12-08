@@ -46,7 +46,9 @@ jobs:
           exit 1
 
       - name: Run test suites
-        run: ./scripts/run-tests.sh all --verbose
+        run: |
+          export ELECTRON_BIN="$(command -v node)"
+          ./scripts/run-tests.sh all --verbose
 
       - name: Desktop smoke test (Electron + Xvfb)
         run: |
