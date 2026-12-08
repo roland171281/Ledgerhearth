@@ -102,6 +102,10 @@ Test types:
 The runner uses Electron as the Node runtime. Run suites in separate processes;
 combined runs can hang in some environments. Use `--verbose` for full TAP output.
 
+Remote MCP is covered by `tests/mcp.http.test.js` (Streamable HTTP handshake,
+tools, per-user isolation, revoked tokens). Local stdio MCP remains covered by
+`tests/mcp.test.js`.
+
 ### Regression coverage
 
 `tests/regressions.e2e.test.js` keeps focused cases for bugs that were fixed in

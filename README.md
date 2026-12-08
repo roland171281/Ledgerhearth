@@ -39,8 +39,9 @@ a central PostgreSQL database, and an MCP server for AI assistants.
   revisions. Old revisions can be previewed and restored.
 - **Time is part of the task.** Track hours per task/day, add "extras" for work
   without a task, and keep day notes in the diary.
-- **Works where you work.** Browser, Electron thin client, or MCP client — all
-  against the same server and the same live state.
+- **Works where you work.** Browser, Electron thin client, or MCP client — local
+  stdio or remote Streamable HTTP with per-user tokens — all against the same
+  server and the same live state.
 - **No frontend build step.** Native ES modules, plain CSS with cascade layers,
   and SQL migrations shipped with the app.
 

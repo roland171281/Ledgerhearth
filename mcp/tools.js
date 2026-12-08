@@ -1,9 +1,26 @@
 'use strict';
 
-const { LISTS, LIST_NAMES, todayStr, localDateStr, normTags, api } = require('./client');
+const { LISTS, LIST_NAMES, todayStr, localDateStr, normTags, api: defaultApi } = require('./client');
 
 /* ---------- Tool definitions ---------- */
 const TOOLS = [
+  {
+    name: 'get_today',
+    description: 'Read the HEUTE cockpit groups for today (overdue, due today, working, worked today).',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'update_comment',
+    description: 'Edit a journal comment.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Kommentar-ID' },
+        text: { type: 'string', description: 'Neuer Kommentar-Text' },
+      },
+      required: ['id', 'text'],
+    },
+  },
   {
     name: 'list_tasks',
     description: 'Aufgaben auflisten. Filterbar nach Liste (inbox/working/backlog/waiting), Tag, Textsuche (Titel+Notiz) und Status.',
@@ -238,10 +255,44 @@ function taskLine(t) {
   return bits[0] + ' ' + bits[1] + '  (' + meta.join(' | ') + ')';
 }
 
-async function handleToolCall(name, args) {
+function selectToday(tasks, today) {
+  const open = (tasks || []).filter((t) => !t.done && t.list !== 'done' && t.list !== 'someday');
+  const overdue = [], dueToday = [], working = [], worked = [];
+  const seen = new Set();
+  for (const t of open) {
+    if (t.due && t.due < today) { overdue.push(t); seen.add(t.id); }
+    else if (t.due === today) { dueToday.push(t); seen.add(t.id); }
+    else if (t.list === 'working') { working.push(t); seen.add(t.id); }
+  }
+  for (const t of open) {
+    if (!seen.has(t.id) && (t.workDays || []).includes(today)) worked.push(t);
+  }
+  const byPriority = (a, b) => (a.priority || 5) - (b.priority || 5) ||
+    (a.due || '').localeCompare(b.due || '') ||
+    (a.createdAt || '').localeCompare(b.createdAt || '');
+  overdue.sort(byPriority); dueToday.sort(byPriority); working.sort(byPriority); worked.sort(byPriority);
+  return { overdue, dueToday, working, worked, total: overdue.length + dueToday.length + working.length + worked.length };
+}
+
+async function handleToolCall(name, args, apiClient = defaultApi) {
+  const api = apiClient;
+  args = args || {};
   const out = (s) => ({ content: [{ type: 'text', text: s }] });
 
   switch (name) {
+    case 'get_today': {
+      const d = await api('GET', '/api/state');
+      const groups = selectToday(d.tasks || [], todayStr());
+      return out(JSON.stringify({ date: todayStr(), ...groups }, null, 2));
+    }
+
+    case 'update_comment': {
+      const text = String(args.text || '').trim();
+      if (!text) throw new Error('Leerer Kommentar');
+      const c = await api('PATCH', `/api/comments/${encodeURIComponent(args.id)}`, { text });
+      return out('Kommentar aktualisiert: ' + c.text);
+    }
+
     case 'list_tasks': {
       const d = await api('GET', '/api/state');
       let tasks = d.tasks.filter((t) => args.include_done || !t.done);

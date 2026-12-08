@@ -14,6 +14,7 @@ const { createHistoryRoutes } = require('./routes/history-routes');
 const { createDiaryRoutes } = require('./routes/diary-routes');
 const { createTagRoutes } = require('./routes/tag-routes');
 const { createAttachmentRoutes } = require('./routes/attachment-routes');
+const { createMcpHttpRoutes } = require('../mcp/http');
 const { serveStatic } = require('./router');
 
 function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit } = {}) {
@@ -25,6 +26,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
   const auth = createAuthManager(store, { sessionSecret, cookieSecure, trustProxy: trustProxyEnabled });
   const sse = createSseHub();
   const authRateLimiter = createRateLimiter(loginRateLimit || { windowMs: 60_000, max: 10 });
+  const mcpRateLimiter = createRateLimiter({ windowMs: 60_000, max: 120 });
 
   function clientKey(req) {
     if (trustProxyEnabled) {
@@ -56,6 +58,13 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
   const diaryRoutes = createDiaryRoutes({ store });
   const tagRoutes = createTagRoutes({ store });
   const attachmentRoutes = createAttachmentRoutes({ store });
+  const mcpRoutes = createMcpHttpRoutes({
+    internalApiBase: () => {
+      const addr = server.address();
+      return `http://127.0.0.1:${addr && addr.port ? addr.port : (process.env.PORT || 3000)}`;
+    },
+    onToolCall: ({ user, name }) => console.info(`[mcp] ${user.username}: ${name}`),
+  });
 
   async function handleRequest(req, res) {
     const url = new URL(req.url, 'http://127.0.0.1');
@@ -81,6 +90,19 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
 
       // Public auth endpoints (session/setup/login/logout).
       if (await authRoutes.handlePublic(ctx)) return;
+
+      // Remote MCP uses bearer tokens only (never cookies), with per-user scoping.
+      if (pathname === '/mcp') {
+        const session = await auth.authenticateRequest(req);
+        if (!session || session.authType !== 'token') {
+          return sendError(res, 401, ERROR_CODES.AUTH_REQUIRED, 'MCP erfordert ein Bearer-Token');
+        }
+        if (!mcpRateLimiter.check(session.user.id)) {
+          return sendError(res, 429, ERROR_CODES.RATE_LIMITED, 'Zu viele MCP-Anfragen. Bitte später erneut versuchen.');
+        }
+        const rawToken = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+        if (await mcpRoutes.handle({ req, res, method, pathname, user: session.user, rawToken })) return;
+      }
 
       if (!pathname.startsWith('/api/')) {
         return sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Nicht gefunden');

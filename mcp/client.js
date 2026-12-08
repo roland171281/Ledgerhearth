@@ -16,27 +16,40 @@ function normTags(tags) {
   return arr.map((s) => s.trim()).filter(Boolean);
 }
 
-async function api(method, path, body) {
-  if (!API_TOKEN) {
-    throw new Error('MYTODOS_API_TOKEN ist nicht gesetzt (Token in der App unter "Konto" erzeugen).');
+/** Build an API client for one user/token. Used by stdio and remote MCP. */
+function createApiClient({ baseUrl = API_URL, token = API_TOKEN } = {}) {
+  const url = String(baseUrl || API_URL).replace(/\/+$/, '');
+  const bearer = String(token || '').trim();
+
+  async function api(method, path, body) {
+    if (!bearer) {
+      throw new Error('MYTODOS_API_TOKEN ist nicht gesetzt (Token in der App unter "Konto" erzeugen).');
+    }
+    const headers = { Authorization: `Bearer ${bearer}` };
+    let payload;
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      payload = JSON.stringify(body);
+    }
+    const res = await fetch(url + path, { method, headers, body: payload });
+    const text = await res.text();
+    let json = {};
+    if (text) {
+      try { json = JSON.parse(text); } catch { json = { error: text }; }
+    }
+    if (!res.ok) {
+      throw new Error(json.error || `API-Fehler HTTP ${res.status}`);
+    }
+    return json;
   }
-  const headers = { Authorization: `Bearer ${API_TOKEN}` };
-  let payload;
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    payload = JSON.stringify(body);
-  }
-  const res = await fetch(API_URL + path, { method, headers, body: payload });
-  const text = await res.text();
-  let json = {};
-  if (text) {
-    try { json = JSON.parse(text); } catch { json = { error: text }; }
-  }
-  if (!res.ok) {
-    throw new Error(json.error || `API-Fehler HTTP ${res.status}`);
-  }
-  return json;
+
+  return { baseUrl: url, token: bearer, api };
 }
 
+const defaultClient = createApiClient();
+const api = defaultClient.api;
 
-module.exports = { API_URL, API_TOKEN, LISTS, LIST_NAMES, todayStr, localDateStr, normTags, api };
+module.exports = {
+  API_URL, API_TOKEN, LISTS, LIST_NAMES, todayStr, localDateStr, normTags,
+  api, createApiClient,
+};

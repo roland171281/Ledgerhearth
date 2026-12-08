@@ -90,8 +90,10 @@ test('MCP stdio: initialize, tools/list, priority sort (P1 before P5), CRUD, wor
   assert.equal(init.serverInfo.name, 'mytodos');
 
   const { tools } = await mcp.call('tools/list');
-  assert.equal(tools.length, 21);
+  assert.equal(tools.length, 23);
   assert.ok(tools.some((x) => x.name === 'get_task_history'));
+  assert.ok(tools.some((x) => x.name === 'update_comment'));
+  assert.ok(tools.some((x) => x.name === 'get_today'));
   assert.ok(tools.some((x) => x.name === 'restore_task'));
 
   // 2. Create tasks with P5 (low) first, then P1 (critical), to verify sort order.
@@ -122,13 +124,20 @@ test('MCP stdio: initialize, tools/list, priority sort (P1 before P5), CRUD, wor
   await mcp.callTool('start_work', { id: taskId });
   await mcp.callTool('log_work', { id: taskId, date: today, hours: 1.5 });
   await mcp.callTool('add_comment', { id: taskId, text: 'Notiz via MCP' });
+  const withComment = JSON.parse((await mcp.callTool('get_task', { id: taskId })).content[0].text);
+  const commentId = withComment.comments.find((c) => c.text === 'Notiz via MCP').id;
+  await mcp.callTool('update_comment', { id: commentId, text: 'Notiz via MCP neu' });
+  const editedComment = JSON.parse((await mcp.callTool('get_task', { id: taskId })).content[0].text);
+  assert.equal(editedComment.comments.find((c) => c.id === commentId).text, 'Notiz via MCP neu');
+  const todayTool = JSON.parse((await mcp.callTool('get_today')).content[0].text);
+  assert.match(todayTool.date, /^\d{4}-\d{2}-\d{2}$/);
   await mcp.callTool('log_extra', { date: today, title: 'Daily Standup', hours: 0.5 });
   await mcp.callTool('set_day_notes', { date: today, html: '<p>Tagesnotiz</p>' });
 
   const dayText = (await mcp.callTool('get_day', { date: today })).content[0].text;
   assert.match(dayText, /Daily Standup/);
   assert.match(dayText, /Tagesnotiz/);
-  assert.match(dayText, /Notiz via MCP/);
+  assert.match(dayText, /Notiz via MCP neu/);
 
   // 4. Update, history inspection, delete, and restore via MCP.
   await mcp.callTool('update_task', { id: taskId, title: 'Kritisch P1 umbenannt' });

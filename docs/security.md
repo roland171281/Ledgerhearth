@@ -41,6 +41,22 @@ requests it has validated. That assumption is controlled by `TRUST_PROXY`.
 - Tokens are scoped to one user and can be revoked.
 - Bearer auth is intended for MCP/scripts; the web UI uses session cookies.
 
+### Remote MCP
+
+`POST /mcp` is a Streamable HTTP MCP endpoint mounted in the app server.
+
+- **Bearer tokens only**; session cookies are rejected.
+- The token resolves to one user; every tool call is scoped to that user.
+- Requests are rate-limited per user (default 120/minute).
+- Tool calls are logged as `[mcp] <user>: <tool>`; raw tokens are never logged.
+- The endpoint must be behind TLS (Traefik or equivalent).
+- `GET`/`DELETE /mcp` return `405`; the current transport is stateless POST.
+- Tokens are never accepted in URLs or query strings.
+- No direct database access: tools use the same REST API/store boundary as the UI.
+
+For third-party or cloud clients, add OAuth 2.1/discovery separately; the
+current bearer-token model is intended for trusted, self-hosted clients.
+
 ## Rate limiting
 
 Setup and login are protected by an in-memory sliding-window limiter:

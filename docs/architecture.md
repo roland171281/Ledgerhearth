@@ -9,7 +9,7 @@ browser loads native ES modules directly from `public/`.
 ```text
 Browser ───────────────┐
 Electron (thin client) ─┼── HTTPS/HTTP ──> Traefik (optional) ──> Node HTTP server
-MCP client ──stdio──────┘                         │
+MCP client ──stdio/HTTP──┘                         │
                                                   ▼
                                       routes -> store facade
                                                   │
@@ -22,8 +22,8 @@ MCP client ──stdio──────┘                         │
 
 - **Browser/Electron** use the same web UI. Electron only adds a native window,
   clipboard/screenshot IPC, and the server-connect dialog.
-- **MCP** runs as a stdio JSON-RPC server and talks to the REST API with a
-  bearer token.
+- **MCP** supports local stdio and a remote Streamable HTTP endpoint (`/mcp`).
+  Both talk to the REST API with a per-user bearer token.
 - **PostgreSQL** is used in production; local development uses embedded PGlite
   when `DATABASE_URL` is unset.
 - **SSE** (`/api/events`) pushes `data-changed` notifications to open clients.
@@ -58,7 +58,7 @@ public/
   styles/                 main.css + @layer partials
 
 desktop/                  Electron main/ipc/window/config/preload/connect
-mcp/                      MCP client, tools, JSON-RPC/stdio server
+mcp/                      MCP client, tools, stdio + Streamable HTTP server
 tests/                    unit, API, migration, static, E2E, desktop smoke
 ```
 
@@ -189,10 +189,17 @@ There is no local task database in the desktop client.
 
 ## MCP server
 
-`mcp-server.js` is a compatibility entry point that loads `mcp/server.js`.
-`mcp/server.js` implements JSON-RPC over stdio; `mcp/tools.js` defines and
-executes tools; `mcp/client.js` wraps REST calls with
-`MYTODOS_API_URL`/`MYTODOS_API_TOKEN`.
+`mcp-server.js` is a compatibility entry point that loads `mcp/server.js` for
+local **stdio** clients. `mcp/http.js` mounts the remote **Streamable HTTP**
+endpoint at `POST /mcp` in the app server.
+
+- `mcp/tools.js` defines and executes the shared tool set.
+- `mcp/client.js` builds per-request REST clients; stdio uses the environment
+  token, while `/mcp` uses the authenticated bearer token of that request.
+- `mcp/http.js` uses the official MCP TypeScript SDK transport and a stateless
+  per-request server instance.
+- Remote MCP is bearer-only; cookies are rejected.
+- Tool calls are rate-limited per user and logged as `[mcp] <user>: <tool>`.
 
 MCP changes are normal API changes: they appear via SSE and are recorded in task
 history with the actor suffix `(mcp)`.

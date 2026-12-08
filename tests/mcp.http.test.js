@@ -1,0 +1,132 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { startTestServer, createLoggedInClient } = require('./helpers/test-server');
+
+async function setupUser(srv, username) {
+  const { client, login } = await createLoggedInClient(srv, {
+    username, password: 'geheim', displayName: username,
+  });
+  assert.equal(login.status, 200);
+  const tok = await client('POST', '/api/auth/tokens', { label: `MCP ${username}` });
+  assert.equal(tok.status, 201);
+  return { client, token: tok.data.token, tokenId: tok.data.id };
+}
+
+async function rpc(srv, token, body, headers = {}) {
+  const res = await fetch(srv.baseUrl + '/mcp', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json;
+  try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+  return { status: res.status, headers: res.headers, text, json };
+}
+
+async function callTool(srv, token, name, args = {}) {
+  const res = await rpc(srv, token, {
+    jsonrpc: '2.0', id: 99, method: 'tools/call',
+    params: { name, arguments: args },
+  });
+  assert.equal(res.status, 200);
+  assert.ok(res.json && res.json.result, `tool ${name} must return a result`);
+  return res.json.result;
+}
+
+test('MCP HTTP: handshake, tools, per-user isolation and comment editing', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+
+  const alice = await setupUser(srv, 'alice');
+  const bob = await setupUser(srv, 'bob');
+
+  // Bearer token required; cookies are not accepted for /mcp.
+  const noAuth = await fetch(srv.baseUrl + '/mcp', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+  });
+  assert.equal(noAuth.status, 401);
+
+  // A valid web session cookie must not authenticate /mcp.
+  const login = await fetch(srv.baseUrl + '/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'alice', password: 'geheim' }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.getSetCookie()[0].split(';')[0];
+  const cookieMcp = await fetch(srv.baseUrl + '/mcp', {
+    method: 'POST',
+    headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'tools/list' }),
+  });
+  assert.equal(cookieMcp.status, 401);
+
+  const init = await rpc(srv, alice.token, {
+    jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '1' },
+    },
+  });
+  assert.equal(init.status, 200);
+  assert.equal(init.json.result.serverInfo.name, 'mytodos');
+
+  const listed = await rpc(srv, alice.token, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+  assert.equal(listed.status, 200);
+  const names = listed.json.result.tools.map((x) => x.name);
+  assert.equal(names.length, 23);
+  assert.ok(names.includes('update_comment'));
+  assert.ok(names.includes('get_today'));
+
+  // Concurrent writes in two users must stay isolated.
+  const [aCreate, bCreate] = await Promise.all([
+    callTool(srv, alice.token, 'create_task', { title: 'Alice HTTP task', list: 'inbox' }),
+    callTool(srv, bob.token, 'create_task', { title: 'Bob HTTP task', list: 'inbox' }),
+  ]);
+  assert.match(aCreate.content[0].text, /Alice HTTP task/);
+  assert.match(bCreate.content[0].text, /Bob HTTP task/);
+
+  const aliceState = await alice.client('GET', '/api/state');
+  const bobState = await bob.client('GET', '/api/state');
+  assert.ok(aliceState.data.tasks.some((x) => x.title === 'Alice HTTP task'));
+  assert.ok(!aliceState.data.tasks.some((x) => x.title === 'Bob HTTP task'));
+  assert.ok(bobState.data.tasks.some((x) => x.title === 'Bob HTTP task'));
+  assert.ok(!bobState.data.tasks.some((x) => x.title === 'Alice HTTP task'));
+
+  const aliceList = await callTool(srv, alice.token, 'list_tasks', {});
+  assert.match(aliceList.content[0].text, /Alice HTTP task/);
+  assert.doesNotMatch(aliceList.content[0].text, /Bob HTTP task/);
+
+  // Comment edit through the remote MCP tool.
+  const task = await alice.client('POST', '/api/tasks', { title: 'Comment target', list: 'inbox' });
+  const comment = await alice.client('POST', `/api/tasks/${task.data.id}/comments`, { text: 'Alt' });
+  const edited = await callTool(srv, alice.token, 'update_comment', { id: comment.data.id, text: 'Neu' });
+  assert.match(edited.content[0].text, /Neu/);
+  const saved = await alice.client('GET', `/api/tasks/${task.data.id}`);
+  assert.equal(saved.data.comments[0].text, 'Neu');
+
+  const today = await callTool(srv, alice.token, 'get_today');
+  const todayData = JSON.parse(today.content[0].text);
+  assert.match(todayData.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(Array.isArray(todayData.overdue));
+
+  // Streamable HTTP GET is not used by the stateless POST endpoint.
+  const getRes = await fetch(srv.baseUrl + '/mcp', {
+    headers: { Authorization: `Bearer ${alice.token}` },
+  });
+  assert.equal(getRes.status, 405);
+
+  // Revocation takes effect immediately.
+  await alice.client('DELETE', `/api/auth/tokens/${alice.tokenId}`);
+  const revoked = await rpc(srv, alice.token, { jsonrpc: '2.0', id: 3, method: 'tools/list' });
+  assert.equal(revoked.status, 401);
+});

@@ -72,6 +72,7 @@ FAST_TESTS=(
   tests/db.migrator.test.js
   tests/i18n.test.js
   tests/mcp.test.js
+  tests/mcp.http.test.js
   tests/migration.test.js
   tests/store.unit.test.js
   tests/today.unit.test.js
@@ -100,6 +101,7 @@ API_TESTS=(
   tests/api.tasks.test.js
   tests/db.migrator.test.js
   tests/mcp.test.js
+  tests/mcp.http.test.js
   tests/migration.test.js
 )
 
