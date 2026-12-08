@@ -20,6 +20,7 @@ const CHROME = process.env.CHROME_BIN || '/usr/bin/google-chrome-stable';
 async function withPage(t, fn, { allow401 = false } = {}) {
   const browser = await chromium.launch({ executablePath: CHROME, headless: true });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const page = await context.newPage();
 
   const pageErrors = [];
@@ -660,6 +661,17 @@ test('UI E2E: image resize persists in pixels and survives overlay changes', asy
     assert.equal(await page.locator('#editor-wrap .editor').evaluate((el) => el.classList.contains('drop-active')), false);
     const movedStyle = await page.locator('#editor-wrap .editor img').first().getAttribute('style');
     assert.match(String(movedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
+
+    // Ctrl+X / Ctrl+V must work while the image has the blue selection frame.
+    await page.locator('#editor-wrap .editor img').first().click();
+    await page.keyboard.press('Control+x');
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 0, 'Ctrl+X must cut the selected image');
+    await page.keyboard.press('Control+v');
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 1, 'Ctrl+V must paste the image');
+    const pastedStyle = await page.locator('#editor-wrap .editor img').first().getAttribute('style');
+    assert.match(String(pastedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
 
     // Reopen: the pixel width must come back unchanged.
     await page.locator('[data-testid="overlay-close"]').click();

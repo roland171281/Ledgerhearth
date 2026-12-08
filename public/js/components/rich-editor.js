@@ -42,6 +42,7 @@ function buildEditor(wrap, getHtml, setHtml) {
   // Pixel width keeps the image stable when the editor changes width (notes maximize/minimize).
   let imgHandle = null, imgFrame = null, imgCur = null, imgDrag = null, imgLayer = null;
   let moveCandidate = null, moveGhost = null; // custom image move (no native image drag)
+  let clipboardImage = null; // width/dimensions of the image copied with Ctrl+C/X
   const hideImgHandle = () => {
     if (imgLayer) { imgLayer.remove(); imgLayer = null; }
     imgHandle = null;
@@ -179,6 +180,7 @@ function buildEditor(wrap, getHtml, setHtml) {
     // Disable native image drag entirely. It re-inserts clones (often after a
     // delay and without the width); the pointer-based move below is predictable.
     e.preventDefault();
+    ed.focus();
     selectImg(img);
     const ir = img.getBoundingClientRect();
     moveCandidate = {
@@ -199,6 +201,36 @@ function buildEditor(wrap, getHtml, setHtml) {
   // Delete the selected image with Delete/Backspace (Esc clears the selection)
   ed.addEventListener('keydown', (e) => {
     if (!imgCur) return;
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C' || e.key === 'x' || e.key === 'X')) {
+      e.preventDefault();
+      const img = imgCur;
+      const cut = e.key === 'x' || e.key === 'X';
+      clipboardImage = {
+        width: img.style.width || (img.getAttribute('width') ? img.getAttribute('width') + 'px' : ''),
+        naturalWidth: img.naturalWidth,
+        naturalHeight: img.naturalHeight,
+      };
+      ed.focus();
+      const range = document.createRange();
+      range.selectNode(img);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      const ok = document.execCommand(cut ? 'cut' : 'copy');
+      if (cut) {
+        if (!ok && img.isConnected) img.remove();
+        hideImgHandle();
+        setHtml(ed.innerHTML);
+      } else if (img.isConnected) {
+        // Leave the caret after the copied image so Ctrl+V pastes next to it.
+        const after = document.createRange();
+        after.setStartAfter(img);
+        after.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(after);
+      }
+      return;
+    }
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       imgCur.remove();
@@ -383,6 +415,24 @@ function buildEditor(wrap, getHtml, setHtml) {
     };
   }
 
+  const applyClipboardImageWidth = () => {
+    if (!clipboardImage) return;
+    const imgs = [...ed.querySelectorAll('img')];
+    const img = imgs[imgs.length - 1];
+    if (!img) { clipboardImage = null; return; }
+    const apply = () => {
+      if (clipboardImage && img.naturalWidth === clipboardImage.naturalWidth &&
+          img.naturalHeight === clipboardImage.naturalHeight && clipboardImage.width) {
+        img.style.width = clipboardImage.width;
+        const px = parseInt(clipboardImage.width, 10);
+        if (Number.isFinite(px)) img.setAttribute('width', String(px));
+        setHtml(ed.innerHTML);
+      }
+      clipboardImage = null;
+    };
+    if (img.complete) apply(); else img.addEventListener('load', apply, { once: true });
+  };
+
   // Insert images (paste & drop)
   ed.addEventListener('paste', async (e) => {
     const items = [...(e.clipboardData?.items || [])].filter((i) => i.type.startsWith('image/'));
@@ -402,7 +452,7 @@ function buildEditor(wrap, getHtml, setHtml) {
     saveSel();
     for (const item of items) {
       const file = item.getAsFile();
-      if (file) await insertImageFile(file, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
+      if (file) await insertImageFile(file, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); applyClipboardImageWidth(); });
     }
   });
 
