@@ -3,9 +3,11 @@
 import { tr } from '../core/format.js';
 
 function askConfirm(msg, onYes, yesLabel = 'OK', noLabel) {
-  document.querySelector('.confirm-backdrop')?.remove();
+  // Only replace another confirmation dialog. Settings/account overlays also use
+  // `.confirm-backdrop` for their shared backdrop styling and must stay open.
+  document.querySelector('.confirm-dialog-backdrop')?.remove();
   const d = document.createElement('div');
-  d.className = 'confirm-backdrop';
+  d.className = 'confirm-backdrop confirm-dialog-backdrop';
   d.innerHTML = `
     <div class="confirm-box">
       <div class="msg"></div>

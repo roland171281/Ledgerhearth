@@ -134,6 +134,21 @@ test('regression: admin UI creates users and forces the first password change', 
     await page.waitForTimeout(250);
     assert.equal(await page.locator('.admin-user', { hasText: '@bob' }).locator('.admin-badge.status').textContent(), 'Aktiv');
 
+    // Deleting a user must keep the settings menu open (the confirm dialog used
+    // to remove the shared `.confirm-backdrop` account modal).
+    await page.locator('#admin-new-username').fill('carol');
+    await page.locator('#admin-new-display').fill('Carol');
+    await page.locator('#admin-new-password').fill('temp1234');
+    await page.locator('#admin-create button[type="submit"]').click();
+    const carolRow = page.locator('.admin-user', { hasText: '@carol' });
+    await carolRow.waitFor();
+    await carolRow.locator('[data-act="delete"]').click();
+    await page.locator('.confirm-dialog-backdrop .c-yes').click();
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator('.account-box').count(), 1);
+    assert.equal(await page.locator('.admin-pane').isVisible(), true);
+    assert.equal(await page.locator('.admin-user', { hasText: '@carol' }).count(), 0);
+
     // Leave the admin area and sign out.
     await page.locator('.account-box .acc-close').click();
     await page.locator('[data-testid="account-btn"]').click();
