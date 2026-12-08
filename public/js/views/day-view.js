@@ -26,6 +26,12 @@ function renderDay(main, dateStr) {
   const isToday = dateStr === todayStr();
   const todayGroups = isToday ? selectToday(getData().tasks, dateStr) : null;
   const { done, worked } = dayTasks(dateStr);
+
+  function countCommentTasks() {
+    if (!todayGroups) return 0;
+    return [...todayGroups.overdue, ...todayGroups.dueToday, ...todayGroups.working, ...todayGroups.worked]
+      .filter((t) => (t.comments || []).some((c) => c.createdAt.startsWith(dateStr))).length;
+  }
   const d = new Date(dateStr + 'T12:00:00');
   const prev = localDateStr(new Date(d.getTime() - 864e5));
   const next = localDateStr(new Date(d.getTime() + 864e5));
@@ -47,7 +53,7 @@ function renderDay(main, dateStr) {
         <h3>${iconSvg('wrench', 'icon-working section-icon')}${tr('AUFGABEN')}</h3>
         <span class="dc-spacer"></span>
         <span class="dc-badge" id="worked-total"></span>
-        ${isToday ? `<label class="day-comments-toggle" title="${tr('Alle Kommentare ein-/ausblenden')}"><input type="checkbox" id="day-comments-toggle" ${showAllComments ? 'checked' : ''}> ${tr('Kommentare')}</label>` : ''}
+        ${isToday ? `<button type="button" class="pill comments-toggle${showAllComments ? ' active' : ''}${countCommentTasks() === 0 ? ' empty' : ''}" id="day-comments-toggle" aria-pressed="${showAllComments}" title="${tr('Alle Kommentare ein-/ausblenden')}">${iconSvg('message-square', 'icon-comments button-icon')} ${tr('Kommentare')}<span class="comments-toggle-count">${countCommentTasks()}</span></button>` : ''}
         <span class="dc-count" title="${tr('Aufgaben an diesem Tag')}">${isToday ? todayGroups.total : worked.length}</span>
       </div>
       <div class="day-card-body">
@@ -138,11 +144,21 @@ function renderDay(main, dateStr) {
   }
 
   const commentsToggle = $('#day-comments-toggle');
-  commentsToggle?.closest('.day-comments-toggle')?.addEventListener('click', (e) => e.stopPropagation());
-  commentsToggle?.addEventListener('change', () => {
-    showAllComments = commentsToggle.checked;
+  commentsToggle?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showAllComments = !showAllComments;
+    commentsToggle.classList.toggle('active', showAllComments);
+    commentsToggle.setAttribute('aria-pressed', String(showAllComments));
     renderAllComments();
   });
+
+  function updateCommentsToggle() {
+    const btn = $('#day-comments-toggle');
+    if (!btn) return;
+    const count = countCommentTasks();
+    btn.querySelector('.comments-toggle-count').textContent = count;
+    btn.classList.toggle('empty', count === 0);
+  }
 
   function openCommentPanel(row, t) {
     const container = row.parentElement;
@@ -176,6 +192,7 @@ function renderDay(main, dateStr) {
       addComment(t, input.value, dateStr);
       input.value = '';
       renderPanel();
+      updateCommentsToggle();
     };
     input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
     panel.querySelector('button').onclick = add;

@@ -905,10 +905,13 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
 
     // One toggle shows/hides all inline comment panels at once.
     const commentsToggle = page.locator('#day-comments-toggle');
-    await commentsToggle.check();
+    assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'false');
+    await commentsToggle.click();
     await page.waitForTimeout(150);
+    assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'true');
     assert.match((await page.locator('#sec-worked .mini-comments').first().textContent()) || '', /Kommentar im Test/);
-    await commentsToggle.uncheck();
+    await commentsToggle.click();
+    assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('#sec-worked .mini-comments').count(), 0);
 
     // Done starts collapsed at the bottom and can be opened.

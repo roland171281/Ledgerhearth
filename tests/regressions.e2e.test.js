@@ -114,10 +114,12 @@ test('regression: global HEUTE comments toggle shows and hides all panels', asyn
   await withPage(t, async (page) => {
     await openToday(page, srv.baseUrl);
     const toggle = page.locator('#day-comments-toggle');
-    await toggle.check();
+    await toggle.click();
     await page.waitForTimeout(150);
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
     assert.match((await page.locator('#sec-worked .mini-comments').first().textContent()) || '', /Regression comment/);
-    await toggle.uncheck();
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('#sec-worked .mini-comments').count(), 0);
     assert.equal(await page.locator('[data-card="done"]').evaluate((el) => el.classList.contains('collapsed')), true);
   });
