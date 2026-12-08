@@ -154,47 +154,71 @@ function showPasswordChangeGate(user, { oldPassword = '' } = {}) {
   });
 }
 
-async function openAccountModal() {
+function openSettingsModal(initialTab = 'account') {
   document.querySelector('.account-backdrop')?.remove();
+  const me = getUser() || {};
+  const isAdmin = me.role === 'admin';
   const bd = document.createElement('div');
   bd.className = 'confirm-backdrop account-backdrop';
   bd.innerHTML = `
-    <div class="account-box">
+    <div class="account-box settings-box">
       <div class="account-head">
-        <h3>${tr('Konto & MCP-Tokens ({user})', { user: getUser()?.username || '' })}</h3>
-        <button class="acc-close" title="Schließen">✕</button>
+        <h3 data-testid="account-title">${tr('Konto & Einstellungen')} <span class="settings-user">(${me.username || ''})</span></h3>
+        <button class="acc-close" title="${tr('Schließen')}">✕</button>
       </div>
-      <div class="acc-section">
-        <h4>${tr('MCP / API-Tokens')}</h4>
-        <div class="acc-token-create">
-          <input id="tok-label" placeholder="${tr('Label (z. B. Arbeits-Laptop)')}" />
-          <button id="tok-add">${tr('Token erzeugen')}</button>
+      <div class="settings-layout">
+        <nav class="settings-nav" role="tablist">
+          <button type="button" data-settings-tab="account" role="tab">${tr('Konto')}</button>
+          <button type="button" data-settings-tab="security" role="tab">${tr('Sicherheit')}</button>
+          ${isAdmin ? `<button type="button" data-settings-tab="admin" role="tab">${tr('Administration')}</button>` : ''}
+        </nav>
+        <div class="settings-content">
+          <section data-settings-pane="account" role="tabpanel">
+            <div class="acc-section">
+              <h4>${tr('Konto')}</h4>
+              <div class="settings-account-info">
+                <div><span>${tr('Benutzername')}</span><strong>@${me.username || ''}</strong></div>
+                <div><span>${tr('Rolle')}</span><strong>${me.role === 'admin' ? tr('Admin') : tr('Member')}</strong></div>
+                <div><span>${tr('Quelle')}</span><strong>${me.auth_source || 'local'}</strong></div>
+                <div><span>${tr('Letzter Login')}</span><strong>${me.last_login_at ? fmtTime(me.last_login_at) : tr('noch nie angemeldet')}</strong></div>
+              </div>
+            </div>
+            <div class="acc-section">
+              <h4>${tr('Sprache')}</h4>
+              <select id="acc-locale" data-testid="locale-select" class="acc-locale">
+                ${i18n.availableLocales().map((l) => `<option value="${l.id}"${l.id === i18n.getLocale() ? ' selected' : ''}>${l.label}</option>`).join('')}
+              </select>
+            </div>
+          </section>
+          <section data-settings-pane="security" role="tabpanel" hidden>
+            <div class="acc-section">
+              <h4>${tr('MCP / API-Tokens')}</h4>
+              <div class="acc-token-create">
+                <input id="tok-label" placeholder="${tr('Label (z. B. Arbeits-Laptop)')}" />
+                <button id="tok-add">${tr('Token erzeugen')}</button>
+              </div>
+              <div id="tok-created" class="tok-created" style="display:none"></div>
+              <div id="tok-list" class="tok-list">${tr('Lade…')}</div>
+            </div>
+            <div class="acc-section">
+              <h4>${tr('Passwort ändern')}</h4>
+              <div class="acc-pw-row">
+                <input id="pw-old" type="password" placeholder="${tr('Aktuelles Passwort')}" />
+                <input id="pw-new" type="password" placeholder="${tr('Neues Passwort (min. 4 Zeichen)')}" />
+                <button id="pw-save">${tr('Speichern')}</button>
+              </div>
+              <div id="pw-msg" class="acc-msg"></div>
+            </div>
+            <div class="acc-section">
+              <h4>${tr('Sessions')}</h4>
+              <button type="button" class="acc-btn" id="acc-logout-all">${tr('Alle Sessions abmelden')}</button>
+            </div>
+          </section>
+          ${isAdmin ? `<section data-settings-pane="admin" role="tabpanel" hidden><div id="admin-pane"></div></section>` : ''}
         </div>
-        <div id="tok-created" class="tok-created" style="display:none"></div>
-        <div id="tok-list" class="tok-list">${tr('Lade…')}</div>
       </div>
-      <div class="acc-section">
-        <h4>${tr('Passwort ändern')}</h4>
-        <div class="acc-pw-row">
-          <input id="pw-old" type="password" placeholder="${tr('Aktuelles Passwort')}" />
-          <input id="pw-new" type="password" placeholder="${tr('Neues Passwort (min. 4 Zeichen)')}" />
-          <button id="pw-save">${tr('Speichern')}</button>
-        </div>
-        <div id="pw-msg" class="acc-msg"></div>
-      </div>
-      <div class="acc-section">
-        <h4>${tr('Sprache')}</h4>
-        <select id="acc-locale" data-testid="locale-select" class="acc-locale">
-          ${i18n.availableLocales().map((l) => `<option value="${l.id}"${l.id === i18n.getLocale() ? ' selected' : ''}>${l.label}</option>`).join('')}
-        </select>
-      </div>
-      ${getUser()?.role === 'admin' ? `<div class="acc-section">
-        <h4>${tr('Administration')}</h4>
-        <button class="acc-btn" id="acc-admin-users">${tr('Benutzer verwalten')}</button>
-      </div>` : ''}
-      <div class="acc-actions">
+      <div class="acc-actions settings-footer">
         ${api.hasElectronBridge?.() ? `<button id="acc-server">${tr('Server-URL ändern')}</button>` : ''}
-        <button id="acc-logout-all">${tr('Alle Sessions abmelden')}</button>
         <button id="acc-logout" class="danger">${tr('Abmelden')}</button>
       </div>
     </div>
@@ -203,6 +227,25 @@ async function openAccountModal() {
   const close = () => bd.remove();
   bd.querySelector('.acc-close').onclick = close;
   bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
+
+  const tabs = [...bd.querySelectorAll('[data-settings-tab]')];
+  const panes = [...bd.querySelectorAll('[data-settings-pane]')];
+  let adminRendered = false;
+  const showTab = (name) => {
+    if (name === 'admin' && !isAdmin) name = 'account';
+    for (const tab of tabs) {
+      const active = tab.dataset.settingsTab === name;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+    }
+    for (const pane of panes) pane.hidden = pane.dataset.settingsPane !== name;
+    if (name === 'admin' && !adminRendered) {
+      adminRendered = true;
+      adminUsers.renderInto(bd.querySelector('#admin-pane'));
+    }
+  };
+  for (const tab of tabs) tab.onclick = () => showTab(tab.dataset.settingsTab);
+  showTab(initialTab);
 
   const loadTokens = async () => {
     const listEl = bd.querySelector('#tok-list');
@@ -253,7 +296,8 @@ async function openAccountModal() {
     const msg = bd.querySelector('#pw-msg');
     msg.textContent = '';
     try {
-      await api.changePassword(bd.querySelector('#pw-old').value, bd.querySelector('#pw-new').value);
+      const res = await api.changePassword(bd.querySelector('#pw-old').value, bd.querySelector('#pw-new').value);
+      if (res && res.user) setUser(res.user);
       bd.querySelector('#pw-old').value = '';
       bd.querySelector('#pw-new').value = '';
       msg.textContent = tr('Passwort geändert ✓');
@@ -279,11 +323,6 @@ async function openAccountModal() {
   bd.querySelector('#acc-server')?.addEventListener('click', () => {
     close();
     api.configureServer?.();
-  });
-
-  bd.querySelector('#acc-admin-users')?.addEventListener('click', () => {
-    close();
-    adminUsers.openAdminModal();
   });
 
   bd.querySelector('#acc-logout-all').onclick = async () => {
@@ -317,6 +356,10 @@ async function openAccountModal() {
     renderAccountBar();
     render();
   };
+}
+
+function openAccountModal() {
+  openSettingsModal('account');
 }
 
   return { renderAccountBar, showAuthGate, showPasswordChangeGate, openAccountModal };

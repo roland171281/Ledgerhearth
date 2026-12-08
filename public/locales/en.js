@@ -237,6 +237,12 @@
     // Auth / account
     'Konto': 'Account',
     'Konto & MCP-Tokens ({user})': 'Account & MCP tokens ({user})',
+    'Konto & Einstellungen': 'Account & settings',
+    'Sicherheit': 'Security',
+    'Sessions': 'Sessions',
+    'Rolle': 'Role',
+    'Quelle': 'Source',
+    'Letzter Login': 'Last sign-in',
     'MCP / API-Tokens': 'MCP / API tokens',
     'Label (z. B. Arbeits-Laptop)': 'Label (e.g. work laptop)',
     'Token erzeugen': 'Create token',

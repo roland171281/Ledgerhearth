@@ -112,8 +112,9 @@ test('regression: admin UI creates users and forces the first password change', 
   await withPage(t, async (page) => {
     await login(page, srv.baseUrl, { toInbox: false });
     await page.locator('[data-testid="account-btn"]').click();
-    await page.locator('#acc-admin-users').click();
-    await page.locator('.admin-box').waitFor();
+    assert.match((await page.locator('[data-testid="account-title"]').textContent()) || '', /alice/);
+    await page.locator('[data-settings-tab="admin"]').click();
+    await page.locator('.admin-pane').waitFor();
 
     await page.locator('#admin-new-username').fill('bob');
     await page.locator('#admin-new-display').fill('Bob');
@@ -134,7 +135,7 @@ test('regression: admin UI creates users and forces the first password change', 
     assert.equal(await page.locator('.admin-user', { hasText: '@bob' }).locator('.admin-badge.status').textContent(), 'Aktiv');
 
     // Leave the admin area and sign out.
-    await page.locator('.admin-box .acc-close').click();
+    await page.locator('.account-box .acc-close').click();
     await page.locator('[data-testid="account-btn"]').click();
     await page.locator('#acc-logout').click();
     await page.locator('.auth-card').waitFor();
@@ -151,10 +152,18 @@ test('regression: admin UI creates users and forces the first password change', 
     await page.locator('[data-nav="today"]').waitFor();
     await page.locator('#main h1').waitFor();
 
-    // Member does not see the admin area.
+    // Member does not see the admin area, and the account title/tokens use the new user.
     await page.locator('[data-testid="account-btn"]').click();
     await page.locator('.account-box').waitFor();
-    assert.equal(await page.locator('#acc-admin-users').count(), 0);
+    const title = (await page.locator('[data-testid="account-title"]').textContent()) || '';
+    assert.match(title, /bob/);
+    assert.doesNotMatch(title, /alice/);
+    assert.equal(await page.locator('[data-settings-tab="admin"]').count(), 0);
+    await page.locator('[data-settings-tab="security"]').click();
+    await page.locator('#tok-label').fill('bob-token');
+    await page.locator('#tok-add').click();
+    await page.locator('#tok-created code').waitFor();
+    assert.match((await page.locator('#tok-created code').textContent()) || '', /^mtd_/);
   });
 });
 

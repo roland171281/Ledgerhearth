@@ -459,6 +459,7 @@ test('UI E2E: Account modal creates API token and SSE syncs external changes liv
     // Create an API token via Account modal.
     await page.locator('#account-bar .acc-btn').click();
     await page.locator('.account-box').waitFor();
+    await page.locator('[data-settings-tab="security"]').click();
     await page.locator('#tok-label').fill('Laptop-MCP');
     await page.locator('#tok-add').click();
     await page.locator('#tok-created code').waitFor();

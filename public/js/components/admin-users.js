@@ -37,16 +37,9 @@ function askPassword({ title, hint }) {
 }
 
 export function createAdminUsersUI({ getUser }) {
-  function openAdminModal() {
-    document.querySelector('.admin-backdrop')?.remove();
-    const bd = document.createElement('div');
-    bd.className = 'confirm-backdrop account-backdrop admin-backdrop';
-    bd.innerHTML = `
-      <div class="account-box admin-box">
-        <div class="account-head">
-          <h3>${tr('Benutzerverwaltung')}</h3>
-          <button class="acc-close" title="${tr('Schließen')}">✕</button>
-        </div>
+  function renderInto(container) {
+    container.innerHTML = `
+        <div class="admin-pane">
         <div class="admin-msg" id="admin-msg"></div>
         <section class="acc-section">
           <h4>${tr('Benutzer anlegen')}</h4>
@@ -66,16 +59,12 @@ export function createAdminUsersUI({ getUser }) {
           <button type="button" class="admin-audit-toggle" id="admin-audit-toggle">${tr('Audit-Log anzeigen')}</button>
           <div class="admin-audit" id="admin-audit" hidden></div>
         </section>
-      </div>
+        </div>
     `;
-    document.body.appendChild(bd);
-    const close = () => bd.remove();
-    bd.querySelector('.acc-close').onclick = close;
-    bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
 
-    const msg = bd.querySelector('#admin-msg');
-    const listEl = bd.querySelector('#admin-list');
-    const auditEl = bd.querySelector('#admin-audit');
+    const msg = container.querySelector('#admin-msg');
+    const listEl = container.querySelector('#admin-list');
+    const auditEl = container.querySelector('#admin-audit');
     let users = [];
 
     const showMsg = (text, kind = '') => {
@@ -218,16 +207,16 @@ export function createAdminUsersUI({ getUser }) {
       }
     });
 
-    bd.querySelector('#admin-create').onsubmit = async (e) => {
+    container.querySelector('#admin-create').onsubmit = async (e) => {
       e.preventDefault();
-      const username = bd.querySelector('#admin-new-username').value.trim();
-      const displayName = bd.querySelector('#admin-new-display').value.trim();
-      const password = bd.querySelector('#admin-new-password').value;
+      const username = container.querySelector('#admin-new-username').value.trim();
+      const displayName = container.querySelector('#admin-new-display').value.trim();
+      const password = container.querySelector('#admin-new-password').value;
       try {
         await api.createUser({ username, displayName, password });
-        bd.querySelector('#admin-new-username').value = '';
-        bd.querySelector('#admin-new-display').value = '';
-        bd.querySelector('#admin-new-password').value = '';
+        container.querySelector('#admin-new-username').value = '';
+        container.querySelector('#admin-new-display').value = '';
+        container.querySelector('#admin-new-password').value = '';
         showMsg(tr('Benutzer angelegt; das Passwort muss beim ersten Login geändert werden.'), 'ok');
         await load();
       } catch (err) {
@@ -235,7 +224,7 @@ export function createAdminUsersUI({ getUser }) {
       }
     };
 
-    bd.querySelector('#admin-audit-toggle').onclick = async () => {
+    container.querySelector('#admin-audit-toggle').onclick = async () => {
       if (!auditEl.hidden) { auditEl.hidden = true; return; }
       try {
         const res = await api.listAudit(100);
@@ -263,5 +252,5 @@ export function createAdminUsersUI({ getUser }) {
     load();
   }
 
-  return { openAdminModal };
+  return { renderInto };
 }

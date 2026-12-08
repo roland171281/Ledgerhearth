@@ -74,6 +74,34 @@
   padding: 20px; box-shadow: 0 18px 48px rgba(0,0,0,.3);
 }
 .account-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.settings-box { max-width: 980px; }
+.settings-user { color: var(--muted); font-weight: 400; font-size: 13px; }
+.settings-layout {
+  display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px;
+  min-height: 380px;
+}
+.settings-nav {
+  display: flex; flex-direction: column; gap: 3px;
+  border-right: 1px solid var(--border); padding-right: 12px;
+}
+.settings-nav button {
+  text-align: left; border: none; background: transparent; color: var(--muted);
+  border-radius: 8px; padding: 8px 10px; font-size: 13px; cursor: pointer;
+}
+.settings-nav button:hover { background: var(--hover); color: var(--text); }
+.settings-nav button.active { background: var(--chip-blue-bg); color: var(--chip-blue-text); font-weight: 600; }
+.settings-content { min-width: 0; }
+.settings-content .acc-section:first-child { border-top: none; padding-top: 0; }
+.settings-content .acc-section:last-child { padding-bottom: 0; }
+.settings-account-info { display: flex; flex-direction: column; gap: 6px; }
+.settings-account-info > div { display: flex; justify-content: space-between; gap: 16px; font-size: 12.5px; }
+.settings-account-info > div > span { color: var(--muted); }
+.settings-footer { margin-top: 14px; }
+@media (max-width: 700px) {
+  .settings-layout { grid-template-columns: 1fr; }
+  .settings-nav { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 0 0 8px; }
+  .settings-nav button { white-space: nowrap; }
+}
 .account-head h3 { margin: 0; font-size: 16px; }
 .acc-close {
   border: none; background: transparent; color: var(--muted);
