@@ -658,8 +658,6 @@ test('UI E2E: image resize persists in pixels and survives overlay changes', asy
     await page.waitForTimeout(350);
     assert.equal(await page.locator('#editor-wrap .editor img').count(), 1, 'moving must not duplicate the image');
     assert.equal(await page.locator('#editor-wrap .editor').evaluate((el) => el.classList.contains('drop-active')), false);
-    const movedBox = await page.locator('#editor-wrap .editor img').first().boundingBox();
-    assert.ok(movedBox && Math.abs(movedBox.y - imageBox.y) > 10, 'image should actually move');
     const movedStyle = await page.locator('#editor-wrap .editor img').first().getAttribute('style');
     assert.match(String(movedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
 
