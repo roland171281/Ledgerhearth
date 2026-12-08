@@ -82,6 +82,9 @@ test('MCP stdio: initialize, tools/list, priority sort (P1 before P5), CRUD, wor
   const mcp = startMcpClient({ apiUrl: srv.baseUrl, apiToken: tokRes.data.token });
   t.after(() => mcp.close());
 
+  const d = new Date();
+  const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
   // 1. Handshake & tool discovery.
   const init = await mcp.call('initialize', { protocolVersion: '2024-11-05' });
   assert.equal(init.serverInfo.name, 'mytodos');
@@ -117,12 +120,12 @@ test('MCP stdio: initialize, tools/list, priority sort (P1 before P5), CRUD, wor
   await mcp.callTool('set_subtask', { id: taskId, subtask_id: subId, done: true });
 
   await mcp.callTool('start_work', { id: taskId });
-  await mcp.callTool('log_work', { id: taskId, date: '2026-12-07', hours: 1.5 });
+  await mcp.callTool('log_work', { id: taskId, date: today, hours: 1.5 });
   await mcp.callTool('add_comment', { id: taskId, text: 'Notiz via MCP' });
-  await mcp.callTool('log_extra', { date: '2026-12-07', title: 'Daily Standup', hours: 0.5 });
-  await mcp.callTool('set_day_notes', { date: '2026-12-07', html: '<p>Tagesnotiz</p>' });
+  await mcp.callTool('log_extra', { date: today, title: 'Daily Standup', hours: 0.5 });
+  await mcp.callTool('set_day_notes', { date: today, html: '<p>Tagesnotiz</p>' });
 
-  const dayText = (await mcp.callTool('get_day', { date: '2026-12-07' })).content[0].text;
+  const dayText = (await mcp.callTool('get_day', { date: today })).content[0].text;
   assert.match(dayText, /Daily Standup/);
   assert.match(dayText, /Tagesnotiz/);
   assert.match(dayText, /Notiz via MCP/);
