@@ -13,7 +13,7 @@ const USER_ROLES = new Set(['admin', 'member']);
 
 /** Supported UI locales and themes. */
 const SUPPORTED_LOCALES = new Set(['de', 'en']);
-const SUPPORTED_THEMES = new Set(['light', 'dark', 'warm', 'nord', 'contrast']);
+const SUPPORTED_THEMES = new Set(['light', 'dark', 'warm', 'nord', 'ozean', 'wald', 'mitternacht', 'rose', 'contrast']);
 const SUPPORTED_FONT_SIZES = new Set(['small', 'normal', 'large', 'xlarge']);
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 

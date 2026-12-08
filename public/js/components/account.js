@@ -188,8 +188,9 @@ function openSettingsModal(initialTab = 'account') {
               <h4>${tr('Farbschema')}</h4>
               <div class="theme-grid" id="theme-grid">
                 ${THEMES.map((theme) => `<button type="button" class="theme-card${theme.id === (document.body.dataset.theme || 'light') ? ' active' : ''}" data-theme-id="${theme.id}" aria-pressed="${theme.id === (document.body.dataset.theme || 'light')}">
-                  <span class="theme-preview" style="--tp-bg:${theme.preview.bg};--tp-card:${theme.preview.card};--tp-accent:${theme.preview.accent};--tp-text:${theme.preview.text}">
+                  <span class="theme-preview" style="--tp-bg:${theme.preview.bg};--tp-card:${theme.preview.card};--tp-accent:${theme.preview.accent};--tp-text:${theme.preview.text};--tp-calendar:${theme.preview.calendar};--tp-icon:${theme.preview.icon}">
                     <span class="tp-card"></span><span class="tp-line"></span><span class="tp-accent"></span>
+                    <span class="tp-calendar"></span><span class="tp-icon"></span>
                   </span>
                   <span class="theme-label">${tr(theme.label)}</span>
                 </button>`).join('')}

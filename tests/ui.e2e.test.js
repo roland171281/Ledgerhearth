@@ -868,7 +868,7 @@ test('UI E2E: color themes can be selected and persist', async (t) => {
     await loginInBrowser(page, srv.baseUrl);
     await page.locator('[data-testid="account-btn"]').click();
     await page.locator('[data-settings-tab="appearance"]').click();
-    assert.equal(await page.locator('.theme-card').count(), 5);
+    assert.equal(await page.locator('.theme-card').count(), 9);
 
     await page.locator('.theme-card[data-theme-id="nord"]').click();
     await page.waitForTimeout(250);
@@ -882,6 +882,29 @@ test('UI E2E: color themes can be selected and persist', async (t) => {
     assert.equal(await page.evaluate(() => document.body.dataset.theme), 'warm');
     assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), false);
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(243, 234, 217)');
+
+    // New palettes also drive surfaces, calendar stripes and icon colors.
+    const newThemes = [
+      { id: 'ozean', bg: 'rgb(232, 245, 246)', dark: false },
+      { id: 'wald', bg: 'rgb(237, 243, 232)', dark: false },
+      { id: 'mitternacht', bg: 'rgb(23, 19, 38)', dark: true },
+      { id: 'rose', bg: 'rgb(248, 238, 240)', dark: false },
+    ];
+    for (const theme of newThemes) {
+      await page.locator(`.theme-card[data-theme-id="${theme.id}"]`).click();
+      await page.waitForTimeout(200);
+      assert.equal(await page.evaluate(() => document.body.dataset.theme), theme.id);
+      assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), theme.dark);
+      assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), theme.bg);
+    }
+    await page.locator('.theme-card[data-theme-id="ozean"]').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--calendar-week-1').trim()), '#67e8f9');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--icon-inbox').trim()), '#0f6f9a');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--dc-work-bg').trim()), '#eaf7f8');
+
+    await page.locator('.theme-card[data-theme-id="warm"]').click();
+    await page.waitForTimeout(250);
 
     // Font size is applied through the central --font-scale variable.
     await page.locator('[data-font-size="xlarge"]').click();

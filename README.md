@@ -141,7 +141,8 @@ Start here: [docs/README.md](docs/README.md).
   password resets, forced first password change, session/token revocation,
   audit log, and CLI break-glass.
 - Per-user language (German/English), color theme, and accent color.
-- Curated themes: **Hell**, **Dunkel**, **Warm**, **Nord** and **Hoher Kontrast**.
+- Curated themes: **Hell**, **Dunkel**, **Warm**, **Nord**, **Ozean**, **Wald**,
+  **Mitternacht**, **Rosé** and **Hoher Kontrast**.
 - Per-user text size: **Klein**, **Normal**, **Groß**, **Sehr groß**.
 
 ## Production

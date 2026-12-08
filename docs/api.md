@@ -37,7 +37,8 @@ session cookies for the UI and bearer tokens for MCP/scripts.
 | `POST` | `/api/auth/tokens` | Create an API token; raw value returned once |
 | `DELETE` | `/api/auth/tokens/:id` | Revoke an API token |
 
-`theme` accepts `light`, `dark`, `warm`, `nord` or `contrast`; an empty value
+`theme` accepts `light`, `dark`, `warm`, `nord`, `ozean`, `wald`,
+`mitternacht`, `rose` or `contrast`; an empty value
 means "no explicit choice" and keeps the local preference. `font_size` accepts
 `small`, `normal`, `large` or `xlarge`.
 

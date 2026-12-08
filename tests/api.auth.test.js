@@ -61,6 +61,9 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     const themed = await alice('PATCH', '/api/auth/preferences', { theme: 'nord' });
     assert.equal(themed.status, 200);
     assert.equal(themed.data.user.theme, 'nord');
+    const ocean = await alice('PATCH', '/api/auth/preferences', { theme: 'ozean' });
+    assert.equal(ocean.status, 200);
+    assert.equal(ocean.data.user.theme, 'ozean');
     const badTheme = await alice('PATCH', '/api/auth/preferences', { theme: 'neon' });
     assert.equal(badTheme.status, 400);
     assert.equal(badTheme.data.code, 'VALIDATION_ERROR');
