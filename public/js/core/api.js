@@ -94,6 +94,7 @@ export const api = (() => {
     reorderSubtasks: (taskId, ids) => request('PUT', `/api/tasks/${encodeURIComponent(taskId)}/subtasks/reorder`, { ids }),
 
     addComment: (taskId, comment) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/comments`, comment),
+    updateComment: (commentId, text) => request('PATCH', `/api/comments/${encodeURIComponent(commentId)}`, { text }),
     deleteComment: (commentId) => request('DELETE', `/api/comments/${encodeURIComponent(commentId)}`),
 
     setWork: (taskId, date, hours, opts) => request('PUT', `/api/tasks/${encodeURIComponent(taskId)}/work/${encodeURIComponent(date)}`, { hours }, opts),

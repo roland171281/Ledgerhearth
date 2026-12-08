@@ -7,6 +7,7 @@ import { $, i18n, tr, fmtDate, fmtTime, fmtHours, localDateStr, uid } from '../c
 import { buildTextDiffEl } from '../core/history-diff.js';
 import { buildEditor } from '../components/rich-editor.js';
 import { askConfirm } from '../components/modals.js';
+import { startCommentEdit } from '../components/comment-edit.js';
 import { consumeSuppressClick, setSuppressNextClick } from '../components/drag-state.js';
 
 export function createTaskOverlay({
@@ -559,6 +560,15 @@ function buildComments(c, t) {
       const stamp = document.createElement('span');
       stamp.className = 'stamp';
       stamp.textContent = fmtTime(co.createdAt);
+      const edit = document.createElement('button');
+      edit.className = 'comment-edit-btn';
+      edit.title = tr('Kommentar bearbeiten');
+      edit.innerHTML = iconSvg('pencil-line', 'button-icon');
+      edit.onmousedown = (e) => e.preventDefault();
+      edit.onclick = (e) => {
+        e.preventDefault();
+        startCommentEdit({ item, comment: co, textEl: txt, rerender: renderComments });
+      };
       const del = document.createElement('button');
       del.className = 'mini-x';
       del.title = tr('Kommentar löschen');
@@ -568,7 +578,7 @@ function buildComments(c, t) {
         api.deleteComment(co.id).catch((e) => console.error('[deleteComment]', e));
         renderComments();
       };
-      item.append(txt, stamp, del);
+      item.append(txt, stamp, edit, del);
       list.appendChild(item);
     }
   };

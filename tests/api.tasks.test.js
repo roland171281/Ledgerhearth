@@ -133,6 +133,11 @@ test('Tasks: Subtasks, Kommentare, Worklogs und Tagesnotizen/Extras inkl. Isolat
     // Comments.
     const c = await alice('POST', `/api/tasks/${taskId}/comments`, { text: 'Hallo' });
     assert.equal(c.status, 201);
+    const cUpd = await alice('PATCH', `/api/comments/${c.data.id}`, { text: 'Hallo neu' });
+    assert.equal(cUpd.status, 200);
+    assert.equal(cUpd.data.text, 'Hallo neu');
+    assert.equal((await bob('PATCH', `/api/comments/${c.data.id}`, { text: 'Fremd' })).status, 404);
+    assert.equal((await alice('PATCH', `/api/comments/${c.data.id}`, { text: '   ' })).status, 400);
     assert.equal((await bob('DELETE', `/api/comments/${c.data.id}`)).status, 404);
     assert.equal((await alice('DELETE', `/api/comments/${c.data.id}`)).status, 200);
     assert.equal((await alice('DELETE', `/api/comments/${c.data.id}`)).status, 404);

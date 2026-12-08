@@ -146,6 +146,45 @@ test('regression: adding a comment does not shift the task row', async (t) => {
   });
 });
 
+test('regression: comments can be edited inline and in the task overlay', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const task = await alice('POST', '/api/tasks', { title: 'Editable comment', list: 'working' });
+  await alice('POST', `/api/tasks/${task.data.id}/comments`, { text: 'Erster Text' });
+
+  await withPage(t, async (page) => {
+    await openToday(page, srv.baseUrl);
+    await page.locator('#day-comments-toggle').click();
+    const item = page.locator('#sec-worked .mc-item').first();
+    await item.hover();
+    await item.locator('.comment-edit-btn').click();
+    const input = page.locator('#sec-worked .comment-edit-input');
+    await input.fill('Inline korrigiert');
+    await input.press('Enter');
+    await page.waitForTimeout(250);
+    assert.equal((await page.locator('#sec-worked .mc-item .t').first().textContent()) || '', 'Inline korrigiert');
+    let state = await alice('GET', '/api/state');
+    let saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
+    assert.equal(saved.comments[0].text, 'Inline korrigiert');
+
+    // Edit the same comment from the task overlay.
+    await page.locator('[data-group="working"] .mini-task .t', { hasText: 'Editable comment' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const overlayItem = page.locator('#ov-comments .c-item').first();
+    await overlayItem.hover();
+    await overlayItem.locator('.comment-edit-btn').click();
+    const overlayInput = page.locator('#ov-comments .comment-edit-input');
+    await overlayInput.fill('Overlay korrigiert');
+    await overlayInput.press('Enter');
+    await page.waitForTimeout(250);
+    assert.equal((await page.locator('#ov-comments .c-item .c-text').first().textContent()) || '', 'Overlay korrigiert');
+    state = await alice('GET', '/api/state');
+    saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
+    assert.equal(saved.comments[0].text, 'Overlay korrigiert');
+  });
+});
+
 test('regression: HEUTE hours update the total and persist', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

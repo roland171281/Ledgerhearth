@@ -42,7 +42,7 @@ test('UI contract: core/api.js exposes the API surface used by the frontend', ()
     'load', 'save',
     'createTask', 'patchTask', 'deleteTask',
     'addSubtask', 'patchSubtask', 'deleteSubtask', 'reorderSubtasks',
-    'addComment', 'deleteComment',
+    'addComment', 'updateComment', 'deleteComment',
     'setWork', 'deleteWork',
     'setDayNotes', 'addExtra', 'patchExtra', 'deleteExtra',
     'renameTag', 'deleteTag',

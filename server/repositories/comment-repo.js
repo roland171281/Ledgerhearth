@@ -19,12 +19,26 @@ function createCommentRepo(db) {
     return { id, text, createdAt };
   }
 
+  async function updateComment(userId, commentId, input = {}) {
+    const text = String(input.text || '').trim();
+    if (!text) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Leerer Kommentar');
+    const r = await db.query(
+      `UPDATE comments SET text = $1
+       WHERE id = $2 AND user_id = $3
+       RETURNING id, task_id, text, created_at`,
+      [text, commentId, userId]
+    );
+    if (r.rows.length === 0) return null;
+    const row = r.rows[0];
+    return { id: row.id, taskId: row.task_id, text: row.text, createdAt: row.created_at };
+  }
+
   async function deleteComment(userId, commentId) {
     const r = await db.query('DELETE FROM comments WHERE id = $1 AND user_id = $2', [commentId, userId]);
     return r.rowCount > 0;
   }
 
-  return { addComment, deleteComment };
+  return { addComment, updateComment, deleteComment };
 }
 
 module.exports = { createCommentRepo };

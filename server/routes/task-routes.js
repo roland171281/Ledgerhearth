@@ -113,6 +113,18 @@ function createTaskRoutes({ store }) {
       return true;
     }
 
+    if (method === 'PATCH' && (m = pathname.match(/^\/api\/comments\/([^/]+)$/))) {
+      const body = await readJsonBody(req);
+      const comment = await store.updateComment(userId, decodeParam(m[1]), body);
+      if (!comment) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Kommentar nicht gefunden');
+        return true;
+      }
+      notify('comment:update');
+      sendJson(res, 200, comment);
+      return true;
+    }
+
     if (method === 'DELETE' && (m = pathname.match(/^\/api\/comments\/([^/]+)$/))) {
       const ok = await store.deleteComment(userId, decodeParam(m[1]));
       if (!ok) {

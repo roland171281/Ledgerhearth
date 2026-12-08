@@ -290,6 +290,21 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
   width: 28px; cursor: pointer; flex-shrink: 0;
 }
 .mc-input-row button:hover { border-color: var(--accent); color: var(--accent); }
+.comment-edit-btn {
+  border: none; background: none; color: var(--muted);
+  cursor: pointer; padding: 0 2px; flex: none; opacity: .35; line-height: 1;
+}
+.c-item:hover .comment-edit-btn,
+.mc-item:hover .comment-edit-btn { opacity: 1; }
+.comment-edit-btn:hover { color: var(--accent); }
+.comment-edit-btn .ui-icon { width: 13px; height: 13px; }
+.comment-edit-input {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--card); color: var(--text);
+  padding: 3px 6px; font: inherit; font-size: 12px;
+}
+.comment-edit-input:focus { outline: none; border-color: var(--accent); }
 .mini-task .c-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 3px;
   border: none; background: none; color: var(--muted);

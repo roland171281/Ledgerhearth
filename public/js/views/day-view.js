@@ -7,6 +7,7 @@ import { iconSvg } from '../core/icons.js';
 import { buildEditor } from '../components/rich-editor.js';
 import { consumeSuppressClick } from '../components/drag-state.js';
 import { collapsedDayCards } from '../core/state.js';
+import { startCommentEdit } from '../components/comment-edit.js';
 import { selectToday } from '../core/today.js';
 
 function byPriority(a, b) {
@@ -178,7 +179,17 @@ function renderDay(main, dateStr) {
         item.className = 'mc-item';
         const txt = document.createElement('span'); txt.className = 't'; txt.textContent = c.text;
         const stamp = document.createElement('span'); stamp.className = 'stamp'; stamp.textContent = fmtTime(c.createdAt);
-        item.append(txt, stamp);
+        const edit = document.createElement('button');
+        edit.className = 'comment-edit-btn';
+        edit.title = tr('Kommentar bearbeiten');
+        edit.innerHTML = iconSvg('pencil-line', 'button-icon');
+        edit.onmousedown = (e) => e.preventDefault();
+        edit.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          startCommentEdit({ item, comment: c, textEl: txt, rerender: renderPanel });
+        };
+        item.append(txt, stamp, edit);
         list.appendChild(item);
       }
       const btn = row.querySelector('.c-btn');
@@ -195,7 +206,7 @@ function renderDay(main, dateStr) {
       updateCommentsToggle();
     };
     input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
-    panel.querySelector('button').onclick = add;
+    panel.querySelector('.mc-input-row button').onclick = add;
     panel.addEventListener('mousedown', (e) => e.stopPropagation());
   }
 

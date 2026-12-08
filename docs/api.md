@@ -91,6 +91,7 @@ Traefik, use `flushInterval: -1`.
 | `PATCH` | `/api/subtasks/:id` | Update a subtask |
 | `DELETE` | `/api/subtasks/:id` | Delete a subtask |
 | `POST` | `/api/tasks/:id/comments` | Add a journal comment |
+| `PATCH` | `/api/comments/:id` | Edit a comment (`{ text }`) |
 | `DELETE` | `/api/comments/:id` | Delete a comment |
 | `PUT` | `/api/tasks/:id/work/:date` | Set work hours for a day |
 | `DELETE` | `/api/tasks/:id/work/:date` | Remove a work day |

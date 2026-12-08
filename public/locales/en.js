@@ -202,6 +202,7 @@
     'Unteraufgabe erledigen / wiedereröffnen': 'Complete / reopen subtask',
     'Fertig? → „Erledigt" oben setzen': 'All done? → set “Done” above',
     'Kommentar hinzufügen': 'Add comment',
+    'Kommentar bearbeiten': 'Edit comment',
     'Kommentar löschen': 'Delete comment',
     'Kommentar … (Enter)': 'Comment … (Enter)',
     'Noch keine Kommentare': 'No comments yet',
