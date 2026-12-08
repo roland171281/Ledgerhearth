@@ -735,6 +735,10 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
     // Notes maximize into an overlay and minimize back.
     await page.locator('[data-testid="notes-expand"]').click();
     await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'visible' });
+    const notesBox = await page.locator('[data-testid="notes-overlay"] .overlay-card').boundingBox();
+    const viewport = page.viewportSize();
+    assert.ok(notesBox && viewport && notesBox.width > viewport.width * 0.9,
+      'notes overlay should fill the screen like the task overlay');
     await page.locator('[data-testid="notes-minimize"]').click();
     await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'hidden' });
 
