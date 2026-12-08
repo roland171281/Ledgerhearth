@@ -30,11 +30,18 @@ function buildEditor(wrap, getHtml, setHtml) {
   `;
   const ed = wrap.querySelector('.editor');
   ed.innerHTML = getHtml() || '';
+  // Keep a width attribute as a fallback for browsers that drop inline styles
+  // when an image is moved inside the contenteditable.
+  for (const img of ed.querySelectorAll('img')) {
+    const w = img.style.width;
+    if (/^\d+px$/.test(w)) img.setAttribute('width', String(parseInt(w, 10)));
+  }
 
   // Image size: click an image -> selection frame + handle in the bottom right, drag dynamically;
   // Frame/handle are floating overlays (they do not pollute the note HTML); width (px) stays in the HTML.
   // Pixel width keeps the image stable when the editor changes width (notes maximize/minimize).
   let imgHandle = null, imgFrame = null, imgCur = null, imgDrag = null;
+  let dragImage = null; // image currently being moved inside this editor
   const hideImgHandle = () => {
     if (imgHandle) { imgHandle.remove(); imgHandle = null; }
     if (imgFrame) { imgFrame.remove(); imgFrame = null; }
@@ -76,6 +83,7 @@ function buildEditor(wrap, getHtml, setHtml) {
     if (!imgDrag || !imgCur || !imgCur.isConnected) return;
     const px = Math.min(imgDrag.maxW, Math.max(24, Math.round(imgDrag.startW + e.clientX - imgDrag.startX)));
     imgCur.style.width = px + 'px';
+    imgCur.setAttribute('width', String(px)); // fallback if a browser drops inline styles while moving
     positionImgHandle();
   });
   document.addEventListener('mouseup', () => {
@@ -106,6 +114,37 @@ function buildEditor(wrap, getHtml, setHtml) {
       hideImgHandle();
     }
   });
+
+  function insertHtmlAtPoint(html, x, y) {
+    let range = null;
+    if (document.caretRangeFromPoint) {
+      range = document.caretRangeFromPoint(x, y);
+    } else if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (pos) {
+        range = document.createRange();
+        range.setStart(pos.offsetNode, pos.offset);
+        range.collapse(true);
+      }
+    }
+    if (!range || !ed.contains(range.startContainer)) {
+      ed.focus();
+      range = document.createRange();
+      range.selectNodeContents(ed);
+      range.collapse(false);
+    }
+    const frag = range.createContextualFragment(html);
+    const last = frag.lastChild;
+    range.insertNode(frag);
+    if (last) {
+      const after = document.createRange();
+      after.setStartAfter(last);
+      after.collapse(true);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(after);
+    }
+  }
 
   function placeCaretAtEnd(el) {
     const r = document.createRange();
@@ -284,13 +323,39 @@ function buildEditor(wrap, getHtml, setHtml) {
 
   ed.addEventListener('dragover', (e) => { e.preventDefault(); ed.classList.add('drop-active'); });
   ed.addEventListener('dragleave', () => ed.classList.remove('drop-active'));
+  ed.addEventListener('dragstart', (e) => {
+    const img = e.target.closest && e.target.closest('img');
+    if (!img || !ed.contains(img)) return;
+    dragImage = { img, html: img.outerHTML };
+    try {
+      e.dataTransfer.effectAllowed = 'copyMove';
+      e.dataTransfer.setData('text/html', img.outerHTML);
+      e.dataTransfer.setData('text/plain', img.src);
+    } catch { /* synthetic events may not provide dataTransfer */ }
+  });
+  ed.addEventListener('dragend', () => { dragImage = null; });
   ed.addEventListener('drop', async (e) => {
     e.preventDefault();
     ed.classList.remove('drop-active');
     saveSel();
     const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
-    for (const f of files) {
-      await insertImageFile(f, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
+    if (files.length) {
+      for (const f of files) {
+        await insertImageFile(f, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
+      }
+      return;
+    }
+    // Move an image inside the same editor. The browser's native move can
+    // re-serialize the image without its inline width; use the stored HTML
+    // (including style/width) instead and remove the original afterwards.
+    if (dragImage) {
+      const html = e.dataTransfer?.getData('text/html') || dragImage.html;
+      if (/<img\b/i.test(html)) {
+        insertHtmlAtPoint(html, e.clientX, e.clientY);
+        if (dragImage.img.isConnected) dragImage.img.remove();
+        dragImage = null;
+        setHtml(ed.innerHTML);
+      }
     }
   });
 }

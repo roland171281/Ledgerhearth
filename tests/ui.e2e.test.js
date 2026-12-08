@@ -617,6 +617,21 @@ test('UI E2E: image resize persists in pixels and survives overlay changes', asy
     assert.match(resized.style, /^\d+px$/);
     assert.ok(resized.width < before - 20, 'image must actually shrink');
 
+    // Move the image inside the editor: the custom drop path must keep the
+    // pixel width instead of re-inserting a natural-size clone.
+    await page.evaluate(() => {
+      const ed = document.querySelector('#editor-wrap .editor');
+      const image = ed.querySelector('img');
+      const dt = new DataTransfer();
+      image.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      const r = ed.getBoundingClientRect();
+      ed.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: dt, clientX: r.x + 20, clientY: r.y + 20 }));
+    });
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 1, 'moving must not duplicate the image');
+    const movedStyle = await page.locator('#editor-wrap .editor img').first().getAttribute('style');
+    assert.match(String(movedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
+
     // Reopen: the pixel width must come back unchanged.
     await page.locator('[data-testid="overlay-close"]').click();
     await page.waitForTimeout(400);
@@ -670,6 +685,7 @@ test('UI E2E: image resize persists in pixels and survives overlay changes', asy
 
     const saved = await alice('GET', `/api/tasks/${taskId}`);
     assert.match(saved.data.note || '', /width: \d+px/);
+    assert.match(saved.data.note || '', /width="\d+"/);
   });
 });
 
