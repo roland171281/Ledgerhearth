@@ -63,7 +63,7 @@ function renderOverview(main) {
       </div>
       <div class="search-field">
         <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-        <input id="list-search" data-testid="search-input" placeholder="${tr('Aufgaben durchsuchen …')}" value="" autocomplete="off" spellcheck="false" />
+        <input id="list-search" data-testid="search-input" type="search" name="task_search" placeholder="${tr('Aufgaben durchsuchen …')}" value="" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
         ${getListSearch() ? `<button id="search-clear" title="${tr('Filter löschen')}">✕</button>` : ''}
       </div>
     </div>

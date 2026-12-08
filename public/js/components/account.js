@@ -225,6 +225,7 @@ function openSettingsModal(initialTab = 'account') {
             <div class="acc-section">
               <h4>${tr('Passwort ändern')}</h4>
               <div class="acc-pw-row">
+                <input type="text" name="username" autocomplete="username" value="${me.username || ''}" hidden tabindex="-1" aria-hidden="true" />
                 <input id="pw-old" type="password" placeholder="${tr('Aktuelles Passwort')}" autocomplete="current-password" />
                 <input id="pw-new" type="password" placeholder="${tr('Neues Passwort (min. 4 Zeichen)')}" autocomplete="new-password" />
                 <button id="pw-save">${tr('Speichern')}</button>

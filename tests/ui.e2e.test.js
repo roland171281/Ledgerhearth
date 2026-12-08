@@ -163,6 +163,45 @@ test('UI E2E: Task anlegen, im Backend vorhanden, abhaken -> Done, re-open', asy
   });
 });
 
+test('UI E2E: opening Account modal does not overwrite list search (autofill regression)', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const a = await alice('POST', '/api/tasks', { title: 'Alpha planen', list: 'inbox' });
+  const b = await alice('POST', '/api/tasks', { title: 'Beta reviewen', list: 'inbox' });
+  assert.equal(a.status, 201);
+  assert.equal(b.status, 201);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task').first().waitFor();
+
+    // Filter the list so we can detect accidental overwrite/clear.
+    await page.locator('#list-search').fill('Alpha');
+    await page.waitForTimeout(200);
+    let titles = await page.locator('.task .title').allTextContents();
+    assert.deepEqual(titles, ['Alpha planen']);
+
+    // Open Account/Settings modal (contains password fields that used to trigger autofill).
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('[data-testid="account-title"]').waitFor();
+    // Switch to Security tab where password fields live (fields exist in DOM either way).
+    await page.locator('[data-settings-tab="security"]').click();
+    await page.locator('#pw-old').waitFor({ state: 'attached' });
+
+    // The hidden username field must exist so password managers have a correct target.
+    const usernameField = page.locator('input[name="username"][autocomplete="username"]');
+    await usernameField.waitFor({ state: 'attached' });
+    assert.equal(await usernameField.getAttribute('value'), 'alice');
+
+    // Search value and filtered results must remain unchanged.
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('#list-search').inputValue(), 'Alpha');
+    titles = await page.locator('.task .title').allTextContents();
+    assert.deepEqual(titles, ['Alpha planen']);
+  });
+});
+
 test('UI E2E: Suche filtert Tasks und leeren Zustand korrekt anzeigen', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
