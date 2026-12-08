@@ -194,6 +194,20 @@ body.dark .h-diff .h-ins, body.dark .h-diff-block.ins { color: #86efac; }
 body.dark .overlay-head .wait-btn.on,
 body.dark .overlay-head .wait-btn.on:hover { color: #3b2a06; }
 .overlay-head .wait-btn.on .ui-icon { color: currentColor; }
+.wait-control { position: relative; display: inline-flex; align-items: center; }
+.wait-control .wait-btn.on { padding-right: 30px; }
+.wait-control.on .wait-clear { color: #fff; }
+body.dark .wait-control.on .wait-clear { color: #3b2a06; }
+.wait-clear {
+  position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+  width: 18px; height: 18px; border: none; border-radius: 50%;
+  background: transparent; color: inherit; opacity: .78;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; line-height: 1; cursor: pointer; padding: 0;
+}
+.wait-clear:hover { opacity: 1; background: rgba(0, 0, 0, .12); }
+body.dark .wait-clear:hover { background: rgba(255, 255, 255, .15); }
+.wait-clear[hidden] { display: none; }
 
 .week-grid { display: flex; flex-direction: column; gap: 12px; }
 .week-day {

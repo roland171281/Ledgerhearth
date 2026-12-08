@@ -121,7 +121,10 @@ function buildOverlay(t) {
           <span class="pill-check">✓</span><span class="pill-label">${tr('Erledigt')}</span>
           <input type="date" id="f-done-date" class="pill-date" title="${tr('Erledigt am (änderbar, zählt fürs Tagebuch)')}" />
         </div>
-        <button class="ghost-btn wait-btn" id="f-wait-btn" title="${tr('Wartet auf jemanden – setzt die Aufgabe nach WAITING')}"></button>
+        <span class="wait-control" id="f-wait-control">
+          <button class="ghost-btn wait-btn" id="f-wait-btn" title="${tr('Wartet auf jemanden – setzt die Aufgabe nach WAITING')}"></button>
+          <button type="button" class="wait-clear" id="f-wait-clear" title="${tr('Wartet-auf-Eintrag entfernen')}" hidden>✕</button>
+        </span>
         <input type="text" class="wait-input" id="f-wait-input" placeholder="${tr('Wer wartet? (Enter)')}" style="display:none" />
         <span class="spacer"></span>
         <button class="danger-btn" id="ov-del" data-testid="overlay-delete">${tr('Löschen')}</button>
@@ -206,7 +209,8 @@ function buildOverlay(t) {
     t.list = listSel.value;
     if (t.list === 'working' && old !== 'working') t.prevList = old;
     if (t.list !== 'working' && old === 'working') t.prevList = undefined;
-    patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null });
+    if (t.list !== 'waiting' && t.waitingFor) t.waitingFor = '';
+    patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null, waitingFor: t.waitingFor });
     render();
   };
   const due = fieldsEl.querySelector('#f-due');
@@ -257,24 +261,42 @@ function buildOverlay(t) {
   doneDate.addEventListener('click', (e) => e.stopPropagation()); // Datum-Klick = kein Toggle
 
   // "Waiting for" button in the header: click -> text input -> task to WAITING (empty + Enter = back)
+  const waitControl = root.querySelector('#f-wait-control');
   const waitBtn = root.querySelector('#f-wait-btn');
+  const waitClear = root.querySelector('#f-wait-clear');
   const waitInput = root.querySelector('#f-wait-input');
   const syncWait = () => {
     waitBtn.innerHTML = `${iconSvg('hourglass', 'icon-waiting button-icon')}<span class="wb-label"></span>`;
     waitBtn.querySelector('.wb-label').textContent = t.waitingFor
       ? tr('Wartet auf: {name}', { name: t.waitingFor })
       : tr('Wartet auf');
-    waitBtn.classList.toggle('on', !!t.waitingFor || t.list === 'waiting');
+    const active = !!t.waitingFor || t.list === 'waiting';
+    waitBtn.classList.toggle('on', active);
+    waitControl.classList.toggle('on', active);
+    waitClear.hidden = !active;
   };
   syncWait();
   waitBtn.onclick = () => {
-    waitBtn.style.display = 'none';
+    waitControl.style.display = 'none';
     waitInput.style.display = '';
     waitInput.value = t.waitingFor || '';
     waitInput.focus();
     waitInput.select();
   };
-  const closeWaitInput = () => { waitInput.style.display = 'none'; waitBtn.style.display = ''; syncWait(); };
+  waitClear.onclick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    t.waitingFor = '';
+    if (t.list === 'waiting') {
+      t.list = t.prevList || 'backlog';
+      t.prevList = undefined;
+    }
+    patchTaskRemote(t.id, { waitingFor: '', list: t.list, prevList: t.prevList || null });
+    listSel.value = t.list;
+    syncWait();
+    render();
+  };
+  const closeWaitInput = () => { waitInput.style.display = 'none'; waitControl.style.display = ''; syncWait(); };
   waitInput.onkeydown = (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); closeWaitInput(); return; }
     if (e.key !== 'Enter') return;
@@ -323,6 +345,8 @@ function buildOverlay(t) {
     builtFor: t.id,
     shownSub: undefined,
     syncDone,
+    syncWait,
+    listSel,
   };
 
   if (overlay && overlay.isNew) titleEl.focus();
@@ -404,8 +428,10 @@ function syncOverlay(t, forceContent) {
   }
   overlayDom.card.classList.toggle('sub-open', !!overlay.sub);
 
-  // Keep the done status (check + date) in sync
+  // Keep the done/waiting status and list select in sync
   overlayDom.syncDone && overlayDom.syncDone();
+  overlayDom.syncWait && overlayDom.syncWait();
+  if (overlayDom.listSel && overlayDom.listSel.value !== t.list) overlayDom.listSel.value = t.list;
 
   // Rail (small - redrawn on every sync without losing focus)
   const rail = overlayDom.railEl;

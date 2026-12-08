@@ -128,10 +128,32 @@ test('regression: WAITING button gets an active filled style', async (t) => {
     });
     assert.notEqual(styles.background, 'rgba(0, 0, 0, 0)');
     assert.equal(styles.background, styles.border, JSON.stringify(styles));
-    const state = await alice('GET', '/api/state');
-    const saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
-    assert.equal(saved.waitingFor, 'Alex');
-    assert.equal(saved.list, 'waiting');
+    const clear = page.locator('#f-wait-clear');
+    assert.equal(await clear.isVisible(), true);
+    await clear.click();
+    await page.waitForTimeout(250);
+    assert.equal(await button.evaluate((el) => el.classList.contains('on')), false);
+    let state = await alice('GET', '/api/state');
+    let saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
+    assert.equal(saved.waitingFor, '');
+    assert.equal(saved.list, 'inbox');
+
+    // Setting waiting again and changing the list away must also clear it.
+    await button.click();
+    await page.locator('#f-wait-input').fill('Bob');
+    await page.locator('#f-wait-input').press('Enter');
+    await page.waitForTimeout(250);
+    let pre = await alice('GET', '/api/state');
+    let preTask = (pre.data.tasks || []).find((x) => x.id === task.data.id);
+    assert.equal(preTask.list, 'waiting');
+    assert.equal(preTask.waitingFor, 'Bob');
+    await page.locator('#f-list').selectOption('inbox');
+    await page.waitForTimeout(250);
+    state = await alice('GET', '/api/state');
+    saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
+    assert.equal(saved.waitingFor, '');
+    assert.equal(saved.list, 'inbox');
+    assert.equal(await button.evaluate((el) => el.classList.contains('on')), false);
   });
 });
 

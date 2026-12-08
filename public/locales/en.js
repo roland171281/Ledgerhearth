@@ -203,6 +203,7 @@
     'Fertig? → „Erledigt" oben setzen': 'All done? → set “Done” above',
     'Kommentar hinzufügen': 'Add comment',
     'Kommentar bearbeiten': 'Edit comment',
+    'Wartet-auf-Eintrag entfernen': 'Remove waiting-for entry',
     'Kommentar löschen': 'Delete comment',
     'Kommentar … (Enter)': 'Comment … (Enter)',
     'Noch keine Kommentare': 'No comments yet',
