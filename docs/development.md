@@ -102,6 +102,27 @@ Test types:
 The runner uses Electron as the Node runtime. Run suites in separate processes;
 combined runs can hang in some environments. Use `--verbose` for full TAP output.
 
+### Regression coverage
+
+`tests/regressions.e2e.test.js` keeps focused cases for bugs that were fixed in
+the HEUTE cockpit and note-image editor:
+
+| Regression | Test |
+|---|---|
+| HEUTE must be the default view | `regression: HEUTE is the default landing view` |
+| Global comments toggle | `regression: global HEUTE comments toggle shows and hides all panels` |
+| Hours on planning rows | `regression: HEUTE hours update the total and persist` |
+| Picker must not offer visible tasks | `regression: HEUTE picker excludes tasks already visible` |
+| Notes overlay must fill the viewport | `regression: notes overlay fills the viewport` |
+| Image width/frame after resize | `regression: image resize keeps pixel width and the frame stays in the editor` |
+| Image move must not reset size | `regression: moving a framed image keeps width and disables native drag` |
+| Ctrl+X / Ctrl+V on a framed image | `regression: Ctrl+X / Ctrl+V work with a framed image` |
+
+Earlier refactor regressions are covered in the normal suites: overview
+category sorting (`ui.e2e`), auth middleware (`auth.unit`), proxy trust and
+error contracts (`api.auth` / `api.misc`), store facade collisions
+(`store.unit`), UI module contracts (`ui.static`), and the Electron smoke test.
+
 ### Adding an E2E test
 
 - Start a fresh test server with `startTestServer()`.

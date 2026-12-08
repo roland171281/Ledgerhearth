@@ -81,6 +81,7 @@ FAST_TESTS=(
 # Browser E2E (Playwright + real headless Chrome + real server).
 E2E_TESTS=(
   tests/ui.e2e.test.js
+  tests/regressions.e2e.test.js
 )
 
 UNIT_TESTS=(

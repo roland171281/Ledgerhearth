@@ -1,0 +1,284 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+const { startTestServer, createCookieClient } = require('./helpers/test-server');
+
+const CHROME = process.env.CHROME_BIN || '/usr/bin/google-chrome-stable';
+
+const pad = (n) => String(n).padStart(2, '0');
+const localDate = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+
+async function setupAlice(srv) {
+  const alice = createCookieClient(srv.baseUrl);
+  const res = await alice('POST', '/api/auth/setup', {
+    username: 'alice', password: 'geheim', displayName: 'Alice',
+  });
+  assert.equal(res.status, 201);
+  return alice;
+}
+
+async function withPage(t, fn, { permissions = [] } = {}) {
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  if (permissions.length) await context.grantPermissions(permissions);
+  const page = await context.newPage();
+  const pageErrors = [];
+  const consoleErrors = [];
+  const badResponses = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err && err.stack ? err.stack : err)));
+  page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
+  page.on('response', (res) => {
+    if (res.status() >= 500) badResponses.push(`${res.status()} ${res.url()}`);
+  });
+  try {
+    await fn(page);
+    assert.deepEqual(pageErrors, [], `Unexpected pageerror(s): ${pageErrors.join(' | ')}`);
+    assert.deepEqual(consoleErrors, [], `Unexpected console.error(s): ${consoleErrors.join(' | ')}`);
+    assert.deepEqual(badResponses, [], `Unexpected HTTP 5xx response(s): ${badResponses.join(' | ')}`);
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+}
+
+async function login(page, baseUrl, { toInbox = true } = {}) {
+  await page.goto(baseUrl + '/');
+  await page.locator('.auth-card').waitFor();
+  await page.locator('#auth-user').fill('alice');
+  await page.locator('#auth-pass').fill('geheim');
+  await page.locator('.auth-submit').click();
+  await page.locator('[data-nav="today"]').waitFor();
+  await page.locator('#main').waitFor();
+  if (toInbox) await page.locator('[data-nav="inbox"]').click();
+}
+
+async function openToday(page, baseUrl) {
+  await login(page, baseUrl);
+  await page.locator('[data-nav="today"]').click();
+  await page.locator('#main h1').waitFor();
+}
+
+const SVG = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect width="1200" height="400" fill="#4a7dff"/><circle cx="600" cy="200" r="150" fill="#fff"/></svg>'
+);
+
+async function uploadImage(page, editor, name = 'large.svg') {
+  await page.locator(`${editor} .editor[contenteditable="true"]`).click();
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.locator(`${editor} [data-act="image"]`).click(),
+  ]);
+  await chooser.setFiles({ name, mimeType: 'image/svg+xml', buffer: SVG });
+  const img = page.locator(`${editor} .editor img`).first();
+  await img.waitFor();
+  await page.waitForFunction((sel) => {
+    const el = document.querySelector(sel + ' .editor img');
+    return !!el && el.complete && el.naturalWidth > 0;
+  }, editor);
+  return img;
+}
+
+async function resizeImage(page, editor, img, dx = -300) {
+  await img.click();
+  const handle = page.locator(`${editor} .img-handle`);
+  await handle.waitFor();
+  const hb = await handle.boundingBox();
+  assert.ok(hb);
+  await page.mouse.move(hb.x + 7, hb.y + 7);
+  await page.mouse.down();
+  await page.mouse.move(hb.x + 7 + dx, hb.y + 7, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+}
+
+test('regression: HEUTE is the default landing view', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await setupAlice(srv);
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl, { toInbox: false });
+    assert.match((await page.locator('#main h1').textContent()) || '', /Heute|Today/i);
+    assert.equal(await page.locator('[data-nav="today"]').evaluate((el) => el.classList.contains('active')), true);
+  });
+});
+
+test('regression: global HEUTE comments toggle shows and hides all panels', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const task = await alice('POST', '/api/tasks', { title: 'Comment regression', list: 'working' });
+  await alice('POST', `/api/tasks/${task.data.id}/comments`, { text: 'Regression comment' });
+
+  await withPage(t, async (page) => {
+    await openToday(page, srv.baseUrl);
+    const toggle = page.locator('#day-comments-toggle');
+    await toggle.check();
+    await page.waitForTimeout(150);
+    assert.match((await page.locator('#sec-worked .mini-comments').first().textContent()) || '', /Regression comment/);
+    await toggle.uncheck();
+    assert.equal(await page.locator('#sec-worked .mini-comments').count(), 0);
+    assert.equal(await page.locator('[data-card="done"]').evaluate((el) => el.classList.contains('collapsed')), true);
+  });
+});
+
+test('regression: HEUTE hours update the total and persist', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const task = await alice('POST', '/api/tasks', { title: 'Hours regression', list: 'working' });
+
+  await withPage(t, async (page) => {
+    await openToday(page, srv.baseUrl);
+    const input = page.locator('[data-group="working"] .mini-task', { hasText: 'Hours regression' }).locator('.hours-input');
+    await input.fill('1,5');
+    await input.press('Enter');
+    await page.waitForTimeout(400);
+    assert.equal(await input.inputValue(), '1,5');
+    assert.match((await page.locator('#worked-total').textContent()) || '', /1,5h/);
+    const state = await alice('GET', '/api/state');
+    const saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
+    assert.ok(saved && (saved.workDays || []).includes(localDate()));
+    assert.equal(saved.workHours[localDate()], 1.5);
+  });
+});
+
+test('regression: HEUTE picker excludes tasks already visible', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Visible regression', list: 'working' });
+  await alice('POST', '/api/tasks', { title: 'Picker regression', list: 'inbox' });
+
+  await withPage(t, async (page) => {
+    await openToday(page, srv.baseUrl);
+    await page.locator('#add-toggle').click();
+    assert.equal(await page.locator('#add-groups .add-item', { hasText: 'Visible regression' }).count(), 0);
+    await page.locator('#add-groups .add-group-head', { hasText: 'INBOX' }).click();
+    await page.locator('#add-groups .add-item', { hasText: 'Picker regression' }).waitFor();
+  });
+});
+
+test('regression: notes overlay fills the viewport', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await setupAlice(srv);
+  await withPage(t, async (page) => {
+    await openToday(page, srv.baseUrl);
+    await page.locator('[data-testid="notes-expand"]').click();
+    await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'visible' });
+    await page.waitForTimeout(250);
+    const box = await page.locator('[data-testid="notes-overlay"] .overlay-card').boundingBox();
+    const viewport = page.viewportSize();
+    assert.ok(box && viewport && box.width > viewport.width * 0.9);
+    await page.locator('[data-testid="notes-minimize"]').click();
+    await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'hidden' });
+  });
+});
+
+test('regression: image resize keeps pixel width and the frame stays in the editor', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const task = await alice('POST', '/api/tasks', { title: 'Resize regression', list: 'inbox' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Resize regression' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const img = await uploadImage(page, '#editor-wrap');
+    await resizeImage(page, '#editor-wrap', img);
+
+    const style = await img.getAttribute('style');
+    assert.match(String(style), /width: \d+px/);
+    const widthPx = parseInt((String(style).match(/(\d+)px/) || [])[1], 10);
+    assert.ok(Number.isFinite(widthPx));
+    const layer = await page.locator('#editor-wrap .img-frame-layer').boundingBox();
+    const editor = await page.locator('#editor-wrap .editor').boundingBox();
+    const handle = await page.locator('#editor-wrap .img-handle').boundingBox();
+    assert.ok(layer && editor && handle);
+    assert.ok(Math.abs(layer.width - editor.width) < 2 && Math.abs(layer.height - editor.height) < 2);
+    assert.ok(handle.x >= editor.x && handle.y >= editor.y);
+    assert.ok(handle.x + handle.width <= editor.x + editor.width + 1);
+    assert.ok(handle.y + handle.height <= editor.y + editor.height + 1);
+
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.waitForTimeout(350);
+    await page.locator('.task .title', { hasText: 'Resize regression' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const reopened = page.locator('#editor-wrap .editor img').first();
+    await reopened.waitFor();
+    assert.match(String(await reopened.getAttribute('style')), new RegExp('width: ' + widthPx + 'px'));
+    const saved = await alice('GET', `/api/tasks/${task.data.id}`);
+    assert.match(saved.data.note || '', /width: \d+px/);
+  });
+});
+
+test('regression: moving a framed image keeps width and disables native drag', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Move regression', list: 'inbox' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Move regression' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const img = await uploadImage(page, '#editor-wrap');
+    await resizeImage(page, '#editor-wrap', img);
+    const width = await img.evaluate((el) => el.getBoundingClientRect().width);
+
+    await page.locator('#editor-wrap .editor').click({ position: { x: 10, y: 10 } });
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    const nativeDragPrevented = await page.evaluate(() => {
+      const image = document.querySelector('#editor-wrap .editor img');
+      const ev = new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() });
+      image.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    });
+    assert.equal(nativeDragPrevented, true);
+
+    const ib = await img.boundingBox();
+    const eb = await page.locator('#editor-wrap .editor').boundingBox();
+    assert.ok(ib && eb);
+    await page.mouse.move(ib.x + ib.width / 2, ib.y + ib.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) {
+      await page.mouse.move(ib.x + ib.width / 2 + i * 5, eb.y + eb.height - 20);
+    }
+    await page.mouse.up();
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 1);
+    assert.equal(await page.locator('#editor-wrap .editor').evaluate((el) => el.classList.contains('drop-active')), false);
+    const movedWidth = await page.locator('#editor-wrap .editor img').first().evaluate((el) => el.getBoundingClientRect().width);
+    assert.ok(Math.abs(movedWidth - width) < 2);
+  });
+});
+
+test('regression: Ctrl+X / Ctrl+V work with a framed image', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Clipboard regression', list: 'inbox' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Clipboard regression' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const img = await uploadImage(page, '#editor-wrap');
+    await resizeImage(page, '#editor-wrap', img);
+    const width = await img.evaluate((el) => el.getBoundingClientRect().width);
+
+    await img.click();
+    await page.keyboard.press('Control+x');
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 0);
+    await page.keyboard.press('Control+v');
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 1);
+    const pastedWidth = await page.locator('#editor-wrap .editor img').first().evaluate((el) => el.getBoundingClientRect().width);
+    assert.ok(Math.abs(pastedWidth - width) < 2);
+  }, { permissions: ['clipboard-read', 'clipboard-write'] });
+});
