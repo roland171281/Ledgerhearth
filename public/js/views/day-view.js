@@ -275,8 +275,10 @@ function renderDay(main, dateStr) {
 
   // Time tracking: mouse wheel = ±0.5h, typing free-form (rounded to 0.25h)
   const updateHoursTotal = () => {
-    // Task hours (Σ on the TASKS card)
-    const workedSum = worked.reduce((s, t) => s + getHours(t, dateStr), 0);
+    // Task hours (Σ on the TASKS card), including tasks that just got their
+    // first hour today (they are not in the initial `worked` snapshot yet).
+    const workedSum = getData().tasks.reduce((sum, t) =>
+      sum + ((t.workDays || []).includes(dateStr) ? getHours(t, dateStr) : 0), 0);
     const el = $('#worked-total');
     if (el) el.textContent = workedSum > 0 ? 'Σ ' + fmtHours(workedSum) : '';
     // Total hours of the day (tasks + extras) - large in the day header
@@ -294,11 +296,20 @@ function renderDay(main, dateStr) {
     const setHours = (v) => {
       v = Math.max(0, Math.min(24, Math.round(v * 10) / 10));
       t.workHours = t.workHours || {};
-      if (v > 0) t.workHours[dateStr] = v; else delete t.workHours[dateStr];
+      t.workDays = t.workDays || [];
+      if (v > 0) {
+        t.workHours[dateStr] = v;
+        if (!t.workDays.includes(dateStr)) t.workDays.push(dateStr);
+      } else {
+        delete t.workHours[dateStr];
+        t.workDays = t.workDays.filter((d) => d !== dateStr);
+      }
       inp.value = fmtHours(v).slice(0, -1);
       updateHoursTotal();
       queueMutation('work:' + t.id + ':' + dateStr, (opts) =>
-        afterTaskCreated(t.id, () => api.setWork(t.id, dateStr, v)), 150);
+        afterTaskCreated(t.id, () => v > 0
+          ? api.setWork(t.id, dateStr, v, opts)
+          : api.deleteWork(t.id, dateStr)), 150);
     };
     inp.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -307,6 +318,13 @@ function renderDay(main, dateStr) {
     }, { passive: false });
     inp.addEventListener('change', () => {
       setHours(parseFloat(inp.value.replace(',', '.')) || 0);
+    });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        setHours(parseFloat(inp.value.replace(',', '.')) || 0);
+        inp.blur();
+      }
     });
   }
   updateHoursTotal();

@@ -96,8 +96,8 @@ export const api = (() => {
     addComment: (taskId, comment) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/comments`, comment),
     deleteComment: (commentId) => request('DELETE', `/api/comments/${encodeURIComponent(commentId)}`),
 
-    setWork: (taskId, date, hours) => request('PUT', `/api/tasks/${encodeURIComponent(taskId)}/work/${encodeURIComponent(date)}`, { hours }),
-    deleteWork: (taskId, date) => request('DELETE', `/api/tasks/${encodeURIComponent(taskId)}/work/${encodeURIComponent(date)}`),
+    setWork: (taskId, date, hours, opts) => request('PUT', `/api/tasks/${encodeURIComponent(taskId)}/work/${encodeURIComponent(date)}`, { hours }, opts),
+    deleteWork: (taskId, date, opts) => request('DELETE', `/api/tasks/${encodeURIComponent(taskId)}/work/${encodeURIComponent(date)}`, undefined, opts),
 
     setDayNotes: (date, notes, opts) => request('PUT', `/api/days/${encodeURIComponent(date)}/notes`, { notes }, opts),
     addExtra: (date, extra) => request('POST', `/api/days/${encodeURIComponent(date)}/extras`, extra),

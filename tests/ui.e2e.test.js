@@ -891,6 +891,18 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
     assert.ok((await groupTitles('working')).includes('Working cockpit task'));
     assert.ok((await groupTitles('worked')).includes('Worked cockpit task'));
 
+    // Hours entered on a planning task must update the day total and persist.
+    const workingRow = page.locator('[data-group="working"] .mini-task', { hasText: 'Working cockpit task' });
+    const hoursInput = workingRow.locator('.hours-input');
+    await hoursInput.fill('1,5');
+    await hoursInput.press('Enter');
+    await page.waitForTimeout(400);
+    assert.equal(await hoursInput.inputValue(), '1,5');
+    assert.match((await page.locator('#worked-total').textContent()) || '', /2,5h/);
+    const stateAfterHours = await alice('GET', '/api/state');
+    const workedTask = (stateAfterHours.data.tasks || []).find((x) => x.title === 'Working cockpit task');
+    assert.ok(workedTask && (workedTask.workDays || []).includes(today));
+
     // One toggle shows/hides all inline comment panels at once.
     const commentsToggle = page.locator('#day-comments-toggle');
     await commentsToggle.check();
