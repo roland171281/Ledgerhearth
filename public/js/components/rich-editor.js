@@ -40,20 +40,33 @@ function buildEditor(wrap, getHtml, setHtml) {
   // Image size: click an image -> selection frame + handle in the bottom right, drag dynamically;
   // Frame/handle are floating overlays (they do not pollute the note HTML); width (px) stays in the HTML.
   // Pixel width keeps the image stable when the editor changes width (notes maximize/minimize).
-  let imgHandle = null, imgFrame = null, imgCur = null, imgDrag = null;
+  let imgHandle = null, imgFrame = null, imgCur = null, imgDrag = null, imgLayer = null;
   let dragImage = null; // image currently being moved inside this editor
   const hideImgHandle = () => {
-    if (imgHandle) { imgHandle.remove(); imgHandle = null; }
-    if (imgFrame) { imgFrame.remove(); imgFrame = null; }
+    if (imgLayer) { imgLayer.remove(); imgLayer = null; }
+    imgHandle = null;
+    imgFrame = null;
     imgCur = null;
   };
   const positionImgHandle = () => {
-    if (!imgHandle || !imgCur || !imgCur.isConnected) return;
-    const wr = wrap.getBoundingClientRect(), ir = imgCur.getBoundingClientRect();
-    imgHandle.style.left = (ir.right - wr.left - 7) + 'px';
-    imgHandle.style.top = (ir.bottom - wr.top - 7) + 'px';
-    imgFrame.style.left = (ir.left - wr.left - 3) + 'px';
-    imgFrame.style.top = (ir.top - wr.top - 3) + 'px';
+    if (!imgHandle || !imgLayer || !imgCur || !imgCur.isConnected) return;
+    // The layer covers only the visible editor viewport. Clipping the frame and
+    // handle here keeps them inside the input area even for oversized images.
+    const er = ed.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+    imgLayer.style.left = (er.left - wr.left) + 'px';
+    imgLayer.style.top = (er.top - wr.top) + 'px';
+    imgLayer.style.width = er.width + 'px';
+    imgLayer.style.height = er.height + 'px';
+    const lr = imgLayer.getBoundingClientRect(), ir = imgCur.getBoundingClientRect();
+    // Keep the handle fully inside the visible editor area (the layer clips
+    // the frame, but the handle must stay reachable).
+    const hs = 14;
+    const hx = Math.max(0, Math.min(er.width - hs, ir.right - lr.left - hs - 2));
+    const hy = Math.max(0, Math.min(er.height - hs, ir.bottom - lr.top - hs - 2));
+    imgHandle.style.left = hx + 'px';
+    imgHandle.style.top = hy + 'px';
+    imgFrame.style.left = (ir.left - lr.left - 3) + 'px';
+    imgFrame.style.top = (ir.top - lr.top - 3) + 'px';
     imgFrame.style.width = (ir.width + 4) + 'px';
     imgFrame.style.height = (ir.height + 4) + 'px';
   };
@@ -61,9 +74,12 @@ function buildEditor(wrap, getHtml, setHtml) {
     if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
     imgCur = img;
     if (!imgHandle) {
+      imgLayer = document.createElement('div');
+      imgLayer.className = 'img-frame-layer';
+      wrap.appendChild(imgLayer);
       imgFrame = document.createElement('div');
       imgFrame.className = 'img-frame';
-      wrap.appendChild(imgFrame);
+      imgLayer.appendChild(imgFrame);
       imgHandle = document.createElement('div');
       imgHandle.className = 'img-handle';
       imgHandle.title = tr('Ziehen zum Ändern der Bildgröße');
@@ -75,10 +91,16 @@ function buildEditor(wrap, getHtml, setHtml) {
         imgDrag = { startX: e.clientX, startW: ir.width, maxW: ed.getBoundingClientRect().width };
         document.body.style.cursor = 'nwse-resize';
       });
-      wrap.appendChild(imgHandle);
+      imgLayer.appendChild(imgHandle);
     }
     positionImgHandle();
   };
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => positionImgHandle());
+    ro.observe(ed);
+    ro.observe(wrap);
+  }
+
   document.addEventListener('mousemove', (e) => {
     if (!imgDrag || !imgCur || !imgCur.isConnected) return;
     const px = Math.min(imgDrag.maxW, Math.max(24, Math.round(imgDrag.startW + e.clientX - imgDrag.startX)));

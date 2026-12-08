@@ -480,6 +480,12 @@ body.dark .done-pill { color: #7dc79a; }
 
 .editor-hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
 .editor img { cursor: pointer; }
+.img-frame-layer {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 598;
+}
 .img-frame {
   position: absolute;
   border: 2px solid var(--accent);
@@ -489,6 +495,7 @@ body.dark .done-pill { color: #7dc79a; }
 }
 .img-handle {
   position: absolute;
+  pointer-events: auto;
   width: 14px;
   height: 14px;
   border-radius: 50%;

@@ -605,8 +605,18 @@ test('UI E2E: image resize persists in pixels and survives overlay changes', asy
     await img.click();
     const handle = page.locator('#editor-wrap .img-handle');
     await handle.waitFor();
+    const layer = page.locator('#editor-wrap .img-frame-layer');
+    const layerBox = await layer.boundingBox();
+    const editorBox = await page.locator('#editor-wrap .editor').boundingBox();
+    assert.ok(layerBox && editorBox);
+    assert.equal(await layer.evaluate((el) => getComputedStyle(el).overflow), 'hidden');
+    assert.ok(Math.abs(layerBox.x - editorBox.x) < 2 && Math.abs(layerBox.y - editorBox.y) < 2);
+    assert.ok(Math.abs(layerBox.width - editorBox.width) < 2 && Math.abs(layerBox.height - editorBox.height) < 2);
     const hb = await handle.boundingBox();
     assert.ok(hb);
+    assert.ok(hb.x >= editorBox.x && hb.y >= editorBox.y);
+    assert.ok(hb.x + hb.width <= editorBox.x + editorBox.width + 1);
+    assert.ok(hb.y + hb.height <= editorBox.y + editorBox.height + 1);
     await page.mouse.move(hb.x + 7, hb.y + 7);
     await page.mouse.down();
     await page.mouse.move(hb.x - 300, hb.y, { steps: 8 });
