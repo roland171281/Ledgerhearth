@@ -97,6 +97,33 @@
 .settings-account-info > div { display: flex; justify-content: space-between; gap: 16px; font-size: 12.5px; }
 .settings-account-info > div > span { color: var(--muted); }
 .settings-footer { margin-top: 14px; }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 9px; }
+.theme-card {
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  border-radius: 10px; padding: 7px; cursor: pointer; text-align: left;
+}
+.theme-card:hover { border-color: var(--accent); }
+.theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-ring, rgba(74,125,255,.18)); }
+.theme-preview {
+  display: block; height: 48px; border-radius: 7px; background: var(--tp-bg);
+  border: 1px solid color-mix(in srgb, var(--tp-text) 25%, transparent);
+  padding: 6px; position: relative; overflow: hidden;
+}
+.theme-preview .tp-card {
+  display: block; width: 64%; height: 18px; border-radius: 4px;
+  background: var(--tp-card); border: 1px solid color-mix(in srgb, var(--tp-text) 18%, transparent);
+}
+.theme-preview .tp-line {
+  display: block; width: 46%; height: 3px; border-radius: 2px; margin-top: 5px;
+  background: var(--tp-text); opacity: .55;
+}
+.theme-preview .tp-accent {
+  position: absolute; right: 7px; bottom: 7px; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--tp-accent);
+}
+.theme-label { display: block; font-size: 12px; margin-top: 6px; }
+.settings-accent { display: flex; align-items: center; gap: 8px; }
+.settings-accent input[type="color"] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); cursor: pointer; }
 @media (max-width: 700px) {
   .settings-layout { grid-template-columns: 1fr; }
   .settings-nav { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 0 0 8px; }

@@ -4,6 +4,7 @@ import { api } from './api.js';
 
 import { $, tr, i18n } from './format.js';
 import { iconSvg } from './icons.js';
+import { DEFAULT_THEME, getTheme } from './themes.js';
 
 export function createPreferences({ getCurrentUser, setCurrentUser }) {
 /* ---------- Accent color ---------- */
@@ -65,7 +66,14 @@ function setAccent(hex) {
   syncPreference({ accent: hex || '' });
 }
 
-function applyTheme(dark, { persist = true, sync = true } = {}) {
+function currentThemeId() {
+  return document.body.dataset.theme || DEFAULT_THEME;
+}
+
+function applyTheme(themeId, { persist = true, sync = true } = {}) {
+  const theme = getTheme(themeId);
+  const dark = theme.mode === 'dark';
+  document.body.dataset.theme = theme.id;
   document.body.classList.toggle('dark', dark);
   const btn = $('#theme-btn');
   if (btn) {
@@ -73,18 +81,18 @@ function applyTheme(dark, { persist = true, sync = true } = {}) {
     btn.title = tr('Hell/Dunkel umschalten');
   }
   if (persist) {
-    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch { /* ignore */ }
+    try { localStorage.setItem('theme', theme.id); } catch { /* ignore */ }
   }
   // Keep the stored accent color adapted to the current theme.
   applyAccent(localStorage.getItem('accent') || null);
   if (/Windows/.test(navigator.userAgent) && api.setTitleBarOverlay) {
     api.setTitleBarOverlay({
-      color: dark ? '#1a1c22' : '#f4f2ee',
-      symbolColor: dark ? '#d7dade' : '#2c2f36',
+      color: theme.preview.bg,
+      symbolColor: theme.preview.text,
       height: 34,
     }).catch(() => {});
   }
-  if (sync) syncPreference({ theme: dark ? 'dark' : 'light' });
+  if (sync) syncPreference({ theme: theme.id });
 }
 
 function applyStaticI18n() {
@@ -93,7 +101,7 @@ function applyStaticI18n() {
     newBtn.textContent = tr('Neue Aufgabe');
     newBtn.title = tr('Neue Aufgabe anlegen (direkt auf der Aufgabenseite)');
   }
-  applyTheme(document.body.classList.contains('dark'), { persist: false, sync: false });
+  applyTheme(currentThemeId(), { persist: false, sync: false });
 }
 
 /** Applies server-synced user preferences after login/session bootstrap. */
@@ -101,8 +109,8 @@ function applyUserPreferences(user) {
   if (!user) return;
   if (user.locale) i18n.setLocale(user.locale);
   // Empty server values mean "no explicit choice" -> keep the local preference.
-  const dark = user.theme ? user.theme === 'dark' : localStorage.getItem('theme') === 'dark';
-  applyTheme(dark, { sync: false });
+  const themeId = user.theme || localStorage.getItem('theme') || DEFAULT_THEME;
+  applyTheme(themeId, { sync: false });
   if (user.accent) {
     try { localStorage.setItem('accent', user.accent); } catch { /* ignore */ }
     applyAccent(user.accent);
@@ -111,5 +119,5 @@ function applyUserPreferences(user) {
   }
 }
 
-  return { effectiveAccent, applyAccent, setAccent, applyTheme, applyStaticI18n, applyUserPreferences };
+  return { effectiveAccent, applyAccent, setAccent, applyTheme, currentThemeId, applyStaticI18n, applyUserPreferences };
 }

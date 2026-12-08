@@ -859,6 +859,47 @@ test('UI E2E: language switch de → en persists and updates the UI', async (t) 
   });
 });
 
+test('UI E2E: color themes can be selected and persist', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('[data-settings-tab="appearance"]').click();
+    assert.equal(await page.locator('.theme-card').count(), 5);
+
+    await page.locator('.theme-card[data-theme-id="nord"]').click();
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => document.body.dataset.theme), 'nord');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), true);
+    assert.equal(await page.evaluate(() => localStorage.getItem('theme')), 'nord');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(30, 38, 51)');
+
+    await page.locator('.theme-card[data-theme-id="warm"]').click();
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => document.body.dataset.theme), 'warm');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), false);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(243, 234, 217)');
+
+    // Server-synced preference survives a reload.
+    await page.reload();
+    await page.locator('[data-nav="today"]').waitFor();
+    assert.equal(await page.evaluate(() => document.body.dataset.theme), 'warm');
+
+    // The sidebar quick toggle still switches between the default light/dark themes.
+    await page.locator('#theme-btn').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => document.body.dataset.theme), 'dark');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), true);
+    await page.locator('#theme-btn').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => document.body.dataset.theme), 'light');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), false);
+  });
+});
+
 test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and adds a worked task', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

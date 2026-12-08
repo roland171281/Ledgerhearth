@@ -148,6 +148,8 @@ instead of reading globals. Shared API access is imported from
 - `core/task-store.js`: mutation queue, drafts, task CRUD helpers, work logs,
   comments, completion state.
 - `core/prefs.js`: theme, accent color, locale synchronization.
+- `core/themes.js`: curated theme registry (Hell, Dunkel, Warm, Nord, Hoher
+  Kontrast) with mode and preview colors for the settings UI.
 - `core/sort.js`: per-view sort state and sort pills.
 - `core/today.js`: pure derivation of the HEUTE groups (overdue, due today,
   working, worked today) from the task snapshot; no stored Today list.

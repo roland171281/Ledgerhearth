@@ -132,6 +132,8 @@ the HEUTE cockpit and note-image editor:
 
 Due-date classification is also unit-tested independently in
 `tests/due-date.unit.test.js` (month/year/leap-day and DST boundaries).
+The theme registry is unit-tested in `tests/themes.unit.test.js`; theme
+selection and persistence are covered by the browser E2E suite.
 Admin roles, lifecycle, session/token revocation, forced password changes,
 soft deletion and audit are covered by `tests/api.admin.test.js`.
 

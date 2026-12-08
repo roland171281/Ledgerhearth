@@ -5,9 +5,10 @@ import { api } from '../core/api.js';
 import { $, tr, i18n, fmtTime } from '../core/format.js';
 import { iconSvg } from '../core/icons.js';
 import { createAdminUsersUI } from './admin-users.js';
+import { THEMES } from '../core/themes.js';
 
 export function createAccountUI({
-  getUser, setUser, render, applyUserPreferences, effectiveAccent, setAccent,
+  getUser, setUser, render, applyUserPreferences, applyTheme, effectiveAccent, setAccent,
   loadAllData, flushMutations, setOverlay, resetData,
 }) {
 const adminUsers = createAdminUsersUI({ getUser });
@@ -31,17 +32,7 @@ function renderAccountBar() {
   btn.dataset.testid = 'account-btn';
   btn.onclick = openAccountModal;
 
-  // Small accent-color picker right next to the account button
-  const color = document.createElement('input');
-  color.type = 'color';
-  color.className = 'acc-color';
-  color.value = localStorage.getItem('accent') || effectiveAccent();
-  color.title = tr('Akzentfarbe wählen');
-  color.setAttribute('aria-label', tr('Akzentfarbe'));
-  color.addEventListener('input', () => setAccent(color.value));
-  color.addEventListener('change', () => setAccent(color.value));
-
-  bar.append(name, color, btn);
+  bar.append(name, btn);
 }
 
 function showAuthGate(needsSetup) {
@@ -169,6 +160,7 @@ function openSettingsModal(initialTab = 'account') {
       <div class="settings-layout">
         <nav class="settings-nav" role="tablist">
           <button type="button" data-settings-tab="account" role="tab">${tr('Konto')}</button>
+          <button type="button" data-settings-tab="appearance" role="tab">${tr('Darstellung')}</button>
           <button type="button" data-settings-tab="security" role="tab">${tr('Sicherheit')}</button>
           ${isAdmin ? `<button type="button" data-settings-tab="admin" role="tab">${tr('Administration')}</button>` : ''}
         </nav>
@@ -188,6 +180,27 @@ function openSettingsModal(initialTab = 'account') {
               <select id="acc-locale" data-testid="locale-select" class="acc-locale">
                 ${i18n.availableLocales().map((l) => `<option value="${l.id}"${l.id === i18n.getLocale() ? ' selected' : ''}>${l.label}</option>`).join('')}
               </select>
+            </div>
+          </section>
+          <section data-settings-pane="appearance" role="tabpanel" hidden>
+            <div class="acc-section">
+              <h4>${tr('Farbschema')}</h4>
+              <div class="theme-grid" id="theme-grid">
+                ${THEMES.map((theme) => `<button type="button" class="theme-card${theme.id === (document.body.dataset.theme || 'light') ? ' active' : ''}" data-theme-id="${theme.id}" aria-pressed="${theme.id === (document.body.dataset.theme || 'light')}">
+                  <span class="theme-preview" style="--tp-bg:${theme.preview.bg};--tp-card:${theme.preview.card};--tp-accent:${theme.preview.accent};--tp-text:${theme.preview.text}">
+                    <span class="tp-card"></span><span class="tp-line"></span><span class="tp-accent"></span>
+                  </span>
+                  <span class="theme-label">${tr(theme.label)}</span>
+                </button>`).join('')}
+              </div>
+            </div>
+            <div class="acc-section">
+              <h4>${tr('Akzentfarbe')}</h4>
+              <div class="settings-accent">
+                <input type="color" id="acc-accent" value="${localStorage.getItem('accent') || effectiveAccent()}" />
+                <button type="button" class="acc-btn" id="acc-accent-reset">${tr('Standard')}</button>
+              </div>
+              <div class="admin-hint">${tr('Die Akzentfarbe wird auf das gewählte Farbschema abgestimmt.')}</div>
             </div>
           </section>
           <section data-settings-pane="security" role="tabpanel" hidden>
@@ -246,6 +259,32 @@ function openSettingsModal(initialTab = 'account') {
   };
   for (const tab of tabs) tab.onclick = () => showTab(tab.dataset.settingsTab);
   showTab(initialTab);
+
+  const themeCards = [...bd.querySelectorAll('.theme-card')];
+  const markTheme = (id) => {
+    for (const card of themeCards) {
+      const active = card.dataset.themeId === id;
+      card.classList.toggle('active', active);
+      card.setAttribute('aria-pressed', String(active));
+    }
+  };
+  for (const card of themeCards) {
+    card.onclick = () => {
+      applyTheme(card.dataset.themeId);
+      markTheme(card.dataset.themeId);
+      const accent = bd.querySelector('#acc-accent');
+      if (accent && !localStorage.getItem('accent')) {
+        requestAnimationFrame(() => { accent.value = effectiveAccent(); });
+      }
+    };
+  }
+  const accentInput = bd.querySelector('#acc-accent');
+  accentInput.addEventListener('input', () => setAccent(accentInput.value));
+  accentInput.addEventListener('change', () => setAccent(accentInput.value));
+  bd.querySelector('#acc-accent-reset').onclick = () => {
+    setAccent('');
+    requestAnimationFrame(() => { accentInput.value = effectiveAccent(); });
+  };
 
   const loadTokens = async () => {
     const listEl = bd.querySelector('#tok-list');

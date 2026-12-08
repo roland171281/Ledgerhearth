@@ -58,6 +58,12 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     assert.equal(prefs.data.user.accent, '#ff8800');
     const prefsSession = await alice('GET', '/api/auth/session');
     assert.equal(prefsSession.data.user.locale, 'en');
+    const themed = await alice('PATCH', '/api/auth/preferences', { theme: 'nord' });
+    assert.equal(themed.status, 200);
+    assert.equal(themed.data.user.theme, 'nord');
+    const badTheme = await alice('PATCH', '/api/auth/preferences', { theme: 'neon' });
+    assert.equal(badTheme.status, 400);
+    assert.equal(badTheme.data.code, 'VALIDATION_ERROR');
     const badPrefs = await alice('PATCH', '/api/auth/preferences', { locale: 'xx' });
     assert.equal(badPrefs.status, 400);
     assert.equal(badPrefs.data.code, 'VALIDATION_ERROR');

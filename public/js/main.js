@@ -152,6 +152,7 @@ const { renderAccountBar, showAuthGate, showPasswordChangeGate, openAccountModal
   setUser: (user) => { currentUser = user; },
   render,
   applyUserPreferences,
+  applyTheme,
   effectiveAccent,
   setAccent,
   loadAllData,
@@ -297,9 +298,9 @@ async function loadAllData() {
   }
 
   i18n.onChange(() => { applyStaticI18n(); renderAccountBar(); render(); });
-  applyTheme(localStorage.getItem('theme') === 'dark', { sync: false });
+  applyTheme(localStorage.getItem('theme') || 'light', { sync: false });
   applyStaticI18n();
-  $('#theme-btn').onclick = () => applyTheme(!document.body.classList.contains('dark'));
+  $('#theme-btn').onclick = () => applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
 
   // Esc closes the overlay or the filter popover
   document.addEventListener('keydown', (e) => {

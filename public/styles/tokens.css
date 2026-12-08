@@ -95,6 +95,147 @@ body.dark {
   color-scheme: dark; /* native Controls (Datumspicker etc.) dunkel */
 }
 
+/* ---------- Warm (light, paper/sepia) ---------- */
+body[data-theme="warm"] {
+  --bg: #f3ead9;
+  --card: #fffaf0;
+  --border: #e3d5bf;
+  --text: #3d3429;
+  --muted: #8b7a66;
+  --accent: #b35c2e;
+  --accent-dark: #8c441f;
+  --danger: #b33a3a;
+  --sidebar-bg: #2d2620;
+  --sidebar-text: #d8cbb9;
+  --hover: #ece0cc;
+  --toolbar-bg: #fbf4e8;
+  --check-border: #c8b99f;
+  --check-hover-bg: #e7f2df;
+  --danger-hover-bg: #f8e2dc;
+  --danger-border: #e7c3b8;
+  --chip-green-bg: #e8f2df;  --chip-green-text: #3f6b35;
+  --chip-amber-bg: #f8e6c3;  --chip-amber-text: #8a5a14;
+  --chip-orange-bg: #f7e1cd; --chip-orange-text: #8b4e1f;
+  --chip-blue-bg: #e7edf7;   --chip-blue-text: #315a8a;
+  --chip-sky-bg: #e3eff4;    --chip-sky-text: #2c6473;
+  --kcol-bg: #eee3d1;
+  --kcount-bg: #e1d3bd;
+  --prio-high-bg: #f6dcd8;   --prio-high-text: #9b2c2c;
+  --prio-med-bg: #f8e6c3;    --prio-med-text: #8a5a14;
+  --prio-low-bg: #e8f2df;    --prio-low-text: #3f6b35;
+  --icon-inbox: #4b6f8a;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #a85b2a;   --icon-nav-working: #fdba74;
+  --icon-backlog: #7b5a9a;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #8a5a14;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #3f6b35;      --icon-nav-done: #86efac;
+  --icon-overview: #2c6473;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #8a4a6b;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #5a4a8a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #8a5a14;     --icon-nav-today: #fcd34d;
+  --icon-theme: #e6b35c;
+  --icon-search: #6f6252;
+  --dc-work-bg: #f6efe2;    --dc-work-head: #efe3cf;    --dc-work-border: #e0d2bd;
+  --dc-extras-bg: #f7efe9;  --dc-extras-head: #efe2d7;  --dc-extras-border: #e2d2c4;
+  --dc-notes-bg: #edf4ea;   --dc-notes-head: #e0edda;   --dc-notes-border: #cfe0c8;
+  --dc-done-bg: #f4efe7;    --dc-done-head: #ebe3d7;    --dc-done-border: #ddd2c2;
+  --dc-work-accent: #b35c2e; --dc-extras-accent: #9a5a7a; --dc-notes-accent: #4f7a55;
+  color-scheme: light;
+}
+
+/* ---------- Nord (dark, blue-gray) ---------- */
+body[data-theme="nord"] {
+  --bg: #1e2633;
+  --card: #273142;
+  --border: #3b4a61;
+  --text: #d8e2f0;
+  --muted: #93a4bb;
+  --accent: #88c0d0;
+  --accent-dark: #5e9fb3;
+  --danger: #e07a7a;
+  --sidebar-bg: #141a24;
+  --sidebar-text: #c1cddd;
+  --hover: #334155;
+  --toolbar-bg: #232d3d;
+  --check-border: #4d5f78;
+  --check-hover-bg: #1f3a33;
+  --danger-hover-bg: #3a252b;
+  --danger-border: #5a3540;
+  --chip-green-bg: #1f3a33;  --chip-green-text: #8fd0a8;
+  --chip-amber-bg: #3b3420;  --chip-amber-text: #e6c477;
+  --chip-orange-bg: #3b2c20; --chip-orange-text: #e6a36a;
+  --chip-blue-bg: #24354f;   --chip-blue-text: #9ab8e6;
+  --chip-sky-bg: #1d3343;    --chip-sky-text: #7fc7e0;
+  --kcol-bg: #202a39;
+  --kcount-bg: #3b4a61;
+  --prio-high-bg: #3a252b;   --prio-high-text: #ff9a9a;
+  --prio-med-bg: #3b3420;    --prio-med-text: #e6c477;
+  --prio-low-bg: #1f3a33;    --prio-low-text: #8fd0a8;
+  --icon-inbox: #7dd3fc;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #fdba74;   --icon-nav-working: #fdba74;
+  --icon-backlog: #c4b5fd;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #fcd34d;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #86efac;      --icon-nav-done: #86efac;
+  --icon-overview: #67e8f9;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #f0abfc;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #a5b4fc;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #fcd34d;     --icon-nav-today: #fcd34d;
+  --icon-theme: #bfdbfe;
+  --icon-search: #b8c4d4;
+  --dc-work-bg: #232f40;    --dc-work-head: #28374b;    --dc-work-border: #354a63;
+  --dc-extras-bg: #292d40;  --dc-extras-head: #30354b;  --dc-extras-border: #414866;
+  --dc-notes-bg: #203332;   --dc-notes-head: #263d3b;   --dc-notes-border: #33514d;
+  --dc-done-bg: #252b38;    --dc-done-head: #2c3443;    --dc-done-border: #3a4658;
+  --dc-work-accent: #7ea2ff; --dc-extras-accent: #a99bf0; --dc-notes-accent: #6ccfba;
+  color-scheme: dark;
+}
+
+/* ---------- High contrast (light) ---------- */
+body[data-theme="contrast"] {
+  --bg: #ffffff;
+  --card: #ffffff;
+  --border: #000000;
+  --text: #000000;
+  --muted: #222222;
+  --accent: #0033cc;
+  --accent-dark: #001f7a;
+  --danger: #b00020;
+  --sidebar-bg: #000000;
+  --sidebar-text: #ffffff;
+  --hover: #e6e6e6;
+  --toolbar-bg: #ffffff;
+  --check-border: #000000;
+  --check-hover-bg: #d9f2df;
+  --danger-hover-bg: #ffe0e0;
+  --danger-border: #000000;
+  --chip-green-bg: #d9f2df;  --chip-green-text: #004d00;
+  --chip-amber-bg: #fff3c4;  --chip-amber-text: #5a3d00;
+  --chip-orange-bg: #ffe0c2; --chip-orange-text: #6b2e00;
+  --chip-blue-bg: #dbe6ff;   --chip-blue-text: #001f7a;
+  --chip-sky-bg: #d9f0ff;    --chip-sky-text: #003b5c;
+  --kcol-bg: #f2f2f2;
+  --kcount-bg: #d9d9d9;
+  --prio-high-bg: #ffd6d6;   --prio-high-text: #8a0000;
+  --prio-med-bg: #fff3c4;    --prio-med-text: #5a3d00;
+  --prio-low-bg: #d9f2df;    --prio-low-text: #004d00;
+  --icon-inbox: #003b5c;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #6b2e00;   --icon-nav-working: #fdba74;
+  --icon-backlog: #3a1a6b;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #5a3d00;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #004d00;      --icon-nav-done: #86efac;
+  --icon-overview: #003b5c;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #5a003b;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #1a1a8a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #5a3d00;     --icon-nav-today: #fcd34d;
+  --icon-theme: #b45309;
+  --icon-search: #222222;
+  --dc-work-bg: #ffffff;    --dc-work-head: #f2f2f2;    --dc-work-border: #000000;
+  --dc-extras-bg: #ffffff;  --dc-extras-head: #f2f2f2;  --dc-extras-border: #000000;
+  --dc-notes-bg: #ffffff;   --dc-notes-head: #f2f2f2;   --dc-notes-border: #000000;
+  --dc-done-bg: #ffffff;    --dc-done-head: #f2f2f2;    --dc-done-border: #000000;
+  --dc-work-accent: #0033cc; --dc-extras-accent: #5a003b; --dc-notes-accent: #004d00;
+  color-scheme: light;
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 .ui-icon {

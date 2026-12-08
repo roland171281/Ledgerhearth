@@ -140,7 +140,8 @@ Start here: [docs/README.md](docs/README.md).
 - Local user administration: admin/member roles, create/deactivate users,
   password resets, forced first password change, session/token revocation,
   audit log, and CLI break-glass.
-- Per-user language (German/English), theme, and accent color.
+- Per-user language (German/English), color theme, and accent color.
+- Curated themes: **Hell**, **Dunkel**, **Warm**, **Nord** and **Hoher Kontrast**.
 
 ## Production
 
