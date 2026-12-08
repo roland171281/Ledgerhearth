@@ -627,41 +627,41 @@ test('UI E2E: image resize persists in pixels and survives overlay changes', asy
     assert.match(resized.style, /^\d+px$/);
     assert.ok(resized.width < before - 20, 'image must actually shrink');
 
-    // Move the image inside the editor: the custom drop path must keep the
-    // pixel width instead of re-inserting a natural-size clone.
-    await page.evaluate(() => {
-      const ed = document.querySelector('#editor-wrap .editor');
-      const image = ed.querySelector('img');
-      const dt = new DataTransfer();
-      image.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
-      const r = ed.getBoundingClientRect();
-      ed.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: dt, clientX: r.x + 20, clientY: r.y + 20 }));
-      if (ed.classList.contains('drop-active')) throw new Error('internal image drag must not show the file drop target');
-      ed.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: dt, clientX: r.x + 20, clientY: r.y + 20 }));
+    // Match the reported sequence: press Enter a couple of times, then move the
+    // image by dragging its body (not the resize handle).
+    await page.locator('#editor-wrap .editor').click({ position: { x: 10, y: 10 } });
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+
+    const dragPrevented = await page.evaluate(() => {
+      const image = document.querySelector('#editor-wrap .editor img');
+      const ev = new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() });
+      image.dispatchEvent(ev);
+      return ev.defaultPrevented;
     });
-    await page.waitForTimeout(250);
+    assert.equal(dragPrevented, true, 'native image drag must be disabled');
+
+    const imageBox = await img.boundingBox();
+    const moveEditorBox = await page.locator('#editor-wrap .editor').boundingBox();
+    assert.ok(imageBox && moveEditorBox);
+    await page.mouse.move(imageBox.x + imageBox.width / 2, imageBox.y + imageBox.height / 2);
+    await page.mouse.down();
+    const targetY = moveEditorBox.y + moveEditorBox.height - 20;
+    for (let i = 1; i <= 12; i++) {
+      await page.mouse.move(
+        imageBox.x + imageBox.width / 2 + i * 5,
+        imageBox.y + imageBox.height / 2 + (targetY - (imageBox.y + imageBox.height / 2)) * i / 12
+      );
+    }
+    await page.mouse.up();
+    await page.waitForTimeout(350);
     assert.equal(await page.locator('#editor-wrap .editor img').count(), 1, 'moving must not duplicate the image');
+    assert.equal(await page.locator('#editor-wrap .editor').evaluate((el) => el.classList.contains('drop-active')), false);
+    const movedBox = await page.locator('#editor-wrap .editor img').first().boundingBox();
+    assert.ok(movedBox && Math.abs(movedBox.y - imageBox.y) > 10, 'image should actually move');
     const movedStyle = await page.locator('#editor-wrap .editor img').first().getAttribute('style');
     assert.match(String(movedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
-
-    // Simulate the browser re-inserting a clone without inline style after a
-    // native move. The dragend cleanup must restore the pixel width.
-    await page.evaluate(() => {
-      const ed = document.querySelector('#editor-wrap .editor');
-      const image = ed.querySelector('img');
-      const dt = new DataTransfer();
-      image.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
-      const clone = image.cloneNode(true);
-      clone.removeAttribute('style');
-      clone.removeAttribute('width');
-      clone.setAttribute('src', image.src); // native clones often use an absolute URL
-      image.replaceWith(clone);
-      clone.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
-    });
-    await page.waitForTimeout(150);
-    assert.equal(await page.locator('#editor-wrap .editor img').count(), 1);
-    const normalizedStyle = await page.locator('#editor-wrap .editor img').first().getAttribute('style');
-    assert.match(String(normalizedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
 
     // Reopen: the pixel width must come back unchanged.
     await page.locator('[data-testid="overlay-close"]').click();

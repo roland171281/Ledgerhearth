@@ -41,7 +41,7 @@ function buildEditor(wrap, getHtml, setHtml) {
   // Frame/handle are floating overlays (they do not pollute the note HTML); width (px) stays in the HTML.
   // Pixel width keeps the image stable when the editor changes width (notes maximize/minimize).
   let imgHandle = null, imgFrame = null, imgCur = null, imgDrag = null, imgLayer = null;
-  let dragImage = null; // image currently being moved inside this editor
+  let moveCandidate = null, moveGhost = null; // custom image move (no native image drag)
   const hideImgHandle = () => {
     if (imgLayer) { imgLayer.remove(); imgLayer = null; }
     imgHandle = null;
@@ -95,6 +95,44 @@ function buildEditor(wrap, getHtml, setHtml) {
     }
     positionImgHandle();
   };
+  const cancelImageMove = () => {
+    if (moveGhost) { moveGhost.remove(); moveGhost = null; }
+    if (moveCandidate?.img) moveCandidate.img.style.opacity = '';
+    moveCandidate = null;
+  };
+
+  const beginImageMove = (e) => {
+    if (!moveCandidate || moveCandidate.started) return;
+    if (Math.hypot(e.clientX - moveCandidate.startX, e.clientY - moveCandidate.startY) < 6) return;
+    const img = moveCandidate.img;
+    const ir = img.getBoundingClientRect();
+    moveCandidate.started = true;
+    moveCandidate.html = img.outerHTML;
+    moveCandidate.offsetX = moveCandidate.startX - ir.left;
+    moveCandidate.offsetY = moveCandidate.startY - ir.top;
+    moveGhost = img.cloneNode(true);
+    moveGhost.removeAttribute('id');
+    moveGhost.style.cssText = `position:fixed;left:${ir.left}px;top:${ir.top}px;width:${ir.width}px;height:auto;max-width:none;margin:0;opacity:.72;pointer-events:none;z-index:10000;`;
+    document.body.appendChild(moveGhost);
+    img.style.opacity = '.35';
+    hideImgHandle();
+  };
+
+  const finishImageMove = (e) => {
+    if (!moveCandidate) return;
+    const candidate = moveCandidate;
+    moveCandidate = null;
+    if (moveGhost) { moveGhost.remove(); moveGhost = null; }
+    if (!candidate.started) return;
+    candidate.img.style.opacity = '';
+    const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
+    if (!range || !ed.contains(range.startContainer)) return;
+    const inserted = insertHtmlAtPoint(candidate.html, e.clientX, e.clientY);
+    if (candidate.img.isConnected) candidate.img.remove();
+    setHtml(ed.innerHTML);
+    if (inserted && inserted.nodeType === 1 && inserted.tagName === 'IMG') selectImg(inserted);
+  };
+
   if (typeof ResizeObserver !== 'undefined') {
     const ro = new ResizeObserver(() => positionImgHandle());
     ro.observe(ed);
@@ -102,22 +140,56 @@ function buildEditor(wrap, getHtml, setHtml) {
   }
 
   document.addEventListener('mousemove', (e) => {
-    if (!imgDrag || !imgCur || !imgCur.isConnected) return;
-    const px = Math.min(imgDrag.maxW, Math.max(24, Math.round(imgDrag.startW + e.clientX - imgDrag.startX)));
-    imgCur.style.width = px + 'px';
-    imgCur.setAttribute('width', String(px)); // fallback if a browser drops inline styles while moving
-    positionImgHandle();
+    if (imgDrag) {
+      if (!imgCur || !imgCur.isConnected) return;
+      const px = Math.min(imgDrag.maxW, Math.max(24, Math.round(imgDrag.startW + e.clientX - imgDrag.startX)));
+      imgCur.style.width = px + 'px';
+      imgCur.setAttribute('width', String(px)); // fallback if a browser drops inline styles while moving
+      positionImgHandle();
+      return;
+    }
+    if (!moveCandidate) return;
+    if (!moveCandidate.started) beginImageMove(e);
+    if (!moveCandidate.started || !moveGhost) return;
+    moveGhost.style.left = (e.clientX - moveCandidate.offsetX) + 'px';
+    moveGhost.style.top = (e.clientY - moveCandidate.offsetY) + 'px';
+    const er = ed.getBoundingClientRect();
+    if (e.clientY > er.bottom - 24) ed.scrollTop += 12;
+    else if (e.clientY < er.top + 24) ed.scrollTop -= 12;
   });
-  document.addEventListener('mouseup', () => {
-    if (!imgDrag) return;
-    imgDrag = null;
-    document.body.style.cursor = '';
-    setHtml(ed.innerHTML); // Breite persistent speichern
+  document.addEventListener('mouseup', (e) => {
+    if (imgDrag) {
+      imgDrag = null;
+      document.body.style.cursor = '';
+      setHtml(ed.innerHTML); // Breite persistent speichern
+      return;
+    }
+    finishImageMove(e);
   });
+  window.addEventListener('blur', cancelImageMove);
   wrap.addEventListener('scroll', positionImgHandle, true);
   ed.addEventListener('click', (e) => {
     const img = e.target.closest && e.target.closest('img');
     if (img && ed.contains(img)) selectImg(img); else hideImgHandle();
+  });
+  ed.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const img = e.target.closest && e.target.closest('img');
+    if (!img || !ed.contains(img)) return;
+    // Disable native image drag entirely. It re-inserts clones (often after a
+    // delay and without the width); the pointer-based move below is predictable.
+    e.preventDefault();
+    selectImg(img);
+    const ir = img.getBoundingClientRect();
+    moveCandidate = {
+      img,
+      startX: e.clientX,
+      startY: e.clientY,
+      offsetX: e.clientX - ir.left,
+      offsetY: e.clientY - ir.top,
+      started: false,
+      html: img.outerHTML,
+    };
   });
   // Remove the frame/handle as soon as the selected image disappears from the editor
   // (e.g. Backspace/Delete, content swap via setHtml)
@@ -167,31 +239,6 @@ function buildEditor(wrap, getHtml, setHtml) {
       sel.addRange(after);
     }
     return last;
-  }
-
-  // After a native image move, some browsers re-insert the image without the
-  // inline width. Normalize the result: keep one moved image and restore its
-  // saved pixel width. This also catches a native clone inserted after our drop.
-  function scheduleImageMoveCleanup(snapshot) {
-    if (!snapshot || !snapshot.src) return;
-    const run = () => {
-      if (!ed.isConnected) return;
-      const current = [...ed.querySelectorAll('img')].filter((img) => img.src === snapshot.src);
-      const added = current.filter((img) => !snapshot.existing.has(img));
-      const keep = added.find((img) => img.dataset.mytodosMoved === '1') || added[0] || current.find((img) => img === snapshot.img) || current[0];
-      for (const img of added) if (img !== keep) img.remove();
-      if (keep) {
-        if (snapshot.width) {
-          keep.style.width = snapshot.width;
-          const px = parseInt(snapshot.width, 10);
-          if (Number.isFinite(px)) keep.setAttribute('width', String(px));
-        }
-        delete keep.dataset.mytodosMoved;
-      }
-      setHtml(ed.innerHTML);
-    };
-    setTimeout(run, 0);
-    setTimeout(run, 60); // catch a native drop that lands just after our handler
   }
 
   function placeCaretAtEnd(el) {
@@ -369,60 +416,23 @@ function buildEditor(wrap, getHtml, setHtml) {
     }
   });
 
+  // Native image drag is disabled; file drops still use the dashed target.
   ed.addEventListener('dragover', (e) => {
     e.preventDefault();
-    // Only external file drags get the dashed drop target. Moving an image
-    // inside the same editor must not flash the whole editor as a drop zone.
-    if (!dragImage) ed.classList.add('drop-active');
+    const types = e.dataTransfer ? [...e.dataTransfer.types] : [];
+    if (types.includes('Files')) ed.classList.add('drop-active');
   });
   ed.addEventListener('dragleave', () => ed.classList.remove('drop-active'));
   ed.addEventListener('dragstart', (e) => {
-    const img = e.target.closest && e.target.closest('img');
-    if (!img || !ed.contains(img)) return;
-    const width = img.style.width || (img.getAttribute('width') ? img.getAttribute('width') + 'px' : '');
-    dragImage = {
-      img,
-      html: img.outerHTML,
-      src: img.src, // absolute URL: native drop clones may rewrite the attribute
-      width,
-      existing: new Set([...ed.querySelectorAll('img')]),
-    };
-    try {
-      e.dataTransfer.effectAllowed = 'copyMove';
-      e.dataTransfer.setData('text/html', img.outerHTML);
-      e.dataTransfer.setData('text/plain', img.src);
-    } catch { /* synthetic events may not provide dataTransfer */ }
-  });
-  ed.addEventListener('dragend', () => {
-    const snapshot = dragImage;
-    dragImage = null;
-    scheduleImageMoveCleanup(snapshot);
+    if (e.target.closest && e.target.closest('img')) e.preventDefault();
   });
   ed.addEventListener('drop', async (e) => {
     e.preventDefault();
     ed.classList.remove('drop-active');
     saveSel();
     const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
-    if (files.length) {
-      for (const f of files) {
-        await insertImageFile(f, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
-      }
-      return;
-    }
-    // Move an image inside the same editor. The browser's native move can
-    // re-serialize the image without its inline width; use the stored HTML
-    // (including style/width) instead and remove the original afterwards.
-    if (dragImage) {
-      const snapshot = dragImage;
-      const html = e.dataTransfer?.getData('text/html') || snapshot.html;
-      if (/<img\b/i.test(html)) {
-        const inserted = insertHtmlAtPoint(html, e.clientX, e.clientY);
-        if (inserted && inserted.nodeType === 1 && inserted.tagName === 'IMG') inserted.dataset.mytodosMoved = '1';
-        if (snapshot.img.isConnected) snapshot.img.remove();
-        dragImage = null;
-        scheduleImageMoveCleanup(snapshot);
-        setHtml(ed.innerHTML);
-      }
+    for (const f of files) {
+      await insertImageFile(f, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
     }
   });
 }
