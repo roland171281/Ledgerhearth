@@ -632,6 +632,24 @@ test('UI E2E: image resize persists in pixels and survives overlay changes', asy
     const movedStyle = await page.locator('#editor-wrap .editor img').first().getAttribute('style');
     assert.match(String(movedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
 
+    // Simulate the browser re-inserting a clone without inline style after a
+    // native move. The dragend cleanup must restore the pixel width.
+    await page.evaluate(() => {
+      const ed = document.querySelector('#editor-wrap .editor');
+      const image = ed.querySelector('img');
+      const dt = new DataTransfer();
+      image.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      const clone = image.cloneNode(true);
+      clone.removeAttribute('style');
+      clone.removeAttribute('width');
+      image.replaceWith(clone);
+      clone.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+    });
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 1);
+    const normalizedStyle = await page.locator('#editor-wrap .editor img').first().getAttribute('style');
+    assert.match(String(normalizedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
+
     // Reopen: the pixel width must come back unchanged.
     await page.locator('[data-testid="overlay-close"]').click();
     await page.waitForTimeout(400);

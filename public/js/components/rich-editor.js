@@ -144,6 +144,32 @@ function buildEditor(wrap, getHtml, setHtml) {
       sel.removeAllRanges();
       sel.addRange(after);
     }
+    return last;
+  }
+
+  // After a native image move, some browsers re-insert the image without the
+  // inline width. Normalize the result: keep one moved image and restore its
+  // saved pixel width. This also catches a native clone inserted after our drop.
+  function scheduleImageMoveCleanup(snapshot) {
+    if (!snapshot || !snapshot.src) return;
+    const run = () => {
+      if (!ed.isConnected) return;
+      const current = [...ed.querySelectorAll('img')].filter((img) => img.getAttribute('src') === snapshot.src);
+      const added = current.filter((img) => !snapshot.existing.has(img));
+      const keep = added.find((img) => img.dataset.mytodosMoved === '1') || added[0] || current.find((img) => img === snapshot.img) || current[0];
+      for (const img of added) if (img !== keep) img.remove();
+      if (keep) {
+        if (snapshot.width) {
+          keep.style.width = snapshot.width;
+          const px = parseInt(snapshot.width, 10);
+          if (Number.isFinite(px)) keep.setAttribute('width', String(px));
+        }
+        delete keep.dataset.mytodosMoved;
+      }
+      setHtml(ed.innerHTML);
+    };
+    setTimeout(run, 0);
+    setTimeout(run, 60); // catch a native drop that lands just after our handler
   }
 
   function placeCaretAtEnd(el) {
@@ -326,14 +352,25 @@ function buildEditor(wrap, getHtml, setHtml) {
   ed.addEventListener('dragstart', (e) => {
     const img = e.target.closest && e.target.closest('img');
     if (!img || !ed.contains(img)) return;
-    dragImage = { img, html: img.outerHTML };
+    const width = img.style.width || (img.getAttribute('width') ? img.getAttribute('width') + 'px' : '');
+    dragImage = {
+      img,
+      html: img.outerHTML,
+      src: img.getAttribute('src'),
+      width,
+      existing: new Set([...ed.querySelectorAll('img')]),
+    };
     try {
       e.dataTransfer.effectAllowed = 'copyMove';
       e.dataTransfer.setData('text/html', img.outerHTML);
       e.dataTransfer.setData('text/plain', img.src);
     } catch { /* synthetic events may not provide dataTransfer */ }
   });
-  ed.addEventListener('dragend', () => { dragImage = null; });
+  ed.addEventListener('dragend', () => {
+    const snapshot = dragImage;
+    dragImage = null;
+    scheduleImageMoveCleanup(snapshot);
+  });
   ed.addEventListener('drop', async (e) => {
     e.preventDefault();
     ed.classList.remove('drop-active');
@@ -349,11 +386,14 @@ function buildEditor(wrap, getHtml, setHtml) {
     // re-serialize the image without its inline width; use the stored HTML
     // (including style/width) instead and remove the original afterwards.
     if (dragImage) {
-      const html = e.dataTransfer?.getData('text/html') || dragImage.html;
+      const snapshot = dragImage;
+      const html = e.dataTransfer?.getData('text/html') || snapshot.html;
       if (/<img\b/i.test(html)) {
-        insertHtmlAtPoint(html, e.clientX, e.clientY);
-        if (dragImage.img.isConnected) dragImage.img.remove();
+        const inserted = insertHtmlAtPoint(html, e.clientX, e.clientY);
+        if (inserted && inserted.nodeType === 1 && inserted.tagName === 'IMG') inserted.dataset.mytodosMoved = '1';
+        if (snapshot.img.isConnected) snapshot.img.remove();
         dragImage = null;
+        scheduleImageMoveCleanup(snapshot);
         setHtml(ed.innerHTML);
       }
     }
