@@ -113,6 +113,7 @@ the HEUTE cockpit and note-image editor:
 | Global comments toggle | `regression: global HEUTE comments toggle shows and hides all panels` |
 | Comment count must not shift the row | `regression: adding a comment does not shift the task row` |
 | Comments editable inline/overlay | `regression: comments can be edited inline and in the task overlay` |
+| Comments deletable inline | `regression: comments can be deleted inline` |
 | Hours on planning rows | `regression: HEUTE hours update the total and persist` |
 | Picker must not offer visible tasks | `regression: HEUTE picker excludes tasks already visible` |
 | Notes overlay must fill the viewport | `regression: notes overlay fills the viewport` |

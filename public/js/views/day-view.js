@@ -189,7 +189,20 @@ function renderDay(main, dateStr) {
           e.stopPropagation();
           startCommentEdit({ item, comment: c, textEl: txt, rerender: renderPanel });
         };
-        item.append(txt, stamp, edit);
+        const del = document.createElement('button');
+        del.className = 'comment-delete-btn';
+        del.title = tr('Kommentar löschen');
+        del.innerHTML = iconSvg('trash-2', 'button-icon');
+        del.onmousedown = (e) => e.preventDefault();
+        del.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          t.comments = (t.comments || []).filter((x) => x.id !== c.id);
+          api.deleteComment(c.id).catch((err) => console.error('[deleteComment]', err));
+          renderPanel();
+          updateCommentsToggle();
+        };
+        item.append(txt, stamp, edit, del);
         list.appendChild(item);
       }
       const btn = row.querySelector('.c-btn');

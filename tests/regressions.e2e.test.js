@@ -185,6 +185,27 @@ test('regression: comments can be edited inline and in the task overlay', async 
   });
 });
 
+test('regression: comments can be deleted inline', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const task = await alice('POST', '/api/tasks', { title: 'Deletable comment', list: 'working' });
+  await alice('POST', `/api/tasks/${task.data.id}/comments`, { text: 'Weg damit' });
+
+  await withPage(t, async (page) => {
+    await openToday(page, srv.baseUrl);
+    await page.locator('#day-comments-toggle').click();
+    const item = page.locator('#sec-worked .mc-item').first();
+    await item.hover();
+    await item.locator('.comment-delete-btn').click();
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('#sec-worked .mc-item').count(), 0);
+    const state = await alice('GET', '/api/state');
+    const saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
+    assert.deepEqual(saved.comments || [], []);
+  });
+});
+
 test('regression: HEUTE hours update the total and persist', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
