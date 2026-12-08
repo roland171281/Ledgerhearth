@@ -571,6 +571,108 @@ test('UI E2E: Image upload stores attachment, renders decoded image, and persist
   });
 });
 
+test('UI E2E: image resize persists in pixels and survives overlay changes', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const created = await alice('POST', '/api/tasks', { title: 'Bild-Groesse', list: 'inbox' });
+  const taskId = created.data.id;
+  const svg = Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect width="1200" height="400" fill="#4a7dff"/><circle cx="600" cy="200" r="150" fill="#fff"/></svg>'
+  );
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Bild-Groesse' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+
+    await page.locator('#editor-wrap .editor[contenteditable="true"]').click();
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#editor-wrap [data-act="image"]').click(),
+    ]);
+    await chooser.setFiles({ name: 'large.svg', mimeType: 'image/svg+xml', buffer: svg });
+
+    const img = page.locator('#editor-wrap .editor img').first();
+    await img.waitFor();
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#editor-wrap .editor img');
+      return !!el && el.complete && el.naturalWidth > 0;
+    });
+    const before = await img.evaluate((el) => el.getBoundingClientRect().width);
+
+    await img.click();
+    const handle = page.locator('#editor-wrap .img-handle');
+    await handle.waitFor();
+    const hb = await handle.boundingBox();
+    assert.ok(hb);
+    await page.mouse.move(hb.x + 7, hb.y + 7);
+    await page.mouse.down();
+    await page.mouse.move(hb.x - 300, hb.y, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+
+    const resized = await img.evaluate((el) => ({ style: el.style.width, width: el.getBoundingClientRect().width }));
+    assert.match(resized.style, /^\d+px$/);
+    assert.ok(resized.width < before - 20, 'image must actually shrink');
+
+    // Reopen: the pixel width must come back unchanged.
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.waitForTimeout(400);
+    await page.locator('.task .title', { hasText: 'Bild-Groesse' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const reopened = page.locator('#editor-wrap .editor img').first();
+    await reopened.waitFor();
+    const reopenedStyle = await reopened.getAttribute('style');
+    assert.match(String(reopenedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
+
+    // Notes overlay: resizing in the card must keep the same pixel width when maximized.
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.waitForTimeout(250);
+    await page.locator('[data-nav="today"]').click();
+    await page.waitForTimeout(350);
+    await page.locator('#day-editor .editor[contenteditable="true"]').click();
+    const [notesChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#day-editor [data-act="image"]').click(),
+    ]);
+    await notesChooser.setFiles({ name: 'notes-large.svg', mimeType: 'image/svg+xml', buffer: svg });
+    const notesImg = page.locator('#day-editor .editor img').first();
+    await notesImg.waitFor();
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#day-editor .editor img');
+      return !!el && el.complete && el.naturalWidth > 0;
+    });
+    await notesImg.click();
+    const notesHandle = page.locator('#day-editor .img-handle');
+    await notesHandle.waitFor();
+    const nhb = await notesHandle.boundingBox();
+    assert.ok(nhb);
+    await page.mouse.move(nhb.x + 7, nhb.y + 7);
+    await page.mouse.down();
+    await page.mouse.move(nhb.x - 250, nhb.y, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    const cardWidth = await notesImg.evaluate((el) => el.getBoundingClientRect().width);
+
+    await page.locator('[data-testid="notes-expand"]').click();
+    await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'visible' });
+    await page.waitForTimeout(250); // overlay-in animation
+    const overlayWidth = await page.locator('#day-notes-overlay .editor img').first().evaluate((el) => el.getBoundingClientRect().width);
+    assert.ok(Math.abs(overlayWidth - cardWidth) < 2, 'maximizing must not resize the image');
+
+    await page.locator('[data-testid="notes-minimize"]').click();
+    await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'hidden' });
+    await page.waitForTimeout(100);
+    const minimizedWidth = await page.locator('#day-editor .editor img').first().evaluate((el) => el.getBoundingClientRect().width);
+    assert.ok(Math.abs(minimizedWidth - cardWidth) < 2, 'minimizing must not resize the image');
+
+    const saved = await alice('GET', `/api/tasks/${taskId}`);
+    assert.match(saved.data.note || '', /width: \d+px/);
+  });
+});
+
 test('UI E2E: Manual drag-and-drop moves Kanban card across columns and reload preserves state/prefs', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

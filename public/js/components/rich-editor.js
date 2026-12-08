@@ -32,7 +32,8 @@ function buildEditor(wrap, getHtml, setHtml) {
   ed.innerHTML = getHtml() || '';
 
   // Image size: click an image -> selection frame + handle in the bottom right, drag dynamically;
-  // Frame/handle are floating overlays (they do not pollute the note HTML); width (%) stays in the HTML
+  // Frame/handle are floating overlays (they do not pollute the note HTML); width (px) stays in the HTML.
+  // Pixel width keeps the image stable when the editor changes width (notes maximize/minimize).
   let imgHandle = null, imgFrame = null, imgCur = null, imgDrag = null;
   const hideImgHandle = () => {
     if (imgHandle) { imgHandle.remove(); imgHandle = null; }
@@ -64,7 +65,7 @@ function buildEditor(wrap, getHtml, setHtml) {
         e.stopPropagation();
         if (!imgCur || !imgCur.isConnected) return;
         const ir = imgCur.getBoundingClientRect();
-        imgDrag = { startX: e.clientX, startW: ir.width, edW: ed.getBoundingClientRect().width };
+        imgDrag = { startX: e.clientX, startW: ir.width, maxW: ed.getBoundingClientRect().width };
         document.body.style.cursor = 'nwse-resize';
       });
       wrap.appendChild(imgHandle);
@@ -73,8 +74,8 @@ function buildEditor(wrap, getHtml, setHtml) {
   };
   document.addEventListener('mousemove', (e) => {
     if (!imgDrag || !imgCur || !imgCur.isConnected) return;
-    const pct = Math.min(100, Math.max(8, Math.round(((imgDrag.startW + e.clientX - imgDrag.startX) / imgDrag.edW) * 100)));
-    imgCur.style.width = pct + '%';
+    const px = Math.min(imgDrag.maxW, Math.max(24, Math.round(imgDrag.startW + e.clientX - imgDrag.startX)));
+    imgCur.style.width = px + 'px';
     positionImgHandle();
   });
   document.addEventListener('mouseup', () => {
