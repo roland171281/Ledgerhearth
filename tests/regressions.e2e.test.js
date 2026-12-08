@@ -237,7 +237,8 @@ test('regression: due dates render overdue/today/later with accessible labels', 
   const overdueDate = localDate(yesterday);
   const laterDate = localDate(later);
   await alice('POST', '/api/tasks', { title: 'Due overdue regression', list: 'inbox', due: overdueDate });
-  await alice('POST', '/api/tasks', { title: 'Due today regression', list: 'inbox', due: today });
+  const todayTask = await alice('POST', '/api/tasks', { title: 'Due today regression', list: 'inbox', due: today });
+  await alice('POST', `/api/tasks/${todayTask.data.id}/subtasks`, { title: 'Regression subtask' });
   await alice('POST', '/api/tasks', { title: 'Due later regression', list: 'inbox', due: laterDate });
   const overlayTask = await alice('POST', '/api/tasks', { title: 'Due overlay regression', list: 'inbox', due: today });
 
@@ -305,6 +306,8 @@ test('regression: due dates render overdue/today/later with accessible labels', 
     assert.match((await todayOverdue.locator('.due-slot').getAttribute('title')) || '', /Überfällig|Overdue/);
     assert.match((await todayDue.locator('.due-slot').textContent()) || '', /\d{2}\.\d{2}\./);
     assert.match((await todayDue.locator('.due-slot').getAttribute('title')) || '', /Heute|Today/);
+    // The date sits directly left of the hours input, not behind the subtask badge.
+    assert.equal(await todayDue.locator('.due-slot + .hours-wrap').count(), 1);
 
     // OVERVIEW board cards use the same due badge as the list rows.
     await page.locator('[data-nav="kanban"]').click();

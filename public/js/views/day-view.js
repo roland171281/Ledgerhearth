@@ -250,7 +250,8 @@ function renderDay(main, dateStr) {
     const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
     const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
     const subsBadge = subBadge(t);
-    row.innerHTML = `<span class="t"></span>${stamp}${due.html}${subsBadge}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
+    // Keep the due badge directly left of the hours input, even when subtasks are present.
+    row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${due.html}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
     row.querySelector('.t').textContent = t.title;
     row.querySelector('.mini-x').onclick = (e) => {
       e.stopPropagation();
