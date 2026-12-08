@@ -61,6 +61,11 @@
   background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .auth-submit:hover { background: var(--accent-dark); }
+.auth-secondary {
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  border-radius: 9px; padding: 8px 14px; font-size: 13px; cursor: pointer;
+}
+.auth-secondary:hover { background: var(--hover); color: var(--text); }
 
 .account-box {
   width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto;
@@ -110,6 +115,72 @@
 .acc-actions { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
 .acc-actions button { background: var(--card); color: var(--text); }
 .acc-actions button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+/* ---------- Admin: user management ---------- */
+.admin-box { max-width: 980px; }
+.admin-msg { min-height: 18px; font-size: 12.5px; color: var(--muted); }
+.admin-msg.ok { color: var(--chip-green-text); }
+.admin-msg.error { color: var(--danger); }
+.admin-create {
+  display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px;
+}
+.admin-create input {
+  min-width: 0; padding: 7px 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--bg); color: var(--text); font-size: 13px;
+}
+.admin-create button {
+  border: 1px solid var(--accent); background: var(--accent); color: #fff;
+  border-radius: 8px; padding: 7px 12px; font-size: 13px; cursor: pointer;
+}
+.admin-hint { margin-top: 7px; font-size: 11.5px; color: var(--muted); }
+.admin-list { display: flex; flex-direction: column; gap: 8px; }
+.admin-user {
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 12px; background: var(--bg);
+}
+.admin-user.inactive { opacity: .72; }
+.admin-user-main { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.admin-user-name { font-size: 13.5px; }
+.admin-user-handle { font-size: 12px; color: var(--muted); }
+.admin-badge {
+  font-size: 10.5px; font-weight: 600; border-radius: 999px;
+  padding: 1px 7px; border: 1px solid var(--border); color: var(--muted);
+}
+.admin-badge.role { background: var(--chip-blue-bg); color: var(--chip-blue-text); border-color: transparent; }
+.admin-badge.status.active { background: var(--chip-green-bg); color: var(--chip-green-text); border-color: transparent; }
+.admin-badge.status.inactive { background: var(--danger-hover-bg); color: var(--danger); border-color: transparent; }
+.admin-user-meta { font-size: 11.5px; color: var(--muted); }
+.admin-user-actions {
+  display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 9px;
+}
+.admin-user-actions select,
+.admin-user-actions button {
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  border-radius: 7px; padding: 4px 8px; font-size: 11.5px; cursor: pointer;
+}
+.admin-user-actions button:hover,
+.admin-user-actions select:hover { border-color: var(--accent); color: var(--accent); }
+.admin-user-actions button.danger { color: var(--danger); border-color: var(--danger-border); }
+.admin-user-actions button.danger:hover { background: var(--danger-hover-bg); }
+.admin-user-actions button:disabled,
+.admin-user-actions select:disabled { opacity: .45; cursor: not-allowed; }
+.admin-audit-toggle {
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  border-radius: 8px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+}
+.admin-audit-toggle:hover { background: var(--hover); color: var(--text); }
+.admin-audit { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.admin-audit-row { font-size: 11.5px; color: var(--muted); border-bottom: 1px solid var(--border); padding: 4px 0; }
+.admin-prompt { display: flex; flex-direction: column; gap: 10px; }
+.admin-prompt h3 { font-size: 15px; }
+.admin-prompt-hint { font-size: 12px; color: var(--muted); }
+.admin-prompt input {
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg); color: var(--text); font-size: 13px;
+}
+@media (max-width: 760px) {
+  .admin-create { grid-template-columns: 1fr; }
+}
 
 /* ---------- History (Trac style) & trash ---------- */
 .overlay-history h3 { cursor: pointer; user-select: none; }

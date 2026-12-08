@@ -29,8 +29,9 @@ function createAuthRoutes({ store, auth, enforceAuthRateLimit }) {
         username: body.username,
         displayName: body.displayName || body.username,
         password: body.password,
+        role: 'admin',
       });
-      const cookie = auth.formatSessionCookie(req, user.id);
+      const cookie = auth.formatSessionCookie(req, user.id, user.session_version);
       sendJson(res, 201, { user }, { 'Set-Cookie': cookie });
       return true;
     }
@@ -43,7 +44,7 @@ function createAuthRoutes({ store, auth, enforceAuthRateLimit }) {
         sendError(res, 401, ERROR_CODES.INVALID_CREDENTIALS, 'Benutzername oder Passwort falsch');
         return true;
       }
-      const cookie = auth.formatSessionCookie(req, user.id);
+      const cookie = auth.formatSessionCookie(req, user.id, user.session_version);
       sendJson(res, 200, { user }, { 'Set-Cookie': cookie });
       return true;
     }
@@ -59,8 +60,15 @@ function createAuthRoutes({ store, auth, enforceAuthRateLimit }) {
   async function handleProtected({ req, res, method, pathname, userId }) {
     if (method === 'POST' && pathname === '/api/auth/password') {
       const body = await readJsonBody(req);
-      await store.changeUserPassword(userId, body.oldPassword, body.newPassword);
-      sendJson(res, 200, { ok: true });
+      const user = await store.changeUserPassword(userId, body.oldPassword, body.newPassword);
+      const cookie = auth.formatSessionCookie(req, user.id, user.session_version);
+      sendJson(res, 200, { ok: true, user }, { 'Set-Cookie': cookie });
+      return true;
+    }
+
+    if (method === 'POST' && pathname === '/api/auth/logout-all') {
+      await store.revokeUserSessions(userId);
+      sendJson(res, 200, { ok: true }, { 'Set-Cookie': auth.formatClearSessionCookie(req) });
       return true;
     }
 

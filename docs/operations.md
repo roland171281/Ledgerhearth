@@ -129,7 +129,8 @@ Choose one:
 
 1. **Browser setup**: open the site; if no user exists, the setup screen appears.
 2. **Bootstrap env**: set `BOOTSTRAP_USER`, `BOOTSTRAP_PASSWORD`, and optionally
-   `BOOTSTRAP_DISPLAY_NAME`, then restart the app container.
+   `BOOTSTRAP_DISPLAY_NAME`, then restart the app container. The bootstrap user
+   is created as an admin.
 3. **CLI**:
 
 ```sh
@@ -137,7 +138,19 @@ podman compose exec app node scripts/create-user.js roland "<password>" "Roland"
 podman compose exec app node scripts/create-user.js roland "<password>" "Roland" --token
 ```
 
-The `--token` form prints an MCP/API token once.
+The first user created via CLI automatically becomes an admin. Use `--admin`
+explicitly when creating another admin. The `--token` form prints an MCP/API
+token once.
+
+Break-glass / recovery:
+
+```sh
+# Promote an existing local user to admin (e.g. after a lockout)
+podman compose exec app node scripts/create-user.js --promote roland
+
+# Create a fresh local admin
+podman compose exec app node scripts/create-user.js rescue "<password>" "Rescue" --admin
+```
 
 ## Updates
 

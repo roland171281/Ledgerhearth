@@ -147,7 +147,7 @@ const overviewView = createOverviewView({
   setListSearch: (v) => { listSearch = v; },
 });
 
-const { renderAccountBar, showAuthGate, openAccountModal } = createAccountUI({
+const { renderAccountBar, showAuthGate, showPasswordChangeGate, openAccountModal } = createAccountUI({
   getUser: () => currentUser,
   setUser: (user) => { currentUser = user; },
   render,
@@ -157,6 +157,7 @@ const { renderAccountBar, showAuthGate, openAccountModal } = createAccountUI({
   loadAllData,
   flushMutations,
   setOverlay,
+  resetData: () => { data = { tasks: [], days: {}, tags: [] }; },
 });
 
 const dayView = createDayView({
@@ -341,6 +342,10 @@ async function loadAllData() {
   if (sess.authenticated) {
     currentUser = sess.user;
     applyUserPreferences(currentUser);
+    if (currentUser.must_change_password) {
+      render();
+      currentUser = await showPasswordChangeGate(currentUser);
+    }
   } else {
     render();
     await showAuthGate(!!sess.needsSetup);

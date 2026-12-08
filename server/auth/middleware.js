@@ -27,14 +27,16 @@ function createAuthManager(store, options = {}) {
     if (!verified) return null;
 
     const user = await store.getUserById(verified.uid);
-    if (!user || !user.is_active) return null;
+    if (!user || !user.is_active || user.deleted_at) return null;
+    if (Number(verified.sv || 0) !== Number(user.session_version || 0)) return null;
     return { user, authType: 'cookie' };
   }
 
   return {
     secret,
     authenticateRequest,
-    formatSessionCookie: (req, userId) => formatSessionCookie(req, userId, secret, options),
+    formatSessionCookie: (req, userId, sessionVersion = 0) =>
+      formatSessionCookie(req, userId, secret, { ...options, sessionVersion }),
     formatClearSessionCookie: (req) => formatClearSessionCookie(req, options),
   };
 }

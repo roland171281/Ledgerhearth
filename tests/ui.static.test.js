@@ -37,8 +37,10 @@ test('UI contract: core/api.js exposes the API surface used by the frontend', ()
   const api = read('public/js/core/api.js');
 
   const requiredMethods = [
-    'getSession', 'setupFirstUser', 'login', 'logout', 'changePassword', 'updatePreferences',
+    'getSession', 'setupFirstUser', 'login', 'logout', 'logoutAll', 'changePassword', 'updatePreferences',
     'listTokens', 'createToken', 'deleteToken',
+    'listUsers', 'createUser', 'updateUser', 'resetUserPassword', 'revokeUserSessions',
+    'listUserTokens', 'revokeUserTokens', 'deleteUser', 'listAudit',
     'load', 'save',
     'createTask', 'patchTask', 'deleteTask',
     'addSubtask', 'patchSubtask', 'deleteSubtask', 'reorderSubtasks',
@@ -106,7 +108,9 @@ test('UI contract: UI modules contain the central render/interaction functions',
     'function closeOverlay(',
     'function addTask(',
     'function showAuthGate(',
+    'function showPasswordChangeGate(',
     'function openAccountModal(',
+    'function openAdminModal(',
     'function renderTagFilter(',
     'function buildSortPills(',
     'function sortTasks(',

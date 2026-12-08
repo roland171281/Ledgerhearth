@@ -54,6 +54,7 @@ test('createSessionValue/verifySessionValue: valid session is accepted', () => {
   const verified = verifySessionValue(value, secret);
   assert.ok(verified);
   assert.equal(verified.uid, 'user-1');
+  assert.equal(verified.sv, 0);
   assert.ok(verified.exp > Math.floor(Date.now() / 1000));
 });
 
@@ -94,6 +95,23 @@ test('createAuthManager: Bearer-Token und Session-Cookie werden korrekt aufgelö
   const cookieHeader = auth.formatSessionCookie({ headers: {}, socket: {} }, user.id);
   const session = await auth.authenticateRequest({ headers: { cookie: cookieHeader } });
   assert.deepEqual(session, { user, authType: 'cookie' });
+});
+
+test('createAuthManager: session version invalidates older cookies', async () => {
+  const user = { id: 'user-1', username: 'alice', is_active: true, session_version: 2 };
+  const store = {
+    getUserByTokenHash: async () => null,
+    getUserById: async () => user,
+  };
+  const auth = createAuthManager(store, { sessionSecret: 'unit-secret' });
+  const current = auth.formatSessionCookie({ headers: {}, socket: {} }, user.id, 2);
+  assert.ok(await auth.authenticateRequest({ headers: { cookie: current } }));
+  const old = auth.formatSessionCookie({ headers: {}, socket: {} }, user.id, 1);
+  assert.equal(await auth.authenticateRequest({ headers: { cookie: old } }), null);
+  const legacy = createSessionValue(user.id, 'unit-secret', 60);
+  assert.equal(await auth.authenticateRequest({
+    headers: { cookie: 'mytodos_session=' + encodeURIComponent(legacy) },
+  }), null, 'legacy version 0 must not match session version 2');
 });
 
 test('createAuthManager: abgelaufenes Cookie und unbekannter User werden abgelehnt', async () => {

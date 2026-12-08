@@ -104,6 +104,60 @@ test('regression: HEUTE is the default landing view', async (t) => {
   });
 });
 
+test('regression: admin UI creates users and forces the first password change', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl, { toInbox: false });
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('#acc-admin-users').click();
+    await page.locator('.admin-box').waitFor();
+
+    await page.locator('#admin-new-username').fill('bob');
+    await page.locator('#admin-new-display').fill('Bob');
+    await page.locator('#admin-new-password').fill('temp1234');
+    await page.locator('#admin-create button[type="submit"]').click();
+    const bobRow = page.locator('.admin-user', { hasText: '@bob' });
+    await bobRow.waitFor();
+    assert.equal(await bobRow.locator('.admin-badge.status').textContent(), 'Aktiv');
+    assert.equal(await bobRow.locator('.admin-badge.role').textContent(), 'Member');
+
+    // Deactivate and reactivate through the admin UI.
+    await bobRow.locator('[data-act="toggle"]').click();
+    await page.waitForTimeout(250);
+    const inactiveRow = page.locator('.admin-user', { hasText: '@bob' });
+    assert.equal(await inactiveRow.locator('.admin-badge.status').textContent(), 'Deaktiviert');
+    await inactiveRow.locator('[data-act="toggle"]').click();
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('.admin-user', { hasText: '@bob' }).locator('.admin-badge.status').textContent(), 'Aktiv');
+
+    // Leave the admin area and sign out.
+    await page.locator('.admin-box .acc-close').click();
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('#acc-logout').click();
+    await page.locator('.auth-card').waitFor();
+
+    // Bob logs in with the temporary password; the gate forces a change first.
+    await page.locator('#auth-user').fill('bob');
+    await page.locator('#auth-pass').fill('temp1234');
+    await page.locator('.auth-submit').click();
+    await page.locator('#pc-old').waitFor();
+    assert.equal(await page.locator('#pc-old').inputValue(), 'temp1234');
+    await page.locator('#pc-new').fill('bobpass');
+    await page.locator('#pc-repeat').fill('bobpass');
+    await page.locator('.auth-submit').click();
+    await page.locator('[data-nav="today"]').waitFor();
+    await page.locator('#main h1').waitFor();
+
+    // Member does not see the admin area.
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('.account-box').waitFor();
+    assert.equal(await page.locator('#acc-admin-users').count(), 0);
+  });
+});
+
 test('regression: WAITING button gets an active filled style', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

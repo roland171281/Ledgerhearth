@@ -17,7 +17,7 @@ If this fails, the server or database is not running.
 | Works in the browser, fails in Electron | Desktop URL uses `http` while the cookie is `Secure`, or the server URL is wrong | Use the same scheme as the server; check **Account → Change server URL** |
 | `429 RATE_LIMITED` after a few attempts | Login rate limit | Wait for the window to expire; check `TRUST_PROXY` if clients share a proxy |
 | First setup is blocked with `403 SETUP_ALREADY_DONE` | A user already exists | Log in or create a user via CLI |
-| Password reset needed | No reset flow | Create a user with `scripts/create-user.js` or reset the password directly in a controlled environment |
+| Password reset needed | Use the admin user management or the break-glass CLI | Admin: Account → Administration → reset password. CLI: `node scripts/create-user.js --promote <username>` / create a rescue admin |
 
 ### Cookies and proxy trust
 

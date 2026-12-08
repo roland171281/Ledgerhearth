@@ -76,10 +76,28 @@ export const api = (() => {
     },
     changePassword: (oldPassword, newPassword) =>
       request('POST', '/api/auth/password', { oldPassword, newPassword }),
+    logoutAll: async () => {
+      disconnectEvents();
+      return request('POST', '/api/auth/logout-all', {});
+    },
     updatePreferences: (patch) => request('PATCH', '/api/auth/preferences', patch),
     listTokens: () => request('GET', '/api/auth/tokens'),
     createToken: (label) => request('POST', '/api/auth/tokens', { label }),
     deleteToken: (id) => request('DELETE', `/api/auth/tokens/${encodeURIComponent(id)}`),
+
+    // Admin-only user administration (cookie sessions only).
+    listUsers: (opts = {}) => request('GET', '/api/admin/users' + (opts.includeDeleted ? '?includeDeleted=1' : '')),
+    createUser: (user) => request('POST', '/api/admin/users', user),
+    updateUser: (id, patch) => request('PATCH', `/api/admin/users/${encodeURIComponent(id)}`, patch),
+    resetUserPassword: (id, password) =>
+      request('POST', `/api/admin/users/${encodeURIComponent(id)}/password-reset`, { password }),
+    revokeUserSessions: (id) =>
+      request('POST', `/api/admin/users/${encodeURIComponent(id)}/sessions/revoke`, {}),
+    listUserTokens: (id) => request('GET', `/api/admin/users/${encodeURIComponent(id)}/tokens`),
+    revokeUserTokens: (id) =>
+      request('POST', `/api/admin/users/${encodeURIComponent(id)}/tokens/revoke`, {}),
+    deleteUser: (id) => request('DELETE', `/api/admin/users/${encodeURIComponent(id)}`),
+    listAudit: (limit = 100) => request('GET', `/api/admin/audit?limit=${encodeURIComponent(limit)}`),
 
     load: async () => JSON.stringify(await request('GET', '/api/state')),
     save: async () => true, // Legacy-No-Op (Mutationen laufen granular)

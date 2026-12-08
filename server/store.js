@@ -8,6 +8,7 @@ const { createDiaryRepo } = require('./repositories/diary-repo');
 const { createTagRepo } = require('./repositories/tag-repo');
 const { createHistoryRepo } = require('./repositories/history-repo');
 const { createAttachmentRepo } = require('./repositories/attachment-repo');
+const { createAuditRepo } = require('./repositories/audit-repo');
 const { LISTS, normTags, clampHours, clampPriority } = require('./domain');
 const {
   diffSnapshots,
@@ -43,6 +44,7 @@ function createStore(db) {
   const comments = createCommentRepo(db);
   const diary = createDiaryRepo(db, { history });
   const attachments = createAttachmentRepo(db);
+  const audit = createAuditRepo(db);
 
   return composeStoreParts([
     users,
@@ -56,6 +58,7 @@ function createStore(db) {
       deleteTag: tags.deleteTag,
     },
     attachments,
+    audit,
     {
       getTaskHistory: history.getTaskHistory,
       listDeletedTasks: history.listDeletedTasks,

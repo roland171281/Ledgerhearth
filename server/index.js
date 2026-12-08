@@ -22,6 +22,7 @@ async function main() {
         username: bootUser,
         displayName: process.env.BOOTSTRAP_DISPLAY_NAME || bootUser,
         password: bootPass,
+        role: 'admin',
       });
       console.log(`[myTODOs] Bootstrap user "${bootUser}" created.`);
     }

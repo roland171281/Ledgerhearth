@@ -4,11 +4,13 @@ import { api } from '../core/api.js';
 
 import { $, tr, i18n, fmtTime } from '../core/format.js';
 import { iconSvg } from '../core/icons.js';
+import { createAdminUsersUI } from './admin-users.js';
 
 export function createAccountUI({
   getUser, setUser, render, applyUserPreferences, effectiveAccent, setAccent,
-  loadAllData, flushMutations, setOverlay,
+  loadAllData, flushMutations, setOverlay, resetData,
 }) {
+const adminUsers = createAdminUsersUI({ getUser });
 /* ---------- Auth & Account ---------- */
 function renderAccountBar() {
   const bar = $('#account-bar');
@@ -82,10 +84,72 @@ function showAuthGate(needsSetup) {
         setUser(res.user);
         applyUserPreferences(getUser());
         bd.remove();
+        if (res.user && res.user.must_change_password) {
+          resolve(await showPasswordChangeGate(res.user, { oldPassword: password }));
+          return;
+        }
         resolve(getUser());
       } catch (err) {
         errEl.textContent = i18n.errorMessage(err) || tr('Anmeldung fehlgeschlagen');
       }
+    };
+  });
+}
+
+function showPasswordChangeGate(user, { oldPassword = '' } = {}) {
+  return new Promise((resolve) => {
+    document.querySelector('.auth-backdrop')?.remove();
+    const bd = document.createElement('div');
+    bd.className = 'auth-backdrop';
+    bd.innerHTML = `
+      <form class="auth-card">
+        <h2>${tr('Passwort ändern')}</h2>
+        <div class="auth-sub">${tr('Dein temporäres Passwort muss vor der weiteren Nutzung geändert werden.')}</div>
+        <label>${tr('Aktuelles Passwort')}
+          <input id="pc-old" type="password" autocomplete="current-password" required />
+        </label>
+        <label>${tr('Neues Passwort')}
+          <input id="pc-new" type="password" autocomplete="new-password" required />
+        </label>
+        <label>${tr('Neues Passwort wiederholen')}
+          <input id="pc-repeat" type="password" autocomplete="new-password" required />
+        </label>
+        <div class="auth-err" id="pc-err"></div>
+        <button type="submit" class="auth-submit">${tr('Passwort speichern')}</button>
+        <button type="button" class="auth-secondary" id="pc-logout">${tr('Abmelden')}</button>
+      </form>
+    `;
+    document.body.appendChild(bd);
+    const form = bd.querySelector('form');
+    const errEl = bd.querySelector('#pc-err');
+    const oldEl = bd.querySelector('#pc-old');
+    oldEl.value = oldPassword;
+    (oldPassword ? bd.querySelector('#pc-new') : oldEl).focus();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      const oldValue = oldEl.value;
+      const next = bd.querySelector('#pc-new').value;
+      const repeat = bd.querySelector('#pc-repeat').value;
+      if (next !== repeat) {
+        errEl.textContent = tr('Die Passwörter stimmen nicht überein');
+        return;
+      }
+      try {
+        const res = await api.changePassword(oldValue, next);
+        setUser(res.user);
+        applyUserPreferences(res.user);
+        bd.remove();
+        resolve(res.user);
+      } catch (err) {
+        errEl.textContent = i18n.errorMessage(err) || tr('Passwort konnte nicht geändert werden');
+      }
+    };
+    bd.querySelector('#pc-logout').onclick = async () => {
+      await api.logout();
+      setUser(null);
+      bd.remove();
+      resolve(await showAuthGate(false));
     };
   });
 }
@@ -124,8 +188,13 @@ async function openAccountModal() {
           ${i18n.availableLocales().map((l) => `<option value="${l.id}"${l.id === i18n.getLocale() ? ' selected' : ''}>${l.label}</option>`).join('')}
         </select>
       </div>
+      ${getUser()?.role === 'admin' ? `<div class="acc-section">
+        <h4>${tr('Administration')}</h4>
+        <button class="acc-btn" id="acc-admin-users">${tr('Benutzer verwalten')}</button>
+      </div>` : ''}
       <div class="acc-actions">
         ${api.hasElectronBridge?.() ? `<button id="acc-server">${tr('Server-URL ändern')}</button>` : ''}
+        <button id="acc-logout-all">${tr('Alle Sessions abmelden')}</button>
         <button id="acc-logout" class="danger">${tr('Abmelden')}</button>
       </div>
     </div>
@@ -212,11 +281,32 @@ async function openAccountModal() {
     api.configureServer?.();
   });
 
+  bd.querySelector('#acc-admin-users')?.addEventListener('click', () => {
+    close();
+    adminUsers.openAdminModal();
+  });
+
+  bd.querySelector('#acc-logout-all').onclick = async () => {
+    flushMutations();
+    await api.logoutAll();
+    setUser(null);
+    resetData();
+    setOverlay(null);
+    close();
+    renderAccountBar();
+    render();
+    await showAuthGate(false);
+    await loadAllData();
+    api.connectEvents();
+    renderAccountBar();
+    render();
+  };
+
   bd.querySelector('#acc-logout').onclick = async () => {
     flushMutations();
     await api.logout();
     setUser(null);
-    data = { tasks: [], days: {}, tags: [] };
+    resetData();
     setOverlay(null);
     close();
     renderAccountBar();
@@ -229,5 +319,5 @@ async function openAccountModal() {
   };
 }
 
-  return { renderAccountBar, showAuthGate, openAccountModal };
+  return { renderAccountBar, showAuthGate, showPasswordChangeGate, openAccountModal };
 }

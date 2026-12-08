@@ -8,6 +8,9 @@ const LISTS = new Set(['inbox', 'working', 'backlog', 'waiting', 'done']);
 /** ISO date (YYYY-MM-DD) used by diary/work-log endpoints. */
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Local user roles. Admin is an administrative role, not data access. */
+const USER_ROLES = new Set(['admin', 'member']);
+
 /** Supported UI locales and themes. */
 const SUPPORTED_LOCALES = new Set(['de', 'en']);
 const SUPPORTED_THEMES = new Set(['light', 'dark']);
@@ -55,6 +58,7 @@ function clampPriority(val) {
 module.exports = {
   LISTS,
   DATE_RE,
+  USER_ROLES,
   SUPPORTED_LOCALES,
   SUPPORTED_THEMES,
   HEX_COLOR_RE,

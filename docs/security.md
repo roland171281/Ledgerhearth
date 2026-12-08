@@ -27,11 +27,30 @@ requests it has validated. That assumption is controlled by `TRUST_PROXY`.
 
 ### Sessions
 
-- Signed HMAC values containing `{ uid, exp }`.
+- Signed HMAC values containing `{ uid, exp, sv }` (`sv` = session version).
 - Cookie attributes: `Path=/`, `HttpOnly`, `SameSite=Lax`, `Max-Age`.
 - `Secure` is added when `COOKIE_SECURE=true`, when the socket is TLS, or when
   `COOKIE_SECURE=auto` and a trusted proxy reports `X-Forwarded-Proto: https`.
 - Logout sends an expired cookie.
+- Password changes, password resets, deactivation, and "sign out all sessions"
+  increment `users.session_version`, invalidating older cookies.
+- Legacy cookies without `sv` are treated as version 0; after the first
+  revocation they stop working.
+
+### Roles and user administration
+
+- `admin` manages users; `member` only accesses their own data.
+- Admin routes are **cookie-only**; API/MCP bearer tokens cannot manage users.
+- The first setup/bootstrap user is an admin. The oldest active user becomes
+  admin when an existing installation is migrated.
+- The last active admin cannot be demoted, deactivated, or deleted.
+- Admins cannot deactivate, delete, or demote themselves.
+- Admin-created users and password resets set `must_change_password=true`;
+  protected API routes return `403 PASSWORD_CHANGE_REQUIRED` until it is changed.
+- Deactivation blocks sessions and API tokens immediately.
+- Deletion is a soft delete: the account is anonymized and disabled, but task
+  data and history remain owned by the original user ID.
+- Administrative actions are written to `audit_log`.
 
 ### API tokens
 
@@ -40,6 +59,7 @@ requests it has validated. That assumption is controlled by `TRUST_PROXY`.
 - The raw token is shown once in the account modal/CLI.
 - Tokens are scoped to one user and can be revoked.
 - Bearer auth is intended for MCP/scripts; the web UI uses session cookies.
+- Password resets and admin "revoke tokens" delete the user's tokens immediately.
 
 ### Remote MCP
 

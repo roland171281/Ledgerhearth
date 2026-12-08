@@ -8,6 +8,7 @@ const { createRateLimiter } = require('./auth/rate-limit');
 const { ERROR_CODES, HttpError } = require('./errors');
 const { sendJson, sendError, applySecurityHeaders } = require('./http');
 const { createAuthRoutes } = require('./routes/auth-routes');
+const { createAdminRoutes } = require('./routes/admin-routes');
 const { createStateRoutes } = require('./routes/state-routes');
 const { createTaskRoutes } = require('./routes/task-routes');
 const { createHistoryRoutes } = require('./routes/history-routes');
@@ -52,6 +53,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
   }
 
   const authRoutes = createAuthRoutes({ store, auth, enforceAuthRateLimit });
+  const adminRoutes = createAdminRoutes({ store });
   const stateRoutes = createStateRoutes({ store, sse });
   const taskRoutes = createTaskRoutes({ store });
   const historyRoutes = createHistoryRoutes({ store });
@@ -117,6 +119,24 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
       ctx.userId = session.user.id;
       ctx.actor = `${session.user.username} (${session.authType === 'token' ? 'mcp' : 'web'})`;
       ctx.notify = (reason) => notifyChange(req, session.user.id, reason);
+
+      // A temporary password must be changed before the rest of the API is usable.
+      if (session.user.must_change_password) {
+        const allowed = pathname === '/api/auth/password' ||
+          pathname === '/api/auth/logout' ||
+          pathname === '/api/auth/logout-all';
+        if (!allowed) {
+          return sendError(
+            res,
+            403,
+            ERROR_CODES.PASSWORD_CHANGE_REQUIRED,
+            'Bitte zuerst das Passwort ändern'
+          );
+        }
+      }
+
+      // Admin routes are cookie-only and checked against the admin role.
+      if (await adminRoutes.handle(ctx)) return;
 
       // Protected API route modules (each returns true when it handled the request).
       if (await authRoutes.handleProtected(ctx)) return;

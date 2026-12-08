@@ -23,6 +23,7 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
       '003_user_locale',
       '004_user_prefs',
       '005_theme_unset',
+      '006_user_admin',
     ]);
 
     const store1 = createStore(db1);
@@ -36,7 +37,7 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
     const task2 = await db2.query('SELECT priority FROM tasks WHERE id = $1', [task.id]);
     assert.equal(Number(task2.rows[0].priority), 1);
     const count2 = await db2.query('SELECT COUNT(*)::int AS n FROM schema_migrations');
-    assert.equal(count2.rows[0].n, 5);
+    assert.equal(count2.rows[0].n, 6);
 
     // Legacy marker from pre-migrator databases: 002 is recorded, but not re-applied.
     await db2.query("DELETE FROM schema_migrations WHERE id = '002_priority_invert'");
@@ -52,5 +53,29 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
     await db3.close();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('006_user_admin: promotes the oldest active user on an existing installation', async () => {
+  const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
+  try {
+    await db.initSchema();
+    await db.query(
+      `INSERT INTO users (id, username, display_name, password_hash, auth_source, is_active, created_at)
+       VALUES ('u_old', 'old', 'Old', NULL, 'local', TRUE, '2025-01-01T00:00:00.000Z'),
+              ('u_new', 'new', 'New', NULL, 'local', TRUE, '2026-01-01T00:00:00.000Z')`
+    );
+    const sql = fs.readFileSync(
+      path.join(__dirname, '..', 'server', 'db', 'migrations', '006_user_admin.sql'),
+      'utf8'
+    );
+    await db.transaction((tx) => tx.exec(sql));
+    const rows = await db.query('SELECT username, role FROM users ORDER BY username');
+    assert.deepEqual(rows.rows, [
+      { username: 'new', role: 'member' },
+      { username: 'old', role: 'admin' },
+    ]);
+  } finally {
+    await db.close();
   }
 });

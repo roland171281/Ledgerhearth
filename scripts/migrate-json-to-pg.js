@@ -171,7 +171,7 @@ async function main() {
       if (!password) {
         throw new Error(`User "${username}" does not exist. Provide --password or run create-user.js first.`);
       }
-      user = await store.createUser({ username, password, displayName: username });
+      user = await store.createUser({ username, password, displayName: username, role: 'admin' });
       console.log(`Benutzer "${user.username}" neu angelegt.`);
     }
 

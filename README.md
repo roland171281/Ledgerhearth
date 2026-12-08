@@ -135,7 +135,11 @@ Start here: [docs/README.md](docs/README.md).
   session cookies (`COOKIE_SECURE=auto`).
 - `TRUST_PROXY` is **off by default**; proxy headers are honored only when
   explicitly enabled behind a trusted reverse proxy.
-- Account modal: password change, API tokens (`mtd_...`), server URL, logout.
+- Account modal: password change, API tokens (`mtd_...`), server URL, logout,
+  sign out all sessions.
+- Local user administration: admin/member roles, create/deactivate users,
+  password resets, forced first password change, session/token revocation,
+  audit log, and CLI break-glass.
 - Per-user language (German/English), theme, and accent color.
 
 ## Production

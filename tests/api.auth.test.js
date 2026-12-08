@@ -27,6 +27,7 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     const setup = await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim', displayName: 'Alice' });
     assert.equal(setup.status, 201);
     assert.equal(setup.data.user.username, 'alice');
+    assert.equal(setup.data.user.role, 'admin');
 
     // The session endpoint must report the logged-in user.
     const s1 = await alice('GET', '/api/auth/session');

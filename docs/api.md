@@ -27,10 +27,11 @@ session cookies for the UI and bearer tokens for MCP/scripts.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/auth/session` | Current session; `needsSetup` when no user exists |
-| `POST` | `/api/auth/setup` | Create the first user; blocked after setup |
+| `POST` | `/api/auth/setup` | Create the first user (admin); blocked after setup |
 | `POST` | `/api/auth/login` | Login; sets the session cookie |
 | `POST` | `/api/auth/logout` | Clear the session cookie |
-| `POST` | `/api/auth/password` | Change password (authenticated) |
+| `POST` | `/api/auth/logout-all` | Revoke all sessions, including the current one |
+| `POST` | `/api/auth/password` | Change password (authenticated); returns a fresh session cookie |
 | `PATCH` | `/api/auth/preferences` | Update locale/theme/accent |
 | `GET` | `/api/auth/tokens` | List API tokens (metadata only) |
 | `POST` | `/api/auth/tokens` | Create an API token; raw value returned once |
@@ -57,6 +58,28 @@ Bearer request:
 curl -H "Authorization: Bearer $MYTODOS_API_TOKEN" \
   http://127.0.0.1:3000/api/state
 ```
+
+## Administration
+
+Admin routes require a **cookie session** with `role = "admin"`. Bearer/MCP
+tokens are rejected even when they belong to an admin.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/admin/users` | List active users (`?includeDeleted=1` includes soft-deleted) |
+| `POST` | `/api/admin/users` | Create a local member with a temporary password |
+| `PATCH` | `/api/admin/users/:id` | Change `role` and/or `isActive` |
+| `POST` | `/api/admin/users/:id/password-reset` | Set a temporary password; forces a change on next login |
+| `POST` | `/api/admin/users/:id/sessions/revoke` | Revoke all sessions for a user |
+| `GET` | `/api/admin/users/:id/tokens` | List a user's API tokens (metadata only) |
+| `POST` | `/api/admin/users/:id/tokens/revoke` | Revoke all API tokens for a user |
+| `DELETE` | `/api/admin/users/:id` | Soft-delete and anonymize a user; tasks/history are preserved |
+| `GET` | `/api/admin/audit` | Recent administrative audit entries (`?limit=100`) |
+
+The first setup user is an admin. The last active admin cannot be demoted,
+deactivated, or deleted. Admins cannot deactivate, delete, or demote themselves.
+Users created or reset by an admin have `must_change_password=true`; until they
+change it, protected API routes return `403 PASSWORD_CHANGE_REQUIRED`.
 
 ## State and live sync
 
@@ -172,6 +195,12 @@ No authentication required.
 | `AUTH_REQUIRED` | 401 | No valid session/token |
 | `INVALID_CREDENTIALS` | 401 | Wrong username/password |
 | `SETUP_ALREADY_DONE` | 403 | First user already exists |
+| `FORBIDDEN` | 403 | Admin rights required |
+| `LAST_ADMIN` | 400 | The last active admin cannot be removed |
+| `SELF_ACTION_FORBIDDEN` | 400 | Action not allowed on the current account |
+| `USER_EXISTS` | 400 | Username already exists |
+| `USER_INACTIVE` | 401/403 | User is deactivated |
+| `PASSWORD_CHANGE_REQUIRED` | 403 | Temporary password must be changed first |
 | `RATE_LIMITED` | 429 | Too many login/setup attempts |
 | `NOT_FOUND` | 404 | Resource not found or not owned |
 | `VALIDATION_ERROR` | 400 | Invalid field/value |

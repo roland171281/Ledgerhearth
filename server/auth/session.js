@@ -26,9 +26,10 @@ function signPayload(b64, secret) {
   return crypto.createHmac('sha256', secret).update(b64).digest('base64url');
 }
 
-function createSessionValue(userId, secret, ttlSeconds = DEFAULT_TTL_SEC) {
+function createSessionValue(userId, secret, ttlSeconds = DEFAULT_TTL_SEC, sessionVersion = 0) {
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
-  const payload = Buffer.from(JSON.stringify({ uid: userId, exp }), 'utf8').toString('base64url');
+  const sv = Math.max(0, Number(sessionVersion) || 0);
+  const payload = Buffer.from(JSON.stringify({ uid: userId, exp, sv }), 'utf8').toString('base64url');
   const sig = signPayload(payload, secret);
   return `${payload}.${sig}`;
 }
@@ -47,6 +48,8 @@ function verifySessionValue(value, secret) {
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!parsed || !parsed.uid || !parsed.exp) return null;
     if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
+    // Old cookies without a version are treated as version 0 for a smooth upgrade.
+    parsed.sv = Math.max(0, Number(parsed.sv) || 0);
     return parsed;
   } catch {
     return null;
@@ -65,7 +68,7 @@ function isSecureRequest(req, cookieSecure = process.env.COOKIE_SECURE || 'auto'
 }
 
 function formatSessionCookie(req, userId, secret, opts = {}) {
-  const val = createSessionValue(userId, secret, opts.ttlSeconds || DEFAULT_TTL_SEC);
+  const val = createSessionValue(userId, secret, opts.ttlSeconds || DEFAULT_TTL_SEC, opts.sessionVersion || 0);
   const attrs = [
     `${COOKIE_NAME}=${encodeURIComponent(val)}`,
     'Path=/',
