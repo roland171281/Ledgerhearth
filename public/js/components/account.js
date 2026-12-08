@@ -6,9 +6,10 @@ import { $, tr, i18n, fmtTime } from '../core/format.js';
 import { iconSvg } from '../core/icons.js';
 import { createAdminUsersUI } from './admin-users.js';
 import { THEMES } from '../core/themes.js';
+import { FONT_SIZES } from '../core/font-size.js';
 
 export function createAccountUI({
-  getUser, setUser, render, applyUserPreferences, applyTheme, effectiveAccent, setAccent,
+  getUser, setUser, render, applyUserPreferences, applyTheme, setFontSize, effectiveAccent, setAccent,
   loadAllData, flushMutations, setOverlay, resetData,
 }) {
 const adminUsers = createAdminUsersUI({ getUser });
@@ -202,6 +203,13 @@ function openSettingsModal(initialTab = 'account') {
               </div>
               <div class="admin-hint">${tr('Die Akzentfarbe wird auf das gewählte Farbschema abgestimmt.')}</div>
             </div>
+            <div class="acc-section">
+              <h4>${tr('Schriftgröße')}</h4>
+              <div class="font-size-options" id="font-size-options">
+                ${FONT_SIZES.map((size) => `<button type="button" data-font-size="${size.id}" aria-pressed="${size.id === (document.documentElement.dataset.fontSize || 'normal')}">${tr(size.label)}</button>`).join('')}
+              </div>
+              <div class="font-size-preview">${tr('Aufgabe erfassen, planen und abschließen.')}</div>
+            </div>
           </section>
           <section data-settings-pane="security" role="tabpanel" hidden>
             <div class="acc-section">
@@ -285,6 +293,16 @@ function openSettingsModal(initialTab = 'account') {
     setAccent('');
     requestAnimationFrame(() => { accentInput.value = effectiveAccent(); });
   };
+  const fontButtons = [...bd.querySelectorAll('[data-font-size]')];
+  const markFontSize = (id) => {
+    for (const button of fontButtons) button.setAttribute('aria-pressed', String(button.dataset.fontSize === id));
+  };
+  for (const button of fontButtons) {
+    button.onclick = () => {
+      setFontSize(button.dataset.fontSize);
+      markFontSize(button.dataset.fontSize);
+    };
+  }
 
   const loadTokens = async () => {
     const listEl = bd.querySelector('#tok-list');

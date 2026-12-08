@@ -7,13 +7,14 @@ const {
   USER_ROLES,
   SUPPORTED_LOCALES,
   SUPPORTED_THEMES,
+  SUPPORTED_FONT_SIZES,
   HEX_COLOR_RE,
 } = require('../domain');
 
 const USER_COLUMNS = `id, username, display_name, role, auth_source, is_active, created_at,
-  last_login_at, session_version, must_change_password, deleted_at, locale, theme, accent`;
+  last_login_at, session_version, must_change_password, deleted_at, locale, theme, accent, font_size`;
 const USER_COLUMNS_U = `u.id, u.username, u.display_name, u.role, u.auth_source, u.is_active, u.created_at,
-  u.last_login_at, u.session_version, u.must_change_password, u.deleted_at, u.locale, u.theme, u.accent`;
+  u.last_login_at, u.session_version, u.must_change_password, u.deleted_at, u.locale, u.theme, u.accent, u.font_size`;
 
 function normalizeUsername(value) {
   return String(value || '').trim().toLowerCase();
@@ -50,6 +51,7 @@ function mapUser(row, { includePassword = false } = {}) {
     locale: row.locale || 'de',
     theme: row.theme || '',
     accent: row.accent || '',
+    font_size: row.font_size || 'normal',
   };
   if (includePassword) user.password_hash = row.password_hash || null;
   return user;
@@ -303,7 +305,7 @@ function createUserRepo(db) {
     return mapUser(row);
   }
 
-  /** Updates supported per-user preferences (locale/theme/accent). */
+  /** Updates supported per-user preferences (locale/theme/accent/font size). */
   async function updateUserPreferences(userId, patch = {}) {
     const sets = [];
     const vals = [];
@@ -334,6 +336,14 @@ function createUserRepo(db) {
         throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Invalid accent color: ' + patch.accent);
       }
       addSet('accent', accent.toLowerCase());
+    }
+
+    if (patch.font_size !== undefined) {
+      const fontSize = String(patch.font_size || '').trim().toLowerCase();
+      if (!SUPPORTED_FONT_SIZES.has(fontSize)) {
+        throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Unsupported font size: ' + patch.font_size);
+      }
+      addSet('font_size', fontSize);
     }
 
     if (sets.length) {

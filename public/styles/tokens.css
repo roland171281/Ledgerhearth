@@ -1,6 +1,7 @@
 /* Design tokens: colors, dark mode, icons. */
 @layer tokens {
 :root {
+  --font-scale: 1;
   --bg: #f4f2ee;
   --card: #ffffff;
   --border: #e3e0d8;
@@ -46,6 +47,12 @@
   --dc-work-accent: #4a7dff; --dc-extras-accent: #6f5bd6; --dc-notes-accent: #2a9d8f;
   color-scheme: light;
 }
+
+/* Text size: all font sizes are multiplied by this scale. */
+html[data-font-size="small"]  { --font-scale: .9; }
+html[data-font-size="normal"] { --font-scale: 1; }
+html[data-font-size="large"]  { --font-scale: 1.12; }
+html[data-font-size="xlarge"] { --font-scale: 1.25; }
 
 /* ---------- Dark mode ---------- */
 body.dark {

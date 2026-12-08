@@ -32,13 +32,14 @@ session cookies for the UI and bearer tokens for MCP/scripts.
 | `POST` | `/api/auth/logout` | Clear the session cookie |
 | `POST` | `/api/auth/logout-all` | Revoke all sessions, including the current one |
 | `POST` | `/api/auth/password` | Change password (authenticated); returns a fresh session cookie |
-| `PATCH` | `/api/auth/preferences` | Update locale/theme/accent |
+| `PATCH` | `/api/auth/preferences` | Update locale/theme/accent/font size |
 | `GET` | `/api/auth/tokens` | List API tokens (metadata only) |
 | `POST` | `/api/auth/tokens` | Create an API token; raw value returned once |
 | `DELETE` | `/api/auth/tokens/:id` | Revoke an API token |
 
 `theme` accepts `light`, `dark`, `warm`, `nord` or `contrast`; an empty value
-means "no explicit choice" and keeps the local preference.
+means "no explicit choice" and keeps the local preference. `font_size` accepts
+`small`, `normal`, `large` or `xlarge`.
 
 Example login:
 

@@ -883,10 +883,19 @@ test('UI E2E: color themes can be selected and persist', async (t) => {
     assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), false);
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(243, 234, 217)');
 
-    // Server-synced preference survives a reload.
+    // Font size is applied through the central --font-scale variable.
+    await page.locator('[data-font-size="xlarge"]').click();
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.fontSize), 'xlarge');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-scale').trim()), '1.25');
+    const largeText = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#new-task-btn')).fontSize));
+    assert.ok(largeText > 16, `expected scaled font size, got ${largeText}`);
+
+    // Server-synced preferences survive a reload.
     await page.reload();
     await page.locator('[data-nav="today"]').waitFor();
     assert.equal(await page.evaluate(() => document.body.dataset.theme), 'warm');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.fontSize), 'xlarge');
 
     // The sidebar quick toggle still switches between the default light/dark themes.
     await page.locator('#theme-btn').click();

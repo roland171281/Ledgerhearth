@@ -142,6 +142,7 @@ Start here: [docs/README.md](docs/README.md).
   audit log, and CLI break-glass.
 - Per-user language (German/English), color theme, and accent color.
 - Curated themes: **Hell**, **Dunkel**, **Warm**, **Nord** and **Hoher Kontrast**.
+- Per-user text size: **Klein**, **Normal**, **Groß**, **Sehr groß**.
 
 ## Production
 

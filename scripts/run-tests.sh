@@ -72,6 +72,7 @@ FAST_TESTS=(
   tests/auth.unit.test.js
   tests/db.migrator.test.js
   tests/due-date.unit.test.js
+  tests/font-size.unit.test.js
   tests/i18n.test.js
   tests/mcp.test.js
   tests/mcp.http.test.js
@@ -91,6 +92,7 @@ E2E_TESTS=(
 UNIT_TESTS=(
   tests/auth.unit.test.js
   tests/due-date.unit.test.js
+  tests/font-size.unit.test.js
   tests/i18n.test.js
   tests/store.unit.test.js
   tests/themes.unit.test.js

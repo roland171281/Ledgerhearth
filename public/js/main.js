@@ -38,7 +38,7 @@ const filterState = {
 };
 let currentUser = null;
 
-const { effectiveAccent, setAccent, applyTheme, applyStaticI18n, applyUserPreferences } = createPreferences({
+const { effectiveAccent, setAccent, applyTheme, applyFontSize, setFontSize, applyStaticI18n, applyUserPreferences } = createPreferences({
   getCurrentUser: () => currentUser,
   setCurrentUser: (user) => { currentUser = user; },
 });
@@ -153,6 +153,7 @@ const { renderAccountBar, showAuthGate, showPasswordChangeGate, openAccountModal
   render,
   applyUserPreferences,
   applyTheme,
+  setFontSize,
   effectiveAccent,
   setAccent,
   loadAllData,
@@ -299,6 +300,7 @@ async function loadAllData() {
 
   i18n.onChange(() => { applyStaticI18n(); renderAccountBar(); render(); });
   applyTheme(localStorage.getItem('theme') || 'light', { sync: false });
+  applyFontSize(localStorage.getItem('font_size') || 'normal', { sync: false });
   applyStaticI18n();
   $('#theme-btn').onclick = () => applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
 

@@ -1,0 +1,2 @@
+-- Per-user text size for accessibility and high-DPI screens.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS font_size TEXT NOT NULL DEFAULT 'normal';

@@ -64,6 +64,12 @@ test('Auth: initial setup, session, login, logout, password change, error cases'
     const badTheme = await alice('PATCH', '/api/auth/preferences', { theme: 'neon' });
     assert.equal(badTheme.status, 400);
     assert.equal(badTheme.data.code, 'VALIDATION_ERROR');
+    const sized = await alice('PATCH', '/api/auth/preferences', { font_size: 'large' });
+    assert.equal(sized.status, 200);
+    assert.equal(sized.data.user.font_size, 'large');
+    const badSize = await alice('PATCH', '/api/auth/preferences', { font_size: 'huge' });
+    assert.equal(badSize.status, 400);
+    assert.equal(badSize.data.code, 'VALIDATION_ERROR');
     const badPrefs = await alice('PATCH', '/api/auth/preferences', { locale: 'xx' });
     assert.equal(badPrefs.status, 400);
     assert.equal(badPrefs.data.code, 'VALIDATION_ERROR');

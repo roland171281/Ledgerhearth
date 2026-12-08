@@ -5,6 +5,7 @@ import { api } from './api.js';
 import { $, tr, i18n } from './format.js';
 import { iconSvg } from './icons.js';
 import { DEFAULT_THEME, getTheme } from './themes.js';
+import { DEFAULT_FONT_SIZE, getFontSize } from './font-size.js';
 
 export function createPreferences({ getCurrentUser, setCurrentUser }) {
 /* ---------- Accent color ---------- */
@@ -49,11 +50,17 @@ function applyAccent(base) {
   body.style.setProperty('--accent-ring', hexToRgba(accent, 0.18));
 }
 let prefSyncTimer = null;
+let prefPending = {};
 function syncPreference(patch) {
   if (!getCurrentUser()) return;
+  // Theme, font size and accent can change in quick succession; merge instead
+  // of letting the last debounced call overwrite the earlier one.
+  prefPending = { ...prefPending, ...patch };
   clearTimeout(prefSyncTimer);
   prefSyncTimer = setTimeout(() => {
-    api.updatePreferences(patch)
+    const body = prefPending;
+    prefPending = {};
+    api.updatePreferences(body)
       .then((res) => { if (res && res.user) setCurrentUser(res.user); })
       .catch((e) => console.error('[prefs]', e));
   }, 150);
@@ -68,6 +75,23 @@ function setAccent(hex) {
 
 function currentThemeId() {
   return document.body.dataset.theme || DEFAULT_THEME;
+}
+
+function currentFontSize() {
+  return document.documentElement.dataset.fontSize || DEFAULT_FONT_SIZE;
+}
+
+function applyFontSize(fontSize, { persist = true, sync = true } = {}) {
+  const size = getFontSize(fontSize);
+  document.documentElement.dataset.fontSize = size.id;
+  if (persist) {
+    try { localStorage.setItem('font_size', size.id); } catch { /* ignore */ }
+  }
+  if (sync) syncPreference({ font_size: size.id });
+}
+
+function setFontSize(fontSize) {
+  applyFontSize(fontSize);
 }
 
 function applyTheme(themeId, { persist = true, sync = true } = {}) {
@@ -111,6 +135,8 @@ function applyUserPreferences(user) {
   // Empty server values mean "no explicit choice" -> keep the local preference.
   const themeId = user.theme || localStorage.getItem('theme') || DEFAULT_THEME;
   applyTheme(themeId, { sync: false });
+  const fontSize = user.font_size || localStorage.getItem('font_size') || DEFAULT_FONT_SIZE;
+  applyFontSize(fontSize, { sync: false });
   if (user.accent) {
     try { localStorage.setItem('accent', user.accent); } catch { /* ignore */ }
     applyAccent(user.accent);
@@ -119,5 +145,10 @@ function applyUserPreferences(user) {
   }
 }
 
-  return { effectiveAccent, applyAccent, setAccent, applyTheme, currentThemeId, applyStaticI18n, applyUserPreferences };
+  return {
+    effectiveAccent, applyAccent, setAccent,
+    applyTheme, currentThemeId,
+    applyFontSize, setFontSize, currentFontSize,
+    applyStaticI18n, applyUserPreferences,
+  };
 }
