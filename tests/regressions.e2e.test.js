@@ -104,6 +104,33 @@ test('regression: HEUTE is the default landing view', async (t) => {
   });
 });
 
+test('regression: WAITING button gets an active filled style', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const task = await alice('POST', '/api/tasks', { title: 'Waiting style regression', list: 'inbox' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Waiting style regression' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    await page.locator('#f-wait-btn').click();
+    await page.locator('#f-wait-input').fill('Alex');
+    await page.locator('#f-wait-input').press('Enter');
+    await page.waitForTimeout(300);
+    const button = page.locator('#f-wait-btn');
+    await button.waitFor();
+    assert.equal(await button.evaluate((el) => el.classList.contains('on')), true);
+    assert.match((await button.textContent()) || '', /Alex/);
+    const background = await button.evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.notEqual(background, 'rgba(0, 0, 0, 0)');
+    const state = await alice('GET', '/api/state');
+    const saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
+    assert.equal(saved.waitingFor, 'Alex');
+    assert.equal(saved.list, 'waiting');
+  });
+});
+
 test('regression: global HEUTE comments toggle shows and hides all panels', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

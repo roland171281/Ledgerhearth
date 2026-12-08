@@ -207,7 +207,7 @@ function buildOverlay(t) {
     if (t.list === 'working' && old !== 'working') t.prevList = old;
     if (t.list !== 'working' && old === 'working') t.prevList = undefined;
     patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null });
-    renderSidebar();
+    render();
   };
   const due = fieldsEl.querySelector('#f-due');
   due.value = t.due || '';
@@ -264,7 +264,7 @@ function buildOverlay(t) {
     waitBtn.querySelector('.wb-label').textContent = t.waitingFor
       ? tr('Wartet auf: {name}', { name: t.waitingFor })
       : tr('Wartet auf');
-    waitBtn.classList.toggle('on', !!t.waitingFor);
+    waitBtn.classList.toggle('on', !!t.waitingFor || t.list === 'waiting');
   };
   syncWait();
   waitBtn.onclick = () => {
@@ -291,7 +291,6 @@ function buildOverlay(t) {
     patchTaskRemote(t.id, { waitingFor: t.waitingFor, list: t.list, prevList: t.prevList || null });
     listSel.value = t.list;
     closeWaitInput();
-    renderSidebar();
     render();
   };
   waitInput.onblur = closeWaitInput;

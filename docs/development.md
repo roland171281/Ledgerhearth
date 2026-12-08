@@ -114,6 +114,7 @@ the HEUTE cockpit and note-image editor:
 | Regression | Test |
 |---|---|
 | HEUTE must be the default view | `regression: HEUTE is the default landing view` |
+| WAITING button active fill | `regression: WAITING button gets an active filled style` |
 | Global comments toggle | `regression: global HEUTE comments toggle shows and hides all panels` |
 | Comment count must not shift the row | `regression: adding a comment does not shift the task row` |
 | Comments editable inline/overlay | `regression: comments can be edited inline and in the task overlay` |
