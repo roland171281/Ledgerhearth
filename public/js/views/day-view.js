@@ -64,7 +64,7 @@ function renderDay(main, dateStr) {
           <div class="add-picker" id="add-picker">
             <button class="add-toggle" id="add-toggle">${tr('+ Aufgabe zu diesem Tag hinzufügen …')}</button>
             <div class="add-panel" id="add-panel" style="display:none">
-              <input id="add-search" placeholder="${tr('Suchen …')}" />
+              <input id="add-search" placeholder="${tr('Suchen …')}" autocomplete="off" spellcheck="false" />
               <div id="add-groups"></div>
             </div>
           </div>

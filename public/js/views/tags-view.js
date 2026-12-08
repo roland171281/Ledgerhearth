@@ -19,7 +19,7 @@ function renderTags(main) {
     <div class="subtitle">${tags.length} ${tr(tags.length === 1 ? 'Tag' : 'Tags')}${q ? tr(' (gefiltert aus {n})', { n: all.length }) : ''}</div>
     <div class="search-row">
       <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-      <input id="tags-search" placeholder="${tr('Tags durchsuchen …')}" />
+      <input id="tags-search" placeholder="${tr('Tags durchsuchen …')}" autocomplete="off" spellcheck="false" />
     </div>
     <div class="tag-admin-list" id="tag-admin-list"></div>
     <div class="empty" style="display:none">${tr('Keine Tags gefunden.')}</div>

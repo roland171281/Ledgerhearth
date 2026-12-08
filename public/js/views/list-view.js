@@ -46,7 +46,7 @@ function renderList(main, listId) {
     </div>
     <div class="search-row">
       <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-      <input id="list-search" data-testid="search-input" placeholder="${tr('Aufgaben durchsuchen …')}" value="" />
+      <input id="list-search" data-testid="search-input" placeholder="${tr('Aufgaben durchsuchen …')}" value="" autocomplete="off" spellcheck="false" />
       ${state.search ? `<button id="search-clear" title="${tr('Filter löschen')}">✕</button>` : ''}
     </div>
     <div class="list-toolbar">
@@ -55,7 +55,7 @@ function renderList(main, listId) {
         <div class="filter-pop" id="filter-pop" role="dialog" aria-label="${tr('Nach Tags filtern')}" hidden>
           <div class="filter-search">
             <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
-            <input id="filter-search" placeholder="${tr('Tag filtern …')}" value="" aria-label="${tr('Tags durchsuchen …')}" />
+            <input id="filter-search" placeholder="${tr('Tag filtern …')}" value="" aria-label="${tr('Tags durchsuchen …')}" autocomplete="off" spellcheck="false" />
           </div>
           <div class="filter-list" id="filter-list" role="listbox" aria-multiselectable="true"></div>
           <div class="filter-foot" id="filter-foot"></div>

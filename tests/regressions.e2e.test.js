@@ -182,6 +182,23 @@ test('regression: admin UI creates users and forces the first password change', 
   });
 });
 
+test('regression: opening the account menu does not filter the current list', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Visible task', list: 'inbox' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    assert.equal(await page.locator('#list-search').inputValue(), '');
+    assert.equal(await page.locator('.task').count(), 1);
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('.account-box').waitFor();
+    assert.equal(await page.locator('#list-search').inputValue(), '');
+    assert.equal(await page.locator('.task').count(), 1);
+  });
+});
+
 test('regression: WAITING button gets an active filled style', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

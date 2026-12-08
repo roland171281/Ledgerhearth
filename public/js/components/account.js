@@ -216,7 +216,7 @@ function openSettingsModal(initialTab = 'account') {
             <div class="acc-section">
               <h4>${tr('MCP / API-Tokens')}</h4>
               <div class="acc-token-create">
-                <input id="tok-label" placeholder="${tr('Label (z. B. Arbeits-Laptop)')}" />
+                <input id="tok-label" placeholder="${tr('Label (z. B. Arbeits-Laptop)')}" autocomplete="off" />
                 <button id="tok-add">${tr('Token erzeugen')}</button>
               </div>
               <div id="tok-created" class="tok-created" style="display:none"></div>
@@ -225,8 +225,8 @@ function openSettingsModal(initialTab = 'account') {
             <div class="acc-section">
               <h4>${tr('Passwort ändern')}</h4>
               <div class="acc-pw-row">
-                <input id="pw-old" type="password" placeholder="${tr('Aktuelles Passwort')}" />
-                <input id="pw-new" type="password" placeholder="${tr('Neues Passwort (min. 4 Zeichen)')}" />
+                <input id="pw-old" type="password" placeholder="${tr('Aktuelles Passwort')}" autocomplete="current-password" />
+                <input id="pw-new" type="password" placeholder="${tr('Neues Passwort (min. 4 Zeichen)')}" autocomplete="new-password" />
                 <button id="pw-save">${tr('Speichern')}</button>
               </div>
               <div id="pw-msg" class="acc-msg"></div>
