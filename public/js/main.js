@@ -1,6 +1,6 @@
 /* myTODOs - Renderer */
 import { api } from './core/api.js';
-import { $, i18n } from './core/format.js';
+import { $, i18n, todayStr } from './core/format.js';
 import { createPreferences } from './core/prefs.js';
 import { createTaskStore } from './core/task-store.js';
 import { KANBAN_COLS } from './core/sort.js';
@@ -22,7 +22,7 @@ import { createAccountUI } from './components/account.js';
 
 /* ---------- State ---------- */
 let data = { tasks: [], days: {} };
-let view = { type: 'list', list: 'inbox' };
+let view = { type: 'day', date: todayStr() }; // HEUTE is the default landing view
 let filterTags = [];
 let filterPanelOpen = false;      // Tag-Filter-Popover offen?
 let filterTagQuery = '';          // Suchtext im Tag-Popover

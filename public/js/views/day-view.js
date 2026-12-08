@@ -20,6 +20,7 @@ export function createDayView({
 }) {
   let pickerOutsideHandler = null; // Klick außerhalb schließt den Add-Picker
   let todayDoneExpanded = false; // ERLEDIGT starts collapsed in the today cockpit
+  let showAllComments = false; // Today: one toggle for all inline comment panels
 
 function renderDay(main, dateStr) {
   const isToday = dateStr === todayStr();
@@ -46,6 +47,7 @@ function renderDay(main, dateStr) {
         <h3>${iconSvg('wrench', 'icon-working section-icon')}${tr('AUFGABEN')}</h3>
         <span class="dc-spacer"></span>
         <span class="dc-badge" id="worked-total"></span>
+        ${isToday ? `<label class="day-comments-toggle" title="${tr('Alle Kommentare ein-/ausblenden')}"><input type="checkbox" id="day-comments-toggle" ${showAllComments ? 'checked' : ''}> ${tr('Kommentare')}</label>` : ''}
         <span class="dc-count" title="${tr('Aufgaben an diesem Tag')}">${isToday ? todayGroups.total : worked.length}</span>
       </div>
       <div class="day-card-body">
@@ -135,9 +137,68 @@ function renderDay(main, dateStr) {
     };
   }
 
+  const commentsToggle = $('#day-comments-toggle');
+  commentsToggle?.closest('.day-comments-toggle')?.addEventListener('click', (e) => e.stopPropagation());
+  commentsToggle?.addEventListener('change', () => {
+    showAllComments = commentsToggle.checked;
+    renderAllComments();
+  });
+
+  function openCommentPanel(row, t) {
+    const container = row.parentElement;
+    if (container.querySelector('.mini-comments[data-for="' + t.id + '"]')) return;
+    const panel = document.createElement('div');
+    panel.className = 'mini-comments';
+    panel.dataset.for = t.id;
+    panel.innerHTML = `<div class="mc-list"></div><div class="mc-input-row"><input placeholder="Kommentar … (Enter)"><button title="Hinzufügen">+</button></div>`;
+    row.after(panel);
+    const renderPanel = () => {
+      const list = panel.querySelector('.mc-list');
+      list.innerHTML = '';
+      const cs = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr));
+      if (!cs.length) list.innerHTML = '<div class="add-empty">keine Kommentare an diesem Tag</div>';
+      for (const c of cs.slice(-5).reverse()) {
+        const item = document.createElement('div');
+        item.className = 'mc-item';
+        const txt = document.createElement('span'); txt.className = 't'; txt.textContent = c.text;
+        const stamp = document.createElement('span'); stamp.className = 'stamp'; stamp.textContent = fmtTime(c.createdAt);
+        item.append(txt, stamp);
+        list.appendChild(item);
+      }
+      const btn = row.querySelector('.c-btn');
+      if (btn) { btn.innerHTML = iconSvg('message-square', 'icon-comments button-icon') + (cs.length || ''); btn.classList.toggle('has-comments', !!cs.length); }
+    };
+    renderPanel();
+    const input = panel.querySelector('input');
+    input.focus();
+    const add = () => {
+      if (!input.value.trim()) return;
+      addComment(t, input.value, dateStr);
+      input.value = '';
+      renderPanel();
+    };
+    input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    panel.querySelector('button').onclick = add;
+    panel.addEventListener('mousedown', (e) => e.stopPropagation());
+  }
+
+  function renderAllComments() {
+    const root = $('#sec-worked');
+    if (!root) return;
+    root.querySelectorAll('.mini-comments').forEach((x) => x.remove());
+    if (!showAllComments) return;
+    for (const row of root.querySelectorAll('.mini-task[data-task-id]')) {
+      const t = getTask(row.dataset.taskId);
+      if (!t) continue;
+      const count = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
+      if (count) openCommentPanel(row, t);
+    }
+  }
+
   const makeTaskRow = (t, isDone) => {
     const row = document.createElement('div');
     row.className = 'mini-task' + (t.done ? ' done' : '');
+    row.dataset.taskId = t.id;
     const stamp = isDone && t.completedAt ? `<span class="stamp">${fmtTime(t.completedAt)}</span>`
       : `<span class="stamp">in ${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
     const hours = isDone ? '' : `<span class="hours-wrap" title="${tr('Stunden an diesem Tag (Mausrad = ±0,5h)')}">
@@ -159,43 +220,9 @@ function renderDay(main, dateStr) {
     // Expand/collapse the selected day's comments inline
     row.querySelector('.c-btn')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      const container = row.parentElement;
-      const old = container.querySelector('.mini-comments[data-for="' + t.id + '"]');
+      const old = row.parentElement.querySelector('.mini-comments[data-for="' + t.id + '"]');
       if (old) { old.remove(); return; }
-      container.querySelectorAll('.mini-comments').forEach((x) => x.remove());
-      const panel = document.createElement('div');
-      panel.className = 'mini-comments';
-      panel.dataset.for = t.id;
-      panel.innerHTML = `<div class="mc-list"></div><div class="mc-input-row"><input placeholder="Kommentar … (Enter)"><button title="Hinzufügen">+</button></div>`;
-      row.after(panel);
-      const renderPanel = () => {
-        const list = panel.querySelector('.mc-list');
-        list.innerHTML = '';
-        const cs = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr));
-        if (!cs.length) list.innerHTML = '<div class="add-empty">keine Kommentare an diesem Tag</div>';
-        for (const c of cs.slice(-5).reverse()) {
-          const item = document.createElement('div');
-          item.className = 'mc-item';
-          const txt = document.createElement('span'); txt.className = 't'; txt.textContent = c.text;
-          const stamp = document.createElement('span'); stamp.className = 'stamp'; stamp.textContent = fmtTime(c.createdAt);
-          item.append(txt, stamp);
-          list.appendChild(item);
-        }
-        const btn = row.querySelector('.c-btn');
-        if (btn) { btn.innerHTML = iconSvg('message-square', 'icon-comments button-icon') + (cs.length || ''); btn.classList.toggle('has-comments', !!cs.length); }
-      };
-      renderPanel();
-      const input = panel.querySelector('input');
-      input.focus();
-      const add = () => {
-        if (!input.value.trim()) return;
-        addComment(t, input.value, dateStr);
-        input.value = '';
-        renderPanel();
-      };
-      input.onkeydown = (e2) => { if (e2.key === 'Enter') { e2.preventDefault(); add(); } };
-      panel.querySelector('button').onclick = add;
-      panel.addEventListener('mousedown', (e2) => e2.stopPropagation());
+      openCommentPanel(row, t);
     });
     row.onclick = () => {
       if (consumeSuppressClick()) return;
@@ -237,8 +264,12 @@ function renderDay(main, dateStr) {
   };
 
   fill('#sec-done', done, true);
-  if (isToday) renderTodayGroups();
-  else fill('#sec-worked', worked, false);
+  if (isToday) {
+    renderTodayGroups();
+    if (showAllComments) renderAllComments();
+  } else {
+    fill('#sec-worked', worked, false);
+  }
 
 
 

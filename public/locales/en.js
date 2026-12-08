@@ -207,6 +207,7 @@
     'Noch keine Kommentare': 'No comments yet',
     'keine Kommentare an diesem Tag': 'no comments on this day',
     'Kommentare an diesem Tag': 'Comments on this day',
+    'Alle Kommentare ein-/ausblenden': 'Show/hide all comments',
 
     // Tags
     'Tag entfernen': 'Remove tag',

@@ -71,9 +71,11 @@ async function loginInBrowser(page, baseUrl, { username = 'alice', password = 'g
   await page.locator('#auth-user').fill(username);
   await page.locator('#auth-pass').fill(password);
   await page.locator('.auth-submit').click();
-  // After login the app shell must become visible.
-  await page.locator('[data-nav="inbox"]').waitFor();
+  // After login the app shell must become visible; HEUTE is the default view.
+  await page.locator('[data-nav="today"]').waitFor();
   await page.locator('#main').waitFor();
+  // Most tests exercise the list views; start them from the inbox.
+  await page.locator('[data-nav="inbox"]').click();
 }
 
 test('UI E2E: Login-Screen, erfolgreicher Login und leere Inbox', async (t) => {
@@ -100,9 +102,13 @@ test('UI E2E: Login-Screen, erfolgreicher Login und leere Inbox', async (t) => {
     // Correct login.
     await page.locator('#auth-pass').fill('geheim');
     await page.locator('.auth-submit').click();
-    await page.locator('[data-nav="inbox"]').waitFor();
+    await page.locator('[data-nav="today"]').waitFor();
     await assert.doesNotReject(() => page.locator('#main').waitFor({ timeout: 2000 }));
-    // Empty inbox shows the inbox context.
+    // HEUTE is the default landing view.
+    const todayText = await page.locator('#main').textContent();
+    assert.match(todayText || '', /Heute|Today/i);
+    // The empty inbox still renders correctly.
+    await page.locator('[data-nav="inbox"]').click();
     const mainText = await page.locator('#main').textContent();
     assert.match(mainText || '', /Inbox/i);
   }, { allow401: true });
@@ -863,7 +869,9 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
   const yesterday = localDate(new Date(Date.now() - 864e5));
 
   const mk = (body) => alice('POST', '/api/tasks', body);
-  assert.equal((await mk({ title: 'Overdue cockpit task', list: 'inbox', due: yesterday })).status, 201);
+  const overdue = await mk({ title: 'Overdue cockpit task', list: 'inbox', due: yesterday });
+  assert.equal(overdue.status, 201);
+  await alice('POST', `/api/tasks/${overdue.data.id}/comments`, { text: 'Kommentar im Test' });
   assert.equal((await mk({ title: 'Due today cockpit task', list: 'inbox', due: today })).status, 201);
   assert.equal((await mk({ title: 'Working cockpit task', list: 'working' })).status, 201);
   assert.equal((await mk({ title: 'Worked cockpit task', list: 'backlog', workDays: [today], workHours: { [today]: 1 } })).status, 201);
@@ -882,6 +890,14 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
     assert.ok((await groupTitles('due')).includes('Due today cockpit task'));
     assert.ok((await groupTitles('working')).includes('Working cockpit task'));
     assert.ok((await groupTitles('worked')).includes('Worked cockpit task'));
+
+    // One toggle shows/hides all inline comment panels at once.
+    const commentsToggle = page.locator('#day-comments-toggle');
+    await commentsToggle.check();
+    await page.waitForTimeout(150);
+    assert.match((await page.locator('#sec-worked .mini-comments').first().textContent()) || '', /Kommentar im Test/);
+    await commentsToggle.uncheck();
+    assert.equal(await page.locator('#sec-worked .mini-comments').count(), 0);
 
     // Done starts collapsed at the bottom and can be opened.
     const doneCard = page.locator('[data-card="done"]');
