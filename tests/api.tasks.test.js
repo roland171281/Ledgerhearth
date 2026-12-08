@@ -66,6 +66,15 @@ test('Tasks: CRUD, Defaults, Validierung, State und User-Isolation', async () =>
     assert.equal(patched.data.waitingFor, 'Max');
     assert.equal(patched.data.due, '2026-12-31');
 
+    // A waiting-for entry can be cleared explicitly, together with its previous list.
+    const cleared = await alice('PATCH', `/api/tasks/${created.data.id}`, {
+      waitingFor: '',
+      prevList: null,
+    });
+    assert.equal(cleared.status, 200);
+    assert.equal(cleared.data.waitingFor, '');
+    assert.equal(cleared.data.prevList || null, null);
+
     // State contains the task for Alice.
     const state = await alice('GET', '/api/state');
     assert.equal(state.status, 200);

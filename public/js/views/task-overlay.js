@@ -207,8 +207,13 @@ function buildOverlay(t) {
   listSel.onchange = () => {
     const old = t.list;
     t.list = listSel.value;
-    if (t.list === 'working' && old !== 'working') t.prevList = old;
-    if (t.list !== 'working' && old === 'working') t.prevList = undefined;
+    // WORKING and WAITING remember where the task came from so that clearing
+    // the state can return it to the previous list.
+    if (t.list === 'working' || t.list === 'waiting') {
+      if (old !== t.list) t.prevList = old;
+    } else {
+      t.prevList = undefined;
+    }
     if (t.list !== 'waiting' && t.waitingFor) t.waitingFor = '';
     patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null, waitingFor: t.waitingFor });
     render();

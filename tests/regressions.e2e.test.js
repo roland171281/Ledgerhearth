@@ -128,32 +128,100 @@ test('regression: WAITING button gets an active filled style', async (t) => {
     });
     assert.notEqual(styles.background, 'rgba(0, 0, 0, 0)');
     assert.equal(styles.background, styles.border, JSON.stringify(styles));
+    assert.equal(await page.locator('#f-wait-clear').isVisible(), true);
+  });
+});
+
+test('regression: waiting-for entry lifecycle is exact', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const task = await alice('POST', '/api/tasks', { title: 'Waiting lifecycle regression', list: 'inbox' });
+  const readTask = async () => {
+    const state = await alice('GET', '/api/state');
+    return (state.data.tasks || []).find((x) => x.id === task.data.id);
+  };
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Waiting lifecycle regression' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const button = page.locator('#f-wait-btn');
     const clear = page.locator('#f-wait-clear');
+    const input = page.locator('#f-wait-input');
+    const list = page.locator('#f-list');
+    const isActive = () => button.evaluate((el) => el.classList.contains('on'));
+
+    // Inactive task: no clear action, no waiting editor.
+    assert.equal(await isActive(), false);
+    assert.equal(await clear.isVisible(), false);
+    assert.equal(await input.isVisible(), false);
+
+    // Setting a waiting-for entry remembers the previous list.
+    await button.click();
+    assert.equal(await input.isVisible(), true);
+    await input.fill('Alex');
+    await input.press('Enter');
+    await page.waitForTimeout(250);
+    assert.equal(await input.isVisible(), false);
+    assert.equal(await isActive(), true);
     assert.equal(await clear.isVisible(), true);
+    assert.equal(await list.inputValue(), 'waiting');
+    let saved = await readTask();
+    assert.equal(saved.list, 'waiting');
+    assert.equal(saved.prevList, 'inbox');
+    assert.equal(saved.waitingFor, 'Alex');
+
+    // The small x clears the entry without opening the editor and returns to the previous list.
     await clear.click();
     await page.waitForTimeout(250);
-    assert.equal(await button.evaluate((el) => el.classList.contains('on')), false);
-    let state = await alice('GET', '/api/state');
-    let saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
-    assert.equal(saved.waitingFor, '');
+    assert.equal(await input.isVisible(), false);
+    assert.equal(await isActive(), false);
+    assert.equal(await clear.isVisible(), false);
+    assert.equal(await list.inputValue(), 'inbox');
+    saved = await readTask();
     assert.equal(saved.list, 'inbox');
+    assert.equal(saved.prevList || null, null);
+    assert.equal(saved.waitingFor, '');
 
-    // Setting waiting again and changing the list away must also clear it.
-    await button.click();
-    await page.locator('#f-wait-input').fill('Bob');
-    await page.locator('#f-wait-input').press('Enter');
+    // Selecting WAITING manually also remembers the previous list, and x returns there.
+    await list.selectOption('waiting');
     await page.waitForTimeout(250);
-    let pre = await alice('GET', '/api/state');
-    let preTask = (pre.data.tasks || []).find((x) => x.id === task.data.id);
-    assert.equal(preTask.list, 'waiting');
-    assert.equal(preTask.waitingFor, 'Bob');
-    await page.locator('#f-list').selectOption('inbox');
-    await page.waitForTimeout(250);
-    state = await alice('GET', '/api/state');
-    saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
+    assert.equal(await isActive(), true);
+    assert.equal(await clear.isVisible(), true);
+    saved = await readTask();
+    assert.equal(saved.list, 'waiting');
+    assert.equal(saved.prevList, 'inbox');
     assert.equal(saved.waitingFor, '');
+    await clear.click();
+    await page.waitForTimeout(250);
+    assert.equal(await isActive(), false);
+    assert.equal(await clear.isVisible(), false);
+    assert.equal(await list.inputValue(), 'inbox');
+    saved = await readTask();
     assert.equal(saved.list, 'inbox');
-    assert.equal(await button.evaluate((el) => el.classList.contains('on')), false);
+    assert.equal(saved.prevList || null, null);
+    assert.equal(saved.waitingFor, '');
+
+    // Changing the list away from WAITING clears the waiting-for entry and the previous list.
+    await button.click();
+    await input.fill('Bob');
+    await input.press('Enter');
+    await page.waitForTimeout(250);
+    saved = await readTask();
+    assert.equal(saved.list, 'waiting');
+    assert.equal(saved.prevList, 'inbox');
+    assert.equal(saved.waitingFor, 'Bob');
+    await list.selectOption('backlog');
+    await page.waitForTimeout(250);
+    assert.equal(await isActive(), false);
+    assert.equal(await clear.isVisible(), false);
+    assert.equal(await input.isVisible(), false);
+    assert.equal(await list.inputValue(), 'backlog');
+    saved = await readTask();
+    assert.equal(saved.list, 'backlog');
+    assert.equal(saved.prevList || null, null);
+    assert.equal(saved.waitingFor, '');
   });
 });
 
