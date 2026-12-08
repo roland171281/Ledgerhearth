@@ -692,3 +692,63 @@ test('UI E2E: language switch de → en persists and updates the UI', async (t) 
     await page.waitForFunction(() => document.querySelector('#new-task-btn')?.textContent?.trim() === 'Neue Aufgabe');
   });
 });
+
+test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and adds a worked task', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const localDate = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const today = localDate();
+  const yesterday = localDate(new Date(Date.now() - 864e5));
+
+  const mk = (body) => alice('POST', '/api/tasks', body);
+  assert.equal((await mk({ title: 'Overdue cockpit task', list: 'inbox', due: yesterday })).status, 201);
+  assert.equal((await mk({ title: 'Due today cockpit task', list: 'inbox', due: today })).status, 201);
+  assert.equal((await mk({ title: 'Working cockpit task', list: 'working' })).status, 201);
+  assert.equal((await mk({ title: 'Worked cockpit task', list: 'backlog', workDays: [today], workHours: { [today]: 1 } })).status, 201);
+  assert.equal((await mk({ title: 'Loose cockpit task', list: 'inbox' })).status, 201);
+  assert.equal((await mk({ title: 'Done cockpit task', list: 'done', done: true })).status, 201);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="today"]').click();
+    await page.locator('#main h1').waitFor();
+    assert.match((await page.locator('#main').textContent()) || '', /Heute|Today/i);
+
+    const groupTitles = async (group) =>
+      page.locator(`[data-group="${group}"] .mini-task .t`).allTextContents();
+    assert.ok((await groupTitles('overdue')).includes('Overdue cockpit task'));
+    assert.ok((await groupTitles('due')).includes('Due today cockpit task'));
+    assert.ok((await groupTitles('working')).includes('Working cockpit task'));
+    assert.ok((await groupTitles('worked')).includes('Worked cockpit task'));
+
+    // Done starts collapsed at the bottom and can be opened.
+    const doneCard = page.locator('[data-card="done"]');
+    assert.equal(await doneCard.evaluate((el) => el.classList.contains('collapsed')), true);
+    await doneCard.locator('.day-card-head').click();
+    await page.waitForTimeout(150);
+    assert.equal(await doneCard.evaluate((el) => el.classList.contains('collapsed')), false);
+    assert.ok((await page.locator('#sec-done .mini-task .t').allTextContents()).includes('Done cockpit task'));
+
+    // Notes maximize into an overlay and minimize back.
+    await page.locator('[data-testid="notes-expand"]').click();
+    await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="notes-minimize"]').click();
+    await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'hidden' });
+
+    // Add a task to the day through the existing picker; it lands in WORKED TODAY.
+    await page.locator('#add-toggle').click();
+    await page.locator('#add-groups .add-group-head', { hasText: 'INBOX' }).click();
+    const loose = page.locator('#add-groups .add-item', { hasText: 'Loose cockpit task' }).first();
+    await loose.waitFor();
+    await loose.click();
+    await page.waitForTimeout(250);
+    assert.ok((await groupTitles('worked')).includes('Loose cockpit task'));
+
+    // Comments remain available in the day cockpit.
+    await page.locator('[data-group="overdue"] .c-btn').first().click();
+    await page.locator('.mini-comments').waitFor();
+  });
+});

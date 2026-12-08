@@ -35,6 +35,7 @@
   --icon-overview: #0e7490;  --icon-nav-overview: #67e8f9;
   --icon-diary: #a21caf;     --icon-nav-diary: #f0abfc;
   --icon-tags: #4338ca;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #b45309;     --icon-nav-today: #fcd34d;
   --icon-theme: #fcd34d;
   --icon-search: #606873;
   /* Day view: subtle, cool card tints (light) */
@@ -82,6 +83,7 @@ body.dark {
   --icon-overview: #67e8f9;
   --icon-diary: #f0abfc;
   --icon-tags: #a5b4fc;
+  --icon-today: #fcd34d;     --icon-nav-today: #fcd34d;
   --icon-theme: #bfdbfe;
   --icon-search: #b8bcc4;
   /* Day view: subtle, cool card tints (dark) */
@@ -115,6 +117,7 @@ body.dark {
 .icon-overview { color: var(--icon-overview); }
 .icon-diary { color: var(--icon-diary); }
 .icon-tags { color: var(--icon-tags); }
+.icon-today { color: var(--icon-today); }
 .icon-accent, .icon-comments, .icon-history { color: var(--accent); }
 .icon-danger { color: var(--danger); }
 .icon-search { color: var(--icon-search); }

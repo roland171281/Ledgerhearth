@@ -2,11 +2,12 @@
 
 import { api } from '../core/api.js';
 
-import { $, i18n, tr, localDateStr, fmtHours, fmtTime, prioClass, uid } from '../core/format.js';
+import { $, i18n, tr, localDateStr, todayStr, fmtHours, fmtTime, prioClass, uid } from '../core/format.js';
 import { iconSvg } from '../core/icons.js';
 import { buildEditor } from '../components/rich-editor.js';
 import { consumeSuppressClick } from '../components/drag-state.js';
 import { collapsedDayCards } from '../core/state.js';
+import { selectToday } from '../core/today.js';
 
 function byPriority(a, b) {
   return (a.priority || 5) - (b.priority || 5) || a.createdAt.localeCompare(b.createdAt);
@@ -18,8 +19,11 @@ export function createDayView({
   afterTaskCreated, makeDraggable,
 }) {
   let pickerOutsideHandler = null; // Klick außerhalb schließt den Add-Picker
+  let todayDoneExpanded = false; // ERLEDIGT starts collapsed in the today cockpit
 
 function renderDay(main, dateStr) {
+  const isToday = dateStr === todayStr();
+  const todayGroups = isToday ? selectToday(getData().tasks, dateStr) : null;
   const { done, worked } = dayTasks(dateStr);
   const d = new Date(dateStr + 'T12:00:00');
   const prev = localDateStr(new Date(d.getTime() - 864e5));
@@ -29,7 +33,7 @@ function renderDay(main, dateStr) {
     <div class="day-head">
       <button class="day-nav" id="d-prev">‹</button>
       <div>
-        <h1>${new Intl.DateTimeFormat(i18n.getLocale(), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(d)}</h1>
+        <h1>${isToday ? tr('Heute · ') : ''}${new Intl.DateTimeFormat(i18n.getLocale(), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(d)}</h1>
         <div class="subtitle">${tr('{done} erledigt · {worked} bearbeitet', { done: done.length, worked: worked.length + ((getData().days[dateStr] || {}).extras || []).length })}</div>
       </div>
       <button class="day-nav" id="d-next">›</button>
@@ -42,7 +46,7 @@ function renderDay(main, dateStr) {
         <h3>${iconSvg('wrench', 'icon-working section-icon')}${tr('AUFGABEN')}</h3>
         <span class="dc-spacer"></span>
         <span class="dc-badge" id="worked-total"></span>
-        <span class="dc-count" title="${tr('Aufgaben an diesem Tag')}">${worked.length}</span>
+        <span class="dc-count" title="${tr('Aufgaben an diesem Tag')}">${isToday ? todayGroups.total : worked.length}</span>
       </div>
       <div class="day-card-body">
         <div id="sec-worked"></div>
@@ -77,6 +81,8 @@ function renderDay(main, dateStr) {
       <div class="day-card-head" role="button" tabindex="0">
         <span class="dc-chev" aria-hidden="true">▾</span>
         <h3>${iconSvg('file-text', 'icon-notes section-icon')}${tr('Notizen zum Tag')}</h3>
+        <span class="dc-spacer"></span>
+        <button class="notes-head-btn" id="day-notes-expand" data-testid="notes-expand" title="${tr('Notizen maximieren')}" aria-label="${tr('Notizen maximieren')}">${iconSvg('maximize-2')}</button>
       </div>
       <div class="day-card-body">
         <div id="day-editor"></div>
@@ -93,106 +99,146 @@ function renderDay(main, dateStr) {
         <div id="sec-done"></div>
       </div>
     </section>
+    <div class="overlay-backdrop" id="day-notes-overlay" data-testid="notes-overlay" hidden>
+      <div class="overlay-card notes-overlay-card">
+        <div class="overlay-head">
+          <h3>${iconSvg('file-text', 'icon-notes section-icon')}${tr('Notizen zum Tag')}</h3>
+          <span class="spacer"></span>
+          <button class="notes-head-btn" id="day-notes-minimize" data-testid="notes-minimize" title="${tr('Notizen verkleinern')}" aria-label="${tr('Notizen verkleinern')}">${iconSvg('minimize-2')}</button>
+        </div>
+        <div class="notes-overlay-body" id="day-notes-overlay-body"></div>
+      </div>
+    </div>
   `;
 
   // Expand/collapse cards (state survives re-renders)
   for (const head of main.querySelectorAll('.day-card-head')) {
     const card = head.parentElement;
     const id = card.dataset.card;
+    const isDoneCard = id === 'done';
     const apply = () => {
-      const collapsed = collapsedDayCards.has(id);
+      const collapsed = isDoneCard && isToday ? !todayDoneExpanded : collapsedDayCards.has(id);
       card.classList.toggle('collapsed', collapsed);
       head.setAttribute('aria-expanded', String(!collapsed));
     };
     apply();
     const toggle = () => {
-      if (collapsedDayCards.has(id)) collapsedDayCards.delete(id); else collapsedDayCards.add(id);
+      if (isDoneCard && isToday) todayDoneExpanded = !todayDoneExpanded;
+      else if (collapsedDayCards.has(id)) collapsedDayCards.delete(id);
+      else collapsedDayCards.add(id);
       apply();
     };
     head.onclick = toggle;
     head.onkeydown = (e) => {
+      if (e.target !== head) return; // nested buttons (e.g. notes maximize) keep their own keys
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
     };
   }
 
+  const makeTaskRow = (t, isDone) => {
+    const row = document.createElement('div');
+    row.className = 'mini-task' + (t.done ? ' done' : '');
+    const stamp = isDone && t.completedAt ? `<span class="stamp">${fmtTime(t.completedAt)}</span>`
+      : `<span class="stamp">in ${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
+    const hours = isDone ? '' : `<span class="hours-wrap" title="${tr('Stunden an diesem Tag (Mausrad = ±0,5h)')}">
+      <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
+             value="${fmtHours(getHours(t, dateStr)).slice(0, -1)}" /> h</span>`;
+    const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
+    const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}${cCount || ''}</button>`;
+    const subsBadge = subBadge(t);
+    row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
+    row.querySelector('.t').textContent = t.title;
+    row.querySelector('.mini-x').onclick = (e) => {
+      e.stopPropagation();
+      toggleWorkDay(t, dateStr, false);
+      render();
+    };
+    // Do not treat input fields in the row as a drag/click on the task
+    row.querySelector('.hours-input')?.addEventListener('mousedown', (e) => e.stopPropagation());
+    row.querySelector('.hours-input')?.addEventListener('click', (e) => e.stopPropagation());
+    // Expand/collapse the selected day's comments inline
+    row.querySelector('.c-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const container = row.parentElement;
+      const old = container.querySelector('.mini-comments[data-for="' + t.id + '"]');
+      if (old) { old.remove(); return; }
+      container.querySelectorAll('.mini-comments').forEach((x) => x.remove());
+      const panel = document.createElement('div');
+      panel.className = 'mini-comments';
+      panel.dataset.for = t.id;
+      panel.innerHTML = `<div class="mc-list"></div><div class="mc-input-row"><input placeholder="Kommentar … (Enter)"><button title="Hinzufügen">+</button></div>`;
+      row.after(panel);
+      const renderPanel = () => {
+        const list = panel.querySelector('.mc-list');
+        list.innerHTML = '';
+        const cs = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr));
+        if (!cs.length) list.innerHTML = '<div class="add-empty">keine Kommentare an diesem Tag</div>';
+        for (const c of cs.slice(-5).reverse()) {
+          const item = document.createElement('div');
+          item.className = 'mc-item';
+          const txt = document.createElement('span'); txt.className = 't'; txt.textContent = c.text;
+          const stamp = document.createElement('span'); stamp.className = 'stamp'; stamp.textContent = fmtTime(c.createdAt);
+          item.append(txt, stamp);
+          list.appendChild(item);
+        }
+        const btn = row.querySelector('.c-btn');
+        if (btn) { btn.innerHTML = iconSvg('message-square', 'icon-comments button-icon') + (cs.length || ''); btn.classList.toggle('has-comments', !!cs.length); }
+      };
+      renderPanel();
+      const input = panel.querySelector('input');
+      input.focus();
+      const add = () => {
+        if (!input.value.trim()) return;
+        addComment(t, input.value, dateStr);
+        input.value = '';
+        renderPanel();
+      };
+      input.onkeydown = (e2) => { if (e2.key === 'Enter') { e2.preventDefault(); add(); } };
+      panel.querySelector('button').onclick = add;
+      panel.addEventListener('mousedown', (e2) => e2.stopPropagation());
+    });
+    row.onclick = () => {
+      if (consumeSuppressClick()) return;
+      openTask(t.id);
+    };
+    makeDraggable(row, t);
+    return row;
+  };
+
   const fill = (elId, arr, isDone) => {
     const el = $(elId);
-    if (!arr.length) {
-      // Empty: show no placeholder dash so following rows sit directly below the heading
-      el.innerHTML = '';
-      return;
-    }
-    for (const t of arr) {
-      const row = document.createElement('div');
-      row.className = 'mini-task' + (t.done ? ' done' : '');
-      const stamp = isDone && t.completedAt ? `<span class="stamp">${fmtTime(t.completedAt)}</span>`
-        : `<span class="stamp">in ${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
-      const hours = isDone ? '' : `<span class="hours-wrap" title="${tr('Stunden an diesem Tag (Mausrad = ±0,5h)')}">
-        <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
-               value="${fmtHours(getHours(t, dateStr)).slice(0, -1)}" /> h</span>`;
-      const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
-      const cBtn = isDone ? '' : `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}${cCount || ''}</button>`;
-      const subsBadge = subBadge(t);
-      row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
-      row.querySelector('.t').textContent = t.title;
-      row.querySelector('.mini-x').onclick = (e) => {
-        e.stopPropagation();
-        toggleWorkDay(t, dateStr, false);
-        render();
-      };
-      // Do not treat input fields in the row as a drag/click on the task
-      row.querySelector('.hours-input')?.addEventListener('mousedown', (e) => e.stopPropagation());
-      row.querySelector('.hours-input')?.addEventListener('click', (e) => e.stopPropagation());
-      // Expand/collapse the selected day's comments inline
-      row.querySelector('.c-btn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const old = el.querySelector('.mini-comments[data-for="' + t.id + '"]');
-        if (old) { old.remove(); return; }
-        el.querySelectorAll('.mini-comments').forEach((x) => x.remove());
-        const panel = document.createElement('div');
-        panel.className = 'mini-comments';
-        panel.dataset.for = t.id;
-        panel.innerHTML = `<div class="mc-list"></div><div class="mc-input-row"><input placeholder="Kommentar … (Enter)"><button title="Hinzufügen">+</button></div>`;
-        row.after(panel);
-        const renderPanel = () => {
-          const list = panel.querySelector('.mc-list');
-          list.innerHTML = '';
-          const cs = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr));
-          if (!cs.length) list.innerHTML = '<div class="add-empty">keine Kommentare an diesem Tag</div>';
-          for (const c of cs.slice(-5).reverse()) {
-            const item = document.createElement('div');
-            item.className = 'mc-item';
-            const txt = document.createElement('span'); txt.className = 't'; txt.textContent = c.text;
-            const stamp = document.createElement('span'); stamp.className = 'stamp'; stamp.textContent = fmtTime(c.createdAt);
-            item.append(txt, stamp);
-            list.appendChild(item);
-          }
-          const btn = row.querySelector('.c-btn');
-          if (btn) { btn.innerHTML = iconSvg('message-square', 'icon-comments button-icon') + (cs.length || ''); btn.classList.toggle('has-comments', !!cs.length); }
-        };
-        renderPanel();
-        const input = panel.querySelector('input');
-        input.focus();
-        const add = () => {
-          if (!input.value.trim()) return;
-          addComment(t, input.value, dateStr);
-          input.value = '';
-          renderPanel();
-        };
-        input.onkeydown = (e2) => { if (e2.key === 'Enter') { e2.preventDefault(); add(); } };
-        panel.querySelector('button').onclick = add;
-        panel.addEventListener('mousedown', (e2) => e2.stopPropagation());
-      });
-      row.onclick = () => {
-        if (consumeSuppressClick()) return;
-        openTask(t.id);
-      };
-      makeDraggable(row, t);
-      el.appendChild(row);
+    el.innerHTML = '';
+    for (const t of arr) el.appendChild(makeTaskRow(t, isDone));
+  };
+
+  const renderTodayGroups = () => {
+    const el = $('#sec-worked');
+    el.innerHTML = '';
+    const groups = [
+      { key: 'overdue', label: tr('ÜBERFÄLLIG'), dot: 'danger', tasks: todayGroups.overdue },
+      { key: 'due', label: tr('HEUTE FÄLLIG'), dot: 'warn', tasks: todayGroups.dueToday },
+      { key: 'working', label: tr('IN ARBEIT'), dot: 'accent', tasks: todayGroups.working },
+      { key: 'worked', label: tr('HEUTE BEARBEITET'), dot: 'worked', tasks: todayGroups.worked },
+    ];
+    for (const g of groups) {
+      if (!g.tasks.length) continue;
+      const group = document.createElement('div');
+      group.className = 'today-group';
+      group.dataset.group = g.key;
+      group.innerHTML = `<div class="today-group-head"><span class="today-dot ${g.dot}"></span>${g.label}<span class="today-count">${g.tasks.length}</span></div>`;
+      for (const t of g.tasks) {
+        const row = makeTaskRow(t, false);
+        row.classList.add('today-task');
+        if (g.key === 'overdue') row.classList.add('is-overdue');
+        group.appendChild(row);
+      }
+      el.appendChild(group);
     }
   };
+
   fill('#sec-done', done, true);
-  fill('#sec-worked', worked, false);
+  if (isToday) renderTodayGroups();
+  else fill('#sec-worked', worked, false);
 
 
 
@@ -394,6 +440,37 @@ function renderDay(main, dateStr) {
   buildEditor($('#day-editor'), () => day.notes, (html) => {
     day.notes = html;
     queueMutation('day-notes:' + dateStr, (opts) => api.setDayNotes(dateStr, day.notes, opts));
+  });
+
+  // Notes maximize into an overlay (same pattern as the task overlay). The
+  // editor DOM is moved, so toolbar, image handling and selection keep working.
+  const notesBody = main.querySelector('[data-card="notes"] .day-card-body');
+  const notesOverlay = $('#day-notes-overlay');
+  const notesEditor = $('#day-editor');
+  const notesExpand = $('#day-notes-expand');
+  const notesMinimize = $('#day-notes-minimize');
+  const openNotes = () => {
+    if (!notesOverlay || !notesEditor) return;
+    notesOverlay.hidden = false;
+    $('#day-notes-overlay-body').appendChild(notesEditor);
+    notesOverlay.querySelector('.editor')?.focus();
+  };
+  const closeNotes = () => {
+    if (!notesOverlay || notesOverlay.hidden) return;
+    notesBody.appendChild(notesEditor);
+    notesOverlay.hidden = true;
+    notesExpand?.focus();
+  };
+  notesExpand?.addEventListener('click', (e) => {
+    e.stopPropagation(); // header click would collapse the card
+    openNotes();
+  });
+  notesMinimize?.addEventListener('click', closeNotes);
+  notesOverlay?.addEventListener('click', (e) => {
+    if (e.target === notesOverlay) closeNotes();
+  });
+  notesOverlay?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeNotes();
   });
 }
 

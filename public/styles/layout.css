@@ -210,6 +210,7 @@
 .nav-item .icon-overview { color: var(--icon-nav-overview); }
 .nav-item .icon-diary-nav { color: var(--icon-nav-diary); }
 .nav-item .icon-tags { color: var(--icon-nav-tags); }
+.nav-item .icon-today { color: var(--icon-nav-today); }
 .nav-item.active .ui-icon { color: currentColor; }
 .nav-item .count {
   margin-left: auto;

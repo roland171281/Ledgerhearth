@@ -74,6 +74,7 @@ FAST_TESTS=(
   tests/mcp.test.js
   tests/migration.test.js
   tests/store.unit.test.js
+  tests/today.unit.test.js
   tests/ui.static.test.js
 )
 
@@ -86,6 +87,7 @@ UNIT_TESTS=(
   tests/auth.unit.test.js
   tests/i18n.test.js
   tests/store.unit.test.js
+  tests/today.unit.test.js
 )
 
 API_TESTS=(

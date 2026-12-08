@@ -173,6 +173,44 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .mini-task:hover .mini-x { opacity: 1; }
 .mini-task .mini-x:hover { color: var(--danger); background: var(--danger-hover-bg); }
 
+/* Today cockpit: one task card, grouped by why the task is relevant today. */
+.today-group + .today-group { margin-top: 12px; }
+.today-group-head {
+  display: flex; align-items: center; gap: 7px;
+  margin: 0 2px 6px; font-size: 10.5px; font-weight: 700;
+  letter-spacing: .09em; color: var(--muted);
+}
+.today-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.today-dot.danger { background: var(--danger); }
+.today-dot.warn { background: var(--prio-med-text); }
+.today-dot.accent { background: var(--accent); }
+.today-dot.worked { background: var(--icon-backlog); }
+.today-count {
+  margin-left: auto; font-size: 10.5px; font-weight: 600; color: var(--muted);
+  background: var(--card); border: 1px solid var(--dc-border);
+  border-radius: 999px; padding: 1px 7px;
+}
+.mini-task.today-task.is-overdue { border-left: 3px solid var(--danger); }
+
+/* Notes: maximize into the same overlay pattern as tasks. */
+.notes-head-btn {
+  width: 28px; height: 28px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: 7px; background: none; color: var(--muted);
+  cursor: pointer;
+}
+.notes-head-btn:hover { background: var(--hover); color: var(--text); }
+.notes-head-btn .ui-icon { width: 15px; height: 15px; }
+#day-notes-overlay[hidden] { display: none; }
+.notes-overlay-card { width: 100%; max-width: 1100px; }
+.notes-overlay-card .overlay-head h3 {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 15px; font-weight: 650;
+}
+.notes-overlay-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.notes-overlay-body #day-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.notes-overlay-body .editor { flex: 1; min-height: 0; }
+
 /* Comments */
 .comments-block { margin-top: 16px; }
 .comments-block h3 {

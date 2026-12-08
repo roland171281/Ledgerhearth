@@ -3,12 +3,14 @@
 import { iconSvg } from '../core/icons.js';
 import { tr, i18n, fmtHours, todayStr, localDateStr, $ } from '../core/format.js';
 import { isoWeek } from '../core/dates.js';
+import { selectToday } from '../core/today.js';
 
 export function createSidebar({ getData, getView, setView, render, tasksIn, dayTasks, dayHours, allTagCounts, LISTS, resetFilters }) {
 let navFadeObserver = null;
 
 function renderNav() {
   const currentView = getView();
+  const today = todayStr();
   const nav = $('#nav');
   nav.innerHTML = '';
 
@@ -22,14 +24,18 @@ function renderNav() {
 
   const addItem = (l, parent = navTop) => {
     const el = document.createElement('div');
+    const isToday = l.id === 'today';
     const isActive = (currentView.type === 'list' && currentView.list === l.id) ||
-                     (currentView.type === 'kanban' && l.id === 'kanban');
+                     (currentView.type === 'kanban' && l.id === 'kanban') ||
+                     (isToday && currentView.type === 'day' && currentView.date === today);
     el.className = 'nav-item' + (isActive ? ' active' : '');
     let count = '';
     if (l.id === 'kanban') {
       const open = tasksIn('inbox').length + tasksIn('working').length +
                    tasksIn('backlog').length + tasksIn('waiting').length;
       count = `<span class="count">${open}</span>`;
+    } else if (isToday) {
+      count = `<span class="count">${selectToday(getData().tasks, today).total}</span>`;
     } else {
       count = `<span class="count">${tasksIn(l.id).length}</span>`;
     }
@@ -40,16 +46,18 @@ function renderNav() {
     el.id = 'nav-' + l.id;
     el.onclick = () => {
       if (l.id === 'kanban') { setView({ type: 'kanban' }); resetFilters(); }
+      else if (isToday) { setView({ type: 'day', date: today }); resetFilters(); }
       else { setView({ type: 'list', list: l.id }); resetFilters(); }
       render();
     };
-    if (l.id !== 'kanban') {
+    if (l.id !== 'kanban' && !isToday) {
       el.classList.add('drop-target'); // Drop-Ziel für manuelles Drag&Drop
     }
     parent.appendChild(el);
   };
 
-  // Top: INBOX, WORKING ON
+  // Top: HEUTE, INBOX, WORKING ON
+  addItem({ id: 'today', name: 'HEUTE', icon: 'sun', color: 'today' });
   addItem(LISTS.find((l) => l.id === 'inbox'));
   addItem(LISTS.find((l) => l.id === 'working'));
 
@@ -103,7 +111,7 @@ function renderNav() {
     const count = touched.size + extraCount;
     const empty = hours === 0 && count === 0;
     const sub = document.createElement('div');
-    sub.className = 'nav-sub nav-day' + (i === 0 ? ' today' : '') + (currentView.type === 'day' && currentView.date === dateStr ? ' active' : '');
+    sub.className = 'nav-sub nav-day' + (i === 0 ? ' today' : '') + (currentView.type === 'day' && currentView.date === dateStr && dateStr !== today ? ' active' : '');
     const wd = i18n.formatWeekdayShort(d).replace('.', '').toUpperCase();
     const ddmm = i18n.formatDateShort(localDateStr(d));
     const stat = empty ? '—' : `<span class="n-hrs">${iconSvg('clock', 'icon-nav-clock')}${fmtHours(hours).replace(/h$/, ' h')}</span> · <span class="n-cnt">${count}</span>`;

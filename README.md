@@ -29,6 +29,8 @@ a central PostgreSQL database, and an MCP server for AI assistants.
 
 - **Capture first, decide later.** Everything starts in the INBOX and moves
   through WORKING ON, BACKLOG, WAITING, and DONE.
+- **Today at a glance.** HEUTE combines deadlines, WORKING ON, and work already
+  logged into one day cockpit. Completed tasks stay collapsed at the bottom.
 - **One task, one place.** The task overlay keeps the current view behind it:
   edit, add subtasks, write comments, inspect history, close with `Esc`.
 - **A real audit trail.** Field, tag, subtask, and work-log changes become

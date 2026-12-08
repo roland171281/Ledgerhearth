@@ -50,7 +50,7 @@ public/
   index.html              static shell
   js/main.js              app bootstrap, state, render dispatch, module wiring
   js/core/                api, i18n, format, dates, icons, sort, prefs,
-                          history-diff, task-store, state
+                          history-diff, task-store, today, state
   js/components/          sidebar, task-row, filter-bar, drag-drop, tooltip,
                           tag-editor, rich-editor, modals, account
   js/views/               list, overview, task-overlay, day, diary, week, tags
@@ -149,6 +149,8 @@ instead of reading globals. Shared API access is imported from
   comments, completion state.
 - `core/prefs.js`: theme, accent color, locale synchronization.
 - `core/sort.js`: per-view sort state and sort pills.
+- `core/today.js`: pure derivation of the HEUTE groups (overdue, due today,
+  working, worked today) from the task snapshot; no stored Today list.
 - `core/state.js`: small shared UI state (for example collapsed day cards).
 - `main.js`: current view, filters, loaded data, render dispatch.
 
@@ -159,7 +161,9 @@ Views render a complete main area and own their DOM event wiring:
 - `list-view.js`: list header, search, filter bar, sort, task rows
 - `overview-view.js`: board/list toggle, Kanban columns, tooltip
 - `task-overlay.js`: task detail, fields, subtasks, comments, history, trash
-- `day-view.js`, `diary-view.js`, `week-view.js`: diary and time views
+- `day-view.js`, `diary-view.js`, `week-view.js`: diary and time views.
+  For today, `day-view.js` renders the HEUTE cockpit: one grouped AUFGABEN card,
+  extras, notes (maximizable into an overlay), and collapsed completed tasks.
 - `tags-view.js`: tag registry admin
 
 ### Components
