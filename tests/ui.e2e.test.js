@@ -744,6 +744,8 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
 
     // Add a task to the day through the existing picker; it lands in WORKED TODAY.
     await page.locator('#add-toggle').click();
+    assert.equal(await page.locator('#add-groups .add-item', { hasText: 'Working cockpit task' }).count(), 0,
+      'tasks already visible in HEUTE must not be offered again');
     await page.locator('#add-groups .add-group-head', { hasText: 'INBOX' }).click();
     const loose = page.locator('#add-groups .add-item', { hasText: 'Loose cockpit task' }).first();
     await loose.waitFor();

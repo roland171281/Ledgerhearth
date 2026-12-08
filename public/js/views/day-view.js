@@ -371,7 +371,13 @@ function renderDay(main, dateStr) {
 
   const renderAddGroups = (q) => {
     const ql = (q || '').trim().toLowerCase();
-    const taken = new Set(worked.map((t) => t.id));
+    // Do not offer tasks that are already visible in this day view. For today
+    // that includes the planning groups (overdue/due/working/worked), not only
+    // tasks with logged hours.
+    const visible = isToday
+      ? [...todayGroups.overdue, ...todayGroups.dueToday, ...todayGroups.working, ...todayGroups.worked]
+      : worked;
+    const taken = new Set([...visible, ...done].map((t) => t.id));
     groupsEl.innerHTML = '';
     GROUP_ORDER.forEach((gid, idx) => {
       const meta = LISTS.find((l) => l.id === gid);
