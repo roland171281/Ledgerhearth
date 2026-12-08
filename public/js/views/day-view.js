@@ -244,7 +244,9 @@ function renderDay(main, dateStr) {
     const stamp = isDone && t.completedAt ? `<span class="stamp">${fmtTime(t.completedAt)}</span>`
       : `<span class="stamp">in ${LISTS.find((l) => l.id === t.list)?.name || t.list}</span>`;
     const due = dueBadge(t, { compact: true });
-    const hours = isDone ? '' : `<span class="hours-wrap" title="${tr('Stunden an diesem Tag (Mausrad = ±0,5h)')}">
+    // Also done tasks need an hours field: a task may be completed before its
+    // time is recorded, and it then only appears in the ERLEDIGT section.
+    const hours = `<span class="hours-wrap" title="${tr('Stunden an diesem Tag (Mausrad = ±0,5h)')}">
       <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${dateStr}"
              value="${fmtHours(getHours(t, dateStr)).slice(0, -1)}" /> h</span>`;
     const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
@@ -335,7 +337,7 @@ function renderDay(main, dateStr) {
       tot.innerHTML = `${empty ? '0h' : fmtHours(total)}<small>gesamt</small>`;
     }
   };
-  for (const inp of document.querySelectorAll('#sec-worked .hours-input')) {
+  for (const inp of document.querySelectorAll('#sec-worked .hours-input, #sec-done .hours-input')) {
     const t = getTask(inp.dataset.id);
     if (!t) continue;
     const setHours = (v) => {

@@ -540,6 +540,29 @@ test('regression: HEUTE hours update the total and persist', async (t) => {
   });
 });
 
+test('regression: done tasks in HEUTE still accept hours', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const task = await alice('POST', '/api/tasks', { title: 'Done hours regression', list: 'working' });
+  assert.equal((await alice('PATCH', `/api/tasks/${task.data.id}`, { done: true, completedAt: new Date().toISOString() })).status, 200);
+
+  await withPage(t, async (page) => {
+    await openToday(page, srv.baseUrl);
+    await page.locator('[data-card="done"] .day-card-head').click();
+    const input = page.locator('#sec-done .mini-task', { hasText: 'Done hours regression' }).locator('.hours-input');
+    await input.waitFor();
+    await input.fill('2,5');
+    await input.press('Enter');
+    await page.waitForTimeout(400);
+    assert.equal(await input.inputValue(), '2,5');
+    assert.match((await page.locator('#worked-total').textContent()) || '', /2,5h/);
+    const state = await alice('GET', '/api/state');
+    const saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
+    assert.equal(saved.workHours[localDate()], 2.5);
+  });
+});
+
 test('regression: HEUTE picker excludes tasks already visible', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
