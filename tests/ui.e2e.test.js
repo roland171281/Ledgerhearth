@@ -635,6 +635,8 @@ test('UI E2E: image resize persists in pixels and survives overlay changes', asy
       const dt = new DataTransfer();
       image.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
       const r = ed.getBoundingClientRect();
+      ed.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: dt, clientX: r.x + 20, clientY: r.y + 20 }));
+      if (ed.classList.contains('drop-active')) throw new Error('internal image drag must not show the file drop target');
       ed.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: dt, clientX: r.x + 20, clientY: r.y + 20 }));
     });
     await page.waitForTimeout(250);
@@ -652,6 +654,7 @@ test('UI E2E: image resize persists in pixels and survives overlay changes', asy
       const clone = image.cloneNode(true);
       clone.removeAttribute('style');
       clone.removeAttribute('width');
+      clone.setAttribute('src', image.src); // native clones often use an absolute URL
       image.replaceWith(clone);
       clone.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
     });

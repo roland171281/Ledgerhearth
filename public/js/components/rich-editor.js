@@ -176,7 +176,7 @@ function buildEditor(wrap, getHtml, setHtml) {
     if (!snapshot || !snapshot.src) return;
     const run = () => {
       if (!ed.isConnected) return;
-      const current = [...ed.querySelectorAll('img')].filter((img) => img.getAttribute('src') === snapshot.src);
+      const current = [...ed.querySelectorAll('img')].filter((img) => img.src === snapshot.src);
       const added = current.filter((img) => !snapshot.existing.has(img));
       const keep = added.find((img) => img.dataset.mytodosMoved === '1') || added[0] || current.find((img) => img === snapshot.img) || current[0];
       for (const img of added) if (img !== keep) img.remove();
@@ -369,7 +369,12 @@ function buildEditor(wrap, getHtml, setHtml) {
     }
   });
 
-  ed.addEventListener('dragover', (e) => { e.preventDefault(); ed.classList.add('drop-active'); });
+  ed.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    // Only external file drags get the dashed drop target. Moving an image
+    // inside the same editor must not flash the whole editor as a drop zone.
+    if (!dragImage) ed.classList.add('drop-active');
+  });
   ed.addEventListener('dragleave', () => ed.classList.remove('drop-active'));
   ed.addEventListener('dragstart', (e) => {
     const img = e.target.closest && e.target.closest('img');
@@ -378,7 +383,7 @@ function buildEditor(wrap, getHtml, setHtml) {
     dragImage = {
       img,
       html: img.outerHTML,
-      src: img.getAttribute('src'),
+      src: img.src, // absolute URL: native drop clones may rewrite the attribute
       width,
       existing: new Set([...ed.querySelectorAll('img')]),
     };
