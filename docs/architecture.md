@@ -148,8 +148,11 @@ instead of reading globals. Shared API access is imported from
 - `core/task-store.js`: mutation queue, drafts, task CRUD helpers, work logs,
   comments, completion state.
 - `core/prefs.js`: theme, accent color, locale synchronization.
-- `core/themes.js`: curated theme registry (Hell, Dunkel, Warm, Nord, Hoher
-  Kontrast) with mode and preview colors for the settings UI.
+- `core/themes.js`: curated theme registry (Hell, Dunkel, Warm, Nord, Ozean,
+  Wald, Mitternacht, Rosé, Hoher Kontrast) with mode and preview colors for the
+  settings UI.
+- `styles/tokens.css`: semantic theme contract for surfaces, text, calendar
+  stripes, category/icon colors, shadows and overlays.
 - `core/font-size.js`: font-size registry and the central `--font-scale`
   multiplier used by all text styles.
 - `core/sort.js`: per-view sort state and sort pills.

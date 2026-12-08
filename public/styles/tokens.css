@@ -2,6 +2,45 @@
 @layer tokens {
 :root {
   --font-scale: 1;
+  /* Semantic theme contract: every theme should define these roles. */
+  --on-accent: #fff;
+  --on-danger: #fff;
+  --accent-ring: color-mix(in srgb, var(--accent) 18%, transparent);
+  --on-done: #fff;
+  --on-waiting: #fff;
+  --done-check-bg: #2ba55d;
+  --done-check-border: #2ba55d;
+  --done-text: #1d7a43;
+  --sidebar-hover: rgba(255,255,255,.07);
+  --sidebar-hover-strong: rgba(255,255,255,.15);
+  --sidebar-border: rgba(255,255,255,.14);
+  --sidebar-border-strong: rgba(255,255,255,.8);
+  --sidebar-muted: #6b7078;
+  --sidebar-active-text: #fff;
+  --sidebar-accent: var(--accent);
+  --sidebar-count-bg: rgba(255,255,255,.15);
+  --sidebar-count-active-bg: rgba(255,255,255,.25);
+  --sidebar-drag-over: rgba(255,255,255,.12);
+  --sidebar-drag-outline: rgba(255,255,255,.7);
+  --kcol-head-text: #5a5f68;
+  --tag-hover-bg: #d6defc;
+  --backdrop: rgba(15, 18, 25, .62);
+  --backdrop-strong: rgba(0, 0, 0, .45);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, .07);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, .18);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, .3);
+  --shadow-xl: 0 24px 70px rgba(0, 0, 0, .4);
+  --diff-del-bg: rgba(220, 38, 38, .15);
+  --diff-del-text: #b91c1c;
+  --diff-ins-bg: rgba(22, 163, 74, .16);
+  --diff-ins-text: #15803d;
+  --wait-clear-hover: rgba(0, 0, 0, .12);
+  --calendar-week-1: #f0abfc;
+  --calendar-week-2: #67e8f9;
+  --calendar-week-3: #86efac;
+  --calendar-week-4: #fcd34d;
+  --calendar-today: var(--accent);
+  --calendar-weekend: var(--muted);
   --bg: #f4f2ee;
   --card: #ffffff;
   --border: #e3e0d8;
@@ -56,6 +95,43 @@ html[data-font-size="xlarge"] { --font-scale: 1.25; }
 
 /* ---------- Dark mode ---------- */
 body.dark {
+  --on-accent: #fff;
+  --on-danger: #fff;
+  --on-done: #fff;
+  --on-waiting: #3b2a06;
+  --done-check-bg: #2ba55d;
+  --done-check-border: #2ba55d;
+  --done-text: #7dc79a;
+  --sidebar-hover: rgba(255,255,255,.07);
+  --sidebar-hover-strong: rgba(255,255,255,.15);
+  --sidebar-border: rgba(255,255,255,.14);
+  --sidebar-border-strong: rgba(255,255,255,.8);
+  --sidebar-muted: #6b7078;
+  --sidebar-active-text: #fff;
+  --sidebar-accent: var(--accent);
+  --sidebar-count-bg: rgba(255,255,255,.15);
+  --sidebar-count-active-bg: rgba(255,255,255,.25);
+  --sidebar-drag-over: rgba(255,255,255,.12);
+  --sidebar-drag-outline: rgba(255,255,255,.7);
+  --kcol-head-text: #b8bcc4;
+  --tag-hover-bg: #2c3a5e;
+  --backdrop: rgba(0, 0, 0, .62);
+  --backdrop-strong: rgba(0, 0, 0, .55);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, .28);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, .45);
+  --shadow-xl: 0 24px 70px rgba(0, 0, 0, .55);
+  --diff-del-bg: rgba(220, 38, 38, .2);
+  --diff-del-text: #fca5a5;
+  --diff-ins-bg: rgba(22, 163, 74, .2);
+  --diff-ins-text: #86efac;
+  --wait-clear-hover: rgba(255, 255, 255, .15);
+  --calendar-week-1: #f0abfc;
+  --calendar-week-2: #67e8f9;
+  --calendar-week-3: #86efac;
+  --calendar-week-4: #fcd34d;
+  --calendar-today: var(--accent);
+  --calendar-weekend: var(--muted);
   --bg: #1a1c22;
   --card: #23262d;
   --border: #35393f;
@@ -113,6 +189,7 @@ body[data-theme="warm"] {
   --accent-dark: #8c441f;
   --danger: #b33a3a;
   --sidebar-bg: #2d2620;
+  --sidebar-accent: #fcd34d;
   --sidebar-text: #d8cbb9;
   --hover: #ece0cc;
   --toolbar-bg: #fbf4e8;
@@ -146,6 +223,8 @@ body[data-theme="warm"] {
   --dc-notes-bg: #edf4ea;   --dc-notes-head: #e0edda;   --dc-notes-border: #cfe0c8;
   --dc-done-bg: #f4efe7;    --dc-done-head: #ebe3d7;    --dc-done-border: #ddd2c2;
   --dc-work-accent: #b35c2e; --dc-extras-accent: #9a5a7a; --dc-notes-accent: #4f7a55;
+  --calendar-week-1: #e6b35c; --calendar-week-2: #d98a5c; --calendar-week-3: #c7a15a; --calendar-week-4: #b8a06a;
+  --calendar-today: #e6b35c;
   color-scheme: light;
 }
 
@@ -160,6 +239,7 @@ body[data-theme="nord"] {
   --accent-dark: #5e9fb3;
   --danger: #e07a7a;
   --sidebar-bg: #141a24;
+  --sidebar-accent: #88c0d0;
   --sidebar-text: #c1cddd;
   --hover: #334155;
   --toolbar-bg: #232d3d;
@@ -193,7 +273,253 @@ body[data-theme="nord"] {
   --dc-notes-bg: #203332;   --dc-notes-head: #263d3b;   --dc-notes-border: #33514d;
   --dc-done-bg: #252b38;    --dc-done-head: #2c3443;    --dc-done-border: #3a4658;
   --dc-work-accent: #7ea2ff; --dc-extras-accent: #a99bf0; --dc-notes-accent: #6ccfba;
+  --calendar-week-1: #88c0d0; --calendar-week-2: #81a1c1; --calendar-week-3: #8fbcbb; --calendar-week-4: #a3be8c;
+  --calendar-today: #88c0d0;
   color-scheme: dark;
+}
+
+/* ---------- Ozean (light, aqua/teal) ---------- */
+body[data-theme="ozean"] {
+  --bg: #e8f5f6;
+  --card: #ffffff;
+  --border: #cfe4e8;
+  --text: #16343c;
+  --muted: #5c7a82;
+  --accent: #0f7c8c;
+  --accent-dark: #0a5c68;
+  --danger: #b23a48;
+  --sidebar-bg: #12343b;
+  --sidebar-accent: #67e8f9;
+  --sidebar-text: #cfe8ea;
+  --hover: #dff0f1;
+  --toolbar-bg: #f4fbfb;
+  --check-border: #a9cbd0;
+  --check-hover-bg: #dff3ea;
+  --danger-hover-bg: #f8e2e5;
+  --danger-border: #e6b8c0;
+  --done-text: #1d7a5a;
+  --done-check-bg: #1f9d73;
+  --done-check-border: #1f9d73;
+  --sidebar-hover: rgba(255,255,255,.08);
+  --sidebar-hover-strong: rgba(255,255,255,.16);
+  --sidebar-border: rgba(255,255,255,.16);
+  --sidebar-muted: #6f9aa0;
+  --sidebar-count-bg: rgba(255,255,255,.16);
+  --sidebar-count-active-bg: rgba(255,255,255,.26);
+  --kcol-head-text: #3f6f78;
+  --tag-hover-bg: #cfe9ec;
+  --chip-green-bg: #dff3ea;  --chip-green-text: #1d6b4a;
+  --chip-amber-bg: #f8ecc8;  --chip-amber-text: #7a5a14;
+  --chip-orange-bg: #fbe4d2; --chip-orange-text: #8a4a1f;
+  --chip-blue-bg: #e1edfb;   --chip-blue-text: #245b91;
+  --chip-sky-bg: #dff3f7;    --chip-sky-text: #1f6b7a;
+  --kcol-bg: #e3f0f1;
+  --kcount-bg: #cfe4e8;
+  --prio-high-bg: #f8dfe2;   --prio-high-text: #9b2c3a;
+  --prio-med-bg: #f8ecc8;    --prio-med-text: #7a5a14;
+  --prio-low-bg: #dff3ea;    --prio-low-text: #1d6b4a;
+  --icon-inbox: #0f6f9a;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #b45b2a;   --icon-nav-working: #fdba74;
+  --icon-backlog: #6d4fa0;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #8a5a14;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #1d7a5a;      --icon-nav-done: #86efac;
+  --icon-overview: #1f6b7a;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #8a3a6a;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #4a4a9a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #8a5a14;     --icon-nav-today: #fcd34d;
+  --icon-theme: #67e8f9;
+  --icon-search: #557a82;
+  --dc-work-bg: #eaf7f8;    --dc-work-head: #dff1f2;    --dc-work-border: #c8e5e7;
+  --dc-extras-bg: #edf4fb;  --dc-extras-head: #e1edf8;  --dc-extras-border: #cfe0f0;
+  --dc-notes-bg: #e9f6f1;   --dc-notes-head: #dbf0e8;   --dc-notes-border: #c5e6da;
+  --dc-done-bg: #edf4f5;    --dc-done-head: #e3eef0;    --dc-done-border: #d2e3e5;
+  --dc-work-accent: #0f7c8c; --dc-extras-accent: #3b74b8; --dc-notes-accent: #2a9d8f;
+  --calendar-week-1: #67e8f9; --calendar-week-2: #38bdf8; --calendar-week-3: #5eead4; --calendar-week-4: #a5b4fc;
+  --calendar-today: #0f7c8c;
+  color-scheme: light;
+}
+
+/* ---------- Wald (light, sage/green) ---------- */
+body[data-theme="wald"] {
+  --bg: #edf3e8;
+  --card: #fbfdf8;
+  --border: #d5e2cf;
+  --text: #243326;
+  --muted: #657565;
+  --accent: #3f7d4e;
+  --accent-dark: #2d5c39;
+  --danger: #a84343;
+  --sidebar-bg: #1d2b20;
+  --sidebar-accent: #86efac;
+  --sidebar-text: #cfdcc8;
+  --hover: #e2ecd9;
+  --toolbar-bg: #f5faf1;
+  --check-border: #b7c9ad;
+  --check-hover-bg: #e2f0df;
+  --danger-hover-bg: #f5e2df;
+  --danger-border: #dfbdb7;
+  --done-text: #2d6b3f;
+  --done-check-bg: #2f8a4f;
+  --done-check-border: #2f8a4f;
+  --sidebar-hover: rgba(255,255,255,.08);
+  --sidebar-hover-strong: rgba(255,255,255,.16);
+  --sidebar-border: rgba(255,255,255,.16);
+  --sidebar-muted: #7e9a82;
+  --sidebar-count-bg: rgba(255,255,255,.16);
+  --sidebar-count-active-bg: rgba(255,255,255,.26);
+  --kcol-head-text: #55705a;
+  --tag-hover-bg: #dbe8d2;
+  --chip-green-bg: #e2f0df;  --chip-green-text: #2d6b3f;
+  --chip-amber-bg: #f5ecc9;  --chip-amber-text: #6f5a14;
+  --chip-orange-bg: #f5e2cf; --chip-orange-text: #7a4a1f;
+  --chip-blue-bg: #e4edf5;   --chip-blue-text: #345a7a;
+  --chip-sky-bg: #e3f1ed;    --chip-sky-text: #2a6b5a;
+  --kcol-bg: #e6eedf;
+  --kcount-bg: #d5e2cf;
+  --prio-high-bg: #f3dfdc;   --prio-high-text: #8f2c2c;
+  --prio-med-bg: #f5ecc9;    --prio-med-text: #6f5a14;
+  --prio-low-bg: #e2f0df;    --prio-low-text: #2d6b3f;
+  --icon-inbox: #356f8a;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #a85b2a;   --icon-nav-working: #fdba74;
+  --icon-backlog: #6d4fa0;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #7a5a14;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #2d6b3f;      --icon-nav-done: #86efac;
+  --icon-overview: #2a6b5a;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #7a3a5a;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #4a4a7a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #7a5a14;     --icon-nav-today: #fcd34d;
+  --icon-theme: #86efac;
+  --icon-search: #5f7562;
+  --dc-work-bg: #eef6e9;    --dc-work-head: #e2eedb;    --dc-work-border: #d2e3c8;
+  --dc-extras-bg: #f4f1e7;  --dc-extras-head: #ebe5d6;  --dc-extras-border: #ded5c2;
+  --dc-notes-bg: #eaf3ef;   --dc-notes-head: #deebe5;   --dc-notes-border: #cbe0d7;
+  --dc-done-bg: #f0f3ed;    --dc-done-head: #e7ece2;    --dc-done-border: #d8e0d0;
+  --dc-work-accent: #3f7d4e; --dc-extras-accent: #8a6a3a; --dc-notes-accent: #2a7d6a;
+  --calendar-week-1: #86efac; --calendar-week-2: #a3e635; --calendar-week-3: #5eead4; --calendar-week-4: #fcd34d;
+  --calendar-today: #3f7d4e;
+  color-scheme: light;
+}
+
+/* ---------- Mitternacht (dark, plum/indigo) ---------- */
+body[data-theme="mitternacht"] {
+  --bg: #171326;
+  --card: #211a36;
+  --border: #3a2f55;
+  --text: #e4def5;
+  --muted: #a49bc0;
+  --accent: #a78bfa;
+  --accent-dark: #7c5ce0;
+  --danger: #e07a9a;
+  --sidebar-bg: #100d1a;
+  --sidebar-accent: #a78bfa;
+  --sidebar-text: #cfc7e4;
+  --hover: #2d2447;
+  --toolbar-bg: #1c1630;
+  --check-border: #4d4168;
+  --check-hover-bg: #2a3b33;
+  --danger-hover-bg: #3a2236;
+  --danger-border: #5a3450;
+  --done-text: #86efac;
+  --done-check-bg: #2ba55d;
+  --done-check-border: #2ba55d;
+  --sidebar-hover: rgba(255,255,255,.08);
+  --sidebar-hover-strong: rgba(255,255,255,.16);
+  --sidebar-border: rgba(255,255,255,.16);
+  --sidebar-muted: #8a7da8;
+  --sidebar-count-bg: rgba(255,255,255,.16);
+  --sidebar-count-active-bg: rgba(255,255,255,.26);
+  --kcol-head-text: #c4b5fd;
+  --tag-hover-bg: #3a2f55;
+  --chip-green-bg: #1f3a33;  --chip-green-text: #8fd0a8;
+  --chip-amber-bg: #3b3420;  --chip-amber-text: #e6c477;
+  --chip-orange-bg: #3b2c20; --chip-orange-text: #e6a36a;
+  --chip-blue-bg: #2a2447;   --chip-blue-text: #b7a4ff;
+  --chip-sky-bg: #1d3343;    --chip-sky-text: #7fc7e0;
+  --kcol-bg: #1b1530;
+  --kcount-bg: #3a2f55;
+  --prio-high-bg: #3a2236;   --prio-high-text: #ff9ab5;
+  --prio-med-bg: #3b3420;    --prio-med-text: #e6c477;
+  --prio-low-bg: #1f3a33;    --prio-low-text: #8fd0a8;
+  --icon-inbox: #7dd3fc;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #fdba74;   --icon-nav-working: #fdba74;
+  --icon-backlog: #c4b5fd;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #fcd34d;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #86efac;      --icon-nav-done: #86efac;
+  --icon-overview: #67e8f9;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #f0abfc;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #a5b4fc;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #fcd34d;     --icon-nav-today: #fcd34d;
+  --icon-theme: #c4b5fd;
+  --icon-search: #b8aed4;
+  --dc-work-bg: #221b3a;    --dc-work-head: #2a2147;    --dc-work-border: #3b2d5e;
+  --dc-extras-bg: #2a1f3f;  --dc-extras-head: #33264d;  --dc-extras-border: #46365f;
+  --dc-notes-bg: #1d2e35;   --dc-notes-head: #243b43;   --dc-notes-border: #304f59;
+  --dc-done-bg: #241e34;    --dc-done-head: #2c2540;    --dc-done-border: #3a3150;
+  --dc-work-accent: #a78bfa; --dc-extras-accent: #e879f9; --dc-notes-accent: #6ccfba;
+  --calendar-week-1: #a78bfa; --calendar-week-2: #e879f9; --calendar-week-3: #67e8f9; --calendar-week-4: #86efac;
+  --calendar-today: #a78bfa;
+  color-scheme: dark;
+}
+
+/* ---------- Rosé (light, blush) ---------- */
+body[data-theme="rose"] {
+  --bg: #f8eef0;
+  --card: #fff9fa;
+  --border: #ead4d9;
+  --text: #3d2b31;
+  --muted: #8a6f76;
+  --accent: #b84a6a;
+  --accent-dark: #8e3350;
+  --danger: #b33a48;
+  --sidebar-bg: #332127;
+  --sidebar-accent: #f0abfc;
+  --sidebar-text: #e6cfd4;
+  --hover: #f1dfe3;
+  --toolbar-bg: #fdf5f6;
+  --check-border: #d6b8bf;
+  --check-hover-bg: #f2e2e8;
+  --danger-hover-bg: #f8e2e5;
+  --danger-border: #e6b8c0;
+  --done-text: #3f6b35;
+  --done-check-bg: #2f8a4f;
+  --done-check-border: #2f8a4f;
+  --sidebar-hover: rgba(255,255,255,.08);
+  --sidebar-hover-strong: rgba(255,255,255,.16);
+  --sidebar-border: rgba(255,255,255,.16);
+  --sidebar-muted: #8a6f76;
+  --sidebar-count-bg: rgba(255,255,255,.16);
+  --sidebar-count-active-bg: rgba(255,255,255,.26);
+  --kcol-head-text: #7a5a62;
+  --tag-hover-bg: #f0d8de;
+  --chip-green-bg: #e8f2df;  --chip-green-text: #3f6b35;
+  --chip-amber-bg: #f8e6c3;  --chip-amber-text: #8a5a14;
+  --chip-orange-bg: #fde6d8; --chip-orange-text: #8a4a2a;
+  --chip-blue-bg: #e7edf7;   --chip-blue-text: #315a8a;
+  --chip-sky-bg: #e3eff4;    --chip-sky-text: #2c6473;
+  --kcol-bg: #f3e3e6;
+  --kcount-bg: #ead4d9;
+  --prio-high-bg: #f6dcd8;   --prio-high-text: #9b2c2c;
+  --prio-med-bg: #f8e6c3;    --prio-med-text: #8a5a14;
+  --prio-low-bg: #e8f2df;    --prio-low-text: #3f6b35;
+  --icon-inbox: #4b6f8a;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #a85b2a;   --icon-nav-working: #fdba74;
+  --icon-backlog: #7b5a9a;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #8a5a14;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #3f6b35;      --icon-nav-done: #86efac;
+  --icon-overview: #2c6473;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #8a4a6b;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #5a4a8a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #8a5a14;     --icon-nav-today: #fcd34d;
+  --icon-theme: #f0abfc;
+  --icon-search: #7a626a;
+  --dc-work-bg: #fbeef1;    --dc-work-head: #f6e0e6;    --dc-work-border: #ecd0d8;
+  --dc-extras-bg: #fdf0e8;  --dc-extras-head: #f8e4d6;  --dc-extras-border: #ecd2c0;
+  --dc-notes-bg: #eef5ee;   --dc-notes-head: #e3efe3;   --dc-notes-border: #d3e4d3;
+  --dc-done-bg: #f5eff1;    --dc-done-head: #ede3e6;    --dc-done-border: #e1d2d6;
+  --dc-work-accent: #b84a6a; --dc-extras-accent: #c77a3a; --dc-notes-accent: #4f7a55;
+  --calendar-week-1: #f9a8d4; --calendar-week-2: #fda4af; --calendar-week-3: #fcd34d; --calendar-week-4: #86efac;
+  --calendar-today: #b84a6a;
+  color-scheme: light;
 }
 
 /* ---------- High contrast (light) ---------- */
@@ -207,6 +533,7 @@ body[data-theme="contrast"] {
   --accent-dark: #001f7a;
   --danger: #b00020;
   --sidebar-bg: #000000;
+  --sidebar-accent: #66aaff;
   --sidebar-text: #ffffff;
   --hover: #e6e6e6;
   --toolbar-bg: #ffffff;
@@ -240,7 +567,37 @@ body[data-theme="contrast"] {
   --dc-notes-bg: #ffffff;   --dc-notes-head: #f2f2f2;   --dc-notes-border: #000000;
   --dc-done-bg: #ffffff;    --dc-done-head: #f2f2f2;    --dc-done-border: #000000;
   --dc-work-accent: #0033cc; --dc-extras-accent: #5a003b; --dc-notes-accent: #004d00;
+  --on-accent: #fff;
+  --on-danger: #fff;
+  --on-waiting: #fff;
+  --done-text: #004d00;
+  --done-check-bg: #004d00;
+  --done-check-border: #004d00;
+  --sidebar-hover: rgba(255,255,255,.25);
+  --sidebar-hover-strong: rgba(255,255,255,.35);
+  --sidebar-border: rgba(255,255,255,.45);
+  --sidebar-muted: #d0d0d0;
+  --sidebar-count-bg: rgba(255,255,255,.25);
+  --sidebar-count-active-bg: rgba(255,255,255,.4);
+  --kcol-head-text: #000000;
+  --tag-hover-bg: #e6e6e6;
+  --backdrop: rgba(0,0,0,.7);
+  --backdrop-strong: rgba(0,0,0,.7);
+  --shadow-sm: 0 2px 10px rgba(0,0,0,.3);
+  --shadow-md: 0 8px 24px rgba(0,0,0,.4);
+  --shadow-lg: 0 18px 48px rgba(0,0,0,.5);
+  --shadow-xl: 0 24px 70px rgba(0,0,0,.6);
+  --calendar-week-1: #67e8f9;
+  --calendar-week-2: #f9a8d4;
+  --calendar-week-3: #86efac;
+  --calendar-week-4: #fcd34d;
+  --calendar-today: #66aaff;
   color-scheme: light;
+}
+
+body {
+  /* Resolve the ring from the body's theme accent, not the root default. */
+  --accent-ring: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }

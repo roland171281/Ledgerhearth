@@ -82,7 +82,6 @@ function renderNav() {
   nav.appendChild(diaryHeadRow);
   nav.appendChild(navScroll);
   // i = -1 -> also the next day (forward planning)
-  const WEEK_TINTS = ['#f0abfc', '#67e8f9', '#86efac', '#fcd34d'];
   let weekGroup = null;
   let weekGroupIndex = 0;
   let lastWeek = null;
@@ -95,7 +94,7 @@ function renderNav() {
     if (week !== lastWeek) {
       weekGroup = document.createElement('div');
       weekGroup.className = 'nav-week';
-      weekGroup.style.setProperty('--wk', WEEK_TINTS[weekGroupIndex % WEEK_TINTS.length]);
+      weekGroup.dataset.weekTint = String((weekGroupIndex % 4) + 1);
       const kwLabel = document.createElement('div');
       kwLabel.className = 'nav-week-kw';
       kwLabel.textContent = tr('KW {week}', { week });
