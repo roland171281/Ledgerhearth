@@ -334,6 +334,15 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     const extraTask = await alice('POST', '/api/tasks', { title: `Viele Aufgaben ${i}`, list: 'backlog' });
     await alice('PUT', `/api/tasks/${extraTask.data.id}/work/${monStr}`, { hours: 1 });
   }
+  const longNow = new Date();
+  const longDate = new Date(longNow.getFullYear(), longNow.getMonth(), 20);
+  while (longDate.getDay() === 0 || longDate.getDay() === 6) longDate.setDate(longDate.getDate() + 1);
+  const longDateStr = longDate.getFullYear() + '-' + String(longDate.getMonth() + 1).padStart(2, '0') + '-' + String(longDate.getDate()).padStart(2, '0');
+  const longTask = await alice('POST', '/api/tasks', {
+    title: 'Sehr langer Aufgabentitel ' + 'X'.repeat(120),
+    list: 'backlog',
+  });
+  await alice('PUT', `/api/tasks/${longTask.data.id}/work/${longDateStr}`, { hours: 1 });
 
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl);
@@ -394,8 +403,30 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     // Long days fill all available lines before showing "+N weitere".
     await page.waitForTimeout(300);
     const mondayCell = page.locator(`.month-cell[data-date="${monStr}"]`);
-    assert.ok((await mondayCell.locator('.month-item:not([hidden])').count()) >= 3, 'month cells must show all lines that fit');
+    assert.ok((await mondayCell.locator('.month-item:not([hidden])').count()) >= 2, 'month cells must show all lines that fit');
     assert.match((await mondayCell.locator('.month-more').textContent()) || '', /^\+\d+ weitere$/);
+    const moreGap = await mondayCell.locator('.month-day-body').evaluate((el) => {
+      const visible = [...el.querySelectorAll('.month-item')].filter((item) => !item.hidden);
+      const more = el.querySelector('.month-more');
+      if (!visible.length || !more || more.hidden) return 0;
+      return more.getBoundingClientRect().top - visible[visible.length - 1].getBoundingClientRect().bottom;
+    });
+    assert.ok(moreGap < 40, 'hidden task rows must not leave a large gap before "+N weitere"');
+    const hiddenItem = mondayCell.locator('.month-item[hidden]').first();
+    if (await hiddenItem.count()) {
+      assert.equal(await hiddenItem.evaluate((el) => getComputedStyle(el).display), 'none');
+    }
+    assert.equal(
+      await mondayCell.locator('.month-item-title').first().evaluate((el) => getComputedStyle(el).textOverflow),
+      'ellipsis'
+    );
+    const longRow = page.locator(`.month-cell[data-date="${longDateStr}"] .month-item`).first();
+    assert.ok((await longRow.evaluate((el) => el.getBoundingClientRect().height)) < 24,
+      'very long titles must stay on one compact line');
+    assert.equal(
+      await longRow.locator('.month-item-title').evaluate((el) => getComputedStyle(el).textOverflow),
+      'ellipsis'
+    );
 
     // A month cell opens the day view.
     await page.locator(`.month-cell[data-date="${monStr}"]`).click();

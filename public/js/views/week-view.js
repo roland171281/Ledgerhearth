@@ -7,6 +7,7 @@ import { weekDates, isoWeek } from '../core/dates.js';
 export function createWeekView({ getData, setView, render, dayTasks, dayHours, getHours }) {
   let showWeekComments = false;
   let monthResizeHandler = null;
+  let monthResizeObserver = null;
   const collapsedWeekDays = new Set();
 
   return function renderWeek(main, anchorDateStr, mode = 'week') {
@@ -14,6 +15,10 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
     if (!isMonth && monthResizeHandler) {
       window.removeEventListener('resize', monthResizeHandler);
       monthResizeHandler = null;
+    }
+    if (!isMonth && monthResizeObserver) {
+      monthResizeObserver.disconnect();
+      monthResizeObserver = null;
     }
     const anchorD = new Date(anchorDateStr + 'T12:00:00');
     const monthFirst = new Date(anchorD.getFullYear(), anchorD.getMonth(), 1, 12);
@@ -99,6 +104,10 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
     const grid = $('#week-grid');
 
     function renderMonthGrid(gridEl, allMonthDays) {
+      if (monthResizeObserver) {
+        monthResizeObserver.disconnect();
+        monthResizeObserver = null;
+      }
       const byDate = new Map(allMonthDays.map((day) => [day.dateStr, day]));
       const weekdayFmt = new Intl.DateTimeFormat(i18n.getLocale(), { weekday: 'short' });
       const shortWd = (dateStr) => weekdayFmt.format(new Date(dateStr + 'T12:00:00')).replace('.', '').toUpperCase();
@@ -161,26 +170,51 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
         if (!body || body.clientHeight <= 0) return;
         const items = [...body.querySelectorAll('.month-item')];
         const more = body.querySelector('.month-more');
-        for (const item of items) item.hidden = false;
-        if (more) more.hidden = true;
+        // Use both the hidden property and inline display so a stale cached
+        // stylesheet without [hidden] cannot leave invisible rows in the flow.
+        for (const item of items) {
+          item.hidden = false;
+          item.style.display = '';
+        }
+        if (more) {
+          more.hidden = true;
+          more.style.display = 'none';
+        }
         if (!items.length) return;
 
         const itemHeight = items[0].getBoundingClientRect().height + 4; // 2px margin top/bottom
         if (!itemHeight) return;
         if (body.scrollHeight <= body.clientHeight) return;
 
-        if (more) more.hidden = false;
-        const moreHeight = more ? more.getBoundingClientRect().height + 4 : 0;
-        if (more) more.hidden = true;
-        let maxVisible = Math.max(1, Math.floor((body.clientHeight - moreHeight) / itemHeight));
-        maxVisible = Math.min(maxVisible, items.length);
-
-        for (let i = 0; i < items.length; i++) items[i].hidden = i >= maxVisible;
-        if (maxVisible >= items.length) return;
         if (more) {
           more.hidden = false;
-          more.textContent = tr('+{count} weitere', { count: items.length - maxVisible });
+          more.style.display = '';
         }
+        const moreHeight = more ? more.getBoundingClientRect().height + 4 : 0;
+        if (more) {
+          more.hidden = true;
+          more.style.display = 'none';
+        }
+        let maxVisible = Math.max(1, Math.min(items.length, Math.floor((body.clientHeight - moreHeight) / itemHeight)));
+        // Reserve one more line because the "+N" row itself needs breathing room
+        // and item margins differ slightly from their measured height.
+        if (items.length > maxVisible) maxVisible = Math.max(1, maxVisible - 1);
+        const apply = (count) => {
+          for ( let i = 0; i < items.length; i++) {
+            const hidden = i >= count;
+            items[i].hidden = hidden;
+            items[i].style.display = hidden ? 'none' : '';
+          }
+          if (count < items.length && more) {
+            more.hidden = false;
+            more.style.display = '';
+            more.textContent = tr('+{count} weitere', { count: items.length - count });
+          } else if (more) {
+            more.hidden = true;
+            more.style.display = 'none';
+          }
+        };
+        apply(maxVisible);
       };
 
       for (const cell of gridEl.querySelectorAll('.month-cell[data-date]')) {
@@ -198,9 +232,13 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
       // cells with only one visible task.
       requestAnimationFrame(() => requestAnimationFrame(fitAll));
       setTimeout(fitAll, 120);
+      setTimeout(fitAll, 350);
       if (monthResizeHandler) window.removeEventListener('resize', monthResizeHandler);
       monthResizeHandler = fitAll;
       window.addEventListener('resize', monthResizeHandler, { passive: true });
+      monthResizeObserver = new ResizeObserver(fitAll);
+      monthResizeObserver.observe(gridEl);
+      for (const body of gridEl.querySelectorAll('.month-day-body')) monthResizeObserver.observe(body);
     }
 
     if (isMonth) {
