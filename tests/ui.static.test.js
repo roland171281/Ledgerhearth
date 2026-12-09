@@ -97,7 +97,6 @@ test('UI contract: UI modules contain the central render/interaction functions',
   const requiredFns = [
     'function render(',
     'function renderList(',
-    'function renderDiary(',
     'function renderDay(',
     'function renderWeek(',
     'function renderOverview(',

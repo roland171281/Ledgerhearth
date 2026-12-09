@@ -365,6 +365,15 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     assert.equal(await mondayHead.getAttribute('aria-expanded'), 'true');
     assert.equal(await monday.locator('.week-day-body').isVisible(), true);
 
+    // The same view has a month mode for the archive.
+    await page.locator('#week-mode-toggle [data-mode="month"]').click();
+    await page.locator('#main h1').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Monatsansicht|Month/i);
+    assert.equal(await page.locator('.week-day').count(), 1);
+    await page.locator('#week-mode-toggle [data-mode="week"]').click();
+    await page.locator('#main h1').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Wochenansicht|Week/i);
+
     // Read-only contract: no inputs/editors inside the week grid.
     assert.equal(await page.locator('.week-grid input, .week-grid textarea, .week-grid [contenteditable="true"]').count(), 0);
 
@@ -391,8 +400,8 @@ test('UI E2E: Day view logs task hours, extras, and inline comments', async (t) 
 
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl);
-    await page.locator('[data-testid="nav-diary-overview"]').click();
-    await page.locator('.day-row.today').click();
+    await page.locator('.nav-diary-head').click();
+    await page.locator('#nav-diary-days .nav-day.today').click();
     await page.locator('#sec-worked .hours-input').waitFor();
 
     // Update task hours and verify day total recalculates.
@@ -1030,7 +1039,6 @@ test('UI E2E: Diary sidebar section collapses and restores', async (t) => {
     await toggle.click();
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     assert.equal(await days.isVisible(), false);
-    assert.equal(await page.locator('.nav-alldays').isVisible(), false);
     assert.equal(await page.evaluate(() => localStorage.getItem('mytodos.diaryCollapsed.v2')), '1');
 
     await page.reload();
@@ -1049,10 +1057,10 @@ test('UI E2E: Diary sidebar section collapses and restores', async (t) => {
     await toggle.press('Enter');
     assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
 
-    // The explicit overview button remains the diary-overview entry point.
+    // The overview button opens the month/archive mode, not a separate diary page.
     await page.locator('[data-testid="nav-diary-overview"]').click();
     await page.locator('#main h1').waitFor();
-    assert.match((await page.locator('#main h1').textContent()) || '', /Tagebuch|Diary/i);
+    assert.match((await page.locator('#main h1').textContent()) || '', /Monatsansicht|Month/i);
   });
 });
 

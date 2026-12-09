@@ -8,15 +8,24 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
   let showWeekComments = false;
   const collapsedWeekDays = new Set();
 
-  return function renderWeek(main, anchorDateStr) {
-    const dates = weekDates(anchorDateStr);
+  return function renderWeek(main, anchorDateStr, mode = 'week') {
+    const isMonth = mode === 'month';
+    const anchorD = new Date(anchorDateStr + 'T12:00:00');
+    const monthFirst = new Date(anchorD.getFullYear(), anchorD.getMonth(), 1, 12);
+    const monthLast = new Date(anchorD.getFullYear(), anchorD.getMonth() + 1, 0, 12);
+    const dates = isMonth
+      ? Array.from({ length: monthLast.getDate() }, (_, i) => localDateStr(new Date(anchorD.getFullYear(), anchorD.getMonth(), i + 1, 12)))
+      : weekDates(anchorDateStr);
     const mon = dates[0];
-    const sun = dates[6];
+    const sun = dates[dates.length - 1];
     const monD = new Date(mon + 'T12:00:00');
     const sunD = new Date(sun + 'T12:00:00');
-    const prevAnchor = localDateStr(new Date(monD.getTime() - 864e5));
-    const nextAnchor = localDateStr(new Date(sunD.getTime() + 864e5));
-    const rangeLabel = `${fmtDate(mon)} – ${fmtDate(sun)}`;
+    const prevAnchor = localDateStr(new Date((isMonth ? monthFirst : monD).getTime() - 864e5));
+    const nextAnchor = localDateStr(new Date((isMonth ? monthLast : sunD).getTime() + 864e5));
+    const monthLabel = new Intl.DateTimeFormat(i18n.getLocale(), { month: 'long', year: 'numeric' }).format(anchorD);
+    const rangeLabel = isMonth
+      ? `${fmtDate(localDateStr(monthFirst))} – ${fmtDate(localDateStr(monthLast))}`
+      : `${fmtDate(mon)} – ${fmtDate(sun)}`;
     const kw = isoWeek(mon);
 
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,27 +60,36 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
 
     main.innerHTML = `
       <div class="day-head week-head">
-        <button class="day-nav" id="w-prev" title="${tr('Vorherige Woche')}">‹</button>
+        <button class="day-nav" id="w-prev" title="${isMonth ? tr('Vorheriger Monat') : tr('Vorherige Woche')}">‹</button>
         <div>
-          <h1>${iconSvg('calendar-days', 'icon-diary title-icon')}${tr('Wochenansicht · KW {week}', { week: kw })}</h1>
+          <h1>${iconSvg('calendar-days', 'icon-diary title-icon')}${isMonth ? tr('Monatsansicht · {month}', { month: monthLabel }) : tr('Wochenansicht · KW {week}', { week: kw })}</h1>
           <div class="subtitle">${rangeLabel}</div>
         </div>
-        <button class="day-nav" id="w-next" title="${tr('Nächste Woche')}">›</button>
+        <button class="day-nav" id="w-next" title="${isMonth ? tr('Nächster Monat') : tr('Nächste Woche')}">›</button>
         <span class="week-head-spacer"></span>
+        <div class="view-toggle" id="week-mode-toggle" title="${tr('Ansicht umschalten')}">
+          <button type="button" data-mode="week" class="${isMonth ? '' : 'on'}">${tr('Woche')}</button>
+          <button type="button" data-mode="month" class="${isMonth ? 'on' : ''}">${tr('Monat')}</button>
+        </div>
         <button class="ghost-btn week-comments-toggle${showWeekComments ? ' active' : ''}" id="week-comments-toggle" type="button" aria-pressed="${showWeekComments}" title="${tr('Alle Kommentare ein-/ausblenden')}">${iconSvg('message-square', 'icon-comments button-icon')} ${tr('Kommentare')}<span class="comments-toggle-count">${weekCommentTasks}</span></button>
-        <button class="ghost-btn" id="w-back-diary" type="button">${tr('Tagebuch')}</button>
       </div>
       <div class="week-grid" id="week-grid"></div>
     `;
 
-    $('#w-prev').onclick = () => { setView({ type: 'week', date: prevAnchor }); render(); };
-    $('#w-next').onclick = () => { setView({ type: 'week', date: nextAnchor }); render(); };
-    $('#w-back-diary').onclick = () => { setView({ type: 'diary' }); render(); };
+    $('#w-prev').onclick = () => { setView({ type: 'week', date: prevAnchor, mode }); render(); };
+    $('#w-next').onclick = () => { setView({ type: 'week', date: nextAnchor, mode }); render(); };
+    for (const button of main.querySelectorAll('#week-mode-toggle button')) {
+      button.onclick = () => {
+        if (button.dataset.mode === mode) return;
+        setView({ type: 'week', date: anchorDateStr, mode: button.dataset.mode });
+        render();
+      };
+    }
     $('#week-comments-toggle').onclick = () => { showWeekComments = !showWeekComments; render(); };
 
     const grid = $('#week-grid');
     if (!days.length) {
-      grid.innerHTML = `<div class="week-empty week-empty-page">${tr('Keine Einträge in dieser Woche.')}</div>`;
+      grid.innerHTML = `<div class="week-empty week-empty-page">${isMonth ? tr('Keine Einträge in diesem Monat.') : tr('Keine Einträge in dieser Woche.')}</div>`;
       return;
     }
 

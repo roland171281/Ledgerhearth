@@ -122,10 +122,9 @@ Start here: [docs/README.md](docs/README.md).
 
 ### Diary and time tracking
 
-- Collapsible diary section in the sidebar; the state is remembered locally and
-  a separate overview button opens the full diary.
-- Week view with color-coded, collapsible days, prominent hour chips, a global
-  comments toggle, and no empty day cards.
+- Collapsible diary section in the sidebar; the state is remembered locally.
+- Week/month view with color-coded, collapsible days, prominent hour chips, a
+  global comments toggle, and no empty day cards.
 - Per day: tasks with hours (`±0.5 h` with the mouse wheel) and extras without a
   task (meetings, support, etc.).
 - Rich-text day notes and a "done that day" section.

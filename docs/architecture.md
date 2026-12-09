@@ -177,7 +177,7 @@ Views render a complete main area and own their DOM event wiring:
 - `list-view.js`: list header, search, filter bar, sort, task rows
 - `overview-view.js`: board/list toggle, Kanban columns, tooltip
 - `task-overlay.js`: task detail, fields, subtasks, comments, history, trash
-- `day-view.js`, `diary-view.js`, `week-view.js`: diary and time views.
+- `day-view.js`, `week-view.js`: day and week/month time views.
   For today, `day-view.js` renders the HEUTE cockpit: one grouped AUFGABEN card,
   extras, notes (maximizable into an overlay), and collapsed completed tasks.
 - `tags-view.js`: tag registry admin

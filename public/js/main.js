@@ -10,7 +10,6 @@ import { createFilterBar } from './components/filter-bar.js';
 import { createOverviewView, getOverviewMode } from './views/overview-view.js';
 import { createDragDrop } from './components/drag-drop.js';
 import { createTaskRow } from './components/task-row.js';
-import { createDiaryView } from './views/diary-view.js';
 import { createWeekView } from './views/week-view.js';
 import { createTagsView } from './views/tags-view.js';
 import { createListView } from './views/list-view.js';
@@ -50,7 +49,6 @@ const LISTS = [
   { id: 'waiting', name: 'WAITING',    icon: 'hourglass',        color: 'waiting' },
   { id: 'done',    name: 'DONE',       icon: 'circle-check',     color: 'done' },
   { id: 'kanban',  name: 'OVERVIEW',   icon: 'layout-dashboard', color: 'overview' },
-  { id: 'diary',   name: 'DIARY',      icon: 'calendar-days',    color: 'diary' },
 ];
 
 const taskStore = createTaskStore({
@@ -99,9 +97,8 @@ function render() {
   const main = $('#main');
   main.classList.toggle('kanban-view', view.type === 'kanban' && getOverviewMode() === 'kanban');
   if (view.type === 'list') listView(main, view.list);
-  else if (view.type === 'diary') diaryView(main);
   else if (view.type === 'day') dayView(main, view.date);
-  else if (view.type === 'week') weekView(main, view.date);
+  else if (view.type === 'week') weekView(main, view.date, view.mode || 'week');
   else if (view.type === 'kanban') overviewView(main);
   else if (view.type === 'tags') tagsView(main);
   renderOverlay();
@@ -220,14 +217,6 @@ const tagsView = createTagsView({
   openTask,
   allTagCounts,
   LISTS,
-});
-
-const diaryView = createDiaryView({
-  getData: () => data,
-  setView: (v) => { view = v; },
-  render,
-  dayTasks,
-  dayHours,
 });
 
 const weekView = createWeekView({

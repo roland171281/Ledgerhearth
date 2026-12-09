@@ -87,18 +87,18 @@ function renderNav() {
   overviewBtn.type = 'button';
   overviewBtn.id = 'nav-diary-overview';
   overviewBtn.dataset.testid = 'nav-diary-overview';
-  overviewBtn.className = 'nav-diary-icon-btn';
-  overviewBtn.title = tr('Tagebuch-Übersicht öffnen');
-  overviewBtn.setAttribute('aria-label', tr('Tagebuch-Übersicht öffnen'));
+  overviewBtn.className = 'nav-diary-icon-btn' + (currentView.type === 'week' && currentView.mode === 'month' ? ' active' : '');
+  overviewBtn.title = tr('Monatsansicht öffnen');
+  overviewBtn.setAttribute('aria-label', tr('Monatsansicht öffnen'));
   overviewBtn.innerHTML = iconSvg('layout-dashboard', 'icon-diary-nav button-icon');
-  overviewBtn.onclick = () => { setView({ type: 'diary' }); render(); };
+  overviewBtn.onclick = () => { setView({ type: 'week', date: todayStr(), mode: 'month' }); render(); };
   const weekBtn = document.createElement('button');
   weekBtn.type = 'button';
-  weekBtn.className = 'nav-week-btn' + (currentView.type === 'week' ? ' active' : '');
+  weekBtn.className = 'nav-week-btn' + (currentView.type === 'week' && currentView.mode !== 'month' ? ' active' : '');
   weekBtn.innerHTML = iconSvg('calendar-days', 'icon-diary-nav button-icon');
   weekBtn.title = tr('Wochenansicht öffnen');
   weekBtn.setAttribute('aria-label', tr('Wochenansicht öffnen'));
-  weekBtn.onclick = (e) => { e.stopPropagation(); setView({ type: 'week', date: todayStr() }); render(); };
+  weekBtn.onclick = (e) => { e.stopPropagation(); setView({ type: 'week', date: todayStr(), mode: 'week' }); render(); };
   diaryActions.append(overviewBtn, weekBtn);
   diaryHeadRow.append(diaryHead, diaryActions);
   nav.appendChild(diaryHeadRow);
@@ -143,15 +143,8 @@ function renderNav() {
     sub.onclick = () => { setView({ type: 'day', date: dateStr }); render(); };
     weekGroup.appendChild(sub);
   }
-  const allDays = document.createElement('div');
-  allDays.className = 'nav-sub nav-alldays';
-  allDays.textContent = tr('alle Tage …');
-  allDays.onclick = () => { setView({ type: 'diary' }); render(); };
-  nav.appendChild(allDays);
-
   const applyDiaryCollapsed = () => {
     navScroll.hidden = diaryCollapsed;
-    allDays.hidden = diaryCollapsed;
     diaryHead.setAttribute('aria-expanded', String(!diaryCollapsed));
   };
   diaryHead.onclick = () => {

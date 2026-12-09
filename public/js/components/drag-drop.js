@@ -35,7 +35,7 @@ function onDragMove(e) {
   d.ghost.style.top = (e.clientY + 10) + 'px';
   const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.drop-target');
   for (const x of document.querySelectorAll('.drop-target.drag-over')) x.classList.remove('drag-over');
-  if (target && target.dataset.list && target.dataset.list !== 'diary') target.classList.add('drag-over');
+  if (target && target.dataset.list && target.dataset.list) target.classList.add('drag-over');
   e.preventDefault();
 }
 
@@ -51,7 +51,7 @@ function onDragEnd(e) {
   const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.drop-target');
   const listId = target?.dataset.list;
   const t = getTask(d.id);
-  if (!t || !listId || listId === 'diary' || listId === 'kanban') return;
+  if (!t || !listId || listId === 'kanban') return;
   if (listId === 'done') {
     if (!t.done) completeTask(t);
   } else if (listId === 'working') {

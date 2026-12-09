@@ -126,6 +126,7 @@
   border-radius: 8px; cursor: pointer; flex-shrink: 0;
 }
 .nav-diary-icon-btn:hover { background: var(--sidebar-hover-strong); }
+.nav-diary-icon-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .nav-diary-icon-btn .ui-icon { width: 14px; height: 14px; margin: 0; }
 .nav-week-btn {
   display: inline-flex; align-items: center; justify-content: center;
