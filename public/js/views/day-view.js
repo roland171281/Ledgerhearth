@@ -310,6 +310,7 @@ function renderDay(main, dateStr) {
         if (g.key === 'overdue') row.classList.add('is-overdue');
         if (g.key === 'due') row.classList.add('is-due-today');
         if (g.key === 'working') row.classList.add('is-working');
+        if (g.key === 'worked') row.classList.add('is-worked');
         if (isDoneGroup) row.classList.add('is-done');
         group.appendChild(row);
       }

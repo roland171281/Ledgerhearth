@@ -1004,6 +1004,13 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
     assert.ok((await groupTitles('working')).includes('Working cockpit task'));
     assert.ok((await groupTitles('worked')).includes('Worked cockpit task'));
 
+    // Every HEUTE group has a visible status stripe.
+    for (const group of ['overdue', 'due', 'working', 'worked']) {
+      const row = page.locator(`[data-group="${group}"] .mini-task`).first();
+      assert.notEqual(await row.evaluate((el) => getComputedStyle(el).borderLeftColor), 'rgba(0, 0, 0, 0)',
+        `${group} row needs a status stripe`);
+    }
+
     // Hours entered on a planning task must update the day total and persist.
     const workingRow = page.locator('[data-group="working"] .mini-task', { hasText: 'Working cockpit task' });
     const hoursInput = workingRow.locator('.hours-input');

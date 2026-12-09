@@ -221,6 +221,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 .mini-task.today-task.is-overdue { border-left: 3px solid var(--danger); }
 .mini-task.today-task.is-due-today { border-left: 3px solid var(--chip-amber-text); }
 .mini-task.today-task.is-working { border-left: 3px solid var(--icon-inbox); }
+.mini-task.today-task.is-worked { border-left: 3px solid var(--icon-backlog); }
 .mini-task.today-task.is-done { border-left: 3px solid var(--icon-done); }
 .mini-task.today-task.is-done .t { text-decoration: none; color: var(--text); }
 
