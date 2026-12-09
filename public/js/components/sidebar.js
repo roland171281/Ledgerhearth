@@ -8,8 +8,11 @@ import { selectToday } from '../core/today.js';
 export function createSidebar({ getData, getView, setView, render, tasksIn, dayTasks, dayHours, allTagCounts, LISTS, resetFilters }) {
 let navFadeObserver = null;
 const DIARY_COLLAPSED_KEY = 'mytodos.diaryCollapsed.v1';
-let diaryCollapsed = false;
-try { diaryCollapsed = localStorage.getItem(DIARY_COLLAPSED_KEY) === '1'; } catch { /* ignore */ }
+let diaryCollapsed = true;
+try {
+  const stored = localStorage.getItem(DIARY_COLLAPSED_KEY);
+  if (stored !== null) diaryCollapsed = stored === '1';
+} catch { /* ignore */ }
 
 function renderNav() {
   const currentView = getView();
