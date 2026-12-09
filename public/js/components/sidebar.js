@@ -92,8 +92,9 @@ function renderNav() {
   const weekBtn = document.createElement('button');
   weekBtn.type = 'button';
   weekBtn.className = 'nav-week-btn' + (currentView.type === 'week' ? ' active' : '');
-  weekBtn.innerHTML = `${iconSvg('calendar-days', 'icon-diary-nav button-icon')}${tr('Woche')}`;
+  weekBtn.innerHTML = iconSvg('calendar-days', 'icon-diary-nav button-icon');
   weekBtn.title = tr('Wochenansicht öffnen');
+  weekBtn.setAttribute('aria-label', tr('Wochenansicht öffnen'));
   weekBtn.onclick = (e) => { e.stopPropagation(); setView({ type: 'week', date: todayStr() }); render(); };
   diaryActions.append(overviewBtn, weekBtn);
   diaryHeadRow.append(diaryHead, diaryActions);

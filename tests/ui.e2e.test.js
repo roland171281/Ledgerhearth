@@ -989,6 +989,9 @@ test('UI E2E: Diary sidebar section collapses and restores', async (t) => {
     assert.equal(await days.isVisible(), false);
     assert.equal(await page.locator('.nav-alldays').isVisible(), false);
     assert.equal(await page.evaluate(() => localStorage.getItem('mytodos.diaryCollapsed.v1')), '1');
+    const weekBtn = page.locator('.nav-week-btn');
+    assert.equal(((await weekBtn.textContent()) || '').trim(), '');
+    assert.ok((await weekBtn.boundingBox()).width <= 30, 'week button should be icon-only');
 
     await page.reload();
     await page.locator('[data-nav="inbox"]').waitFor();
