@@ -7,7 +7,7 @@ import { selectToday } from '../core/today.js';
 
 export function createSidebar({ getData, getView, setView, render, tasksIn, dayTasks, dayHours, allTagCounts, LISTS, resetFilters }) {
 let navFadeObserver = null;
-const DIARY_COLLAPSED_KEY = 'mytodos.diaryCollapsed.v1';
+const DIARY_COLLAPSED_KEY = 'mytodos.diaryCollapsed.v2';
 let diaryCollapsed = true;
 try {
   const stored = localStorage.getItem(DIARY_COLLAPSED_KEY);
