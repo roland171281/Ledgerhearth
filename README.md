@@ -122,6 +122,8 @@ Start here: [docs/README.md](docs/README.md).
 
 ### Diary and time tracking
 
+- Collapsible diary section in the sidebar; the state is remembered locally and
+  a separate overview button opens the full diary.
 - Per day: tasks with hours (`±0.5 h` with the mouse wheel) and extras without a
   task (meetings, support, etc.).
 - Rich-text day notes and a "done that day" section.

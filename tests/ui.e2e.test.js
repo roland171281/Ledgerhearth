@@ -362,7 +362,7 @@ test('UI E2E: Day view logs task hours, extras, and inline comments', async (t) 
 
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl);
-    await page.locator('.nav-diary-head').click();
+    await page.locator('[data-testid="nav-diary-overview"]').click();
     await page.locator('.day-row.today').click();
     await page.locator('#sec-worked .hours-input').waitFor();
 
@@ -968,6 +968,49 @@ test('UI E2E: color themes can be selected and persist', async (t) => {
     await page.waitForTimeout(200);
     assert.equal(await page.evaluate(() => document.body.dataset.theme), 'light');
     assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), false);
+  });
+});
+
+test('UI E2E: Diary sidebar section collapses and restores', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    const toggle = page.locator('.nav-diary-head');
+    const days = page.locator('#nav-diary-days');
+    await toggle.waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await days.isVisible(), true);
+
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await days.isVisible(), false);
+    assert.equal(await page.locator('.nav-alldays').isVisible(), false);
+    assert.equal(await page.evaluate(() => localStorage.getItem('mytodos.diaryCollapsed.v1')), '1');
+
+    await page.reload();
+    await page.locator('[data-nav="inbox"]').waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await days.isVisible(), false);
+
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await days.isVisible(), true);
+    assert.equal(await page.evaluate(() => localStorage.getItem('mytodos.diaryCollapsed.v1')), '0');
+
+    // Keyboard operation: Space collapses, Enter expands.
+    await toggle.focus();
+    await toggle.press('Space');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await toggle.press('Enter');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+
+    // The explicit overview button remains the diary-overview entry point.
+    await page.locator('[data-testid="nav-diary-overview"]').click();
+    await page.locator('#main h1').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Tagebuch|Diary/i);
   });
 });
 

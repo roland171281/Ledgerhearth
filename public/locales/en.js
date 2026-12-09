@@ -42,6 +42,7 @@
     'KW {week}': 'CW {week}',
     'alle Tage …': 'all days …',
     'Tagebuch-Übersicht öffnen': 'Open diary overview',
+    'Tagebuch ein-/ausklappen': 'Collapse/expand diary',
     'Wochenansicht öffnen': 'Open week view',
     'Heute · ': 'Today · ',
     'Nächste Woche': 'Next week',

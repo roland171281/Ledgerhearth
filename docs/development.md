@@ -116,6 +116,7 @@ the HEUTE cockpit and note-image editor:
 |---|---|
 | HEUTE must be the default view | `regression: HEUTE is the default landing view` |
 | Admin user creation and forced password change | `regression: admin UI creates users and forces the first password change` |
+| Collapsible diary sidebar | `UI E2E: Diary sidebar section collapses and restores` |
 | WAITING button active fill | `regression: WAITING button gets an active filled style` |
 | WAITING lifecycle and clear action | `regression: waiting-for entry lifecycle is exact` |
 | Due-date labels, row cues and overlay actions | `regression: due dates render overdue/today/later with accessible labels` |
