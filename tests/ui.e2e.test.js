@@ -310,7 +310,7 @@ function currentIsoWeekBounds() {
   return { monStr: fmt(mon), satStr: fmt(sat) };
 }
 
-test('UI E2E: Week view shows Mon-Fri, hides quiet weekends, excludes day notes, and is read-only', async (t) => {
+test('UI E2E: Week view shows tasks without hours, toggles comments, collapses days and hides empty days', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
@@ -322,6 +322,13 @@ test('UI E2E: Week view shows Mon-Fri, hides quiet weekends, excludes day notes,
     text: 'Montag-Kommentar',
     createdAt: `${monStr}T10:00:00`,
   });
+  const noHours = await alice('POST', '/api/tasks', { title: 'Ohne Stunden', list: 'backlog' });
+  await alice('PUT', `/api/tasks/${noHours.data.id}/work/${monStr}`, { hours: 0 });
+  const doneNoHours = await alice('POST', '/api/tasks', { title: 'Erledigt ohne Stunden', list: 'working' });
+  await alice('PATCH', `/api/tasks/${doneNoHours.data.id}`, {
+    done: true,
+    completedAt: `${monStr}T11:30:00`,
+  });
   await alice('PUT', `/api/days/${monStr}/notes`, { notes: '<p>Geheime Tagesnotiz</p>' });
 
   await withPage(t, async (page) => {
@@ -329,23 +336,45 @@ test('UI E2E: Week view shows Mon-Fri, hides quiet weekends, excludes day notes,
     await page.locator('.nav-week-btn').click();
     await page.locator('.week-grid').waitFor();
 
-    // Quiet Sat/Sun must be hidden -> only 5 weekday cards rendered.
-    assert.equal(await page.locator('.week-day').count(), 5);
+    // Only days with entries; Monday has tasks, all other days are hidden.
+    assert.equal(await page.locator('.week-day').count(), 1);
     const weekText = await page.locator('.week-grid').textContent();
     assert.match(weekText || '', /Montags-Aufgabe/);
-    assert.match(weekText || '', /Montag-Kommentar/);
+    assert.match(weekText || '', /Ohne Stunden/);
+    assert.match(weekText || '', /Erledigt ohne Stunden/);
+    assert.doesNotMatch(weekText || '', /Montag-Kommentar/);
     assert.doesNotMatch(weekText || '', /Geheime Tagesnotiz/);
+    assert.equal(await page.locator('.week-grid .week-hours.empty').count() >= 2, true);
+
+    // Comments are off by default and toggle like HEUTE.
+    const commentsToggle = page.locator('#week-comments-toggle');
+    assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'false');
+    await commentsToggle.click();
+    assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'true');
+    assert.match((await page.locator('.week-grid').textContent()) || '', /Montag-Kommentar/);
+    await commentsToggle.click();
+    assert.doesNotMatch((await page.locator('.week-grid').textContent()) || '', /Montag-Kommentar/);
+
+    // Each day can be collapsed/expanded.
+    const monday = page.locator('.week-day').first();
+    const mondayHead = monday.locator('.week-day-head');
+    await mondayHead.click();
+    assert.equal(await mondayHead.getAttribute('aria-expanded'), 'false');
+    assert.equal(await monday.locator('.week-day-body').isVisible(), false);
+    await mondayHead.press('Enter');
+    assert.equal(await mondayHead.getAttribute('aria-expanded'), 'true');
+    assert.equal(await monday.locator('.week-day-body').isVisible(), true);
 
     // Read-only contract: no inputs/editors inside the week grid.
     assert.equal(await page.locator('.week-grid input, .week-grid textarea, .week-grid [contenteditable="true"]').count(), 0);
 
-    // Log Saturday work via API -> reload week view -> Saturday appears (6 cards).
+    // Log Saturday work via API -> reload week view -> Saturday appears as a second card.
     const tSat = await alice('POST', '/api/tasks', { title: 'Samstags-Einsatz', list: 'backlog' });
     await alice('PUT', `/api/tasks/${tSat.data.id}/work/${satStr}`, { hours: 1.5 });
     await page.locator('#w-prev').click();
     await page.locator('#w-next').click();
-    await page.locator('.week-day').nth(5).waitFor();
-    assert.equal(await page.locator('.week-day').count(), 6);
+    await page.locator('.week-day').nth(1).waitFor();
+    assert.equal(await page.locator('.week-day').count(), 2);
     assert.match((await page.locator('.week-grid').textContent()) || '', /Samstags-Einsatz/);
   });
 });
@@ -981,6 +1010,20 @@ test('UI E2E: Diary sidebar section collapses and restores', async (t) => {
     const toggle = page.locator('.nav-diary-head');
     const days = page.locator('#nav-diary-days');
     await toggle.waitFor();
+    // Default: collapsed.
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await days.isVisible(), false);
+
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await days.isVisible(), true);
+    assert.equal(await page.evaluate(() => localStorage.getItem('mytodos.diaryCollapsed.v1')), '0');
+    const weekBtn = page.locator('.nav-week-btn');
+    assert.equal(((await weekBtn.textContent()) || '').trim(), '');
+    assert.ok((await weekBtn.boundingBox()).width <= 30, 'week button should be icon-only');
+
+    await page.reload();
+    await page.locator('[data-nav="inbox"]').waitFor();
     assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(await days.isVisible(), true);
 
@@ -989,9 +1032,6 @@ test('UI E2E: Diary sidebar section collapses and restores', async (t) => {
     assert.equal(await days.isVisible(), false);
     assert.equal(await page.locator('.nav-alldays').isVisible(), false);
     assert.equal(await page.evaluate(() => localStorage.getItem('mytodos.diaryCollapsed.v1')), '1');
-    const weekBtn = page.locator('.nav-week-btn');
-    assert.equal(((await weekBtn.textContent()) || '').trim(), '');
-    assert.ok((await weekBtn.boundingBox()).width <= 30, 'week button should be icon-only');
 
     await page.reload();
     await page.locator('[data-nav="inbox"]').waitFor();
@@ -1001,7 +1041,6 @@ test('UI E2E: Diary sidebar section collapses and restores', async (t) => {
     await toggle.click();
     assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(await days.isVisible(), true);
-    assert.equal(await page.evaluate(() => localStorage.getItem('mytodos.diaryCollapsed.v1')), '0');
 
     // Keyboard operation: Space collapses, Enter expands.
     await toggle.focus();
