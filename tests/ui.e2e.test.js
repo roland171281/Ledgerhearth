@@ -344,6 +344,14 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
   });
   await alice('PUT', `/api/tasks/${longTask.data.id}/work/${longDateStr}`, { hours: 1 });
 
+  const zeroDate = new Date(longNow.getFullYear(), longNow.getMonth(), 22);
+  while (zeroDate.getDay() === 0 || zeroDate.getDay() === 6) zeroDate.setDate(zeroDate.getDate() + 1);
+  const zeroDateStr = zeroDate.getFullYear() + '-' + String(zeroDate.getMonth() + 1).padStart(2, '0') + '-' + String(zeroDate.getDate()).padStart(2, '0');
+  for (let i = 1; i <= 4; i++) {
+    const zeroTask = await alice('POST', '/api/tasks', { title: `Ohne Stunden ${i}`, list: 'working' });
+    await alice('PUT', `/api/tasks/${zeroTask.data.id}/work/${zeroDateStr}`, { hours: 0 });
+  }
+
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl);
     await page.locator('.nav-week-btn').click();
@@ -427,6 +435,13 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
       await longRow.locator('.month-item-title').evaluate((el) => getComputedStyle(el).textOverflow),
       'ellipsis'
     );
+    const zeroCell = page.locator(`.month-cell[data-date="${zeroDateStr}"]`);
+    assert.equal(await zeroCell.locator('.month-item:not([hidden])').count(), 4,
+      'tasks without hours must render as normal compact rows');
+    assert.equal(await zeroCell.locator('.month-more').isVisible(), false,
+      'four compact zero-hour rows fit without a "+N" line');
+    assert.ok(await zeroCell.locator('.month-item').first().evaluate((el) => el.getBoundingClientRect().height) < 24,
+      'the zero-hour dash must not get the global empty-state padding');
 
     // A month cell opens the day view.
     await page.locator(`.month-cell[data-date="${monStr}"]`).click();

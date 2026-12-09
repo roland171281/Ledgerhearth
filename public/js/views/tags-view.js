@@ -22,7 +22,7 @@ function renderTags(main) {
       <input id="tags-search" placeholder="${tr('Tags durchsuchen …')}" autocomplete="off" spellcheck="false" />
     </div>
     <div class="tag-admin-list" id="tag-admin-list"></div>
-    <div class="empty" style="display:none">${tr('Keine Tags gefunden.')}</div>
+    <div class="empty-state" style="display:none">${tr('Keine Tags gefunden.')}</div>
   `;
 
   const searchInput = $('#tags-search');
@@ -39,7 +39,7 @@ function renderTags(main) {
 
   const list = $('#tag-admin-list');
   if (!tags.length) {
-    main.querySelector('.empty').style.display = '';
+    main.querySelector('.empty-state').style.display = '';
     return;
   }
 

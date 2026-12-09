@@ -451,6 +451,6 @@ body:not(.dark) .list-bar {
 
 .task .work-btn-hidden { visibility: hidden; pointer-events: none; }
 
-.empty { color: var(--muted); text-align: center; padding: 60px 0; font-size: calc(14px * var(--font-scale)); }
+.empty-state { color: var(--muted); text-align: center; padding: 60px 0; font-size: calc(14px * var(--font-scale)); }
 
 }

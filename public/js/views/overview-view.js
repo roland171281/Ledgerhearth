@@ -85,7 +85,7 @@ function renderOverview(main) {
     </div>
     ${overviewMode === 'kanban' ? '<div class="kanban" id="kanban"></div>' : `
     <div class="task-list" id="task-list"></div>
-    <div class="empty" style="display:none">${q ? tr('Nichts gefunden.') : `${tr('Nichts offen.')} ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>`}
+    <div class="empty-state" style="display:none">${q ? tr('Nichts gefunden.') : `${tr('Nichts offen.')} ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>`}
   `;
   // Restore search field value + focus/caret (render() rebuilds the DOM)
   const searchInput = $('#list-search');
@@ -120,7 +120,7 @@ function renderOverview(main) {
 
   if (overviewMode === 'list') {
     const listEl = $('#task-list');
-    if (!tasks.length) { main.querySelector('.empty').style.display = ''; return; }
+    if (!tasks.length) { main.querySelector('.empty-state').style.display = ''; return; }
     for (const t of tasks) listEl.appendChild(taskRow(t));
     return;
   }

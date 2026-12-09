@@ -66,7 +66,7 @@ function renderList(main, listId) {
       <div class="sort-pills" id="sort-pills" data-testid="sort-pills"></div>
     </div>
     <div class="task-list" id="task-list" data-testid="task-list"></div>
-    <div class="empty" style="display:none">${q ? tr('Nichts gefunden.') : `${tr('Nichts offen.')} ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>
+    <div class="empty-state" style="display:none">${q ? tr('Nichts gefunden.') : `${tr('Nichts offen.')} ${iconSvg('sparkles', 'icon-done inline-icon')}`}</div>
   `;
   // Restore search field value + focus/caret (render() rebuilds the DOM)
   $('#open-trash-btn')?.addEventListener('click', openTrashModal);
@@ -105,7 +105,7 @@ function renderList(main, listId) {
     $('#qa').onkeydown = (e) => { if (e.key === 'Enter') add(); };
   }
 
-  if (!tasks.length) { main.querySelector('.empty').style.display = ''; return; }
+  if (!tasks.length) { main.querySelector('.empty-state').style.display = ''; return; }
 
   for (const t of tasks) listEl.appendChild(taskRow(t));
 }
