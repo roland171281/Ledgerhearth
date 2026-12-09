@@ -6,10 +6,15 @@ import { weekDates, isoWeek } from '../core/dates.js';
 
 export function createWeekView({ getData, setView, render, dayTasks, dayHours, getHours }) {
   let showWeekComments = false;
+  let monthResizeHandler = null;
   const collapsedWeekDays = new Set();
 
   return function renderWeek(main, anchorDateStr, mode = 'week') {
     const isMonth = mode === 'month';
+    if (!isMonth && monthResizeHandler) {
+      window.removeEventListener('resize', monthResizeHandler);
+      monthResizeHandler = null;
+    }
     const anchorD = new Date(anchorDateStr + 'T12:00:00');
     const monthFirst = new Date(anchorD.getFullYear(), anchorD.getMonth(), 1, 12);
     const monthLast = new Date(anchorD.getFullYear(), anchorD.getMonth() + 1, 0, 12);
@@ -153,23 +158,29 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
 
       const fitCell = (cell) => {
         const body = cell.querySelector('.month-day-body');
-        if (!body) return;
+        if (!body || body.clientHeight <= 0) return;
         const items = [...body.querySelectorAll('.month-item')];
         const more = body.querySelector('.month-more');
         for (const item of items) item.hidden = false;
         if (more) more.hidden = true;
-        if (!items.length || body.scrollHeight <= body.clientHeight) return;
-        let hidden = 0;
-        for (let i = items.length - 1; i >= 0; i--) {
-          items[i].hidden = true;
-          hidden++;
-          if (more) {
-            more.hidden = false;
-            more.textContent = tr('+{count} weitere', { count: hidden });
-          }
-          if (body.scrollHeight <= body.clientHeight) break;
+        if (!items.length) return;
+
+        const itemHeight = items[0].getBoundingClientRect().height + 4; // 2px margin top/bottom
+        if (!itemHeight) return;
+        if (body.scrollHeight <= body.clientHeight) return;
+
+        if (more) more.hidden = false;
+        const moreHeight = more ? more.getBoundingClientRect().height + 4 : 0;
+        if (more) more.hidden = true;
+        let maxVisible = Math.max(1, Math.floor((body.clientHeight - moreHeight) / itemHeight));
+        maxVisible = Math.min(maxVisible, items.length);
+
+        for (let i = 0; i < items.length; i++) items[i].hidden = i >= maxVisible;
+        if (maxVisible >= items.length) return;
+        if (more) {
+          more.hidden = false;
+          more.textContent = tr('+{count} weitere', { count: items.length - maxVisible });
         }
-        if (more && hidden === 0) more.hidden = true;
       };
 
       for (const cell of gridEl.querySelectorAll('.month-cell[data-date]')) {
@@ -179,9 +190,17 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDay(); }
         };
       }
-      requestAnimationFrame(() => {
+      const fitAll = () => {
         for (const cell of gridEl.querySelectorAll('.month-cell[data-date]')) fitCell(cell);
-      });
+      };
+      // Run after the grid has its final flex height. The first frame can still
+      // report the previous/zero height on some layouts, which used to leave
+      // cells with only one visible task.
+      requestAnimationFrame(() => requestAnimationFrame(fitAll));
+      setTimeout(fitAll, 120);
+      if (monthResizeHandler) window.removeEventListener('resize', monthResizeHandler);
+      monthResizeHandler = fitAll;
+      window.addEventListener('resize', monthResizeHandler, { passive: true });
     }
 
     if (isMonth) {

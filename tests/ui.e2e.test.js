@@ -330,6 +330,10 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     completedAt: `${monStr}T11:30:00`,
   });
   await alice('PUT', `/api/days/${monStr}/notes`, { notes: '<p>Geheime Tagesnotiz</p>' });
+  for (let i = 1; i <= 10; i++) {
+    const extraTask = await alice('POST', '/api/tasks', { title: `Viele Aufgaben ${i}`, list: 'backlog' });
+    await alice('PUT', `/api/tasks/${extraTask.data.id}/work/${monStr}`, { hours: 1 });
+  }
 
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl);
@@ -374,7 +378,24 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     assert.ok((await page.locator('.month-cell.status-empty').count()) > 0, 'empty weekdays keep their calendar cell');
     assert.equal(await page.locator('#week-comments-toggle').isDisabled(), true);
     assert.equal(await page.locator('.month-cell .day-comments').count(), 0);
+    assert.equal(await page.locator('.month-cell .day-count, .month-cell .week-hours').count(), 0);
     assert.equal(await page.locator('.month-weekend-row').count(), 0, 'weekends without entries stay hidden');
+    assert.equal(await page.locator('.month-cell input, .month-cell textarea, .month-cell [contenteditable="true"]').count(), 0);
+
+    // Month navigation stays in month mode.
+    const monthTitle = (await page.locator('#main h1').textContent()) || '';
+    await page.locator('#w-prev').click();
+    await page.locator('.month-calendar').waitFor();
+    assert.notEqual((await page.locator('#main h1').textContent()) || '', monthTitle);
+    await page.locator('#w-next').click();
+    await page.locator('.month-calendar').waitFor();
+    assert.equal((await page.locator('#main h1').textContent()) || '', monthTitle);
+
+    // Long days fill all available lines before showing "+N weitere".
+    await page.waitForTimeout(300);
+    const mondayCell = page.locator(`.month-cell[data-date="${monStr}"]`);
+    assert.ok((await mondayCell.locator('.month-item:not([hidden])').count()) >= 3, 'month cells must show all lines that fit');
+    assert.match((await mondayCell.locator('.month-more').textContent()) || '', /^\+\d+ weitere$/);
 
     // A month cell opens the day view.
     await page.locator(`.month-cell[data-date="${monStr}"]`).click();
