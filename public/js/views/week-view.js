@@ -33,7 +33,7 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
       .filter((c) => c.createdAt.startsWith(dateStr))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
-    const days = dates.map((dateStr, index) => {
+    const allDays = dates.map((dateStr, index) => {
       const { done, worked } = dayTasks(dateStr);
       const byId = new Map();
       for (const task of worked) byId.set(task.id, task);
@@ -48,13 +48,15 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
       const isToday = dateStr === todayStr();
       const hasActivity = tasks.length > 0 || extras.length > 0 || commentCount > 0;
       const status = isToday ? 'today'
-        : tasks.some((t) => t.done) ? 'done'
-          : (extras.length && !tasks.length) ? 'extra'
-            : tasks.length ? 'work' : 'notes';
+        : !hasActivity ? 'empty'
+          : tasks.some((t) => t.done) ? 'done'
+            : (extras.length && !tasks.length) ? 'extra'
+              : tasks.length ? 'work' : 'notes';
       const d = new Date(dateStr + 'T12:00:00');
       const weekday = new Intl.DateTimeFormat(i18n.getLocale(), { weekday: 'long' }).format(d);
       return { dateStr, index, isToday, hasActivity, status, tasks, extras, commentCount, totalHours, weekday, commentsFor };
-    }).filter((day) => day.hasActivity);
+    });
+    const days = allDays.filter((day) => day.hasActivity);
 
     const weekCommentTasks = days.reduce((n, day) => n + day.tasks.filter((t) => day.commentsFor(t, day.dateStr).length > 0).length, 0);
 
@@ -71,7 +73,7 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
           <button type="button" data-mode="week" class="${isMonth ? '' : 'on'}">${tr('Woche')}</button>
           <button type="button" data-mode="month" class="${isMonth ? 'on' : ''}">${tr('Monat')}</button>
         </div>
-        <button class="ghost-btn week-comments-toggle${showWeekComments ? ' active' : ''}" id="week-comments-toggle" type="button" aria-pressed="${showWeekComments}" title="${tr('Alle Kommentare ein-/ausblenden')}">${iconSvg('message-square', 'icon-comments button-icon')} ${tr('Kommentare')}<span class="comments-toggle-count">${weekCommentTasks}</span></button>
+        <button class="ghost-btn week-comments-toggle${!isMonth && showWeekComments ? ' active' : ''}" id="week-comments-toggle" type="button" aria-pressed="${!isMonth && showWeekComments}" ${isMonth ? 'disabled' : ''} title="${isMonth ? tr('Kommentare sind in der Monatsansicht nicht verfügbar') : tr('Alle Kommentare ein-/ausblenden')}">${iconSvg('message-square', 'icon-comments button-icon')} ${tr('Kommentare')}${isMonth ? '' : `<span class="comments-toggle-count">${weekCommentTasks}</span>`}</button>
       </div>
       <div class="week-grid" id="week-grid"></div>
     `;
@@ -85,9 +87,107 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
         render();
       };
     }
-    $('#week-comments-toggle').onclick = () => { showWeekComments = !showWeekComments; render(); };
+    if (!isMonth) {
+      $('#week-comments-toggle').onclick = () => { showWeekComments = !showWeekComments; render(); };
+    }
 
     const grid = $('#week-grid');
+
+    function renderMonthGrid(gridEl, allMonthDays) {
+      const byDate = new Map(allMonthDays.map((day) => [day.dateStr, day]));
+      const weekdayFmt = new Intl.DateTimeFormat(i18n.getLocale(), { weekday: 'short' });
+      const shortWd = (dateStr) => weekdayFmt.format(new Date(dateStr + 'T12:00:00')).replace('.', '').toUpperCase();
+      const cellHtml = (day) => {
+        if (!day) return '<div class="month-cell outside"></div>';
+        const dayNum = Number(day.dateStr.slice(-2));
+        const items = [];
+        for (const task of day.tasks) {
+          const h = getHours(task, day.dateStr);
+          items.push(`<div class="month-item${task.done ? ' done' : ''}"><span class="month-item-title">${esc(task.title || tr('(ohne Titel)'))}</span><span class="month-item-hours${h > 0 ? '' : ' empty'}">${h > 0 ? esc(fmtHours(h)) : '—'}</span></div>`);
+        }
+        for (const extra of day.extras) {
+          items.push(`<div class="month-item extra"><span class="month-item-title">${iconSvg('globe', 'icon-overview chip-icon')}${esc(extra.title || tr('(ohne Titel)'))}</span><span class="month-item-hours${extra.hours ? '' : ' empty'}">${extra.hours ? esc(fmtHours(extra.hours)) : '—'}</span></div>`);
+        }
+        return `<section class="month-cell status-${day.status}${day.isToday ? ' today' : ''}" data-date="${day.dateStr}" tabindex="0" role="button" aria-label="${esc(fmtDate(day.dateStr))}">
+          <header class="month-day-head"><span class="month-wd">${shortWd(day.dateStr)}</span><strong class="month-date">${dayNum}</strong>${day.isToday ? `<span class="month-today">${tr('Heute')}</span>` : ''}<span class="month-total">${day.totalHours > 0 ? `${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(day.totalHours))}` : ''}</span></header>
+          <div class="month-day-body">${items.join('')}<div class="month-more" hidden></div></div>
+        </section>`;
+      };
+
+      const firstMonday = new Date(monthFirst.getTime());
+      firstMonday.setDate(firstMonday.getDate() - ((firstMonday.getDay() + 6) % 7));
+      const weeks = [];
+      for (const cur = new Date(firstMonday.getTime()); cur <= monthLast; cur.setDate(cur.getDate() + 7)) {
+        const weekdays = [];
+        for (let i = 0; i < 5; i++) {
+          const d = new Date(cur.getTime());
+          d.setDate(d.getDate() + i);
+          const ds = localDateStr(d);
+          weekdays.push(d >= monthFirst && d <= monthLast ? byDate.get(ds) : null);
+        }
+        const weekends = [];
+        for (let i = 5; i < 7; i++) {
+          const d = new Date(cur.getTime());
+          d.setDate(d.getDate() + i);
+          if (d < monthFirst || d > monthLast) continue;
+          const day = byDate.get(localDateStr(d));
+          if (day && day.hasActivity) weekends.push(day);
+        }
+        weeks.push({ weekdays, weekends });
+      }
+
+      gridEl.classList.add('month-calendar');
+      for (const week of weeks) {
+        const row = document.createElement('div');
+        row.className = 'month-week-row';
+        row.innerHTML = week.weekdays.map(cellHtml).join('');
+        gridEl.appendChild(row);
+        if (week.weekends.length) {
+          const weekendRow = document.createElement('div');
+          weekendRow.className = 'month-weekend-row';
+          weekendRow.style.gridTemplateColumns = `repeat(${week.weekends.length}, minmax(0, 1fr))`;
+          weekendRow.innerHTML = week.weekends.map(cellHtml).join('');
+          gridEl.appendChild(weekendRow);
+        }
+      }
+
+      const fitCell = (cell) => {
+        const body = cell.querySelector('.month-day-body');
+        if (!body) return;
+        const items = [...body.querySelectorAll('.month-item')];
+        const more = body.querySelector('.month-more');
+        for (const item of items) item.hidden = false;
+        if (more) more.hidden = true;
+        if (!items.length || body.scrollHeight <= body.clientHeight) return;
+        let hidden = 0;
+        for (let i = items.length - 1; i >= 0; i--) {
+          items[i].hidden = true;
+          hidden++;
+          if (more) {
+            more.hidden = false;
+            more.textContent = tr('+{count} weitere', { count: hidden });
+          }
+          if (body.scrollHeight <= body.clientHeight) break;
+        }
+        if (more && hidden === 0) more.hidden = true;
+      };
+
+      for (const cell of gridEl.querySelectorAll('.month-cell[data-date]')) {
+        const openDay = () => { setView({ type: 'day', date: cell.dataset.date }); render(); };
+        cell.onclick = openDay;
+        cell.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDay(); }
+        };
+      }
+      requestAnimationFrame(() => {
+        for (const cell of gridEl.querySelectorAll('.month-cell[data-date]')) fitCell(cell);
+      });
+    }
+
+    if (isMonth) {
+      renderMonthGrid(grid, allDays);
+      return;
+    }
     if (!days.length) {
       grid.innerHTML = `<div class="week-empty week-empty-page">${isMonth ? tr('Keine Einträge in diesem Monat.') : tr('Keine Einträge in dieser Woche.')}</div>`;
       return;

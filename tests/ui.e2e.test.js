@@ -365,11 +365,22 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     assert.equal(await mondayHead.getAttribute('aria-expanded'), 'true');
     assert.equal(await monday.locator('.week-day-body').isVisible(), true);
 
-    // The same view has a month mode for the archive.
+    // The same view has a month archive: all weekdays, compact cells, no comments.
     await page.locator('#week-mode-toggle [data-mode="month"]').click();
-    await page.locator('#main h1').waitFor();
+    await page.locator('.month-calendar').waitFor();
     assert.match((await page.locator('#main h1').textContent()) || '', /Monatsansicht|Month/i);
-    assert.equal(await page.locator('.week-day').count(), 1);
+    assert.ok((await page.locator('.month-week-row').count()) >= 4);
+    assert.ok((await page.locator('.month-cell[data-date]').count()) > 20, 'all workdays of the month must be visible');
+    assert.ok((await page.locator('.month-cell.status-empty').count()) > 0, 'empty weekdays keep their calendar cell');
+    assert.equal(await page.locator('#week-comments-toggle').isDisabled(), true);
+    assert.equal(await page.locator('.month-cell .day-comments').count(), 0);
+    assert.equal(await page.locator('.month-weekend-row').count(), 0, 'weekends without entries stay hidden');
+
+    // A month cell opens the day view.
+    await page.locator(`.month-cell[data-date="${monStr}"]`).click();
+    await page.locator('#main h1').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Montag|Monday/i);
+    await page.locator('.nav-week-btn').click();
     await page.locator('#week-mode-toggle [data-mode="week"]').click();
     await page.locator('#main h1').waitFor();
     assert.match((await page.locator('#main h1').textContent()) || '', /Wochenansicht|Week/i);
@@ -385,6 +396,12 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     await page.locator('.week-day').nth(1).waitFor();
     assert.equal(await page.locator('.week-day').count(), 2);
     assert.match((await page.locator('.week-grid').textContent()) || '', /Samstags-Einsatz/);
+
+    // Weekend entries appear in the month archive only when they exist.
+    await page.locator('#week-mode-toggle [data-mode="month"]').click();
+    await page.locator('.month-weekend-row').waitFor();
+    assert.match((await page.locator('.month-weekend-row').textContent()) || '', /Samstags-Einsatz/);
+    assert.equal(await page.locator(`.month-cell[data-date="${satStr}"]`).count(), 1);
   });
 });
 

@@ -181,6 +181,8 @@
     'Angelegt am': 'Created at',
     'angelegt: {time}': 'created: {time}',
     'Kommentare': 'Comments',
+    'Kommentare sind in der Monatsansicht nicht verfügbar': 'Comments are not available in the month view',
+    '+{count} weitere': '+{count} more',
     'Ein-/Ausklappen': 'Expand/collapse',
     'Kommentar schreiben … (Enter)': 'Write a comment … (Enter)',
     '{done}/{total} erledigt': '{done}/{total} done',

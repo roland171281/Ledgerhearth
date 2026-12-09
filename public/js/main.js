@@ -96,6 +96,7 @@ function render() {
   renderSidebar();
   const main = $('#main');
   main.classList.toggle('kanban-view', view.type === 'kanban' && getOverviewMode() === 'kanban');
+  main.classList.toggle('month-view', view.type === 'week' && view.mode === 'month');
   if (view.type === 'list') listView(main, view.list);
   else if (view.type === 'day') dayView(main, view.date);
   else if (view.type === 'week') weekView(main, view.date, view.mode || 'week');
