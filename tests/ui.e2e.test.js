@@ -1057,10 +1057,6 @@ test('UI E2E: Diary sidebar section collapses and restores', async (t) => {
     await toggle.press('Enter');
     assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
 
-    // The overview button opens the month/archive mode, not a separate diary page.
-    await page.locator('[data-testid="nav-diary-overview"]').click();
-    await page.locator('#main h1').waitFor();
-    assert.match((await page.locator('#main h1').textContent()) || '', /Monatsansicht|Month/i);
   });
 });
 

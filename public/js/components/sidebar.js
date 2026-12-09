@@ -83,15 +83,6 @@ function renderNav() {
   diaryHead.innerHTML = `${iconSvg('chevron-right', 'nav-diary-chevron')}<span>${tr('Tagebuch')}</span>`;
   const diaryActions = document.createElement('div');
   diaryActions.className = 'nav-diary-actions';
-  const overviewBtn = document.createElement('button');
-  overviewBtn.type = 'button';
-  overviewBtn.id = 'nav-diary-overview';
-  overviewBtn.dataset.testid = 'nav-diary-overview';
-  overviewBtn.className = 'nav-diary-icon-btn' + (currentView.type === 'week' && currentView.mode === 'month' ? ' active' : '');
-  overviewBtn.title = tr('Monatsansicht öffnen');
-  overviewBtn.setAttribute('aria-label', tr('Monatsansicht öffnen'));
-  overviewBtn.innerHTML = iconSvg('layout-dashboard', 'icon-diary-nav button-icon');
-  overviewBtn.onclick = () => { setView({ type: 'week', date: todayStr(), mode: 'month' }); render(); };
   const weekBtn = document.createElement('button');
   weekBtn.type = 'button';
   weekBtn.className = 'nav-week-btn' + (currentView.type === 'week' && currentView.mode !== 'month' ? ' active' : '');
@@ -99,7 +90,7 @@ function renderNav() {
   weekBtn.title = tr('Wochenansicht öffnen');
   weekBtn.setAttribute('aria-label', tr('Wochenansicht öffnen'));
   weekBtn.onclick = (e) => { e.stopPropagation(); setView({ type: 'week', date: todayStr(), mode: 'week' }); render(); };
-  diaryActions.append(overviewBtn, weekBtn);
+  diaryActions.append(weekBtn);
   diaryHeadRow.append(diaryHead, diaryActions);
   nav.appendChild(diaryHeadRow);
   nav.appendChild(navScroll);
