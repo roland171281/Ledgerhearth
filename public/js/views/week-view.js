@@ -196,9 +196,6 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
           more.style.display = 'none';
         }
         let maxVisible = Math.max(1, Math.min(items.length, Math.floor((body.clientHeight - moreHeight) / itemHeight)));
-        // Reserve one more line because the "+N" row itself needs breathing room
-        // and item margins differ slightly from their measured height.
-        if (items.length > maxVisible) maxVisible = Math.max(1, maxVisible - 1);
         const apply = (count) => {
           for ( let i = 0; i < items.length; i++) {
             const hidden = i >= count;
