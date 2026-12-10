@@ -1,8 +1,12 @@
 'use strict';
 
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { createDatabase } = require('../../server/db');
 const { createApp } = require('../../server/app');
 const { createStore } = require('../../server/store');
+const { createSystemStatus } = require('../../server/system-status');
 
 /**
  * Starts a complete myTODOs test server.
@@ -15,6 +19,8 @@ const { createStore } = require('../../server/store');
 async function startTestServer(options = {}) {
   const db = createDatabase({ databaseUrl: '', pgliteDir: options.pgliteDir || 'memory://' });
   await db.initSchema();
+  const backupDir = options.backupDir || fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-test-backups-'));
+  const systemStatus = options.systemStatus || createSystemStatus({ backupDir });
   const app = createApp({
     db,
     sessionSecret: options.sessionSecret || 'test-secret-key-123',
@@ -22,7 +28,7 @@ async function startTestServer(options = {}) {
     trustProxy: options.trustProxy,
     loginRateLimit: options.loginRateLimit,
     updateChecker: options.updateChecker,
-    systemStatus: options.systemStatus,
+    systemStatus,
     upgradeClient: options.upgradeClient,
   });
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
@@ -37,6 +43,7 @@ async function startTestServer(options = {}) {
     close: async () => {
       await app.close();
       await db.close();
+      if (!options.backupDir) fs.rmSync(backupDir, { recursive: true, force: true });
     },
   };
 }
