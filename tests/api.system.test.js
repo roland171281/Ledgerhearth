@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
+const pkg = require('../package.json');
 
 test('Admin system API: version/status and explicit update check', async () => {
   const calls = [];
@@ -31,7 +32,7 @@ test('Admin system API: version/status and explicit update check', async () => {
 
     const status = await alice('GET', '/api/admin/system');
     assert.equal(status.status, 200);
-    assert.equal(status.data.version.appVersion, '0.2.0');
+    assert.equal(status.data.version.appVersion, pkg.version);
     assert.equal(status.data.version.schemaVersion, '008');
     assert.equal(status.data.update, null);
     assert.match(status.data.upgradeCommands.podman, /--mode podman/);
@@ -42,7 +43,7 @@ test('Admin system API: version/status and explicit update check', async () => {
     assert.equal(checked.data.update.updateAvailable, true);
     assert.equal(checked.data.update.latest.tag, 'v0.3.0');
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].currentVersion, '0.2.0');
+    assert.equal(calls[0].currentVersion, pkg.version);
     assert.equal(calls[0].force, true);
 
     const audit = await alice('GET', '/api/admin/audit');

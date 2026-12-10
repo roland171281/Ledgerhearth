@@ -1,5 +1,6 @@
 'use strict';
 
+const pkg = require('../package.json');
 const { API_URL } = require('./client');
 const { TOOLS, handleToolCall } = require('./tools');
 
@@ -18,7 +19,7 @@ async function handleMessage(msg) {
       reply(id, {
         protocolVersion: (params && params.protocolVersion) || '2024-11-05',
         capabilities: { tools: {} },
-        serverInfo: { name: 'mytodos', version: '0.2.0' },
+        serverInfo: { name: 'mytodos', version: pkg.version },
       });
       break;
     case 'notifications/initialized':

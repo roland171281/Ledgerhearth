@@ -180,7 +180,7 @@ node scripts/upgrade.js apply --mode podman --to v0.3.0 --yes
 
 # Roll back to the backup + previous commit
 node scripts/upgrade.js rollback --mode podman \
-  --backup backups/mytodos-YYYYMMDD-HHMMSS-v0.2.0/manifest.json --yes
+  --backup backups/mytodos-YYYYMMDD-HHMMSS-v1.0.0/manifest.json --yes
 ```
 
 For a local PGlite server, use `--mode local` (the default). Add `--install` if

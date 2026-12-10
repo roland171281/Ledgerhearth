@@ -6,6 +6,7 @@ const { ListToolsRequestSchema, CallToolRequestSchema } = require('@modelcontext
 const { readJsonBody } = require('../server/http');
 const { TOOLS, handleToolCall } = require('./tools');
 const { createApiClient } = require('./client');
+const pkg = require('../package.json');
 
 /**
  * Remote MCP endpoint (Streamable HTTP, stateless POST).
@@ -33,7 +34,7 @@ function createMcpHttpRoutes({ internalApiBase, onToolCall } = {}) {
     const apiClient = createApiClient({ baseUrl: internalApiBase(), token: rawToken });
 
     const server = new Server(
-      { name: 'mytodos', version: '0.2.0' },
+      { name: 'mytodos', version: pkg.version },
       { capabilities: { tools: {} } }
     );
 
