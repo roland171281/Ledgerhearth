@@ -42,6 +42,27 @@ function isLoopback(address) {
   return value === '::1' || value.startsWith('127.') || value.startsWith('::ffff:127.');
 }
 
+function ipv4ToInt(address) {
+  const parts = String(address || '').replace(/^::ffff:/, '').split('.');
+  if (parts.length !== 4 || parts.some((part) => !/^\d+$/.test(part) || Number(part) > 255)) return null;
+  return parts.reduce((value, part) => ((value << 8) + Number(part)) >>> 0, 0);
+}
+
+function isAllowedAddress(address, cidrs) {
+  if (isLoopback(address)) return true;
+  const ip = ipv4ToInt(address);
+  if (ip === null) return false;
+  for (const cidr of cidrs || []) {
+    const [network, bitsRaw] = String(cidr).split('/');
+    const base = ipv4ToInt(network);
+    const bits = Number(bitsRaw);
+    if (base === null || !Number.isInteger(bits) || bits < 0 || bits > 32) continue;
+    const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+    if ((ip & mask) === (base & mask)) return true;
+  }
+  return false;
+}
+
 function tailFile(file, maxBytes = 4096) {
   try {
     const stat = fs.statSync(file);
@@ -90,6 +111,11 @@ function createUpgradeHelper(options = {}) {
   const auditFile = options.auditFile || path.join(backupDir, 'upgrade-helper-audit.jsonl');
   const logFile = options.logFile || path.join(backupDir, 'upgrade-helper.log');
   const runUpgrade = options.runUpgrade || null;
+  const allowedCidrs = options.allowedCidrs
+    || String(process.env.MYTODOS_HELPER_ALLOWED_CIDRS || '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean);
   let job = null;
   let child = null;
 
@@ -150,7 +176,9 @@ function createUpgradeHelper(options = {}) {
   }
 
   const server = http.createServer(async (req, res) => {
-    if (!isLoopback(req.socket.remoteAddress)) return send(res, 403, { error: 'Loopback only' });
+    if (!isAllowedAddress(req.socket.remoteAddress, allowedCidrs)) {
+      return send(res, 403, { error: 'Address not allowed' });
+    }
     if (!authorized(req)) return send(res, 401, { error: 'Unauthorized' });
     const url = new URL(req.url, 'http://127.0.0.1');
     try {
@@ -227,4 +255,5 @@ module.exports = {
   validateTag,
   validateMode,
   validateBackupName,
+  isAllowedAddress,
 };

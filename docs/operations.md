@@ -57,6 +57,7 @@ openssl rand -hex 32
 | `MYTODOS_HELPER_TOKEN` | required | Helper | Bearer token for the host upgrade helper |
 | `MYTODOS_HELPER_HOST` | `127.0.0.1` | Helper | Listen address; keep loopback |
 | `MYTODOS_HELPER_PORT` | `3010` | Helper | Helper port |
+| `MYTODOS_HELPER_ALLOWED_CIDRS` | unset | Helper | Private CIDRs allowed when the helper is not loopback-only |
 | `MYTODOS_URL` | unset | Electron | Initial server URL |
 | `MYTODOS_API_URL` | `http://127.0.0.1:3000` | MCP | REST base URL |
 | `MYTODOS_API_TOKEN` | unset | MCP | Bearer token |
@@ -228,31 +229,40 @@ The System tab can show a real **Upgrade** button only when a separate host-side
 helper is configured. The web process still never runs a shell command; it
 calls a fixed loopback API.
 
-Create a token and start the helper as the same user that owns the checkout and
-rootless Podman:
+Install it as a `systemd --user` service with the same user that owns the
+checkout and rootless Podman:
 
 ```sh
-openssl rand -hex 32
-MYTODOS_HELPER_TOKEN=<token> node scripts/upgrade-helper.js
+# Local/native app (also started automatically by start-server.sh)
+./scripts/install-upgrade-helper.sh --local
+
+# Hosted Podman app (helper listens on the host; app reaches it via host gateway)
+./scripts/install-upgrade-helper.sh --podman
 ```
 
-Then give the app the same token and the helper URL:
+The installer creates a token in `data/upgrade-helper.token` (mode 600), writes
+`~/.config/mytodos/upgrade-helper.env`, installs the user unit and starts it.
+
+For Podman, add the printed lines to `.env`:
 
 ```env
-MYTODOS_UPGRADE_HELPER_URL=http://127.0.0.1:3010
-MYTODOS_UPGRADE_HELPER_TOKEN=<token>
+MYTODOS_UPGRADE_HELPER_URL=http://host.containers.internal:3010
+MYTODOS_UPGRADE_HELPER_TOKEN=<printed-token>
 ```
 
-The helper accepts only loopback connections, requires the bearer token, and
-accepts only a validated release tag (`v1.2.3`) plus a fixed mode. The admin
-endpoint additionally requires the current password, the
-`X-MyTODOS-Confirm: upgrade` header, same-origin, and is rate-limited. The helper
-runs one job at a time and writes `backups/upgrade-helper-audit.jsonl`.
+For local/native, `start-server.sh` already generates the token and starts the
+helper; the systemd unit is optional for an always-on helper. If both exist,
+`start-server.sh` detects the running helper and does not start a second one.
 
-For Podman, the app container must be able to reach the helper. Either run the
-helper in the app's network namespace, publish it only on a firewall-protected
-host address, or keep the command-only workflow. Do not expose the helper on a
-public interface.
+The helper requires the bearer token, accepts only a validated release tag
+(`v1.2.3`) plus a fixed mode, and runs one job at a time. The admin endpoint
+additionally requires the current password, the `X-MyTODOS-Confirm: upgrade`
+header, same-origin, and is rate-limited. It writes
+`backups/upgrade-helper-audit.jsonl`.
+
+For Podman, the helper binds to the host and allows the private container
+networks listed in `MYTODOS_HELPER_ALLOWED_CIDRS`. Keep port 3010 firewalled
+from public networks. Do not expose the helper on a public interface.
 
 ### Manual fallback
 

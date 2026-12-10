@@ -11,6 +11,7 @@ const {
   validateTag,
   validateMode,
   validateBackupName,
+  isAllowedAddress,
 } = require('../scripts/upgrade-helper');
 
 test('upgrade helper: only fixed release tags, modes and backup names are accepted', () => {
@@ -21,6 +22,11 @@ test('upgrade helper: only fixed release tags, modes and backup names are accept
   assert.equal(validateMode('local'), true);
   assert.equal(validateMode('podman'), true);
   assert.equal(validateMode('shell'), false);
+  assert.equal(isAllowedAddress('127.0.0.1', []), true);
+  assert.equal(isAllowedAddress('::1', []), true);
+  assert.equal(isAllowedAddress('10.89.0.4', ['10.0.0.0/8']), true);
+  assert.equal(isAllowedAddress('192.168.1.4', ['10.0.0.0/8']), false);
+  assert.equal(isAllowedAddress('203.0.113.4', ['10.0.0.0/8']), false);
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-helper-'));
   try {
