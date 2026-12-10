@@ -139,7 +139,7 @@ test('regression: admin UI creates users and forces the first password change', 
     await page.locator('#system-update-check').click();
     await page.locator('[data-testid="system-latest-version"]').waitFor();
     assert.match((await page.locator('[data-testid="system-latest-version"]').textContent()) || '', /v0\.3\.0/);
-    assert.match((await page.locator('[data-testid="system-upgrade-command"]').textContent()) || '', /--mode podman.*v0\.3\.0/);
+    assert.match((await page.locator('[data-testid="system-upgrade-command"]').textContent()) || '', /--mode local.*v0\.3\.0/);
 
     await page.locator('[data-settings-tab="admin"]').click();
     await page.locator('.admin-pane').waitFor();

@@ -42,6 +42,8 @@ test('update check: release comparison, release notes and cache', async () => {
   await checker.check({ currentVersion: '0.2.0', force: true });
   assert.equal(calls.length, 2);
   assert.equal(compareVersions('v0.3.0', '0.2.9') > 0, true);
+  assert.equal(compareVersions('0.3.0-beta', '0.3.0') < 0, true);
+  assert.equal(compareVersions('0.3.0-alpha', '0.3.0-beta') < 0, true);
   assert.equal(normalizeVersion('v1.2.3'), '1.2.3');
 });
 
@@ -52,11 +54,11 @@ test('update check: falls back to tags and fails silently', async () => {
     fetchImpl: async (url) => {
       calls.push(url);
       if (url.includes('/releases')) return { ok: true, json: async () => [] };
-      return { ok: true, json: async () => [{ name: 'v0.4.0' }] };
+      return { ok: true, json: async () => [{ name: 'v0.3.0' }, { name: 'v0.5.0-beta' }, { name: 'v0.4.0' }] };
     },
   });
   const tagResult = await checker.check({ currentVersion: '0.3.0' });
-  assert.equal(tagResult.latest.version, '0.4.0');
+  assert.equal(tagResult.latest.version, '0.4.0', 'tags are sorted by semver and pre-releases are skipped');
   assert.equal(tagResult.updateAvailable, true);
   assert.equal(calls.length, 2);
 

@@ -342,6 +342,7 @@
     'Nicht verifiziert': 'Not verified',
     'Noch kein Backup': 'No backup yet',
     'Noch kein Upgrade': 'No upgrade yet',
+    'Unvollständig': 'Incomplete',
     'Systeminformationen konnten nicht geladen werden': 'System information could not be loaded',
     'Benutzer verwalten': 'Manage users',
     'Alle Sessions abmelden': 'Sign out all sessions',

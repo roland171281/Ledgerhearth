@@ -192,7 +192,8 @@ Environment overrides: `MYTODOS_ROOT`, `MYTODOS_BACKUP_DIR`,
 `MYTODOS_DATA_DIR`, `MYTODOS_PID_FILE`, `MYTODOS_HEALTH_URL`,
 `MYTODOS_VERSION_URL`, `MYTODOS_START_CMD`, `MYTODOS_STOP_CMD`,
 `MYTODOS_COMPOSE_CMD`, `MYTODOS_COMPOSE_APP_SERVICE`,
-`MYTODOS_UPGRADE_TIMEOUT_MS`.
+`MYTODOS_UPGRADE_TIMEOUT_MS`. If the admin System tab should show backups, the
+web process needs the same `MYTODOS_BACKUP_DIR` as the upgrade script.
 
 ### Maintenance page
 

@@ -6,17 +6,45 @@ function normalizeVersion(value) {
   return String(value || '').trim().replace(/^v/i, '');
 }
 
-function compareVersions(a, b) {
-  const parse = (value) => normalizeVersion(value)
-    .split(/[.+-]/)
-    .map((part) => (/^\d+$/.test(part) ? Number(part) : 0));
-  const left = parse(a);
-  const right = parse(b);
+function parseVersion(value) {
+  const normalized = normalizeVersion(value);
+  const [core, ...rest] = normalized.split('-');
+  return {
+    numbers: core.split('.').map((part) => (/^\d+$/.test(part) ? Number(part) : 0)),
+    prerelease: rest.length ? rest.join('-') : null,
+  };
+}
+
+function comparePrerelease(a, b) {
+  if (!a && !b) return 0;
+  if (!a) return 1; // A release is newer than its pre-release.
+  if (!b) return -1;
+  const left = a.split('.');
+  const right = b.split('.');
   for (let i = 0; i < Math.max(left.length, right.length); i++) {
-    const diff = (left[i] || 0) - (right[i] || 0);
-    if (diff !== 0) return diff;
+    const l = left[i];
+    const r = right[i];
+    if (l === undefined) return -1;
+    if (r === undefined) return 1;
+    if (l === r) continue;
+    const ln = /^\d+$/.test(l) ? Number(l) : null;
+    const rn = /^\d+$/.test(r) ? Number(r) : null;
+    if (ln !== null && rn !== null) return ln - rn;
+    if (ln !== null) return -1; // Numeric identifiers sort before text.
+    if (rn !== null) return 1;
+    return l.localeCompare(r);
   }
   return 0;
+}
+
+function compareVersions(a, b) {
+  const left = parseVersion(a);
+  const right = parseVersion(b);
+  for (let i = 0; i < Math.max(left.numbers.length, right.numbers.length); i++) {
+    const diff = (left.numbers[i] || 0) - (right.numbers[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return comparePrerelease(left.prerelease, right.prerelease);
 }
 
 /**
@@ -71,16 +99,20 @@ function createUpdateChecker(options = {}) {
     }
 
     const tags = await fetchJson(`https://api.github.com/repos/${repo}/tags?per_page=20`);
-    const tag = Array.isArray(tags) ? tags[0] : null;
-    if (!tag) throw new Error('No releases or tags found');
+    const candidates = (Array.isArray(tags) ? tags : [])
+      .map((tag) => ({ tag, version: normalizeVersion(tag.name) }))
+      .filter((entry) => includePrerelease || !entry.version.includes('-'))
+      .sort((a, b) => compareVersions(b.version, a.version));
+    const candidate = candidates[0];
+    if (!candidate) throw new Error('No releases or tags found');
     return {
-      version: normalizeVersion(tag.name),
-      tag: tag.name,
-      name: tag.name,
+      version: candidate.version,
+      tag: candidate.tag.name,
+      name: candidate.tag.name,
       body: '',
       publishedAt: null,
       htmlUrl: null,
-      prerelease: false,
+      prerelease: candidate.version.includes('-'),
     };
   }
 

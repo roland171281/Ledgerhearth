@@ -69,7 +69,13 @@ function createSystemStatus(options = {}) {
   function readLastUpgrade() {
     const entries = readAuditTail(auditFile)
       .filter((entry) => /^(apply|rollback)\./.test(entry.action || ''));
-    return entries.length ? entries[entries.length - 1] : null;
+    if (!entries.length) return null;
+    const last = entries[entries.length - 1];
+    return {
+      ...last,
+      // A start without a terminal entry usually means the process crashed.
+      incomplete: /\.start$/.test(last.action || ''),
+    };
   }
 
   return {

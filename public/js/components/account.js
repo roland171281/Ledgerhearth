@@ -300,7 +300,7 @@ function openSettingsModal(initialTab = 'account') {
       const date = new Date(value);
       return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(i18n.getLocale());
     };
-    const renderUpdate = (update, commands) => {
+    const renderUpdate = (update, commands, database) => {
       updateEl.innerHTML = '';
       if (!update) {
         updateEl.textContent = tr('Noch nicht geprüft.');
@@ -340,7 +340,7 @@ function openSettingsModal(initialTab = 'account') {
       const command = document.createElement('code');
       command.className = 'system-command';
       command.dataset.testid = 'system-upgrade-command';
-      const mode = commands && commands.podman ? 'podman' : 'local';
+      const mode = database === 'pg' ? 'podman' : 'local';
       const template = (commands && commands[mode]) || '';
       command.textContent = template.replace('<tag>', latest.tag || latest.version || '<tag>');
       updateEl.appendChild(command);
@@ -359,7 +359,7 @@ function openSettingsModal(initialTab = 'account') {
       if (upgrade) {
         const range = `${upgrade.fromCommit ? String(upgrade.fromCommit).slice(0, 12) : '—'} → ${upgrade.toCommit ? String(upgrade.toCommit).slice(0, 12) : '—'}`;
         addRow(history, tr('Letztes Upgrade'),
-          `${formatDate(upgrade.at)} · ${upgrade.action || '—'} · ${range}${upgrade.error ? ` · ${upgrade.error}` : ''}`,
+          `${formatDate(upgrade.at)} · ${upgrade.action || '—'} · ${range}${upgrade.incomplete ? ` · ${tr('Unvollständig')}` : ''}${upgrade.error ? ` · ${upgrade.error}` : ''}`,
           'system-last-upgrade');
       } else {
         addRow(history, tr('Letztes Upgrade'), tr('Noch kein Upgrade'), 'system-last-upgrade');
@@ -382,7 +382,7 @@ function openSettingsModal(initialTab = 'account') {
         addRow(info, tr('Build'), buildText, 'system-build');
         addRow(info, tr('Datenbank'), v.database === 'pg' ? 'PostgreSQL' : 'PGlite', 'system-database');
         addRow(info, tr('Kompatibel'), v.compatible === null ? tr('Unbekannt') : (v.compatible ? tr('Ja') : tr('Nein')), 'system-compatible');
-        renderUpdate(data.update, data.upgradeCommands);
+        renderUpdate(data.update, data.upgradeCommands, v.database);
         renderHistory(data);
       } catch (err) {
         info.textContent = i18n.errorMessage(err) || tr('Systeminformationen konnten nicht geladen werden');

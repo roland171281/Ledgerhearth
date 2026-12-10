@@ -30,8 +30,17 @@ test('system status: newest verified backup and last upgrade from the audit log'
     assert.equal(status.lastBackup.kind, 'postgres');
     assert.equal(status.lastBackup.verified, true);
     assert.equal(status.lastUpgrade.action, 'apply.success');
+    assert.equal(status.lastUpgrade.incomplete, false);
     assert.match(status.upgradeCommands.podman, /--mode podman/);
     assert.match(status.upgradeCommands.local, /--mode local/);
+
+    // A start without a terminal entry is surfaced as incomplete.
+    fs.appendFileSync(path.join(backupDir, 'upgrade-audit.jsonl'), '\n' + JSON.stringify({
+      at: '2026-12-10T10:03:00Z', action: 'apply.start', fromCommit: 'b'.repeat(40), toCommit: 'c'.repeat(40),
+    }));
+    const incomplete = createSystemStatus({ backupDir, auditFile: path.join(backupDir, 'upgrade-audit.jsonl') }).read();
+    assert.equal(incomplete.lastUpgrade.action, 'apply.start');
+    assert.equal(incomplete.lastUpgrade.incomplete, true);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
