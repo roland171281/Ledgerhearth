@@ -21,6 +21,8 @@ fi
 export HOST="${HOST:-127.0.0.1}"
 export PORT="${PORT:-3000}"
 export COOKIE_SECURE="${COOKIE_SECURE:-false}"
+PID_FILE="${MYTODOS_PID_FILE:-/tmp/mytodos-server.pid}"
+echo $$ > "$PID_FILE"
 
 DATA_DIR="${MYTODOS_DATA_DIR:-$DIR/data}"
 BACKUP_DIR="${MYTODOS_BACKUP_DIR:-$DIR/backups}"

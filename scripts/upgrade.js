@@ -258,6 +258,21 @@ function isRunning(pid) {
   }
 }
 
+/** Finds live server processes for this checkout when the PID file is stale. */
+function findServerPids() {
+  const pids = [];
+  let entries = [];
+  try { entries = fs.readdirSync('/proc'); } catch { return pids; }
+  for (const entry of entries) {
+    if (!/^\d+$/.test(entry)) continue;
+    const pid = Number(entry);
+    if (pid === process.pid) continue;
+    if (!isRunning(pid)) continue;
+    if (isOurServer(pid)) pids.push(pid);
+  }
+  return pids;
+}
+
 async function waitForDown(timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -273,9 +288,13 @@ async function stopLocal() {
     await waitForDown();
     return true;
   }
-  const pid = readPid();
-  if (!pid || !isRunning(pid)) return false;
-  if (!isOurServer(pid)) fail(`PID ${pid} is not this myTODOs server; refusing to stop it`);
+  let pid = readPid();
+  if (!pid || !isRunning(pid) || !isOurServer(pid)) {
+    const found = findServerPids();
+    if (found.length > 1) fail(`Multiple myTODOs server processes found (${found.join(', ')}); refusing to stop`);
+    pid = found[0] || null;
+  }
+  if (!pid) return false;
   process.kill(pid, 'SIGTERM');
   for (let i = 0; i < 40; i++) {
     if (!isRunning(pid)) {
@@ -393,12 +412,13 @@ function verifySqlDump(file) {
 
 async function backupLocal(version, { restart = true } = {}) {
   const pid = readPid();
-  const pidRunning = !!pid && isRunning(pid);
+  const pidRunning = !!pid && isRunning(pid) && isOurServer(pid);
   const live = await getVersionSafe();
-  if (live && !pidRunning && !CONFIG.stopCmd) {
-    fail('The app is answering but the PID file is missing; stop it explicitly before a PGlite backup');
+  const found = findServerPids();
+  if (live && !pidRunning && !found.length && !CONFIG.stopCmd) {
+    fail('The app is answering but no local server process was found; stop it explicitly before a PGlite backup');
   }
-  const wasRunning = pidRunning || !!live;
+  const wasRunning = pidRunning || found.length > 0 || !!live;
   if (wasRunning) await stopLocal();
   if (live) await waitForDown();
   try {
@@ -605,10 +625,13 @@ async function apply(opts) {
       log(`upgrade failed, rolling back: ${err.message}`);
       await rollback({ mode: opts.mode, manifest: backup.manifest, yes: true, automatic: true, lockHeld: true });
     } else if (opts.mode === 'local') {
-      // The failure happened before a backup existed; bring the old app back.
-      const pid = readPid();
-      if (!pid || !isRunning(pid)) {
+      // The failure happened before a backup existed. Only start a server when
+      // the old one is really gone; otherwise we would create a port conflict.
+      const live = await getVersionSafe();
+      if (!live) {
         try { await startLocal(); } catch (restartErr) { log(`restart after failure also failed: ${restartErr.message}`); }
+      } else {
+        log('old server is still answering; not starting a duplicate');
       }
     }
     throw err;
@@ -695,6 +718,7 @@ module.exports = {
   verifySqlDump,
   verifyBackup,
   makeBackupDir,
+  findServerPids,
   audit,
   acquireLock,
   backupLocal,
