@@ -105,7 +105,22 @@ test('regression: HEUTE is the default landing view', async (t) => {
 });
 
 test('regression: admin UI creates users and forces the first password change', async (t) => {
-  const srv = await startTestServer();
+  let cachedUpdate = null;
+  const srv = await startTestServer({
+    updateChecker: {
+      peek: () => cachedUpdate,
+      check: async () => {
+        cachedUpdate = {
+          enabled: true,
+          checkedAt: '2026-12-10T12:00:00Z',
+          latest: { version: '0.3.0', tag: 'v0.3.0', body: '- Upgrade UI', htmlUrl: null },
+          updateAvailable: true,
+          error: null,
+        };
+        return cachedUpdate;
+      },
+    },
+  });
   t.after(() => srv.close());
   await setupAlice(srv);
 
@@ -121,6 +136,10 @@ test('regression: admin UI creates users and forces the first password change', 
     assert.match((await page.locator('[data-testid="system-schema-version"]').textContent()) || '', /^\d{3} \/ \d{3}$/);
     assert.equal((await page.locator('[data-testid="system-compatible"]').textContent()) || '', 'Ja');
     assert.equal((await page.locator('[data-testid="system-database"]').textContent()) || '', 'PGlite');
+    await page.locator('#system-update-check').click();
+    await page.locator('[data-testid="system-latest-version"]').waitFor();
+    assert.match((await page.locator('[data-testid="system-latest-version"]').textContent()) || '', /v0\.3\.0/);
+    assert.match((await page.locator('[data-testid="system-upgrade-command"]').textContent()) || '', /--mode podman.*v0\.3\.0/);
 
     await page.locator('[data-settings-tab="admin"]').click();
     await page.locator('.admin-pane').waitFor();

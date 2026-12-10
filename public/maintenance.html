@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>myTODOs · Wartung</title>
+  <style>
+    :root { color-scheme: light dark; --bg:#f6f5f2; --card:#fff; --text:#1d1d1b; --muted:#6f6d67; --accent:#2f6fed; --border:#dedbd4; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#17181b; --card:#202226; --text:#f0efec; --muted:#a4a29c; --accent:#7aa2ff; --border:#34363b; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px;
+      background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { width:min(560px,100%); background:var(--card); border:1px solid var(--border);
+      border-radius:16px; padding:32px; box-shadow:0 12px 40px rgb(0 0 0 / .08); }
+    h1 { margin:0 0 8px; font-size:24px; }
+    p { margin:0 0 12px; color:var(--muted); }
+    .en { border-top:1px solid var(--border); margin-top:20px; padding-top:16px; font-size:14px; }
+    a { color:var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>myTODOs wird aktualisiert</h1>
+    <p>Die Anwendung ist gerade kurz nicht erreichbar. Bitte versuche es in ein paar Minuten erneut.</p>
+    <p><a href="/">Erneut versuchen</a></p>
+    <div class="en" lang="en">
+      <strong>myTODOs is being updated</strong>
+      <p>The application is briefly unavailable. Please try again in a few minutes.</p>
+      <p><a href="/">Try again</a></p>
+    </div>
+  </main>
+</body>
+</html>

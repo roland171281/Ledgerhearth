@@ -21,6 +21,8 @@ async function startTestServer(options = {}) {
     cookieSecure: 'false',
     trustProxy: options.trustProxy,
     loginRateLimit: options.loginRateLimit,
+    updateChecker: options.updateChecker,
+    systemStatus: options.systemStatus,
   });
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   const addr = app.server.address();

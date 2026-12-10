@@ -42,6 +42,7 @@ test('UI contract: core/api.js exposes the API surface used by the frontend', ()
     'listTokens', 'createToken', 'deleteToken',
     'listUsers', 'createUser', 'updateUser', 'resetUserPassword', 'revokeUserSessions',
     'listUserTokens', 'revokeUserTokens', 'deleteUser', 'listAudit',
+    'getSystem', 'checkUpdates',
     'load', 'save',
     'createTask', 'patchTask', 'deleteTask',
     'addSubtask', 'patchSubtask', 'deleteSubtask', 'reorderSubtasks',
@@ -170,4 +171,13 @@ test('UI contract: layered stylesheet entry imports all partials', () => {
     const css = read(`public/styles/${name}.css`);
     assert.ok(css.includes(`@layer ${name} {`), `${name}.css muss in @layer ${name} liegen`);
   }
+});
+
+
+test('UI contract: maintenance page is self-contained and bilingual', () => {
+  const html = read('public/maintenance.html');
+  assert.match(html, /Wartung|aktualisiert/i);
+  assert.match(html, /being updated/i);
+  assert.match(html, /lang="en"/);
+  assert.doesNotMatch(html, /https?:\/\//, 'maintenance page must not depend on external assets');
 });

@@ -264,12 +264,28 @@ function openSettingsModal(initialTab = 'account') {
       <div class="acc-section">
         <h4>${tr('Systeminformationen')}</h4>
         <div class="settings-account-info" id="system-info">${tr('Lade…')}</div>
-        <div class="admin-hint">${tr('Die Upgrade-Funktion wird in einem späteren Schritt ergänzt.')}</div>
-        <button type="button" class="acc-btn" id="system-refresh">${tr('Aktualisieren')}</button>
+      </div>
+      <div class="acc-section">
+        <h4>${tr('Updates')}</h4>
+        <div class="system-update-actions">
+          <button type="button" class="acc-btn" id="system-update-check">${tr('Nach Update suchen')}</button>
+          <button type="button" class="acc-btn" id="system-refresh">${tr('Aktualisieren')}</button>
+        </div>
+        <div class="system-update" id="system-update">${tr('Noch nicht geprüft.')}</div>
+        <div class="admin-hint">${tr('Upgrade-Befehle werden nur angezeigt, nie aus der App ausgeführt.')}</div>
+      </div>
+      <div class="acc-section">
+        <h4>${tr('Letzter Backup und letztes Upgrade')}</h4>
+        <div class="settings-account-info" id="system-history">${tr('Lade…')}</div>
       </div>
     `;
     const info = pane.querySelector('#system-info');
-    const addRow = (label, value, testid) => {
+    const history = pane.querySelector('#system-history');
+    const updateEl = pane.querySelector('#system-update');
+    const checkBtn = pane.querySelector('#system-update-check');
+    const refreshBtn = pane.querySelector('#system-refresh');
+
+    const addRow = (container, label, value, testid) => {
       const row = document.createElement('div');
       const key = document.createElement('span');
       key.textContent = label;
@@ -277,28 +293,117 @@ function openSettingsModal(initialTab = 'account') {
       val.textContent = value;
       if (testid) val.dataset.testid = testid;
       row.append(key, val);
-      info.appendChild(row);
+      container.appendChild(row);
+    };
+    const formatDate = (value) => {
+      if (!value) return '—';
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(i18n.getLocale());
+    };
+    const renderUpdate = (update, commands) => {
+      updateEl.innerHTML = '';
+      if (!update) {
+        updateEl.textContent = tr('Noch nicht geprüft.');
+        return;
+      }
+      if (update.enabled === false) {
+        updateEl.textContent = tr('Update-Prüfung ist deaktiviert.');
+        return;
+      }
+      if (update.error) {
+        updateEl.textContent = tr('Update-Prüfung fehlgeschlagen:') + ' ' + update.error;
+        return;
+      }
+      const latest = update.latest;
+      if (!latest) {
+        updateEl.textContent = tr('Keine Version gefunden.');
+        return;
+      }
+      const head = document.createElement('div');
+      head.className = 'system-update-head';
+      const version = document.createElement('strong');
+      version.dataset.testid = 'system-latest-version';
+      version.textContent = `${tr('Neueste Version')}: ${latest.tag || latest.version}`;
+      const state = document.createElement('span');
+      state.dataset.testid = 'system-update-available';
+      state.className = 'admin-badge ' + (update.updateAvailable ? 'status active' : 'status');
+      state.textContent = update.updateAvailable ? tr('Update verfügbar') : tr('Aktuell');
+      head.append(version, state);
+      updateEl.appendChild(head);
+
+      const notes = document.createElement('pre');
+      notes.className = 'system-release-notes';
+      notes.dataset.testid = 'system-release-notes';
+      notes.textContent = latest.body || tr('Keine Release Notes');
+      updateEl.appendChild(notes);
+
+      const command = document.createElement('code');
+      command.className = 'system-command';
+      command.dataset.testid = 'system-upgrade-command';
+      const mode = commands && commands.podman ? 'podman' : 'local';
+      const template = (commands && commands[mode]) || '';
+      command.textContent = template.replace('<tag>', latest.tag || latest.version || '<tag>');
+      updateEl.appendChild(command);
+    };
+    const renderHistory = (data) => {
+      history.innerHTML = '';
+      const backup = data.lastBackup;
+      if (backup) {
+        addRow(history, tr('Letzter Backup'),
+          `${formatDate(backup.createdAt)} · ${backup.kind || '—'} · ${backup.fromAppVersion || '—'} · ${backup.verified ? tr('Verifiziert') : tr('Nicht verifiziert')}`,
+          'system-last-backup');
+      } else {
+        addRow(history, tr('Letzter Backup'), tr('Noch kein Backup'), 'system-last-backup');
+      }
+      const upgrade = data.lastUpgrade;
+      if (upgrade) {
+        const range = `${upgrade.fromCommit ? String(upgrade.fromCommit).slice(0, 12) : '—'} → ${upgrade.toCommit ? String(upgrade.toCommit).slice(0, 12) : '—'}`;
+        addRow(history, tr('Letztes Upgrade'),
+          `${formatDate(upgrade.at)} · ${upgrade.action || '—'} · ${range}${upgrade.error ? ` · ${upgrade.error}` : ''}`,
+          'system-last-upgrade');
+      } else {
+        addRow(history, tr('Letztes Upgrade'), tr('Noch kein Upgrade'), 'system-last-upgrade');
+      }
     };
     const load = async () => {
       info.textContent = tr('Lade…');
+      history.textContent = tr('Lade…');
       try {
-        const v = await api.getVersion();
+        const data = await api.getSystem();
+        const v = data.version || {};
         const build = v.buildTime ? new Date(v.buildTime) : null;
         const buildText = build && !Number.isNaN(build.getTime())
           ? build.toLocaleString(i18n.getLocale())
           : (v.buildTime || '—');
         info.innerHTML = '';
-        addRow(tr('App-Version'), `v${v.appVersion}`, 'system-app-version');
-        addRow(tr('Schema-Version'), v.schemaVersion ? `${v.schemaVersion} / ${v.latestSchemaVersion}` : tr('Unbekannt'), 'system-schema-version');
-        addRow(tr('Commit'), v.commit || '—', 'system-commit');
-        addRow(tr('Build'), buildText, 'system-build');
-        addRow(tr('Datenbank'), v.database === 'pg' ? 'PostgreSQL' : 'PGlite', 'system-database');
-        addRow(tr('Kompatibel'), v.compatible === null ? tr('Unbekannt') : (v.compatible ? tr('Ja') : tr('Nein')), 'system-compatible');
+        addRow(info, tr('App-Version'), `v${v.appVersion || '—'}`, 'system-app-version');
+        addRow(info, tr('Schema-Version'), v.schemaVersion ? `${v.schemaVersion} / ${v.latestSchemaVersion}` : tr('Unbekannt'), 'system-schema-version');
+        addRow(info, tr('Commit'), v.commit || '—', 'system-commit');
+        addRow(info, tr('Build'), buildText, 'system-build');
+        addRow(info, tr('Datenbank'), v.database === 'pg' ? 'PostgreSQL' : 'PGlite', 'system-database');
+        addRow(info, tr('Kompatibel'), v.compatible === null ? tr('Unbekannt') : (v.compatible ? tr('Ja') : tr('Nein')), 'system-compatible');
+        renderUpdate(data.update, data.upgradeCommands);
+        renderHistory(data);
       } catch (err) {
         info.textContent = i18n.errorMessage(err) || tr('Systeminformationen konnten nicht geladen werden');
+        history.textContent = '—';
       }
     };
-    pane.querySelector('#system-refresh').onclick = load;
+    refreshBtn.onclick = load;
+    checkBtn.onclick = async () => {
+      checkBtn.disabled = true;
+      const old = checkBtn.textContent;
+      checkBtn.textContent = tr('Prüfe…');
+      try {
+        await api.checkUpdates();
+        await load();
+      } catch (err) {
+        updateEl.textContent = i18n.errorMessage(err) || tr('Update-Prüfung fehlgeschlagen');
+      } finally {
+        checkBtn.disabled = false;
+        checkBtn.textContent = old;
+      }
+    };
     await load();
   };
 

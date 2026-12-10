@@ -68,6 +68,7 @@ FAST_TESTS=(
   tests/api.history.test.js
   tests/api.misc.test.js
   tests/api.tags.test.js
+  tests/api.system.test.js
   tests/api.tasks.test.js
   tests/api.version.test.js
   tests/auth.unit.test.js
@@ -82,6 +83,8 @@ FAST_TESTS=(
   tests/themes.unit.test.js
   tests/today.unit.test.js
   tests/ui.static.test.js
+  tests/update-check.unit.test.js
+  tests/system-status.unit.test.js
   tests/upgrade.unit.test.js
 )
 
@@ -99,6 +102,8 @@ UNIT_TESTS=(
   tests/store.unit.test.js
   tests/themes.unit.test.js
   tests/today.unit.test.js
+  tests/update-check.unit.test.js
+  tests/system-status.unit.test.js
   tests/upgrade.unit.test.js
 )
 
@@ -109,6 +114,7 @@ API_TESTS=(
   tests/api.history.test.js
   tests/api.misc.test.js
   tests/api.tags.test.js
+  tests/api.system.test.js
   tests/api.tasks.test.js
   tests/api.version.test.js
   tests/db.migrator.test.js

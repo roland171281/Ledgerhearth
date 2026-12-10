@@ -2,6 +2,7 @@
 
 const { ERROR_CODES, HttpError } = require('../errors');
 const { sendJson, readJsonBody, decodeParam } = require('../http');
+const { getVersionInfo } = require('../version');
 
 /**
  * Admin-only user administration.
@@ -9,7 +10,7 @@ const { sendJson, readJsonBody, decodeParam } = require('../http');
  * Deliberately cookie-only: MCP/API tokens are scoped to task automation and
  * must not be able to create or deactivate users.
  */
-function createAdminRoutes({ store }) {
+function createAdminRoutes({ store, db, updateChecker, systemStatus }) {
   function assertAdmin(session) {
     if (!session || session.authType !== 'cookie' || session.user.role !== 'admin') {
       throw new HttpError(403, ERROR_CODES.FORBIDDEN, 'Administratorrechte erforderlich');
@@ -167,6 +168,31 @@ function createAdminRoutes({ store }) {
       const limit = url ? url.searchParams.get('limit') : 100;
       const entries = await store.listAudit(limit);
       sendJson(res, 200, { entries });
+      return true;
+    }
+
+    if (method === 'GET' && pathname === '/api/admin/system') {
+      const version = db ? await getVersionInfo(db) : null;
+      const status = systemStatus ? systemStatus.read() : {};
+      sendJson(res, 200, {
+        version,
+        update: updateChecker ? updateChecker.peek() : null,
+        ...status,
+      });
+      return true;
+    }
+
+    if (method === 'POST' && pathname === '/api/admin/system/update-check') {
+      const version = db ? await getVersionInfo(db) : null;
+      const update = updateChecker
+        ? await updateChecker.check({ currentVersion: version ? version.appVersion : null, force: true })
+        : { enabled: false, latest: null, updateAvailable: false };
+      await audit({
+        actorUserId: userId,
+        action: 'system.update_check',
+        details: { updateAvailable: !!update.updateAvailable, error: update.error || null },
+      });
+      sendJson(res, 200, { update });
       return true;
     }
 

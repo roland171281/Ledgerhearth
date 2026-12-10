@@ -46,10 +46,10 @@ migrations. The web process must never update itself in place.
 - [ ] Maintenance page/mode is deferred to Phase 3.
 
 ### Phase 3: UI and update check
-- [ ] Check GitHub Releases/tags, show release notes.
-- [ ] Show last verified backup and upgrade status.
-- [ ] Static maintenance page at proxy level during downtime.
-- [ ] Show command as the safe default.
+- [x] Check GitHub Releases/tags, show release notes.
+- [x] Show last verified backup and upgrade status.
+- [x] Static maintenance page at proxy level during downtime.
+- [x] Show command as the safe default.
 
 ### Phase 4: optional one-click
 - [ ] Restricted host helper with fixed command API (no free-form shell).
@@ -63,9 +63,10 @@ migrations. The web process must never update itself in place.
 - Do not expose update checks if a self-hoster disables them.
 
 ## Status
-Phase 1 is live. Phase 2 host updater is implemented; a full staging
-apply/rollback run (local and Podman) remains the final confidence check before
-production use.
+Phase 1 and Phase 2 are live. Phase 3 adds the admin update check, release
+notes, backup/upgrade status and the static maintenance page. Proxy wiring for
+the maintenance page is deployment-specific; a full staging apply/rollback run
+(local and Podman) remains the final confidence check before production use.
 
 ## Acceptance criteria (Phase 1)
 - `/api/version` works without authentication and exposes no secrets.

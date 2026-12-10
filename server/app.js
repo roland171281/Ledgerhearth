@@ -18,8 +18,10 @@ const { createAttachmentRoutes } = require('./routes/attachment-routes');
 const { createMcpHttpRoutes } = require('../mcp/http');
 const { serveStatic } = require('./router');
 const { getVersionInfo } = require('./version');
+const { createUpdateChecker } = require('./update-check');
+const { createSystemStatus } = require('./system-status');
 
-function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit } = {}) {
+function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit, updateChecker, systemStatus } = {}) {
   const store = createStore(db);
   // Safe by default: only trust proxy headers when explicitly enabled.
   const trustProxyEnabled = trustProxy === undefined
@@ -54,7 +56,14 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
   }
 
   const authRoutes = createAuthRoutes({ store, auth, enforceAuthRateLimit });
-  const adminRoutes = createAdminRoutes({ store });
+  const activeUpdateChecker = updateChecker || createUpdateChecker();
+  const activeSystemStatus = systemStatus || createSystemStatus();
+  const adminRoutes = createAdminRoutes({
+    store,
+    db,
+    updateChecker: activeUpdateChecker,
+    systemStatus: activeSystemStatus,
+  });
   const stateRoutes = createStateRoutes({ store, sse });
   const taskRoutes = createTaskRoutes({ store });
   const historyRoutes = createHistoryRoutes({ store });

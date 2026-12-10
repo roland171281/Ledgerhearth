@@ -111,6 +111,14 @@ tokens are rejected even when they belong to an admin.
 | `POST` | `/api/admin/users/:id/tokens/revoke` | Revoke all API tokens for a user |
 | `DELETE` | `/api/admin/users/:id` | Soft-delete and anonymize a user; tasks/history are preserved |
 | `GET` | `/api/admin/audit` | Recent administrative audit entries (`?limit=100`) |
+| `GET` | `/api/admin/system` | Version, cached update state, last backup/upgrade, upgrade commands |
+| `POST` | `/api/admin/system/update-check` | Check GitHub Releases/tags; returns the update state |
+
+`GET /api/admin/system` never contacts GitHub. The explicit
+`POST /api/admin/system/update-check` does, with a short cache and fail-silent
+error handling. Set `MYTODOS_UPDATE_CHECK=off` to disable outbound checks, and
+`MYTODOS_UPDATE_REPO=owner/repo` to use a fork. The response contains release
+notes and the exact host upgrade command; the web app never executes it.
 
 The first setup user is an admin. The last active admin cannot be demoted,
 deactivated, or deleted. Admins cannot deactivate, delete, or demote themselves.

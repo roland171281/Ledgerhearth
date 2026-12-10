@@ -49,6 +49,8 @@ openssl rand -hex 32
 | `BOOTSTRAP_DISPLAY_NAME` | username | Server | Display name for bootstrap user |
 | `MYTODOS_COMMIT` | git HEAD | Server | Build commit shown in `/api/version` |
 | `MYTODOS_BUILD_TIME` | unset | Server | Build timestamp shown in `/api/version` |
+| `MYTODOS_UPDATE_CHECK` | `auto` | Server | `off` disables outbound GitHub update checks |
+| `MYTODOS_UPDATE_REPO` | `roland171281/myTODOs` | Server | GitHub repo used by the admin update check |
 | `MYTODOS_URL` | unset | Electron | Initial server URL |
 | `MYTODOS_API_URL` | `http://127.0.0.1:3000` | MCP | REST base URL |
 | `MYTODOS_API_TOKEN` | unset | MCP | Bearer token |
@@ -191,6 +193,27 @@ Environment overrides: `MYTODOS_ROOT`, `MYTODOS_BACKUP_DIR`,
 `MYTODOS_VERSION_URL`, `MYTODOS_START_CMD`, `MYTODOS_STOP_CMD`,
 `MYTODOS_COMPOSE_CMD`, `MYTODOS_COMPOSE_APP_SERVICE`,
 `MYTODOS_UPGRADE_TIMEOUT_MS`.
+
+### Maintenance page
+
+`public/maintenance.html` is a self-contained page with German and English text
+and no external assets. The app cannot serve it while it is stopped, so the
+reverse proxy must serve it during the update window.
+
+Nginx example:
+
+```nginx
+error_page 502 503 504 /maintenance.html;
+location = /maintenance.html {
+    root /srv/mytodos/public;
+    internal;
+}
+```
+
+For Traefik, route 502–504 responses through an `errors` middleware to a tiny
+static maintenance service (for example an `nginx:alpine` container mounting
+`public/maintenance.html`). Keep the page out of search indexes; it already
+sends `noindex`.
 
 ### Manual fallback
 

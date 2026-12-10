@@ -99,6 +99,8 @@ export const api = (() => {
       request('POST', `/api/admin/users/${encodeURIComponent(id)}/tokens/revoke`, {}),
     deleteUser: (id) => request('DELETE', `/api/admin/users/${encodeURIComponent(id)}`),
     listAudit: (limit = 100) => request('GET', `/api/admin/audit?limit=${encodeURIComponent(limit)}`),
+    getSystem: () => request('GET', '/api/admin/system'),
+    checkUpdates: () => request('POST', '/api/admin/system/update-check', {}),
 
     load: async () => JSON.stringify(await request('GET', '/api/state')),
     save: async () => true, // Legacy-No-Op (Mutationen laufen granular)
