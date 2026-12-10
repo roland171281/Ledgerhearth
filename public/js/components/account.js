@@ -359,9 +359,13 @@ function openSettingsModal(initialTab = 'account') {
       action.textContent = tr('Upgrade auf {tag} starten', { tag: latest.tag || latest.version });
       updateEl.appendChild(action);
 
+      const isTransient = (err) => !err.status || err.status >= 500;
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      let pollAttempts = 0;
       const poll = async () => {
         try {
           const res = await api.getUpgradeStatus();
+          pollAttempts = 0;
           const job = res.job;
           if (!job) {
             status.textContent = tr('Kein Upgrade aktiv.');
@@ -374,10 +378,31 @@ function openSettingsModal(initialTab = 'account') {
           if (job.state === 'running') {
             action.disabled = true;
             setTimeout(poll, 2000);
-          } else {
-            await load();
+            return;
           }
+          // The upgrade restarts the server before the helper reports success.
+          for (let i = 0; i < 60; i++) {
+            try {
+              await load({ throwOnError: true });
+              return;
+            } catch (err) {
+              if (!isTransient(err)) {
+                status.textContent = i18n.errorMessage(err) || tr('Upgrade-Status konnte nicht geladen werden');
+                return;
+              }
+              status.textContent = tr('Server startet neu…');
+              await wait(2000);
+            }
+          }
+          status.textContent = tr('Server ist noch nicht erreichbar.');
         } catch (err) {
+          pollAttempts++;
+          if (isTransient(err) && pollAttempts <= 60) {
+            action.disabled = true;
+            status.textContent = tr('Server startet neu…');
+            setTimeout(poll, 2000);
+            return;
+          }
           status.textContent = i18n.errorMessage(err) || tr('Upgrade-Status konnte nicht geladen werden');
         }
       };
@@ -419,7 +444,7 @@ function openSettingsModal(initialTab = 'account') {
         addRow(history, tr('Letztes Upgrade'), tr('Noch kein Upgrade'), 'system-last-upgrade');
       }
     };
-    const load = async () => {
+    const load = async ({ throwOnError = false } = {}) => {
       info.textContent = tr('Lade…');
       history.textContent = tr('Lade…');
       try {
@@ -441,6 +466,7 @@ function openSettingsModal(initialTab = 'account') {
       } catch (err) {
         info.textContent = i18n.errorMessage(err) || tr('Systeminformationen konnten nicht geladen werden');
         history.textContent = '—';
+        if (throwOnError) throw err;
       }
     };
     refreshBtn.onclick = load;

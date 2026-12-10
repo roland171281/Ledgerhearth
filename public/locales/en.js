@@ -351,6 +351,8 @@
     'Upgrade-Status': 'Upgrade status',
     'Upgrade-Status konnte nicht geladen werden': 'Upgrade status could not be loaded',
     'Kein Upgrade aktiv.': 'No upgrade active.',
+    'Server startet neu…': 'Server is restarting…',
+    'Server ist noch nicht erreichbar.': 'Server is not reachable yet.',
     'Systeminformationen konnten nicht geladen werden': 'System information could not be loaded',
     'Benutzer verwalten': 'Manage users',
     'Alle Sessions abmelden': 'Sign out all sessions',

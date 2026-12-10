@@ -32,6 +32,17 @@ HELPER_HOST="${MYTODOS_HELPER_HOST:-127.0.0.1}"
 
 mkdir -p "$DATA_DIR" "$BACKUP_DIR"
 
+# Keep sessions valid across local restarts/upgrades. Hosted deployments set
+# SESSION_SECRET in the environment instead.
+SESSION_SECRET_FILE="${MYTODOS_SESSION_SECRET_FILE:-$DATA_DIR/session-secret}"
+if [ -z "${SESSION_SECRET:-}" ]; then
+  if [ ! -s "$SESSION_SECRET_FILE" ]; then
+    (umask 077; "$NODE_BIN" -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))" > "$SESSION_SECRET_FILE")
+  fi
+  chmod 600 "$SESSION_SECRET_FILE" 2>/dev/null || true
+  export SESSION_SECRET="$(cat "$SESSION_SECRET_FILE")"
+fi
+
 if [ ! -s "$TOKEN_FILE" ]; then
   (umask 077; "$NODE_BIN" -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))" > "$TOKEN_FILE")
 fi
