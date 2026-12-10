@@ -51,6 +51,7 @@ openssl rand -hex 32
 | `MYTODOS_BUILD_TIME` | unset | Server | Build timestamp shown in `/api/version` |
 | `MYTODOS_UPDATE_CHECK` | `auto` | Server | `off` disables outbound GitHub update checks |
 | `MYTODOS_UPDATE_REPO` | `roland171281/myTODOs` | Server | GitHub repo used by the admin update check |
+| `MYTODOS_UPDATE_TOKEN` | unset | Server | Read-only GitHub token for private repositories |
 | `MYTODOS_URL` | unset | Electron | Initial server URL |
 | `MYTODOS_API_URL` | `http://127.0.0.1:3000` | MCP | REST base URL |
 | `MYTODOS_API_TOKEN` | unset | MCP | Bearer token |

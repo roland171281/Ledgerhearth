@@ -57,7 +57,11 @@ function createUpdateChecker(options = {}) {
     ? options.enabled
     : !/^(off|0|false|no)$/i.test(String(process.env.MYTODOS_UPDATE_CHECK || ''));
   const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const token = options.token !== undefined
+    ? options.token
+    : (process.env.MYTODOS_UPDATE_TOKEN || process.env.GITHUB_TOKEN || null);
   const cacheMs = Number(options.cacheMs || 10 * 60 * 1000);
+  const errorCacheMs = Number(options.errorCacheMs || 60 * 1000);
   const timeoutMs = Number(options.timeoutMs || 5000);
   const includePrerelease = options.includePrerelease === true;
   let cache = null;
@@ -67,13 +71,15 @@ function createUpdateChecker(options = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetchImpl(url, {
-        headers: {
-          Accept: 'application/vnd.github+json',
-          'User-Agent': 'myTODOS-update-check',
-        },
-        signal: controller.signal,
-      });
+      const headers = {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'myTODOS-update-check',
+      };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetchImpl(url, { headers, signal: controller.signal });
+      if (res.status === 404) {
+        throw new Error('GitHub-Repository nicht gefunden oder privat (MYTODOS_UPDATE_TOKEN setzen)');
+      }
       if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
       return await res.json();
     } finally {
@@ -116,11 +122,22 @@ function createUpdateChecker(options = {}) {
     };
   }
 
+  function cached() {
+    if (!cache) return null;
+    const ttl = cache.ttl || cacheMs;
+    return Date.now() - cache.at < ttl ? cache.value : null;
+  }
+
   async function check({ currentVersion, force = false } = {}) {
     if (!enabled) {
-      return { enabled: false, checkedAt: new Date().toISOString(), repo, latest: null, updateAvailable: false };
+      const value = { enabled: false, checkedAt: new Date().toISOString(), repo, latest: null, updateAvailable: false };
+      cache = { at: Date.now(), value, ttl: cacheMs };
+      return value;
     }
-    if (!force && cache && Date.now() - cache.at < cacheMs) return cache.value;
+    if (!force) {
+      const hit = cached();
+      if (hit) return hit;
+    }
 
     const checkedAt = new Date().toISOString();
     try {
@@ -133,10 +150,13 @@ function createUpdateChecker(options = {}) {
         updateAvailable: compareVersions(latest.version, currentVersion) > 0,
         error: null,
       };
-      cache = { at: Date.now(), value };
+      cache = { at: Date.now(), value, ttl: cacheMs };
       return value;
     } catch (err) {
-      return {
+      // Keep the error visible in the System tab after the POST redirects to
+      // GET /api/admin/system. Without this short-lived error cache the tab
+      // would fall back to "not checked yet" and hide the real problem.
+      const value = {
         enabled: true,
         checkedAt,
         repo,
@@ -144,11 +164,13 @@ function createUpdateChecker(options = {}) {
         updateAvailable: false,
         error: err.message || 'Update check failed',
       };
+      cache = { at: Date.now(), value, ttl: errorCacheMs };
+      return value;
     }
   }
 
   function peek() {
-    return cache ? cache.value : null;
+    return cached();
   }
 
   return { check, peek, repo, enabled };

@@ -69,6 +69,7 @@ test('update check: falls back to tags and fails silently', async () => {
   const failed = await failing.check({ currentVersion: '0.2.0' });
   assert.equal(failed.updateAvailable, false);
   assert.match(failed.error, /offline/);
+  assert.match(failing.peek().error, /offline/, 'errors stay visible for the follow-up system request');
 });
 
 test('update check: can be disabled without network access', async () => {
@@ -80,5 +81,30 @@ test('update check: can be disabled without network access', async () => {
   const result = await checker.check({ currentVersion: '0.2.0' });
   assert.equal(result.enabled, false);
   assert.equal(result.latest, null);
+  assert.equal(checker.peek().enabled, false);
   assert.equal(calls.length, 0);
+});
+
+
+test('update check: private repositories use a read-only token', async () => {
+  const requests = [];
+  const checker = createUpdateChecker({
+    repo: 'owner/private',
+    token: 'read-only-token',
+    fetchImpl: async (url, opts) => {
+      requests.push({ url, headers: opts.headers });
+      return { ok: true, json: async () => [{ tag_name: 'v0.4.0', name: 'v0.4.0', draft: false, prerelease: false }] };
+    },
+  });
+  const result = await checker.check({ currentVersion: '0.2.0' });
+  assert.equal(result.latest.version, '0.4.0');
+  assert.equal(requests[0].headers.Authorization, 'Bearer read-only-token');
+
+  const missing = createUpdateChecker({
+    repo: 'owner/private',
+    fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}) }),
+  });
+  const failed = await missing.check({ currentVersion: '0.2.0' });
+  assert.match(failed.error, /privat/);
+  assert.match(missing.peek().error, /privat/);
 });
