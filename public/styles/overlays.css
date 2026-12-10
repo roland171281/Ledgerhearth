@@ -221,6 +221,7 @@
   background: var(--toolbar-bg); color: var(--text); font-size: calc(11.5px * var(--font-scale));
   overflow-x: auto; white-space: nowrap;
 }
+.system-upgrade-status { white-space: pre-wrap; font-size: calc(11.5px * var(--font-scale)); color: var(--muted); }
 .admin-list { display: flex; flex-direction: column; gap: 8px; }
 .admin-user {
   border: 1px solid var(--border); border-radius: 10px;

@@ -20,8 +20,9 @@ const { serveStatic } = require('./router');
 const { getVersionInfo } = require('./version');
 const { createUpdateChecker } = require('./update-check');
 const { createSystemStatus } = require('./system-status');
+const { createUpgradeClient } = require('./upgrade-client');
 
-function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit, updateChecker, systemStatus } = {}) {
+function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit, updateChecker, systemStatus, upgradeClient } = {}) {
   const store = createStore(db);
   // Safe by default: only trust proxy headers when explicitly enabled.
   const trustProxyEnabled = trustProxy === undefined
@@ -31,6 +32,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
   const sse = createSseHub();
   const authRateLimiter = createRateLimiter(loginRateLimit || { windowMs: 60_000, max: 10 });
   const mcpRateLimiter = createRateLimiter({ windowMs: 60_000, max: 120 });
+  const upgradeRateLimiter = createRateLimiter({ windowMs: 60_000, max: 5 });
 
   function clientKey(req) {
     if (trustProxyEnabled) {
@@ -58,11 +60,18 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
   const authRoutes = createAuthRoutes({ store, auth, enforceAuthRateLimit });
   const activeUpdateChecker = updateChecker || createUpdateChecker();
   const activeSystemStatus = systemStatus || createSystemStatus();
+  const activeUpgradeClient = upgradeClient || createUpgradeClient();
   const adminRoutes = createAdminRoutes({
     store,
     db,
     updateChecker: activeUpdateChecker,
     systemStatus: activeSystemStatus,
+    upgradeClient: activeUpgradeClient,
+    enforceUpgradeRateLimit: (req) => {
+      if (!upgradeRateLimiter.check(clientKey(req))) {
+        throw new HttpError(429, ERROR_CODES.RATE_LIMITED, 'Zu viele Upgrade-Versuche. Bitte später erneut versuchen.');
+      }
+    },
   });
   const stateRoutes = createStateRoutes({ store, sse });
   const taskRoutes = createTaskRoutes({ store });

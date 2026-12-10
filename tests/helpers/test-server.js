@@ -23,6 +23,7 @@ async function startTestServer(options = {}) {
     loginRateLimit: options.loginRateLimit,
     updateChecker: options.updateChecker,
     systemStatus: options.systemStatus,
+    upgradeClient: options.upgradeClient,
   });
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   const addr = app.server.address();

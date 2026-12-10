@@ -52,6 +52,11 @@ openssl rand -hex 32
 | `MYTODOS_UPDATE_CHECK` | `auto` | Server | `off` disables outbound GitHub update checks |
 | `MYTODOS_UPDATE_REPO` | `roland171281/myTODOs` | Server | GitHub repo used by the admin update check |
 | `MYTODOS_UPDATE_TOKEN` | unset | Server | Read-only GitHub token for private repositories |
+| `MYTODOS_UPGRADE_HELPER_URL` | unset | Server | Loopback URL of the optional upgrade helper |
+| `MYTODOS_UPGRADE_HELPER_TOKEN` | unset | Server | Bearer token shared with the upgrade helper |
+| `MYTODOS_HELPER_TOKEN` | required | Helper | Bearer token for the host upgrade helper |
+| `MYTODOS_HELPER_HOST` | `127.0.0.1` | Helper | Listen address; keep loopback |
+| `MYTODOS_HELPER_PORT` | `3010` | Helper | Helper port |
 | `MYTODOS_URL` | unset | Electron | Initial server URL |
 | `MYTODOS_API_URL` | `http://127.0.0.1:3000` | MCP | REST base URL |
 | `MYTODOS_API_TOKEN` | unset | MCP | Bearer token |
@@ -216,6 +221,38 @@ For Traefik, route 502–504 responses through an `errors` middleware to a tiny
 static maintenance service (for example an `nginx:alpine` container mounting
 `public/maintenance.html`). Keep the page out of search indexes; it already
 sends `noindex`.
+
+### Optional one-click upgrade helper
+
+The System tab can show a real **Upgrade** button only when a separate host-side
+helper is configured. The web process still never runs a shell command; it
+calls a fixed loopback API.
+
+Create a token and start the helper as the same user that owns the checkout and
+rootless Podman:
+
+```sh
+openssl rand -hex 32
+MYTODOS_HELPER_TOKEN=<token> node scripts/upgrade-helper.js
+```
+
+Then give the app the same token and the helper URL:
+
+```env
+MYTODOS_UPGRADE_HELPER_URL=http://127.0.0.1:3010
+MYTODOS_UPGRADE_HELPER_TOKEN=<token>
+```
+
+The helper accepts only loopback connections, requires the bearer token, and
+accepts only a validated release tag (`v1.2.3`) plus a fixed mode. The admin
+endpoint additionally requires the current password, the
+`X-MyTODOS-Confirm: upgrade` header, same-origin, and is rate-limited. The helper
+runs one job at a time and writes `backups/upgrade-helper-audit.jsonl`.
+
+For Podman, the app container must be able to reach the helper. Either run the
+helper in the app's network namespace, publish it only on a firewall-protected
+host address, or keep the command-only workflow. Do not expose the helper on a
+public interface.
 
 ### Manual fallback
 

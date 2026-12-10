@@ -4,7 +4,7 @@ import { api } from '../core/api.js';
 
 import { $, tr, i18n, fmtTime } from '../core/format.js';
 import { iconSvg } from '../core/icons.js';
-import { createAdminUsersUI } from './admin-users.js';
+import { createAdminUsersUI, askPassword } from './admin-users.js';
 import { THEMES } from '../core/themes.js';
 import { FONT_SIZES } from '../core/font-size.js';
 
@@ -344,6 +344,60 @@ function openSettingsModal(initialTab = 'account') {
       const template = (commands && commands[mode]) || '';
       command.textContent = template.replace('<tag>', latest.tag || latest.version || '<tag>');
       updateEl.appendChild(command);
+
+      const status = document.createElement('div');
+      status.className = 'system-upgrade-status';
+      status.dataset.testid = 'system-upgrade-status';
+      updateEl.appendChild(status);
+
+      if (!update.updateAvailable) return;
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'acc-btn';
+      action.id = 'system-upgrade-now';
+      action.dataset.testid = 'system-upgrade-now';
+      action.textContent = tr('Upgrade auf {tag} starten', { tag: latest.tag || latest.version });
+      updateEl.appendChild(action);
+
+      const poll = async () => {
+        try {
+          const res = await api.getUpgradeStatus();
+          const job = res.job;
+          if (!job) {
+            status.textContent = tr('Kein Upgrade aktiv.');
+            return;
+          }
+          const lines = [`${tr('Upgrade-Status')}: ${job.state}`];
+          if (job.error) lines.push(job.error);
+          if (job.logTail) lines.push(job.logTail);
+          status.textContent = lines.join('\n');
+          if (job.state === 'running') {
+            action.disabled = true;
+            setTimeout(poll, 2000);
+          } else {
+            await load();
+          }
+        } catch (err) {
+          status.textContent = i18n.errorMessage(err) || tr('Upgrade-Status konnte nicht geladen werden');
+        }
+      };
+
+      action.onclick = async () => {
+        const password = await askPassword({
+          title: tr('Upgrade bestätigen'),
+          hint: tr('Bitte das aktuelle Passwort eingeben. Das Upgrade startet danach auf dem Host.'),
+        });
+        if (!password) return;
+        action.disabled = true;
+        status.textContent = tr('Upgrade wird gestartet…');
+        try {
+          await api.startUpgrade({ to: latest.tag, mode, password });
+          await poll();
+        } catch (err) {
+          status.textContent = i18n.errorMessage(err) || tr('Upgrade konnte nicht gestartet werden');
+          action.disabled = false;
+        }
+      };
     };
     const renderHistory = (data) => {
       history.innerHTML = '';

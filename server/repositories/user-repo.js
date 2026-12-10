@@ -121,6 +121,13 @@ function createUserRepo(db) {
     return user;
   }
 
+  async function verifyUserPassword(userId, password) {
+    const r = await db.query('SELECT password_hash, is_active, deleted_at FROM users WHERE id = $1', [userId]);
+    const row = r.rows[0];
+    if (!row || !row.is_active || row.deleted_at || !row.password_hash) return false;
+    return verifyPassword(password, row.password_hash);
+  }
+
   async function changeUserPassword(userId, oldPassword, newPassword) {
     const r = await db.query('SELECT id, password_hash, deleted_at FROM users WHERE id = $1', [userId]);
     const row = r.rows[0];
@@ -365,6 +372,7 @@ function createUserRepo(db) {
     getUserById,
     getUserByUsername,
     verifyUserCredentials,
+    verifyUserPassword,
     changeUserPassword,
     listUsers,
     setUserRole,

@@ -52,9 +52,10 @@ migrations. The web process must never update itself in place.
 - [x] Show command as the safe default.
 
 ### Phase 4: optional one-click
-- [ ] Restricted host helper with fixed command API (no free-form shell).
-- [ ] Re-authentication, CSRF/same-origin, rate limit.
-- [ ] Patch-only auto-update only after operational experience.
+- [x] Restricted host helper with fixed command API (no free-form shell).
+- [x] Re-authentication, same-origin/confirmation header, rate limit.
+- [ ] Patch-only auto-update only after operational experience (not implemented;
+      manual one-click only).
 
 ## Risks / constraints
 - PGlite is in-process: no `pg_dump`; file copy only while stopped.
@@ -63,10 +64,11 @@ migrations. The web process must never update itself in place.
 - Do not expose update checks if a self-hoster disables them.
 
 ## Status
-Phase 1 and Phase 2 are live. Phase 3 adds the admin update check, release
-notes, backup/upgrade status and the static maintenance page. Proxy wiring for
-the maintenance page is deployment-specific; a full staging apply/rollback run
-(local and Podman) remains the final confidence check before production use.
+Phase 1–3 are live. Phase 4 adds the optional loopback upgrade helper and the
+admin one-click upgrade button. It stays opt-in: without
+`MYTODOS_UPGRADE_HELPER_URL`/`MYTODOS_UPGRADE_HELPER_TOKEN` the UI keeps the
+command-only workflow. Proxy/container wiring for the helper and a full staging
+apply/rollback run remain deployment checks before production use.
 
 ## Acceptance criteria (Phase 1)
 - `/api/version` works without authentication and exposes no secrets.
