@@ -69,6 +69,7 @@ FAST_TESTS=(
   tests/api.misc.test.js
   tests/api.tags.test.js
   tests/api.tasks.test.js
+  tests/api.version.test.js
   tests/auth.unit.test.js
   tests/db.migrator.test.js
   tests/due-date.unit.test.js
@@ -81,6 +82,7 @@ FAST_TESTS=(
   tests/themes.unit.test.js
   tests/today.unit.test.js
   tests/ui.static.test.js
+  tests/upgrade.unit.test.js
 )
 
 # Browser E2E (Playwright + real headless Chrome + real server).
@@ -97,6 +99,7 @@ UNIT_TESTS=(
   tests/store.unit.test.js
   tests/themes.unit.test.js
   tests/today.unit.test.js
+  tests/upgrade.unit.test.js
 )
 
 API_TESTS=(
@@ -107,6 +110,7 @@ API_TESTS=(
   tests/api.misc.test.js
   tests/api.tags.test.js
   tests/api.tasks.test.js
+  tests/api.version.test.js
   tests/db.migrator.test.js
   tests/mcp.test.js
   tests/mcp.http.test.js

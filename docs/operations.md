@@ -156,20 +156,64 @@ podman compose exec app node scripts/create-user.js rescue "<password>" "Rescue"
 
 ## Updates
 
+Admins can check the installed version, commit, schema and database mode under
+**Settings → System**; `GET /api/version` exposes the same non-secret metadata
+publicly.
+
+### Host upgrade script
+
+The recommended path is the host-side orchestrator. It never runs from the web
+process and refuses to upgrade without an explicit `--yes`.
+
+```sh
+# Read-only status: version, health, available backups
+node scripts/upgrade.js check --mode podman
+
+# Backup only (PGlite stops the app while copying; PostgreSQL uses pg_dump)
+node scripts/upgrade.js backup --mode podman
+
+# Upgrade to a tag/commit; creates a verified backup first
+node scripts/upgrade.js apply --mode podman --to v0.3.0 --yes
+
+# Roll back to the backup + previous commit
+node scripts/upgrade.js rollback --mode podman \
+  --backup backups/mytodos-YYYYMMDD-HHMMSS-v0.2.0/manifest.json --yes
+```
+
+For a local PGlite server, use `--mode local` (the default). Add `--install` if
+`package-lock.json` changed and `npm ci` must run after checkout. `--dry-run`
+prints the plan without changing anything. The script takes a lock in
+`backups/.upgrade.lock`, writes `backups/upgrade-audit.jsonl`, and aborts on a
+dirty worktree.
+
+Environment overrides: `MYTODOS_ROOT`, `MYTODOS_BACKUP_DIR`,
+`MYTODOS_DATA_DIR`, `MYTODOS_PID_FILE`, `MYTODOS_HEALTH_URL`,
+`MYTODOS_VERSION_URL`, `MYTODOS_START_CMD`, `MYTODOS_STOP_CMD`,
+`MYTODOS_COMPOSE_CMD`, `MYTODOS_COMPOSE_APP_SERVICE`,
+`MYTODOS_UPGRADE_TIMEOUT_MS`.
+
+### Manual fallback
+
 ```sh
 git pull origin roland171281/Hosting
 podman compose up -d --build
 ```
 
 Migrations run automatically at app startup (`initSchema`). The PostgreSQL
-volume is preserved. Admins can check the installed version, commit, schema and
-database mode under **Settings → System**; `GET /api/version` exposes the same
-non-secret metadata publicly.
+volume is preserved. The migrator writes `app_meta.schema_version`; the normal
+server entry point also records `app_meta.app_version` and optional build
+metadata. The app refuses to start when the database schema is newer than the
+app. Upgrades are forward-only; take and verify a backup before updating.
 
-The migrator writes `app_meta.schema_version`; the normal server entry point
-also records `app_meta.app_version` and optional build metadata. The app refuses
-to start when the database schema is newer than the app. Upgrades are
-forward-only; take and verify a backup before updating.
+For Podman, a rollback stops the app, recreates the database from the dump
+(`dropdb --force` + `createdb`, `psql -v ON_ERROR_STOP=1`), checks out the
+previous commit and starts the stack again. This is deliberate: restoring a dump
+into an already-migrated database would fail or leave a mixed state.
+
+Test a rollback in staging before relying on it. A rollback restores the database
+and the previous release together; sessions are part of the database and roll
+back with it. The script also verifies the health/version endpoint, the schema
+version and (when available) the running commit after an upgrade.
 
 ## Backup and restore
 

@@ -35,12 +35,15 @@ migrations. The web process must never update itself in place.
 - [ ] Docs updated.
 
 ### Phase 2: host updater
-- [ ] `scripts/upgrade.sh`/`.js` with lock, preflight, maintenance mode,
-      stop, consistent backup, artifact install, start/migrate, healthcheck.
-- [ ] PGlite: stop app, copy data dir, verify backup. PostgreSQL: `pg_dump`.
-- [ ] Backup must exist and be verified before any migration.
-- [ ] Rollback = previous release/image + DB restore, tested in staging.
-- [ ] Audit log for check/apply/rollback.
+- [x] `scripts/upgrade.sh`/`.js` with lock, preflight, stop, consistent
+      backup, checkout/build, start/migrate and healthcheck.
+- [x] PGlite: stop app, copy data dir, verify backup. PostgreSQL: streamed
+      `pg_dump` with header/hash verification.
+- [x] Backup must exist and be verified before any migration.
+- [x] Rollback = previous release + DB restore; PGlite backup/restore is
+      covered by tests. Full apply/rollback staging run still pending.
+- [x] Audit log for check/apply/rollback.
+- [ ] Maintenance page/mode is deferred to Phase 3.
 
 ### Phase 3: UI and update check
 - [ ] Check GitHub Releases/tags, show release notes.
@@ -58,6 +61,11 @@ migrations. The web process must never update itself in place.
 - Migrations are forward-only; a failed migration needs a DB restore.
 - Sessions live in the DB, so restoring the DB also rolls sessions back.
 - Do not expose update checks if a self-hoster disables them.
+
+## Status
+Phase 1 is live. Phase 2 host updater is implemented; a full staging
+apply/rollback run (local and Podman) remains the final confidence check before
+production use.
 
 ## Acceptance criteria (Phase 1)
 - `/api/version` works without authentication and exposes no secrets.
