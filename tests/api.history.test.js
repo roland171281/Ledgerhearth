@@ -1,0 +1,68 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { startTestServer, createCookieClient } = require('./helpers/test-server');
+
+test('History/Trash: Revisionen, Koaleszenz, Restore und Papierkorb', async () => {
+  // History is the safety net before refactoring: every revision must remain reconstructible.
+  const srv = await startTestServer();
+  try {
+    const alice = createCookieClient(srv.baseUrl);
+    await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' });
+
+    const created = await alice('POST', '/api/tasks', { title: 'V1', list: 'inbox', priority: 3, tags: ['A'] });
+    const taskId = created.data.id;
+
+    // Two quick text changes => coalesced into one update revision (no typing spam).
+    await alice('PATCH', `/api/tasks/${taskId}`, { title: 'V2' });
+    await alice('PATCH', `/api/tasks/${taskId}`, { title: 'V3' });
+
+    // Structural change (list/priority) creates its own revision.
+    await alice('PATCH', `/api/tasks/${taskId}`, { list: 'working', prevList: 'inbox', priority: 1, note: '<p>x</p>' });
+
+    const hist = await alice('GET', `/api/tasks/${taskId}/history`);
+    assert.equal(hist.status, 200);
+    const revs = hist.data.history.map((h) => h.rev);
+    assert.deepEqual(revs, [...revs].sort((a, b) => b - a)); // neueste zuerst
+    const rev2 = hist.data.history.find((h) => h.rev === 2);
+    assert.ok(rev2);
+    assert.equal(rev2.changes.title.old, 'V1');
+    assert.equal(rev2.changes.title.new, 'V3');
+
+    // Restore to rev 2 brings old fields back (list/priority restored).
+    const restored = await alice('POST', `/api/tasks/${taskId}/restore`, { rev: 2 });
+    assert.equal(restored.status, 200);
+    assert.equal(restored.data.title, 'V3');
+    assert.equal(restored.data.list, 'inbox');
+    assert.equal(restored.data.priority, 3);
+
+    // Restore itself creates a new revision (audit trail stays complete).
+    const histAfterRestore = await alice('GET', `/api/tasks/${taskId}/history`);
+    const newest = histAfterRestore.data.history[0];
+    assert.equal(newest.action, 'restore');
+
+    // Delete -> lands in the trash and can be restored.
+    const del = await alice('DELETE', `/api/tasks/${taskId}`);
+    assert.equal(del.status, 200);
+    const trash = await alice('GET', '/api/trash');
+    assert.equal(trash.status, 200);
+    assert.equal(trash.data.deleted.length, 1);
+    assert.equal(trash.data.deleted[0].taskId, taskId);
+
+    const restoreDeleted = await alice('POST', `/api/tasks/${taskId}/restore`, { rev: trash.data.deleted[0].rev });
+    assert.equal(restoreDeleted.status, 200);
+    assert.equal(restoreDeleted.data.id, taskId);
+
+    // Task is back.
+    const got = await alice('GET', `/api/tasks/${taskId}`);
+    assert.equal(got.status, 200);
+
+    // Unknown revision => 404.
+    const badRestore = await alice('POST', `/api/tasks/${taskId}/restore`, { rev: 9999 });
+    assert.equal(badRestore.status, 404);
+  } finally {
+    await srv.close();
+  }
+});

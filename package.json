@@ -1,12 +1,30 @@
 {
   "name": "mytodos",
-  "version": "0.1.0",
-  "description": "GTD Todo-App mit Diary (Prototyp)",
-  "main": "main.js",
+  "version": "1.0.0",
+  "description": "GTD Todo-App mit Diary (Multi-User Server, Web, Electron & MCP)",
+  "main": "desktop/main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "server": "node server/index.js",
+    "create-user": "node scripts/create-user.js",
+    "migrate-json": "node scripts/migrate-json-to-pg.js",
+    "test": "./scripts/run-tests.sh all",
+    "test:e2e": "./scripts/run-tests.sh e2e",
+    "test:unit": "./scripts/run-tests.sh unit",
+    "test:fast": "./scripts/run-tests.sh fast",
+    "test:api": "./scripts/run-tests.sh api",
+    "test:ui": "./scripts/run-tests.sh ui",
+    "test:static": "./scripts/run-tests.sh static",
+    "test:list": "./scripts/run-tests.sh list",
+    "test:desktop": "xvfb-run -a electron tests/desktop.smoke.js --no-sandbox"
   },
   "devDependencies": {
-    "electron": "^33.0.0"
+    "@electric-sql/pglite": "^0.6.1",
+    "electron": "^33.0.0",
+    "playwright-core": "^1.65.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "pg": "^8.23.1"
   }
 }

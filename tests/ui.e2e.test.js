@@ -1,0 +1,1254 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+
+const { startTestServer, createCookieClient } = require('./helpers/test-server');
+
+/**
+ * Browser E2E tests (Playwright, state of the art) against the real running app.
+ *
+ * - real myTODOs server (in-memory PGlite) on localhost
+ * - echter Chromium/Chrome-Browser via Playwright (System-Chrome, headless)
+ * - the UI runs as in real operation (index.html + js/main.js)
+ *
+ * The tests safeguard the most important user flows against refactoring breakage.
+ */
+const CHROME = process.env.CHROME_BIN || '/usr/bin/google-chrome-stable';
+
+async function withPage(t, fn, { allow401 = false } = {}) {
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const page = await context.newPage();
+
+  const pageErrors = [];
+  const consoleErrors = [];
+  const badResponses = [];
+
+  page.on('pageerror', (err) => {
+    pageErrors.push(String(err && err.stack ? err.stack : err));
+  });
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    if (allow401 && /status of 401\b/i.test(text)) return;
+    consoleErrors.push(text);
+  });
+  page.on('response', (res) => {
+    const status = res.status();
+    const url = res.url();
+    if (status >= 500) {
+      badResponses.push(`${status} ${url}`);
+    } else if (status === 404 && !url.includes('/api/tasks/')) {
+      badResponses.push(`${status} ${url}`);
+    }
+  });
+
+  try {
+    await fn(page);
+    assert.deepEqual(pageErrors, [], `Unexpected uncaught pageerror(s): ${pageErrors.join(' | ')}`);
+    assert.deepEqual(consoleErrors, [], `Unexpected console.error(s): ${consoleErrors.join(' | ')}`);
+    assert.deepEqual(badResponses, [], `Unexpected HTTP 404/5xx response(s): ${badResponses.join(' | ')}`);
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+}
+
+async function setupAlice(srv) {
+  // Create user directly via API (faster/more robust than UI setup for each test).
+  const alice = createCookieClient(srv.baseUrl);
+  const res = await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim', displayName: 'Alice' });
+  assert.equal(res.status, 201);
+  return alice;
+}
+
+async function loginInBrowser(page, baseUrl, { username = 'alice', password = 'geheim' } = {}) {
+  await page.goto(baseUrl + '/');
+  await page.locator('.auth-card').waitFor();
+  await page.locator('#auth-user').fill(username);
+  await page.locator('#auth-pass').fill(password);
+  await page.locator('.auth-submit').click();
+  // After login the app shell must become visible; HEUTE is the default view.
+  await page.locator('[data-nav="today"]').waitFor();
+  await page.locator('#main').waitFor();
+  // Most tests exercise the list views; start them from the inbox.
+  await page.locator('[data-nav="inbox"]').click();
+}
+
+test('UI E2E: Login-Screen, erfolgreicher Login und leere Inbox', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await page.goto(srv.baseUrl + '/');
+    // Auth gate must appear (protected app).
+    await page.locator('.auth-card').waitFor();
+    await assert.doesNotReject(() => page.locator('#auth-user').waitFor({ timeout: 2000 }));
+    await assert.doesNotReject(() => page.locator('#auth-pass').waitFor({ timeout: 2000 }));
+
+    // Wrong password shows an error.
+    await page.locator('#auth-user').fill('alice');
+    await page.locator('#auth-pass').fill('falsch');
+    await page.locator('.auth-submit').click();
+    await page.locator('#auth-err').waitFor();
+    await page.waitForFunction(() => (document.querySelector('#auth-err')?.textContent || '').trim().length > 0);
+    const errText = await page.locator('#auth-err').textContent();
+    assert.match(String(errText), /falsch|fehlgeschlagen|401|ungültig|Invalid|wrong|failed/i);
+
+    // Correct login.
+    await page.locator('#auth-pass').fill('geheim');
+    await page.locator('.auth-submit').click();
+    await page.locator('[data-nav="today"]').waitFor();
+    await assert.doesNotReject(() => page.locator('#main').waitFor({ timeout: 2000 }));
+    // HEUTE is the default landing view.
+    const todayText = await page.locator('#main').textContent();
+    assert.match(todayText || '', /Heute|Today/i);
+    // The empty inbox still renders correctly.
+    await page.locator('[data-nav="inbox"]').click();
+    const mainText = await page.locator('#main').textContent();
+    assert.match(mainText || '', /Inbox/i);
+  }, { allow401: true });
+});
+
+test('UI E2E: Task anlegen, im Backend vorhanden, abhaken -> Done, re-open', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+
+    // Create a new task via quick-add in the inbox.
+    await page.locator('#qa').waitFor();
+    await page.locator('#qa').fill('Mein erster Task');
+    await page.locator('#qa-btn').click();
+
+    // Task appears in the list.
+    await page.locator('.task .title').waitFor();
+    const titles = await page.locator('.task .title').allTextContents();
+    assert.ok(titles.some((x) => x.includes('Mein erster Task')));
+
+    // Backend persistence: the task really exists (real API state, not just DOM).
+    const state = await alice('GET', '/api/state');
+    assert.equal(state.status, 200);
+    const created = (state.data.tasks || []).find((t) => t.title === 'Mein erster Task');
+    assert.ok(created, 'Task muss im Snapshot existieren');
+    assert.equal(created.list, 'inbox');
+    assert.equal(created.done, false);
+
+    // Check off.
+    await page.locator('.task .check').first().click();
+    // After checking off, the task disappears from the inbox view (open tasks only).
+    await page.waitForTimeout(300);
+    const inboxTitles = await page.locator('.task .title').allTextContents();
+    assert.ok(!inboxTitles.some((x) => x.includes('Mein erster Task')));
+
+    // It must be visible in Done.
+    await page.locator('[data-nav="done"]').click();
+    await page.locator('.task .title').first().waitFor();
+    const doneTitles = await page.locator('.task .title').allTextContents();
+    assert.ok(doneTitles.some((x) => x.includes('Mein erster Task')));
+
+    // Re-open via the check in Done.
+    await page.locator('.task .check').first().click();
+    await page.waitForTimeout(300);
+    await page.locator('[data-nav="inbox"]').click();
+    await page.locator('.task .title').first().waitFor();
+    const reopened = await page.locator('.task .title').allTextContents();
+    assert.ok(reopened.some((x) => x.includes('Mein erster Task')));
+  });
+});
+
+test('UI E2E: opening Account modal does not overwrite list search (autofill regression)', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const a = await alice('POST', '/api/tasks', { title: 'Alpha planen', list: 'inbox' });
+  const b = await alice('POST', '/api/tasks', { title: 'Beta reviewen', list: 'inbox' });
+  assert.equal(a.status, 201);
+  assert.equal(b.status, 201);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task').first().waitFor();
+
+    // Filter the list so we can detect accidental overwrite/clear.
+    await page.locator('#list-search').fill('Alpha');
+    await page.waitForTimeout(200);
+    let titles = await page.locator('.task .title').allTextContents();
+    assert.deepEqual(titles, ['Alpha planen']);
+
+    // Open Account/Settings modal (contains password fields that used to trigger autofill).
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('[data-testid="account-title"]').waitFor();
+    // Switch to Security tab where password fields live (fields exist in DOM either way).
+    await page.locator('[data-settings-tab="security"]').click();
+    await page.locator('#pw-old').waitFor({ state: 'attached' });
+
+    // The hidden username field must exist so password managers have a correct target.
+    const usernameField = page.locator('input[name="username"][autocomplete="username"]');
+    await usernameField.waitFor({ state: 'attached' });
+    assert.equal(await usernameField.getAttribute('value'), 'alice');
+
+    // Search value and filtered results must remain unchanged.
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('#list-search').inputValue(), 'Alpha');
+    titles = await page.locator('.task .title').allTextContents();
+    assert.deepEqual(titles, ['Alpha planen']);
+  });
+});
+
+test('UI E2E: Suche filtert Tasks und leeren Zustand korrekt anzeigen', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  // Create two tasks via API (setup independent of quick-add).
+  const a = await alice('POST', '/api/tasks', { title: 'Alpha planen', list: 'inbox' });
+  const b = await alice('POST', '/api/tasks', { title: 'Beta reviewen', list: 'inbox' });
+  assert.equal(a.status, 201);
+  assert.equal(b.status, 201);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task').first().waitFor();
+    let titles = await page.locator('.task .title').allTextContents();
+    assert.equal(titles.length, 2);
+
+    // Searching for "Alpha" filters down to one hit.
+    await page.locator('#list-search').fill('Alpha');
+    await page.waitForTimeout(200);
+    titles = await page.locator('.task .title').allTextContents();
+    assert.deepEqual(titles, ['Alpha planen']);
+
+    // A search without hits shows the empty state.
+    await page.locator('#list-search').fill('zzzz-gibt-es-nicht');
+    await page.waitForTimeout(200);
+    const count = await page.locator('.task').count();
+    assert.equal(count, 0);
+    const mainText = await page.locator('#main').textContent();
+    assert.match(mainText || '', /Nichts gefunden|Keine/i);
+  });
+});
+
+test('UI E2E: open task overlay, change title, save note, close', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const created = await alice('POST', '/api/tasks', { title: 'Overlay-Test', list: 'inbox', notes: '' });
+  assert.equal(created.status, 201);
+  const taskId = created.data.id;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task .title').first().waitFor();
+
+    // Open overlay by clicking the task title.
+    await page.locator('.task .title', { hasText: 'Overlay-Test' }).first().click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    await page.locator('[data-testid="overlay-title"]').waitFor();
+
+    // Change title.
+    const titleInput = page.locator('[data-testid="overlay-title"]');
+    await titleInput.fill('Overlay-Test changed');
+    // Trigger blur/commit (title commits on Tab/blur).
+    await page.locator('[data-testid="overlay-title"]').press('Tab');
+    await page.waitForTimeout(400);
+
+    // Enter a note (contenteditable editor in the overlay).
+    const editor = page.locator('#editor-wrap .editor[contenteditable="true"]');
+    await editor.click();
+    await page.keyboard.type('Notiz aus E2E');
+    // Wait for autosave (debounced).
+    await page.waitForTimeout(1200);
+
+    // Close overlay.
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 0);
+
+    // Change must be persisted in backend.
+    const state = await alice('GET', '/api/state');
+    const task = (state.data.tasks || []).find((t) => t.id === taskId);
+    assert.ok(task);
+    assert.equal(task.title, 'Overlay-Test changed');
+    // The backend stores the note in the `note` field (the editor's HTML string).
+    assert.match(task.note || '', /Notiz aus E2E/);
+  });
+});
+
+test('UI E2E: Tags-Ansicht rendert und zeigt vorhandene Tags', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Mit Tag', list: 'inbox', tags: ['arbeit', 'dringend'] });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="tags"]').click();
+    await page.waitForTimeout(300);
+    const mainText = await page.locator('#main').textContent();
+    assert.match(mainText || '', /arbeit/);
+    assert.match(mainText || '', /dringend/);
+  });
+});
+
+/**
+ * Returns local YYYY-MM-DD strings for Monday and Saturday of the current ISO week.
+ */
+function currentIsoWeekBounds() {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+  const isoDay = (d.getDay() + 6) % 7; // Mon=0 .. Sun=6
+  const mon = new Date(d.getTime() - isoDay * 864e5);
+  const sat = new Date(mon.getTime() + 5 * 864e5);
+  const fmt = (x) =>
+    x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+  return { monStr: fmt(mon), satStr: fmt(sat) };
+}
+
+test('UI E2E: Week view shows tasks without hours, toggles comments, collapses days and hides empty days', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const { monStr, satStr } = currentIsoWeekBounds();
+  const tMon = await alice('POST', '/api/tasks', { title: 'Montags-Aufgabe', list: 'working' });
+  await alice('PUT', `/api/tasks/${tMon.data.id}/work/${monStr}`, { hours: 2 });
+  await alice('POST', `/api/tasks/${tMon.data.id}/comments`, {
+    text: 'Montag-Kommentar',
+    createdAt: `${monStr}T10:00:00`,
+  });
+  const noHours = await alice('POST', '/api/tasks', { title: 'Ohne Stunden', list: 'backlog' });
+  await alice('PUT', `/api/tasks/${noHours.data.id}/work/${monStr}`, { hours: 0 });
+  const doneNoHours = await alice('POST', '/api/tasks', { title: 'Erledigt ohne Stunden', list: 'working' });
+  await alice('PATCH', `/api/tasks/${doneNoHours.data.id}`, {
+    done: true,
+    completedAt: `${monStr}T11:30:00`,
+  });
+  await alice('PUT', `/api/days/${monStr}/notes`, { notes: '<p>Geheime Tagesnotiz</p>' });
+  for (let i = 1; i <= 10; i++) {
+    const extraTask = await alice('POST', '/api/tasks', { title: `Viele Aufgaben ${i}`, list: 'backlog' });
+    await alice('PUT', `/api/tasks/${extraTask.data.id}/work/${monStr}`, { hours: 1 });
+  }
+  const longNow = new Date();
+  const longDate = new Date(longNow.getFullYear(), longNow.getMonth(), 20);
+  while (longDate.getDay() === 0 || longDate.getDay() === 6) longDate.setDate(longDate.getDate() + 1);
+  const longDateStr = longDate.getFullYear() + '-' + String(longDate.getMonth() + 1).padStart(2, '0') + '-' + String(longDate.getDate()).padStart(2, '0');
+  const longTask = await alice('POST', '/api/tasks', {
+    title: 'Sehr langer Aufgabentitel ' + 'X'.repeat(120),
+    list: 'backlog',
+  });
+  await alice('PUT', `/api/tasks/${longTask.data.id}/work/${longDateStr}`, { hours: 1 });
+
+  const zeroDate = new Date(longNow.getFullYear(), longNow.getMonth(), 22);
+  while (zeroDate.getDay() === 0 || zeroDate.getDay() === 6) zeroDate.setDate(zeroDate.getDate() + 1);
+  const zeroDateStr = zeroDate.getFullYear() + '-' + String(zeroDate.getMonth() + 1).padStart(2, '0') + '-' + String(zeroDate.getDate()).padStart(2, '0');
+  for (let i = 1; i <= 4; i++) {
+    const zeroTask = await alice('POST', '/api/tasks', { title: `Ohne Stunden ${i}`, list: 'working' });
+    await alice('PUT', `/api/tasks/${zeroTask.data.id}/work/${zeroDateStr}`, { hours: 0 });
+  }
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.nav-week-btn').click();
+    await page.locator('.week-grid').waitFor();
+
+    // Only days with entries; Monday has tasks, all other days are hidden.
+    assert.equal(await page.locator('.week-day').count(), 1);
+    const weekText = await page.locator('.week-grid').textContent();
+    assert.match(weekText || '', /Montags-Aufgabe/);
+    assert.match(weekText || '', /Ohne Stunden/);
+    assert.match(weekText || '', /Erledigt ohne Stunden/);
+    assert.doesNotMatch(weekText || '', /Montag-Kommentar/);
+    assert.doesNotMatch(weekText || '', /Geheime Tagesnotiz/);
+    assert.equal(await page.locator('.week-grid .week-hours.empty').count() >= 2, true);
+
+    // Comments are off by default and toggle like HEUTE.
+    const commentsToggle = page.locator('#week-comments-toggle');
+    assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'false');
+    await commentsToggle.click();
+    assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'true');
+    assert.match((await page.locator('.week-grid').textContent()) || '', /Montag-Kommentar/);
+    await commentsToggle.click();
+    assert.doesNotMatch((await page.locator('.week-grid').textContent()) || '', /Montag-Kommentar/);
+
+    // Each day can be collapsed/expanded.
+    const monday = page.locator('.week-day').first();
+    const mondayHead = monday.locator('.week-day-head');
+    await mondayHead.click();
+    assert.equal(await mondayHead.getAttribute('aria-expanded'), 'false');
+    assert.equal(await monday.locator('.week-day-body').isVisible(), false);
+    await mondayHead.press('Enter');
+    assert.equal(await mondayHead.getAttribute('aria-expanded'), 'true');
+    assert.equal(await monday.locator('.week-day-body').isVisible(), true);
+
+    // The same view has a month archive: all weekdays, compact cells, no comments.
+    await page.locator('#week-mode-toggle [data-mode="month"]').click();
+    await page.locator('.month-calendar').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Monatsansicht|Month/i);
+    assert.ok((await page.locator('.month-week-row').count()) >= 4);
+    assert.ok((await page.locator('.month-cell[data-date]').count()) > 20, 'all workdays of the month must be visible');
+    assert.ok((await page.locator('.month-cell.status-empty').count()) > 0, 'empty weekdays keep their calendar cell');
+    assert.equal(await page.locator('#week-comments-toggle').isDisabled(), true);
+    assert.equal(await page.locator('.month-cell .day-comments').count(), 0);
+    assert.equal(await page.locator('.month-cell .day-count, .month-cell .week-hours').count(), 0);
+    assert.equal(await page.locator('.month-weekend-row').count(), 0, 'weekends without entries stay hidden');
+    assert.equal(await page.locator('.month-cell input, .month-cell textarea, .month-cell [contenteditable="true"]').count(), 0);
+
+    // Month navigation stays in month mode.
+    const monthTitle = (await page.locator('#main h1').textContent()) || '';
+    await page.locator('#w-prev').click();
+    await page.locator('.month-calendar').waitFor();
+    assert.notEqual((await page.locator('#main h1').textContent()) || '', monthTitle);
+    await page.locator('#w-next').click();
+    await page.locator('.month-calendar').waitFor();
+    assert.equal((await page.locator('#main h1').textContent()) || '', monthTitle);
+
+    // Long days fill all available lines before showing "+N weitere".
+    await page.waitForTimeout(300);
+    const mondayCell = page.locator(`.month-cell[data-date="${monStr}"]`);
+    assert.ok((await mondayCell.locator('.month-item:not([hidden])').count()) >= 2, 'month cells must show all lines that fit');
+    assert.match((await mondayCell.locator('.month-more').textContent()) || '', /^\+\d+ weitere$/);
+    const moreGap = await mondayCell.locator('.month-day-body').evaluate((el) => {
+      const visible = [...el.querySelectorAll('.month-item')].filter((item) => !item.hidden);
+      const more = el.querySelector('.month-more');
+      if (!visible.length || !more || more.hidden) return 0;
+      return more.getBoundingClientRect().top - visible[visible.length - 1].getBoundingClientRect().bottom;
+    });
+    assert.ok(moreGap < 40, 'hidden task rows must not leave a large gap before "+N weitere"');
+    const hiddenItem = mondayCell.locator('.month-item[hidden]').first();
+    if (await hiddenItem.count()) {
+      assert.equal(await hiddenItem.evaluate((el) => getComputedStyle(el).display), 'none');
+    }
+    assert.equal(
+      await mondayCell.locator('.month-item-title').first().evaluate((el) => getComputedStyle(el).textOverflow),
+      'ellipsis'
+    );
+    const longRow = page.locator(`.month-cell[data-date="${longDateStr}"] .month-item`).first();
+    assert.ok((await longRow.evaluate((el) => el.getBoundingClientRect().height)) < 24,
+      'very long titles must stay on one compact line');
+    assert.equal(
+      await longRow.locator('.month-item-title').evaluate((el) => getComputedStyle(el).textOverflow),
+      'ellipsis'
+    );
+    const zeroCell = page.locator(`.month-cell[data-date="${zeroDateStr}"]`);
+    assert.equal(await zeroCell.locator('.month-item:not([hidden])').count(), 4,
+      'tasks without hours must render as normal compact rows');
+    assert.equal(await zeroCell.locator('.month-more').isVisible(), false,
+      'four compact zero-hour rows fit without a "+N" line');
+    assert.ok(await zeroCell.locator('.month-item').first().evaluate((el) => el.getBoundingClientRect().height) < 24,
+      'the zero-hour dash must not get the global empty-state padding');
+
+    // A month cell opens the day view.
+    await page.locator(`.month-cell[data-date="${monStr}"]`).click();
+    await page.locator('#main h1').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Montag|Monday/i);
+    await page.locator('.nav-week-btn').click();
+    await page.locator('#week-mode-toggle [data-mode="week"]').click();
+    await page.locator('#main h1').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Wochenansicht|Week/i);
+
+    // Read-only contract: no inputs/editors inside the week grid.
+    assert.equal(await page.locator('.week-grid input, .week-grid textarea, .week-grid [contenteditable="true"]').count(), 0);
+
+    // Log Saturday work via API -> reload week view -> Saturday appears as a second card.
+    const tSat = await alice('POST', '/api/tasks', { title: 'Samstags-Einsatz', list: 'backlog' });
+    await alice('PUT', `/api/tasks/${tSat.data.id}/work/${satStr}`, { hours: 1.5 });
+    await page.locator('#w-prev').click();
+    await page.locator('#w-next').click();
+    await page.locator('.week-day').nth(1).waitFor();
+    assert.equal(await page.locator('.week-day').count(), 2);
+    assert.match((await page.locator('.week-grid').textContent()) || '', /Samstags-Einsatz/);
+
+    // Weekend entries appear in the month archive only when they exist.
+    await page.locator('#week-mode-toggle [data-mode="month"]').click();
+    await page.locator('.month-weekend-row').waitFor();
+    assert.match((await page.locator('.month-weekend-row').textContent()) || '', /Samstags-Einsatz/);
+    assert.equal(await page.locator(`.month-cell[data-date="${satStr}"]`).count(), 1);
+  });
+});
+
+test('UI E2E: Day view logs task hours, extras, and inline comments', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const now = new Date();
+  const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  const task = await alice('POST', '/api/tasks', { title: 'Diary-Task', list: 'working' });
+  await alice('PUT', `/api/tasks/${task.data.id}/work/${today}`, { hours: 1 });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.nav-diary-head').click();
+    await page.locator('#nav-diary-days .nav-day.today').click();
+    await page.locator('#sec-worked .hours-input').waitFor();
+
+    // Update task hours and verify day total recalculates.
+    const hoursInp = page.locator('#sec-worked .hours-input').first();
+    await hoursInp.fill('2,5');
+    await hoursInp.dispatchEvent('change');
+    await page.waitForTimeout(300);
+    assert.match((await page.locator('#day-total').textContent()) || '', /2,5h/);
+
+    // Add an extra ("work without a task") entry.
+    await page.locator('#extra-input').fill('Team-Sync');
+    await page.locator('#extra-add').click();
+    await page.locator('#sec-extras .extra-row').waitFor();
+    assert.match((await page.locator('#sec-extras').textContent()) || '', /Team-Sync/);
+
+    // Add inline comment on worked task.
+    await page.locator('#sec-worked .c-btn').first().click();
+    await page.locator('.mini-comments input').fill('Fortschritt dokumentiert');
+    await page.locator('.mini-comments input').press('Enter');
+    await page.waitForTimeout(300);
+
+    const state = await alice('GET', '/api/state');
+    const savedTask = state.data.tasks.find((x) => x.id === task.data.id);
+    assert.equal(savedTask.workHours[today], 2.5);
+    assert.ok((savedTask.comments || []).some((c) => c.text === 'Fortschritt dokumentiert'));
+    assert.ok((state.data.days[today]?.extras || []).some((e) => e.title === 'Team-Sync'));
+  });
+});
+
+test('UI E2E: Overview switches Board/List, filters by tag, and sorts', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  await alice('POST', '/api/tasks', { title: 'Alpha P5', list: 'inbox', priority: 5, tags: ['backend'] });
+  await alice('POST', '/api/tasks', { title: 'Beta P1', list: 'backlog', priority: 1, tags: ['frontend'] });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="kanban"]').click();
+    await page.locator('#kanban .kcol').first().waitFor();
+    assert.equal(await page.locator('#kanban .kcol').count(), 4);
+
+    // Switch Overview from Board to List mode.
+    await page.locator('#view-toggle button[data-mode="list"]').click();
+    await page.locator('#task-list .task').first().waitFor();
+    assert.equal(await page.locator('#task-list .task').count(), 2);
+
+    // Filter by tag "frontend" via filter popover.
+    await page.locator('#filter-btn').click();
+    await page.locator('#filter-pop .filter-row[data-tag="frontend"]').click();
+    await page.waitForTimeout(150);
+    const filtered = await page.locator('#task-list .task .title').allTextContents();
+    assert.deepEqual(filtered, ['Beta P1']);
+
+    // Clear filter and sort by title ascending.
+    await page.locator('#filter-pop .filter-row[data-tag="frontend"]').click();
+    await page.locator('#sort-pills .pill', { hasText: 'Titel' }).click();
+    await page.waitForTimeout(150);
+    const sorted = await page.locator('#task-list .task .title').allTextContents();
+    assert.deepEqual(sorted, ['Alpha P5', 'Beta P1']);
+
+    // Category sorting was the blind spot: it reads KANBAN_COLS from core/sort.js.
+    await page.locator('#sort-pills .pill', { hasText: 'Kategorie' }).click();
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('#task-list .task').count(), 2);
+  });
+});
+
+test('UI E2E: Task history preview/restore and trash recovery work end-to-end', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const created = await alice('POST', '/api/tasks', { title: 'Historie-Aufgabe', list: 'inbox', priority: 4 });
+  const taskId = created.data.id;
+  await alice('PATCH', `/api/tasks/${taskId}`, { list: 'working', prevList: 'inbox', priority: 1 });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="working"]').click();
+    await page.locator('.task .title', { hasText: 'Historie-Aufgabe' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+
+    // Open history section and preview revision #1 (original inbox / P4 state).
+    await page.locator('#h-toggle').click();
+    await page.locator('#h-list .h-item').first().waitFor();
+    assert.ok((await page.locator('#h-list .h-item').count()) >= 2);
+
+    // Restoring a revision must not reuse the destructive "Delete" label.
+    await page.locator('#h-list .h-item').last().locator('.h-btns button', { hasText: 'Wiederherstellen' }).click();
+    await page.locator('.confirm-backdrop .c-yes').waitFor();
+    assert.equal(((await page.locator('.confirm-backdrop .c-yes').textContent()) || '').trim(), 'Wiederherstellen');
+    assert.equal(((await page.locator('.confirm-backdrop .c-no').textContent()) || '').trim(), 'Abbrechen');
+    await page.locator('.confirm-backdrop .c-no').click();
+
+    // Preview oldest revision (#1) and restore it.
+    await page.locator('#h-list .h-item').last().locator('.h-btns button', { hasText: 'Ansehen' }).click();
+    await page.locator('.rev-preview-box').waitFor();
+    assert.match((await page.locator('.rev-preview-box').textContent()) || '', /Revision #1/);
+    await page.locator('#rev-restore').click();
+    await page.waitForTimeout(300);
+
+    let afterRestore = await alice('GET', `/api/tasks/${taskId}`);
+    assert.equal(afterRestore.data.list, 'inbox');
+    assert.equal(afterRestore.data.priority, 4);
+
+    // Delete task from overlay, then restore it from Done -> trash.
+    await page.locator('#ov-del').click();
+    await page.locator('.confirm-backdrop .c-yes').click();
+    await page.waitForTimeout(300);
+
+    await page.locator('[data-nav="done"]').click();
+    await page.locator('#open-trash-btn').click();
+    await page.locator('.trash-backdrop .tok-row button', { hasText: 'Wiederherstellen' }).click();
+    await page.waitForTimeout(300);
+
+    const restoredFromTrash = await alice('GET', `/api/tasks/${taskId}`);
+    assert.equal(restoredFromTrash.status, 200);
+    assert.equal(restoredFromTrash.data.title, 'Historie-Aufgabe');
+  });
+});
+
+test('UI E2E: Account modal creates API token and SSE syncs external changes live', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+
+    // Create an API token via Account modal.
+    await page.locator('#account-bar .acc-btn').click();
+    await page.locator('.account-box').waitFor();
+    await page.locator('[data-settings-tab="security"]').click();
+    await page.locator('#tok-label').fill('Laptop-MCP');
+    await page.locator('#tok-add').click();
+    await page.locator('#tok-created code').waitFor();
+    const token = (await page.locator('#tok-created code').textContent()) || '';
+    assert.match(token, /^mtd_/);
+    await page.locator('.account-box .acc-close').click();
+
+    // External creation via Bearer token must appear in open Inbox via SSE without reload.
+    const apiRes = await fetch(srv.baseUrl + '/api/tasks', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ title: 'Live via SSE', list: 'inbox' }),
+    });
+    assert.equal(apiRes.status, 201);
+
+    await page.locator('.task .title', { hasText: 'Live via SSE' }).waitFor({ timeout: 5000 });
+  });
+});
+
+test('UI E2E: Subtasks, overlay comments, and Esc staircase persist cleanly', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const created = await alice('POST', '/api/tasks', { title: 'Subtask-Master', list: 'inbox' });
+  const taskId = created.data.id;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Subtask-Master' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+
+    // Add first subtask, type title and note.
+    await page.locator('#ov-add-sub').click();
+    await page.locator('#sub-title').waitFor();
+    await page.locator('#sub-title').fill('Schritt 1');
+    const subEditor = page.locator('#editor-wrap .editor[contenteditable="true"]');
+    await subEditor.click();
+    await page.keyboard.type('Detailnotiz Unteraufgabe');
+    await page.waitForTimeout(450);
+
+    // Add second subtask and toggle first subtask done.
+    await page.locator('#ov-add-sub').click();
+    await page.locator('#sub-title').fill('Schritt 2');
+    await page.waitForTimeout(450);
+    await page.locator('#ov-rail .rail-item[data-sub] .cb').first().click();
+
+    // Add a journal comment in overlay.
+    await page.locator('#c-input').fill('Overlay-Kommentar');
+    await page.locator('#c-add').click();
+    await page.locator('#c-list .c-item').waitFor();
+
+    // Esc staircase: first Esc returns from active subtask to main task overview; second Esc closes overlay.
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 1);
+    assert.equal(await page.locator('#sub-title').count(), 0);
+
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 0);
+
+    const saved = await alice('GET', `/api/tasks/${taskId}`);
+    assert.equal((saved.data.subtasks || []).length, 2);
+    const s1 = saved.data.subtasks.find((s) => s.title === 'Schritt 1');
+    assert.ok(s1 && s1.done === true);
+    assert.match(s1.note || '', /Detailnotiz Unteraufgabe/);
+    assert.ok((saved.data.comments || []).some((c) => c.text === 'Overlay-Kommentar'));
+  });
+});
+
+test('UI E2E: Image upload stores attachment, renders decoded image, and persists in task note', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const created = await alice('POST', '/api/tasks', { title: 'Bild-Aufgabe', list: 'inbox' });
+  const taskId = created.data.id;
+  // Valid 1x1 transparent PNG.
+  const pngBuffer = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64'
+  );
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Bild-Aufgabe' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+
+    // Focus editor so cursor selection is ready before file upload.
+    await page.locator('#editor-wrap .editor[contenteditable="true"]').click();
+
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#editor-wrap [data-act="image"]').click(),
+    ]);
+    await chooser.setFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: pngBuffer });
+
+    const img = page.locator('#editor-wrap .editor img').first();
+    await img.waitFor({ timeout: 5000 });
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#editor-wrap .editor img');
+      return !!el && el.complete && el.naturalWidth > 0;
+    });
+    const src = await img.getAttribute('src');
+    assert.match(String(src), /^\/api\/attachments\/att/);
+
+    // Close overlay (flushes debounced note save) and verify persistence in backend.
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.waitForTimeout(300);
+
+    const saved = await alice('GET', `/api/tasks/${taskId}`);
+    assert.match(saved.data.note || '', /\/api\/attachments\/att/);
+  });
+});
+
+test('UI E2E: image resize persists in pixels and survives overlay changes', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const created = await alice('POST', '/api/tasks', { title: 'Bild-Groesse', list: 'inbox' });
+  const taskId = created.data.id;
+  const svg = Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect width="1200" height="400" fill="#4a7dff"/><circle cx="600" cy="200" r="150" fill="#fff"/></svg>'
+  );
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Bild-Groesse' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+
+    await page.locator('#editor-wrap .editor[contenteditable="true"]').click();
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#editor-wrap [data-act="image"]').click(),
+    ]);
+    await chooser.setFiles({ name: 'large.svg', mimeType: 'image/svg+xml', buffer: svg });
+
+    const img = page.locator('#editor-wrap .editor img').first();
+    await img.waitFor();
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#editor-wrap .editor img');
+      return !!el && el.complete && el.naturalWidth > 0;
+    });
+    const before = await img.evaluate((el) => el.getBoundingClientRect().width);
+
+    await img.click();
+    const handle = page.locator('#editor-wrap .img-handle');
+    await handle.waitFor();
+    const layer = page.locator('#editor-wrap .img-frame-layer');
+    const layerBox = await layer.boundingBox();
+    const editorBox = await page.locator('#editor-wrap .editor').boundingBox();
+    assert.ok(layerBox && editorBox);
+    assert.equal(await layer.evaluate((el) => getComputedStyle(el).overflow), 'hidden');
+    assert.ok(Math.abs(layerBox.x - editorBox.x) < 2 && Math.abs(layerBox.y - editorBox.y) < 2);
+    assert.ok(Math.abs(layerBox.width - editorBox.width) < 2 && Math.abs(layerBox.height - editorBox.height) < 2);
+    const hb = await handle.boundingBox();
+    assert.ok(hb);
+    assert.ok(hb.x >= editorBox.x && hb.y >= editorBox.y);
+    assert.ok(hb.x + hb.width <= editorBox.x + editorBox.width + 1);
+    assert.ok(hb.y + hb.height <= editorBox.y + editorBox.height + 1);
+    await page.mouse.move(hb.x + 7, hb.y + 7);
+    await page.mouse.down();
+    await page.mouse.move(hb.x - 300, hb.y, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+
+    const resized = await img.evaluate((el) => ({ style: el.style.width, width: el.getBoundingClientRect().width }));
+    assert.match(resized.style, /^\d+px$/);
+    assert.ok(resized.width < before - 20, 'image must actually shrink');
+
+    // Match the reported sequence: press Enter a couple of times, then move the
+    // image by dragging its body (not the resize handle).
+    await page.locator('#editor-wrap .editor').click({ position: { x: 10, y: 10 } });
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+
+    const dragPrevented = await page.evaluate(() => {
+      const image = document.querySelector('#editor-wrap .editor img');
+      const ev = new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() });
+      image.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    });
+    assert.equal(dragPrevented, true, 'native image drag must be disabled');
+
+    const imageBox = await img.boundingBox();
+    const moveEditorBox = await page.locator('#editor-wrap .editor').boundingBox();
+    assert.ok(imageBox && moveEditorBox);
+    await page.mouse.move(imageBox.x + imageBox.width / 2, imageBox.y + imageBox.height / 2);
+    await page.mouse.down();
+    const targetY = moveEditorBox.y + moveEditorBox.height - 20;
+    for (let i = 1; i <= 12; i++) {
+      await page.mouse.move(
+        imageBox.x + imageBox.width / 2 + i * 5,
+        imageBox.y + imageBox.height / 2 + (targetY - (imageBox.y + imageBox.height / 2)) * i / 12
+      );
+    }
+    await page.mouse.up();
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 1, 'moving must not duplicate the image');
+    assert.equal(await page.locator('#editor-wrap .editor').evaluate((el) => el.classList.contains('drop-active')), false);
+    const movedStyle = await page.locator('#editor-wrap .editor img').first().getAttribute('style');
+    assert.match(String(movedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
+
+    // Ctrl+X / Ctrl+V must work while the image has the blue selection frame.
+    await page.locator('#editor-wrap .editor img').first().click();
+    await page.keyboard.press('Control+x');
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 0, 'Ctrl+X must cut the selected image');
+    await page.keyboard.press('Control+v');
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 1, 'Ctrl+V must paste the image');
+    const pastedStyle = await page.locator('#editor-wrap .editor img').first().getAttribute('style');
+    assert.match(String(pastedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
+
+    // Reopen: the pixel width must come back unchanged.
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.waitForTimeout(400);
+    await page.locator('.task .title', { hasText: 'Bild-Groesse' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const reopened = page.locator('#editor-wrap .editor img').first();
+    await reopened.waitFor();
+    const reopenedStyle = await reopened.getAttribute('style');
+    assert.match(String(reopenedStyle), new RegExp('width: ' + parseInt(resized.style, 10) + 'px'));
+
+    // Notes overlay: resizing in the card must keep the same pixel width when maximized.
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.waitForTimeout(250);
+    await page.locator('[data-nav="today"]').click();
+    await page.waitForTimeout(350);
+    await page.locator('#day-editor .editor[contenteditable="true"]').click();
+    const [notesChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#day-editor [data-act="image"]').click(),
+    ]);
+    await notesChooser.setFiles({ name: 'notes-large.svg', mimeType: 'image/svg+xml', buffer: svg });
+    const notesImg = page.locator('#day-editor .editor img').first();
+    await notesImg.waitFor();
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#day-editor .editor img');
+      return !!el && el.complete && el.naturalWidth > 0;
+    });
+    await notesImg.click();
+    const notesHandle = page.locator('#day-editor .img-handle');
+    await notesHandle.waitFor();
+    const nhb = await notesHandle.boundingBox();
+    assert.ok(nhb);
+    await page.mouse.move(nhb.x + 7, nhb.y + 7);
+    await page.mouse.down();
+    await page.mouse.move(nhb.x - 250, nhb.y, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    const cardWidth = await notesImg.evaluate((el) => el.getBoundingClientRect().width);
+
+    await page.locator('[data-testid="notes-expand"]').click();
+    await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'visible' });
+    await page.waitForTimeout(250); // overlay-in animation
+    const overlayWidth = await page.locator('#day-notes-overlay .editor img').first().evaluate((el) => el.getBoundingClientRect().width);
+    assert.ok(Math.abs(overlayWidth - cardWidth) < 2, 'maximizing must not resize the image');
+
+    await page.locator('[data-testid="notes-minimize"]').click();
+    await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'hidden' });
+    await page.waitForTimeout(100);
+    const minimizedWidth = await page.locator('#day-editor .editor img').first().evaluate((el) => el.getBoundingClientRect().width);
+    assert.ok(Math.abs(minimizedWidth - cardWidth) < 2, 'minimizing must not resize the image');
+
+    const saved = await alice('GET', `/api/tasks/${taskId}`);
+    assert.match(saved.data.note || '', /width: \d+px/);
+    assert.match(saved.data.note || '', /width="\d+"/);
+  });
+});
+
+test('UI E2E: Manual drag-and-drop moves Kanban card across columns and reload preserves state/prefs', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const created = await alice('POST', '/api/tasks', { title: 'Drag-Me', list: 'inbox' });
+  const taskId = created.data.id;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('#theme-btn').click();
+    assert.ok(await page.evaluate(() => document.body.classList.contains('dark')));
+
+    await page.locator('[data-nav="kanban"]').click();
+    const card = page.locator('#kanban .kcol[data-list="inbox"] .kcard', { hasText: 'Drag-Me' });
+    const targetCol = page.locator('#kanban .kcol[data-list="backlog"]');
+    await card.waitFor();
+
+    const cardBox = await card.boundingBox();
+    const targetBox = await targetCol.boundingBox();
+    assert.ok(cardBox && targetBox);
+
+    // Trigger manual mouse drag (>4px threshold used by makeDraggable).
+    await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(cardBox.x + cardBox.width / 2 + 12, cardBox.y + cardBox.height / 2);
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 80, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+
+    // Card must now sit in backlog column; switch to list mode and reload page.
+    await page.locator('#kanban .kcol[data-list="backlog"] .kcard', { hasText: 'Drag-Me' }).waitFor();
+    await page.locator('#view-toggle button[data-mode="list"]').click();
+
+    await page.reload();
+    await page.locator('[data-nav="backlog"]').waitFor();
+    assert.ok(await page.evaluate(() => document.body.classList.contains('dark')));
+
+    const saved = await alice('GET', `/api/tasks/${taskId}`);
+    assert.equal(saved.data.list, 'backlog');
+  });
+});
+
+test('UI E2E: Overlay tag chips and TAGS admin rename/merge update tasks and registry', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  await alice('POST', '/api/tasks', { title: 'Bestand-Task', list: 'inbox', tags: ['alt-tag'] });
+  const second = await alice('POST', '/api/tasks', { title: 'Tag-Ziel', list: 'inbox' });
+  const secondId = second.data.id;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Tag-Ziel' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+
+    // Add tag chip "#neu-tag" via overlay tag input.
+    const tagInp = page.locator('#f-tags-editor .tag-input');
+    await tagInp.fill('neu-tag');
+    await tagInp.press('Enter');
+    await page.locator('#f-tags-editor .tag-chip', { hasText: 'neu-tag' }).waitFor();
+
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.waitForTimeout(200);
+
+    // Open TAGS admin and rename "neu-tag" to existing "alt-tag" (triggers merge confirmation).
+    await page.locator('[data-nav="tags"]').click();
+    const row = page.locator('#tag-admin-list .tag-admin-row', { hasText: '#neu-tag' });
+    await row.waitFor();
+    await row.locator('.adm-rename').click();
+
+    const renameInp = page.locator('#tag-admin-list .rename-input');
+    await renameInp.fill('alt-tag');
+    await renameInp.press('Enter');
+
+    await page.locator('.confirm-backdrop .c-yes').waitFor();
+    assert.equal(((await page.locator('.confirm-backdrop .c-yes').textContent()) || '').trim(), 'Zusammenführen');
+    await page.locator('.confirm-backdrop .c-yes').click();
+    await page.waitForTimeout(300);
+
+    // "#neu-tag" must be gone and "#alt-tag" must show 2 tasks.
+    assert.equal(await page.locator('#tag-admin-list .tag-admin-row', { hasText: '#neu-tag' }).count(), 0);
+    assert.match(
+      (await page.locator('#tag-admin-list .tag-admin-row', { hasText: '#alt-tag' }).textContent()) || '',
+      /2 Tasks/
+    );
+
+    const savedSecond = await alice('GET', `/api/tasks/${secondId}`);
+    assert.deepEqual(savedSecond.data.tags, ['alt-tag']);
+  });
+});
+
+test('UI E2E: language switch de → en persists and updates the UI', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.waitForFunction(() => document.querySelector('#new-task-btn')?.textContent?.trim() === 'Neue Aufgabe');
+
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('#acc-locale').selectOption('en');
+    await page.waitForFunction(() => document.querySelector('#new-task-btn')?.textContent?.trim() === 'New task');
+
+    assert.equal((await page.locator('#new-task-btn').textContent() || '').trim(), 'New task');
+    assert.equal((await page.locator('[data-testid="account-btn"]').textContent() || '').trim(), 'Account');
+    assert.match((await page.locator('.nav-diary-head').textContent()) || '', /Diary/);
+
+    // Reload: locale is restored from localStorage and the server session.
+    await page.reload();
+    await page.locator('[data-nav="inbox"]').waitFor();
+    await page.waitForFunction(() => document.querySelector('#new-task-btn')?.textContent?.trim() === 'New task');
+
+    // Switch back and verify German is restored.
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('#acc-locale').selectOption('de');
+    await page.waitForFunction(() => document.querySelector('#new-task-btn')?.textContent?.trim() === 'Neue Aufgabe');
+  });
+});
+
+test('UI E2E: color themes can be selected and persist', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('[data-settings-tab="appearance"]').click();
+    assert.equal(await page.locator('.theme-card').count(), 9);
+
+    await page.locator('.theme-card[data-theme-id="nord"]').click();
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => document.body.dataset.theme), 'nord');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), true);
+    assert.equal(await page.evaluate(() => localStorage.getItem('theme')), 'nord');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(30, 38, 51)');
+
+    await page.locator('.theme-card[data-theme-id="warm"]').click();
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => document.body.dataset.theme), 'warm');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), false);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(243, 234, 217)');
+
+    // New palettes also drive surfaces, calendar stripes and icon colors.
+    const newThemes = [
+      { id: 'ozean', bg: 'rgb(232, 245, 246)', dark: false },
+      { id: 'wald', bg: 'rgb(237, 243, 232)', dark: false },
+      { id: 'mitternacht', bg: 'rgb(23, 19, 38)', dark: true },
+      { id: 'rose', bg: 'rgb(248, 238, 240)', dark: false },
+    ];
+    for (const theme of newThemes) {
+      await page.locator(`.theme-card[data-theme-id="${theme.id}"]`).click();
+      await page.waitForTimeout(200);
+      assert.equal(await page.evaluate(() => document.body.dataset.theme), theme.id);
+      assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), theme.dark);
+      assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), theme.bg);
+    }
+    await page.locator('.theme-card[data-theme-id="ozean"]').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--calendar-week-1').trim()), '#67e8f9');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--icon-inbox').trim()), '#0f6f9a');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--dc-work-bg').trim()), '#eaf7f8');
+
+    await page.locator('.theme-card[data-theme-id="warm"]').click();
+    await page.waitForTimeout(250);
+
+    // Font size is applied through the central --font-scale variable.
+    await page.locator('[data-font-size="xlarge"]').click();
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.fontSize), 'xlarge');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-scale').trim()), '1.25');
+    const largeText = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#new-task-btn')).fontSize));
+    assert.ok(largeText > 16, `expected scaled font size, got ${largeText}`);
+
+    // Server-synced preferences survive a reload.
+    await page.reload();
+    await page.locator('[data-nav="today"]').waitFor();
+    assert.equal(await page.evaluate(() => document.body.dataset.theme), 'warm');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.fontSize), 'xlarge');
+
+    // The sidebar quick toggle still switches between the default light/dark themes.
+    await page.locator('#theme-btn').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => document.body.dataset.theme), 'dark');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), true);
+    await page.locator('#theme-btn').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => document.body.dataset.theme), 'light');
+    assert.equal(await page.evaluate(() => document.body.classList.contains('dark')), false);
+  });
+});
+
+test('UI E2E: Diary sidebar section collapses and restores', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await setupAlice(srv);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    const toggle = page.locator('.nav-diary-head');
+    const days = page.locator('#nav-diary-days');
+    await toggle.waitFor();
+    // Default: collapsed.
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await days.isVisible(), false);
+
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await days.isVisible(), true);
+    assert.equal(await page.evaluate(() => localStorage.getItem('mytodos.diaryCollapsed.v2')), '0');
+    const weekBtn = page.locator('.nav-week-btn');
+    assert.equal(((await weekBtn.textContent()) || '').trim(), '');
+    assert.ok((await weekBtn.boundingBox()).width <= 30, 'week button should be icon-only');
+
+    await page.reload();
+    await page.locator('[data-nav="inbox"]').waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await days.isVisible(), true);
+
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await days.isVisible(), false);
+    assert.equal(await page.evaluate(() => localStorage.getItem('mytodos.diaryCollapsed.v2')), '1');
+
+    await page.reload();
+    await page.locator('[data-nav="inbox"]').waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await days.isVisible(), false);
+
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await days.isVisible(), true);
+
+    // Keyboard operation: Space collapses, Enter expands.
+    await toggle.focus();
+    await toggle.press('Space');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await toggle.press('Enter');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+
+  });
+});
+
+test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and adds a worked task', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const localDate = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const today = localDate();
+  const yesterday = localDate(new Date(Date.now() - 864e5));
+
+  const mk = (body) => alice('POST', '/api/tasks', body);
+  const overdue = await mk({ title: 'Overdue cockpit task', list: 'inbox', due: yesterday });
+  assert.equal(overdue.status, 201);
+  await alice('POST', `/api/tasks/${overdue.data.id}/comments`, { text: 'Kommentar im Test' });
+  assert.equal((await mk({ title: 'Due today cockpit task', list: 'inbox', due: today })).status, 201);
+  assert.equal((await mk({ title: 'Working cockpit task', list: 'working' })).status, 201);
+  assert.equal((await mk({ title: 'Worked cockpit task', list: 'backlog', workDays: [today], workHours: { [today]: 1 } })).status, 201);
+  assert.equal((await mk({ title: 'Loose cockpit task', list: 'inbox' })).status, 201);
+  assert.equal((await mk({ title: 'Done cockpit task', list: 'done', done: true })).status, 201);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="today"]').click();
+    await page.locator('#main h1').waitFor();
+    assert.match((await page.locator('#main').textContent()) || '', /Heute|Today/i);
+
+    const groupTitles = async (group) =>
+      page.locator(`[data-group="${group}"] .mini-task .t`).allTextContents();
+    assert.ok((await groupTitles('overdue')).includes('Overdue cockpit task'));
+    assert.ok((await groupTitles('due')).includes('Due today cockpit task'));
+    assert.ok((await groupTitles('working')).includes('Working cockpit task'));
+    assert.ok((await groupTitles('worked')).includes('Worked cockpit task'));
+
+    // Every HEUTE group has a visible status stripe.
+    for (const group of ['overdue', 'due', 'working', 'worked']) {
+      const row = page.locator(`[data-group="${group}"] .mini-task`).first();
+      assert.notEqual(await row.evaluate((el) => getComputedStyle(el).borderLeftColor), 'rgba(0, 0, 0, 0)',
+        `${group} row needs a status stripe`);
+    }
+
+    // Hours entered on a planning task must update the day total and persist.
+    const workingRow = page.locator('[data-group="working"] .mini-task', { hasText: 'Working cockpit task' });
+    const hoursInput = workingRow.locator('.hours-input');
+    await hoursInput.fill('1,5');
+    await hoursInput.press('Enter');
+    await page.waitForTimeout(400);
+    assert.equal(await hoursInput.inputValue(), '1,5');
+    assert.match((await page.locator('#worked-total').textContent()) || '', /2,5h/);
+    const stateAfterHours = await alice('GET', '/api/state');
+    const workedTask = (stateAfterHours.data.tasks || []).find((x) => x.title === 'Working cockpit task');
+    assert.ok(workedTask && (workedTask.workDays || []).includes(today));
+
+    // One toggle shows/hides all inline comment panels at once.
+    const commentsToggle = page.locator('#day-comments-toggle');
+    assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'false');
+    await commentsToggle.click();
+    await page.waitForTimeout(150);
+    assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'true');
+    assert.match((await page.locator('#sec-worked .mini-comments').first().textContent()) || '', /Kommentar im Test/);
+    await commentsToggle.click();
+    assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('#sec-worked .mini-comments').count(), 0);
+
+    // Done is a normal group inside AUFGABEN, not a separate collapsible card.
+    assert.equal(await page.locator('[data-card="done"]').count(), 0);
+    const doneGroup = page.locator('[data-group="done"]');
+    assert.ok((await doneGroup.locator('.mini-task .t').allTextContents()).includes('Done cockpit task'));
+    const doneRow = doneGroup.locator('.mini-task', { hasText: 'Done cockpit task' });
+    assert.equal(await doneRow.locator('.t').evaluate((el) => getComputedStyle(el).textDecorationLine), 'none');
+    assert.notEqual(await doneRow.evaluate((el) => getComputedStyle(el).borderLeftColor), 'rgba(0, 0, 0, 0)');
+    assert.notEqual(await workingRow.evaluate((el) => getComputedStyle(el).borderLeftColor), 'rgba(0, 0, 0, 0)');
+    assert.equal(
+      await page.locator('[data-group="working"] .today-dot').evaluate((el) => getComputedStyle(el).backgroundColor),
+      await workingRow.evaluate((el) => getComputedStyle(el).borderLeftColor),
+      'the IN ARBEIT dot and stripe must use the same working color'
+    );
+    assert.equal(await doneRow.locator('.c-btn').count(), 1, 'done tasks keep their comment action');
+    const workingHoursBox = await workingRow.locator('.hours-input').boundingBox();
+    const doneHoursBox = await doneRow.locator('.hours-input').boundingBox();
+    assert.ok(workingHoursBox && doneHoursBox && Math.abs(workingHoursBox.x - doneHoursBox.x) < 2,
+      'hours inputs must share the same column across HEUTE groups');
+
+    // Notes maximize into an overlay and minimize back.
+    await page.locator('[data-testid="notes-expand"]').click();
+    await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'visible' });
+    const notesBox = await page.locator('[data-testid="notes-overlay"] .overlay-card').boundingBox();
+    const viewport = page.viewportSize();
+    assert.ok(notesBox && viewport && notesBox.width > viewport.width * 0.9,
+      'notes overlay should fill the screen like the task overlay');
+    await page.locator('[data-testid="notes-minimize"]').click();
+    await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'hidden' });
+
+    // Add a task to the day through the existing picker; it lands in WORKED TODAY.
+    await page.locator('#add-toggle').click();
+    assert.equal(await page.locator('#add-groups .add-item', { hasText: 'Working cockpit task' }).count(), 0,
+      'tasks already visible in HEUTE must not be offered again');
+    await page.locator('#add-groups .add-group-head', { hasText: 'INBOX' }).click();
+    const loose = page.locator('#add-groups .add-item', { hasText: 'Loose cockpit task' }).first();
+    await loose.waitFor();
+    await loose.click();
+    await page.waitForTimeout(250);
+    assert.ok((await groupTitles('worked')).includes('Loose cockpit task'));
+
+    // Comments remain available in the day cockpit.
+    await page.locator('[data-group="overdue"] .c-btn').first().click();
+    await page.locator('.mini-comments').waitFor();
+  });
+});

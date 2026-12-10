@@ -1,165 +1,176 @@
-# myTODOs
+# myTODOs (Hosting Edition)
 
-**Eine lokale GTD-To-do-App für Windows & Linux** — mit Tagebuch, Zeiterfassung, Unteraufgaben, Tag-Verwaltung und einem MCP-Server, über den eine KI (Claude, Cursor, …) deine Aufgaben direkt lesen und steuern kann.
+**A multi-user GTD app for web and desktop that helps you capture, plan, and finish your work — and then gets out of your way.**
 
-> 📍 100 % lokal · keine Cloud · kein Account · Daten in einem einzigen Ordner, daher jederzeit syncbar (z. B. Syncthing, git, USB)
+[![CI](https://github.com/roland171281/myTODOs/actions/workflows/ci.yml/badge.svg?branch=roland171281%2FHosting)](https://github.com/roland171281/myTODOs/actions/workflows/ci.yml)
 
----
+A multi-user **Getting Things Done** app for the web and desktop, with a diary,
+time tracking, subtasks, tags, Trac-style task history (including trash),
+a central PostgreSQL database, and an MCP server for AI assistants.
 
-## Das Prinzip
+> 🐘 PostgreSQL in a Podman container · 🌐 Browser UI behind Traefik ·
+> 🖥️ Electron thin client · 👥 Multi-user login and API tokens ·
+> 🔄 Live sync via SSE
 
-myTODOs folgt **Getting Things Done (GTD)**: Alles landet erst in der **INBOX**, wird dort geklärt und wandert dann dorthin, wo es hingehört —
+> The original local single-user version (`data/data.json`, no server) is
+> preserved on the `main` branch.
 
-| Liste | Bedeutung |
+![myTODOs inbox with sidebar](docs/screenshots/inbox-sidebar.png)
+
+| Overview | Task overlay |
 |---|---|
-| 📥 **INBOX** | Sammelbecken — hier muss nichts fertig gedacht sein |
-| 🔥 **WORKING ON** | Worauf du *jetzt* arbeitest (ideal: nur 1 Aufgabe) |
-| 🗂️ **BACKLOG** | Konkrete Vorhaben, die warten |
-| ⏳ **WAITING** | Bei anderen, mit „wartet auf: …" |
-| ✅ **DONE** | Erledigt — inkl. Zeitpunkt (rückdatierbar) |
-| 📋 **OVERVIEW** | Kanban-Board über alle offenen Listen |
-| 🏷️ **TAGS** | Tag-Verwaltung (umbenennen, zusammenführen, löschen) |
-| 📅 **Tagebuch** | Was wurde wann gemacht — Stunden + Kommentare pro Tag |
+| ![Kanban overview](docs/screenshots/overview.png) | ![Task overlay with subtasks](docs/screenshots/overlay-subtasks.png) |
 
-![myTODOs – Inbox mit Sidebar](docs/screenshots/inbox-sidebar.png)
-
----
-
-## Funktionen
-
-### Aufgaben
-- **Schnellerfassen** direkt in der Liste (Enter) oder über „＋ Neue Aufgabe" — neue Aufgaben landen **im Bereich, in dem du gerade stehst**
-- **Schwebendes Overlay** statt Seitenwechsel: Aufgabe öffnen, bearbeiten, schließen (Esc) — der Kontext bleibt stehen
-- Detailfelder: Liste, Priorität (1–10), Tags, Fälligkeit, „Warte auf" (bei WAITING)
-- **Erledigt** oben rechts: großes Häkchen + **Datumsauswahl** (rückdatierbar — zählt für den richtigen Tag im Tagebuch)
-- Rich-Text-Beschreibung: Fett/Kursiv/Unterstrichen, Listen, **Checklisten**, H2, **Links** (öffnen extern im Browser), **Bilder** (Strg+V, Drag&Drop oder Datei)
-
-### Unteraufgaben
-- „＋ Unteraufgabe" aktiviert die **linke Leiste** im Overlay: **Übersicht** + Unteraufgaben mit eigenen Häkchen (unabhängig von der Hauptaufgabe)
-- Jede Unteraufgabe hat **eigenen Titel + eigene Rich-Text-Notiz**
-- **Drag & Drop** zum Umsortieren (blaue Einfügelinie), Enter-Tastenfluss beim Anlegen
-- Fortschritts-Badge (`☐ 1/3`) an der Aufgabe in Listen, Kanban und Tagebuch
-- Unteraufgaben sind **keine echten Listen-Tasks** — bewusst eine Ebene, kein Ballast
-
-### Kommentare (Journal)
-- Pro Aufgabe, **getrennt von der Beschreibung**, mit Datum/Uhrzeit
-- Immer sichtbar am unteren Rand des Overlays — auch bei ausgewählter Unteraufgabe
-- Im Tagebuch: **Quick-Add direkt an der gearbeiteten Zeile** (💬-Symbol), gefiltert auf den gewählten Tag
-- KI-Kommentare via MCP (`add_comment`) landen am selben Ort
-
-### Zeit & Tagebuch
-- Pro Tag: **AUFGABEN** (Stunden pro Aufgabe, Mausrad = ±0,5 h) und **🌐 Sonstiges (ohne Task)** für alles, das keine Aufgabe ist — SCRUM Retro, Meetings, Support
-- Notizen zum Tag (Rich-Text), „Erledigt an diesem Tag" mit Zeitstempeln
-- Sidebar-Tagesliste mit Sofort-Statistik: `MO 23.11. · 2hrs / 3tsk` — morgen inklusive (Vorausplanen), heute blau markiert
-- Alle Summen laufen automatisch zusammen: Task-Stunden + Sonstiges = Tagessumme
-
-### Tags
-- **Chip-Eingabe mit Vorschlags-Dropdown** im Overlay: Häufigkeit, case-insensitive, Tastatur (↑/↓, Enter, Tab, Komma, Esc), Schutz vor versehentlichen Doubletten
-- **TAGS-Ansicht** (Sidebar ganz unten): Filter, Zähler, **Umbenennen** (auf vorhandenen Namen = zusammenführen), **Löschen** mit Bestätigung, Aufgaben pro Tag aufklappbar
-- Tag-**Registry**: Tags bleiben bestehen, auch wenn keine Aufgabe sie mehr verwendet
-
-### Bedienung
-- **Manuelles Maus-Drag & Drop** (robust unter Wayland/X11): Aufgaben zwischen Listen, Kanban-Spalten und Sidebar ziehen; Unteraufgaben in der Leiste umsortieren
-- **Textfilter** in jeder Liste (case-insensitive, durchsucht Titel/Tags/„Warte auf"/Notizen) + Tag-Filter-Chips
-- **Darkmode** (Sidebar-Button), konsistent über alle Oberflächen
-- Esc-Treppe im Overlay: erst zurück von Unteraufgabe → dann schließen
-
----
-
-## Schnellstart
-
-```sh
-./start.sh          # Linux (startet die gebundelte Electron-Binary, kein npm nötig)
-```
-
-Einmalige Installation, falls Electron fehlt:
-```sh
-~/.local/share/pi-node/current/bin/npm install
-```
-
-**Windows:** `npm install && npm start` (Node.js erforderlich) — oder **ohne alles installieren**: siehe nächster Abschnitt.
-
-## Windows zum Testen geben (Packpaket)
-
-Für Freunde auf Windows 11 gibt es ein fertiges Paket: **`dist-win/myTODOs-windows.zip`** (~110 MB).
-
-1. ZIP herunterladen und **entpacken** (Rechtsklick → „Alle extrahieren“)
-2. **`start.cmd` doppelklicken** — fertig. Kein Node, keine Installation, keine Admin-Rechte
-3. Testdaten liegen im Ordner `data/` neben der App — Ordner löschen = Test zurücksetzen; der ganze Ordner läuft auch vom **USB-Stick**
-
-Das Paket selbst bauen (auf dem Linux-Entwicklerrechner):
-
-```sh
-./build-win.sh     # lädt Electron 33 win32/x64 und packt dist-win/myTODOs-windows.zip
-```
-
-Der Freund kann optional auch den MCP-Server nutzen (`mcp-server.js` ist im Paket, benötigt aber Node auf seinem Rechner) — zum reinen Ausprobieren der App reicht start.cmd.
-
----
-
-## MCP-Server (KI-Integration)
-
-myTODOs bringt einen eigenen **MCP-Server** (`mcp-server.js`, reines Node, keine Abhängigkeiten) mit. Damit kann eine KI deine Aufgaben lesen, anlegen, umsortieren, Arbeit loggen und Kommentare schreiben — **dieselbe Datei wie die GUI**, Änderungen erscheinen live (File-Watcher).
-
-Konfiguration (z. B. Claude Desktop / Cursor):
-
-```json
-{
-  "mcpServers": {
-    "mytodos": {
-      "command": "node",
-      "args": ["/pfad/zu/mytodos/mcp-server.js"]
-    }
-  }
-}
-```
-
-### Tools
-
-| Tool | Zweck |
+| Day view | Tags |
 |---|---|
-| `list_tasks` | Aufgaben listen (Filter: Liste, Tag, Suche, done) — inkl. Unteraufgaben-Fortschritt |
-| `get_task` | Eine Aufgabe komplett (Notiz, Tags, Unteraufgaben, Kommentare, Stunden) |
-| `create_task` | Anlegen (Titel, Liste, Tags, Priorität, Notiz, Fälligkeit, Warte-auf) |
-| `update_task` | Ändern (nur übergebene Felder), done=true setzt Erledigt-Zeitstempel |
-| `delete_task` | Löschen |
-| `start_work` / `stop_work` | Nach WORKING ON / zurück (Herkunft wird gemerkt) |
-| `log_work` | Stunden auf Aufgabe + Tag buchen |
-| `log_extra` | Arbeit **ohne Task** erfassen (z. B. „SCRUM RETRO, 1 h") |
-| `add_comment` / `delete_comment` | Kommentare (mit Datum/Uhrzeit) |
-| `list_subtasks` / `add_subtask` / `set_subtask` / `delete_subtask` | Unteraufgaben verwalten |
-| `list_tags` | Tag-Registry mit Nutzungszähler (auch ungenutzte) |
-| `list_days` / `get_day` / `set_day_notes` | Tagebuch: Tagesliste mit Summen, Tagesbericht, Notizen |
+| ![Day view](docs/screenshots/tagesansicht.png) | ![Tag management](docs/screenshots/tags.png) |
 
-Beispiel-Dialog: *„Leg eine Aufgabe ‚Herbert checken' an mit den Unteraufgaben Zerlegen checken, Antrieb bestellen, Testen"* — fertig.
+## Why myTODOs?
 
----
+- **Capture first, decide later.** Everything starts in the INBOX and moves
+  through WORKING ON, BACKLOG, WAITING, and DONE.
+- **Today at a glance.** HEUTE is the default landing view and combines
+  deadlines, WORKING ON, and work already logged into one day cockpit.
+  Completed tasks stay collapsed at the bottom; one checkbox expands all
+  comments.
+- **One task, one place.** The task overlay keeps the current view behind it:
+  edit, add subtasks, write comments, inspect history, close with `Esc`.
+- **A real audit trail.** Field, tag, subtask, and work-log changes become
+  revisions. Old revisions can be previewed and restored.
+- **Time is part of the task.** Track hours per task/day, add "extras" for work
+  without a task, and keep day notes in the diary.
+- **Works where you work.** Browser, Electron thin client, or MCP client — local
+  stdio or remote Streamable HTTP with per-user tokens — all against the same
+  server and the same live state.
+- **No frontend build step.** Native ES modules, plain CSS with cascade layers,
+  and SQL migrations shipped with the app.
 
-## Daten & Sync
+## Quick start (local, no Podman)
 
+Requirements: **Node.js 22+** and npm. No external PostgreSQL is required for
+local development; without `DATABASE_URL`, the server uses embedded PGlite in
+`data/pg-dev`.
+
+```sh
+npm ci
+./start-server.sh
 ```
-myTODOs/
-├─ data/
-│  ├─ data.json          ← alles: Aufgaben, Tage, Tagebuch, Tag-Registry
-│  └─ attachments/       ← eingefügte Bilder (appimg://-Protokoll)
-├─ main.js               ← Electron-Hauptprozess (Fenster, externe Links)
-├─ preload.js            ← sichere Brücke Renderer ↔ Main
-├─ ipc.js                ← Datei-Zugriff, Appimg-Protokoll, File-Watcher
-├─ app.js                ← komplette UI-Logik (Vanilla JS, kein Build)
-├─ style.css             ← Themes über CSS-Variablen (hell/dunkel)
-├─ index.html
-└─ mcp-server.js         ← MCP-Server über stdio
+
+Open <http://127.0.0.1:3000>. On first start, the app shows the setup screen for
+the first account.
+
+Run the test suites:
+
+```sh
+npm test
 ```
 
-- **Ein JSON, ein Ordner** = trivial zu sichern und zu synchronisieren (Syncthing, git, NAS). Keine Datenbank, kein Server.
-- Atomare Writes (tmp + rename) und Live-Reload bei externen Änderungen.
-- Bilder werden lokal unter `data/attachments/` gespeichert — Notizen bleiben portabel.
+More options:
 
----
+```sh
+./scripts/run-tests.sh fast       # no browser E2E
+./scripts/run-tests.sh unit       # unit tests only
+./scripts/run-tests.sh e2e        # Playwright E2E only
+npm run test:desktop              # Electron smoke test (Linux/Xvfb)
+```
 
-## Philosophie
+## Documentation
 
-- **Kein Build-Schritt, keine Frameworks** — Vanilla JS, direkt lesbar und änderbar
-- **Ein Overlay statt Seitennavigation** — Fluss statt Klickstrecke
-- **GTD statt Gadget** — Listen sind strikt, das Tagebuch ist der ehrliche Journal
-- **KI-freundlich** — der MCP-Server macht die App zum Werkzeug deines Agenten, nicht umgekehrt
+| Document | Audience | Contents |
+|---|---|---|
+| [docs/getting-started.md](docs/getting-started.md) | Developers | Local setup, test runner, CI |
+| [docs/architecture.md](docs/architecture.md) | Developers | Layers, data flow, modules |
+| [docs/development.md](docs/development.md) | Developers | Conventions, adding routes/views/migrations |
+| [docs/operations.md](docs/operations.md) | Operators | Podman, Traefik, env vars, deploy, backup |
+| [docs/security.md](docs/security.md) | Operators/Developers | Auth, tokens, rate limits, proxy trust |
+| [docs/mcp.md](docs/mcp.md) | AI/MCP users | Tokens, config, tool reference |
+| [docs/desktop.md](docs/desktop.md) | Desktop users | Electron client and Windows build |
+| [docs/api.md](docs/api.md) | Integrators | REST endpoints, errors, SSE |
+| [docs/migration-json.md](docs/migration-json.md) | Operators | Import legacy `data.json` |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Everyone | Common failures and fixes |
+
+Start here: [docs/README.md](docs/README.md).
+
+## Feature highlights
+
+### Tasks and subtasks
+
+- Quick add directly in a list; new tasks land in the current context.
+- Due dates are deadlines, not reminders: relative labels (overdue, today,
+  tomorrow, next seven days) in lists, OVERVIEW cards and HEUTE rows,
+  accessible full dates, and quick actions in the overlay (`Today`, `Tomorrow`,
+  `Next week`, `Clear`).
+- Floating task overlay with `Esc` to close.
+- Mouse wheel on list, priority, and due date in the overlay.
+- Rich-text notes: formatting, checklists, links, images (paste, drag & drop,
+  or upload), and resizable images stored centrally in PostgreSQL.
+- Subtasks with their own notes and drag-and-drop ordering.
+- Search across title, tags, waiting-for, and note text.
+- Tag filter popover with usage counts and removable active-filter chips.
+- Sort pills per list (priority, due, created, title; more under "More"),
+  persisted locally. OVERVIEW uses one sort order for all columns.
+
+### Comments and history
+
+- Per-task journal comments, separate from the description.
+- Every change to fields, tags, subtasks, or work logs is recorded as a
+  revision with timestamp and actor (`web` or `mcp`).
+- Debounced text edits are coalesced into one revision instead of one per
+  keystroke.
+- Word diff for note changes, read-only revision preview, and restore.
+- Deleted tasks stay in the trash and can be restored from DONE.
+
+### Diary and time tracking
+
+- Collapsible diary section in the sidebar; the state is remembered locally.
+- Week/month view: detailed collapsible week days, plus a compact five-column
+  month archive with dynamic “+N more” task lines.
+- Per day: tasks with hours (`±0.5 h` with the mouse wheel) and extras without a
+  task (meetings, support, etc.).
+- Rich-text day notes and a "done that day" section.
+- Sidebar day list with quick totals, including the next day for planning.
+
+### Multi-user and security
+
+- Strict tenant isolation by `user_id` on tasks, days, tags, history, and
+  attachments.
+- Passwords hashed with `crypto.scrypt` (`timingSafeEqual`), signed `HttpOnly`
+  session cookies (`COOKIE_SECURE=auto`).
+- `TRUST_PROXY` is **off by default**; proxy headers are honored only when
+  explicitly enabled behind a trusted reverse proxy.
+- Account modal: password change, API tokens (`mtd_...`), server URL, logout,
+  sign out all sessions.
+- Local user administration: admin/member roles, create/deactivate users,
+  password resets, forced first password change, session/token revocation,
+  audit log, and CLI break-glass.
+- Per-user language (German/English), color theme, and accent color.
+- Curated themes: **Hell**, **Dunkel**, **Warm**, **Nord**, **Ozean**, **Wald**,
+  **Mitternacht**, **Rosé** and **Hoher Kontrast**.
+- Per-user text size: **Klein**, **Normal**, **Groß**, **Sehr groß**.
+
+## Production
+
+The documented production setup is Podman + PostgreSQL + Traefik. The Compose setup
+publishes the app on `127.0.0.1`; Traefik terminates TLS and forwards requests.
+
+See [docs/operations.md](docs/operations.md) for the complete guide, including
+the `TRUST_PROXY`/`COOKIE_SECURE` matrix, updates, backups, and restores.
+
+```sh
+cp .env.example .env
+# set POSTGRES_PASSWORD and SESSION_SECRET (openssl rand -hex 32)
+podman compose up -d --build
+curl -s http://127.0.0.1:3000/healthz
+```
+
+## Stack
+
+- **Backend:** Node.js 22, plain `http`, PostgreSQL via `pg` or embedded PGlite.
+- **Frontend:** native ES modules, no bundler, CSS cascade layers, gettext-style
+  i18n with German source strings.
+- **Desktop:** Electron thin client; no local data store.
+- **MCP:** dependency-free stdio server speaking to the REST API with a bearer
+  token.
+- **Tests:** Node test runner via Electron-as-Node, Playwright E2E against real
+  Chrome, plus an Electron/Xvfb smoke test.
+- **CI:** GitHub Actions on Node 22.

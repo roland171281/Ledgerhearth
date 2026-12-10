@@ -1,10 +1,10 @@
 #!/bin/sh
-# Startet myTODOs direkt über die Electron-Binary (kein npm/Node im PATH nötig)
+# Starts myTODOs directly via the Electron binary (no npm/Node in PATH needed)
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ELECTRON="$DIR/node_modules/electron/dist/electron"
 
 if [ ! -x "$ELECTRON" ]; then
-  echo "Electron nicht gefunden – einmalig installieren:"
+  echo "Electron not found - install dependencies once:"
   echo "  ~/.local/share/pi-node/current/bin/npm install"
   exit 1
 fi

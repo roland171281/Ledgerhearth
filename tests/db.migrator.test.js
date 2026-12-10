@@ -1,0 +1,120 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const { createDatabase } = require('../server/db');
+const { createStore } = require('../server/store');
+const { runMigrations } = require('../server/db/migrator');
+
+test('DB-Migrator: applies migrations once, keeps priorities stable and honors legacy markers', async () => {
+  // Restart safety is critical: 002_priority_invert is NOT idempotent, so the
+  // migrator must record it and never run it twice on the same database.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-migrator-'));
+  try {
+    const db1 = createDatabase({ databaseUrl: '', pgliteDir: dir });
+    await db1.initSchema();
+    const migrations1 = await db1.query('SELECT id FROM schema_migrations ORDER BY id');
+    assert.deepEqual(migrations1.rows.map((r) => r.id), [
+      '001_init',
+      '002_priority_invert',
+      '003_user_locale',
+      '004_user_prefs',
+      '005_theme_unset',
+      '006_user_admin',
+      '007_user_font_size',
+      '008_app_meta',
+    ]);
+    const meta1 = await db1.query("SELECT value FROM app_meta WHERE key = 'schema_version'");
+    assert.equal(meta1.rows[0].value, '008');
+
+    const store1 = createStore(db1);
+    const user = await store1.createUser({ username: 'alice', password: 'geheim' });
+    assert.equal(user.font_size, 'normal');
+    const task = await store1.createTask(user.id, { title: 'Kritisch', priority: 1 });
+    await db1.close();
+
+    // Restart: initSchema must not re-run 002 (priority would otherwise flip to 5).
+    const db2 = createDatabase({ databaseUrl: '', pgliteDir: dir });
+    await db2.initSchema();
+    const task2 = await db2.query('SELECT priority FROM tasks WHERE id = $1', [task.id]);
+    assert.equal(Number(task2.rows[0].priority), 1);
+    const count2 = await db2.query('SELECT COUNT(*)::int AS n FROM schema_migrations');
+    assert.equal(count2.rows[0].n, 8);
+
+    // Legacy marker from pre-migrator databases: 002 is recorded, but not re-applied.
+    await db2.query("DELETE FROM schema_migrations WHERE id = '002_priority_invert'");
+    await db2.query("INSERT INTO schema_migrations (id) VALUES ('priority-scale-invert')");
+    await db2.close();
+
+    const db3 = createDatabase({ databaseUrl: '', pgliteDir: dir });
+    await db3.initSchema();
+    const task3 = await db3.query('SELECT priority FROM tasks WHERE id = $1', [task.id]);
+    assert.equal(Number(task3.rows[0].priority), 1);
+    const marker = await db3.query("SELECT id FROM schema_migrations WHERE id = '002_priority_invert'");
+    assert.equal(marker.rows.length, 1);
+    await db3.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('006_user_admin: promotes the oldest active user on an existing installation', async () => {
+  const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
+  try {
+    await db.initSchema();
+    await db.query(
+      `INSERT INTO users (id, username, display_name, password_hash, auth_source, is_active, created_at)
+       VALUES ('u_old', 'old', 'Old', NULL, 'local', TRUE, '2025-01-01T00:00:00.000Z'),
+              ('u_new', 'new', 'New', NULL, 'local', TRUE, '2026-01-01T00:00:00.000Z')`
+    );
+    const sql = fs.readFileSync(
+      path.join(__dirname, '..', 'server', 'db', 'migrations', '006_user_admin.sql'),
+      'utf8'
+    );
+    await db.transaction((tx) => tx.exec(sql));
+    const rows = await db.query('SELECT username, role FROM users ORDER BY username');
+    assert.deepEqual(rows.rows, [
+      { username: 'new', role: 'member' },
+      { username: 'old', role: 'admin' },
+    ]);
+  } finally {
+    await db.close();
+  }
+});
+
+
+test('DB-Migrator: refuses a database schema newer than the app', async () => {
+  // Forward-only migrations: an old app must never touch a newer database.
+  const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
+  try {
+    await db.initSchema();
+    await db.query("INSERT INTO schema_migrations (id) VALUES ('999_future')");
+    await assert.rejects(
+      () => runMigrations({ transaction: db.transaction, query: db.query }),
+      /newer than this app supports/
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+
+test('DB-Migrator: initSchema refuses a newer database on the normal start path', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-newer-schema-'));
+  try {
+    const db1 = createDatabase({ databaseUrl: '', pgliteDir: dir });
+    await db1.initSchema();
+    await db1.query("INSERT INTO schema_migrations (id) VALUES ('999_future')");
+    await db1.close();
+
+    const db2 = createDatabase({ databaseUrl: '', pgliteDir: dir });
+    await assert.rejects(() => db2.initSchema(), /newer than this app supports/);
+    await db2.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

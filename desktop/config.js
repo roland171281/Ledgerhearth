@@ -1,0 +1,40 @@
+'use strict';
+
+const { app } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const WIN_FILE = () => path.join(app.getPath('userData'), 'window.json');
+const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
+
+function loadJson(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
+}
+
+function saveJson(file, obj) {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(obj, null, 2));
+  } catch {}
+}
+
+function normalizeServerUrl(raw) {
+  const u = new URL(String(raw || '').trim());
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+    throw new Error('Nur http:// oder https:// URLs erlaubt');
+  }
+  return u.origin;
+}
+
+function getServerUrl() {
+  if (process.env.MYTODOS_URL) {
+    try { return normalizeServerUrl(process.env.MYTODOS_URL); } catch {}
+  }
+  const cfg = loadJson(CONFIG_FILE());
+  if (cfg.serverUrl) {
+    try { return normalizeServerUrl(cfg.serverUrl); } catch {}
+  }
+  return '';
+}
+
+module.exports = { WIN_FILE, CONFIG_FILE, loadJson, saveJson, normalizeServerUrl, getServerUrl };

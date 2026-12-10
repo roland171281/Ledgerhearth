@@ -1,0 +1,557 @@
+'use strict';
+
+const { LISTS, LIST_NAMES, todayStr, localDateStr, normTags, api: defaultApi } = require('./client');
+
+/* ---------- Tool definitions ---------- */
+const TOOLS = [
+  {
+    name: 'get_today',
+    description: 'Read the HEUTE cockpit groups for today (overdue, due today, working, worked today).',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'update_comment',
+    description: 'Edit a journal comment.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Kommentar-ID' },
+        text: { type: 'string', description: 'Neuer Kommentar-Text' },
+      },
+      required: ['id', 'text'],
+    },
+  },
+  {
+    name: 'list_tasks',
+    description: 'Aufgaben auflisten. Filterbar nach Liste (inbox/working/backlog/waiting), Tag, Textsuche (Titel+Notiz) und Status.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        list: { type: 'string', enum: LISTS, description: 'Nur diese Liste (done = erledigte)' },
+        tag: { type: 'string', description: 'Nur Aufgaben mit diesem Tag' },
+        search: { type: 'string', description: 'Textsuche in Titel und Notiz' },
+        include_done: { type: 'boolean', description: 'Erledigte mit anzeigen (Standard: nein)' },
+        limit: { type: 'number', description: 'Max. Anzahl (Standard 50)' },
+      },
+    },
+  },
+  {
+    name: 'get_task',
+    description: 'Read a task in full (incl. note HTML, tags, priority, workdays, subtasks).',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'add_subtask',
+    description: 'Add a subtask to a task (one level, with its own checkbox).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Aufgaben-ID' },
+        title: { type: 'string' },
+        note: { type: 'string', description: 'Optionale Notiz (HTML) der Unteraufgabe' },
+      },
+      required: ['id', 'title'],
+    },
+  },
+  {
+    name: 'set_subtask',
+    description: 'Check/uncheck a subtask or change title/note.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Aufgaben-ID' },
+        subtask_id: { type: 'string' },
+        done: { type: 'boolean' },
+        title: { type: 'string' },
+        note: { type: 'string' },
+      },
+      required: ['id', 'subtask_id'],
+    },
+  },
+  {
+    name: 'delete_subtask',
+    description: 'Delete a subtask.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Aufgaben-ID' },
+        subtask_id: { type: 'string' },
+      },
+      required: ['id', 'subtask_id'],
+    },
+  },
+  {
+    name: 'list_subtasks',
+    description: 'Unteraufgaben einer Aufgabe auflisten.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'Aufgaben-ID' } }, required: ['id'] },
+  },
+  {
+    name: 'create_task',
+    description: 'Neue Aufgabe anlegen.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        list: { type: 'string', enum: LISTS, description: 'Standard: inbox' },
+        tags: { type: 'array', items: { type: 'string' } },
+        priority: { type: 'number', description: '1 (kritisch) bis 5 (niedrig), Standard 5' },
+        note: { type: 'string', description: 'Beschreibung (HTML)' },
+        due: { type: 'string', description: 'Due date YYYY-MM-DD' },
+        waiting_for: { type: 'string', description: 'Person/Firma bei Liste waiting' },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'update_task',
+    description: 'Update a task (only provided fields are changed).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        title: { type: 'string' },
+        list: { type: 'string', enum: LISTS },
+        tags: { type: 'array', items: { type: 'string' } },
+        priority: { type: 'number' },
+        note: { type: 'string' },
+        due: { type: 'string' },
+        waiting_for: { type: 'string' },
+        done: { type: 'boolean' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'delete_task',
+    description: 'Delete a task.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'start_work',
+    description: 'Aufgabe nach WORKING ON schieben (merkt Herkunft) und heutigen Arbeitstag setzen.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'stop_work',
+    description: 'Move task from WORKING ON back to its origin list.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'log_work',
+    description: 'Set or remove a workday (default: today) and optional worked hours for a task.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        date: { type: 'string', description: 'YYYY-MM-DD (Standard: heute)' },
+        hours: { type: 'number', description: 'Hours worked that day (e.g. 1.5; 0 = remove)' },
+        remove: { type: 'boolean', description: 'true = Tag entfernen' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'add_comment',
+    description: 'Add a comment to a task (appears with date/time in the task journal).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Aufgaben-ID' },
+        text: { type: 'string' },
+      },
+      required: ['id', 'text'],
+    },
+  },
+  {
+    name: 'delete_comment',
+    description: 'Delete a task comment.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Aufgaben-ID' },
+        comment_id: { type: 'string' },
+      },
+      required: ['id', 'comment_id'],
+    },
+  },
+  {
+    name: 'log_extra',
+    description: 'Record misc work without a task for a day (e.g. "SCRUM RETRO", 1 h).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'YYYY-MM-DD (Standard: heute)' },
+        title: { type: 'string' },
+        hours: { type: 'number', description: 'Stunden (Standard: 0)' },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'list_tags',
+    description: 'List all known tags from the tag registry with usage count.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'list_days',
+    description: 'Journal overview of the last N days (done/worked tasks, hours, note indicator).',
+    inputSchema: {
+      type: 'object',
+      properties: { days: { type: 'number', description: 'Anzahl Tage (Standard: 10)' } },
+    },
+  },
+  {
+    name: 'get_day',
+    description: 'Read daily report (done, worked, misc, notes, comments) for a date.',
+    inputSchema: {
+      type: 'object',
+      properties: { date: { type: 'string', description: 'YYYY-MM-DD (Standard: heute)' } },
+    },
+  },
+  {
+    name: 'set_day_notes',
+    description: 'Set journal notes (HTML) for a date.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'YYYY-MM-DD (Standard: heute)' },
+        html: { type: 'string' },
+      },
+      required: ['html'],
+    },
+  },
+  {
+    name: 'get_task_history',
+    description: 'Fetch change history (revisions, field diffs, old states) of a task.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'restore_task',
+    description: 'Restore a task to an earlier revision (also works for deleted tasks).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        rev: { type: 'number', description: 'Revisionsnummer (ohne Angabe: letzte Revision)' },
+      },
+      required: ['id'],
+    },
+  },
+];
+
+/* ---------- Tool execution ---------- */
+function taskLine(t) {
+  const bits = [`[${t.id}]`, t.title || '(ohne Titel)'];
+  const meta = [];
+  meta.push('Liste=' + (LIST_NAMES[t.list] || t.list));
+  if (t.priority) meta.push('P' + t.priority);
+  if ((t.tags || []).length) meta.push('#' + t.tags.join(' #'));
+  if (t.due) meta.push('due=' + t.due);
+  if (t.waitingFor) meta.push('wartet auf=' + t.waitingFor);
+  if (t.done) meta.push('erledigt ' + (t.completedAt || '').slice(0, 16));
+  if (t.list === 'working') meta.push('Herkunft=' + (t.prevList || '?'));
+  if ((t.workDays || []).length) meta.push('gearbeitet=' + t.workDays.join(','));
+  if ((t.subtasks || []).length) meta.push('Unteraufgaben=' + t.subtasks.filter((s) => s.done).length + '/' + t.subtasks.length);
+  return bits[0] + ' ' + bits[1] + '  (' + meta.join(' | ') + ')';
+}
+
+function selectToday(tasks, today) {
+  const open = (tasks || []).filter((t) => !t.done && t.list !== 'done' && t.list !== 'someday');
+  const overdue = [], dueToday = [], working = [], worked = [];
+  const seen = new Set();
+  for (const t of open) {
+    if (t.due && t.due < today) { overdue.push(t); seen.add(t.id); }
+    else if (t.due === today) { dueToday.push(t); seen.add(t.id); }
+    else if (t.list === 'working') { working.push(t); seen.add(t.id); }
+  }
+  for (const t of open) {
+    if (!seen.has(t.id) && (t.workDays || []).includes(today)) worked.push(t);
+  }
+  const byPriority = (a, b) => (a.priority || 5) - (b.priority || 5) ||
+    (a.due || '').localeCompare(b.due || '') ||
+    (a.createdAt || '').localeCompare(b.createdAt || '');
+  overdue.sort(byPriority); dueToday.sort(byPriority); working.sort(byPriority); worked.sort(byPriority);
+  return { overdue, dueToday, working, worked, total: overdue.length + dueToday.length + working.length + worked.length };
+}
+
+async function handleToolCall(name, args, apiClient = defaultApi) {
+  const api = apiClient;
+  args = args || {};
+  const out = (s) => ({ content: [{ type: 'text', text: s }] });
+
+  switch (name) {
+    case 'get_today': {
+      const d = await api('GET', '/api/state');
+      const groups = selectToday(d.tasks || [], todayStr());
+      return out(JSON.stringify({ date: todayStr(), ...groups }, null, 2));
+    }
+
+    case 'update_comment': {
+      const text = String(args.text || '').trim();
+      if (!text) throw new Error('Leerer Kommentar');
+      const c = await api('PATCH', `/api/comments/${encodeURIComponent(args.id)}`, { text });
+      return out('Kommentar aktualisiert: ' + c.text);
+    }
+
+    case 'list_tasks': {
+      const d = await api('GET', '/api/state');
+      let tasks = d.tasks.filter((t) => args.include_done || !t.done);
+      if (args.list) tasks = tasks.filter((t) => t.list === args.list);
+      if (args.tag) tasks = tasks.filter((t) => (t.tags || []).includes(args.tag));
+      if (args.search) {
+        const q = args.search.toLowerCase();
+        tasks = tasks.filter((t) =>
+          (t.title || '').toLowerCase().includes(q) ||
+          (t.note || '').toLowerCase().replace(/<[^>]*>/g, ' ').includes(q));
+      }
+      // Priority scale is 1 (critical) .. 5 (low); missing/legacy defaults to 5.
+      tasks.sort((a, b) => (a.priority || 5) - (b.priority || 5) || a.createdAt.localeCompare(b.createdAt));
+      const limit = args.limit || 50;
+      const lines = tasks.slice(0, limit).map(taskLine);
+      return out(`${tasks.length} Aufgabe(n)${tasks.length > limit ? ` (erste ${limit} angezeigt)` : ''}:\n\n${lines.join('\n') || '— keine —'}`);
+    }
+
+    case 'get_task': {
+      const t = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      return out(JSON.stringify(t, null, 2));
+    }
+
+    case 'create_task': {
+      const list = LISTS.includes(args.list) ? args.list : 'inbox';
+      const t = await api('POST', '/api/tasks', {
+        title: String(args.title || '').trim(),
+        list,
+        done: list === 'done',
+        waitingFor: args.waiting_for || '',
+        due: args.due || '',
+        note: args.note || '',
+        tags: normTags(args.tags),
+        priority: Math.min(5, Math.max(1, Number(args.priority) || 5)),
+        prevList: list === 'working' ? 'backlog' : list,
+      });
+      return out('Angelegt: ' + taskLine(t));
+    }
+
+    case 'update_task': {
+      const cur = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      const patch = {};
+      if (args.title !== undefined) patch.title = String(args.title);
+      if (args.list !== undefined) {
+        if (!LISTS.includes(args.list)) throw new Error('Unbekannte Liste: ' + args.list);
+        if (args.list === 'working' && cur.list !== 'working') patch.prevList = cur.list;
+        if (args.list !== 'working' && cur.list === 'working') patch.prevList = null;
+        if (args.list === 'done') { patch.done = true; patch.completedAt = cur.completedAt || new Date().toISOString(); }
+        if (args.list !== 'done' && cur.list === 'done') { patch.done = false; patch.completedAt = null; }
+        patch.list = args.list;
+      }
+      if (args.tags !== undefined) patch.tags = normTags(args.tags);
+      if (args.priority !== undefined) patch.priority = Math.min(5, Math.max(1, Number(args.priority) || 5));
+      if (args.note !== undefined) patch.note = String(args.note);
+      if (args.due !== undefined) patch.due = String(args.due);
+      if (args.waiting_for !== undefined) patch.waitingFor = String(args.waiting_for);
+      if (args.done !== undefined) {
+        patch.done = !!args.done;
+        patch.completedAt = patch.done ? new Date().toISOString() : null;
+      }
+      const t = await api('PATCH', `/api/tasks/${encodeURIComponent(args.id)}`, patch);
+      return out('Changed: ' + taskLine(t));
+    }
+
+    case 'add_subtask': {
+      const title = String(args.title || '').trim();
+      if (!title) throw new Error('Leerer Titel');
+      await api('POST', `/api/tasks/${encodeURIComponent(args.id)}/subtasks`, {
+        title,
+        note: String(args.note || ''),
+      });
+      const t = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      return out(`Subtask "${title}" added (${(t.subtasks || []).length} total).`);
+    }
+
+    case 'set_subtask': {
+      const patch = {};
+      if (args.done !== undefined) patch.done = !!args.done;
+      if (args.title !== undefined) patch.title = String(args.title).trim();
+      if (args.note !== undefined) patch.note = String(args.note);
+      const s = await api('PATCH', `/api/subtasks/${encodeURIComponent(args.subtask_id)}`, patch);
+      return out(`Unteraufgabe "${s.title}": ${s.done ? 'erledigt' : 'offen'}${args.title !== undefined || args.note !== undefined ? ' (aktualisiert)' : ''}.`);
+    }
+
+    case 'delete_subtask': {
+      await api('DELETE', `/api/subtasks/${encodeURIComponent(args.subtask_id)}`);
+      return out('Subtask deleted.');
+    }
+
+    case 'list_subtasks': {
+      const t = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      const subs = t.subtasks || [];
+      if (!subs.length) return out('Keine Unteraufgaben.');
+      const lines = subs.map((s) => `  [${s.done ? 'x' : ' '}] ${s.id}  ${s.title}`);
+      const ndone = subs.filter((s) => s.done).length;
+      return out(`Unteraufgaben (${ndone}/${subs.length} erledigt):\n${lines.join('\n')}`);
+    }
+
+    case 'list_tags': {
+      const d = await api('GET', '/api/state');
+      const counts = new Map((d.tags || []).map((g) => [g, 0]));
+      for (const t of d.tasks || []) {
+        for (const g of t.tags || []) counts.set(g, (counts.get(g) || 0) + 1);
+      }
+      const lines = [...counts.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([g, c]) => `  #${g}  ${c}×${c === 0 ? ' (ungenutzt)' : ''}`);
+      return out(`${counts.size} Tag(s):\n${lines.join('\n') || '  — keine —'}`);
+    }
+
+    case 'delete_task': {
+      const t = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      await api('DELETE', `/api/tasks/${encodeURIComponent(args.id)}`);
+      return out('Deleted: ' + (t.title || t.id));
+    }
+
+    case 'start_work': {
+      const cur = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      if (cur.list !== 'working') {
+        await api('PATCH', `/api/tasks/${encodeURIComponent(args.id)}`, {
+          prevList: cur.list,
+          list: 'working',
+        });
+      }
+      const hrs = (cur.workHours && cur.workHours[todayStr()]) || 0;
+      await api('PUT', `/api/tasks/${encodeURIComponent(args.id)}/work/${todayStr()}`, { hours: hrs });
+      const t = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      return out('In Arbeit: ' + taskLine(t));
+    }
+
+    case 'stop_work': {
+      const cur = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      const nextList = cur.list === 'working' ? (cur.prevList || 'backlog') : cur.list;
+      const t = await api('PATCH', `/api/tasks/${encodeURIComponent(args.id)}`, { list: nextList });
+      return out('Arbeit beendet: ' + taskLine(t));
+    }
+
+    case 'log_work': {
+      const date = args.date || todayStr();
+      if (args.remove) {
+        await api('DELETE', `/api/tasks/${encodeURIComponent(args.id)}/work/${encodeURIComponent(date)}`);
+      } else {
+        const cur = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+        const existingHours = (cur.workHours && cur.workHours[date]) || 0;
+        const hours = args.hours !== undefined ? Number(args.hours) : existingHours;
+        await api('PUT', `/api/tasks/${encodeURIComponent(args.id)}/work/${encodeURIComponent(date)}`, { hours });
+      }
+      const t = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      const hrs = t.workHours && t.workHours[date] !== undefined ? ', ' + String(t.workHours[date]).replace('.', ',') + 'h' : '';
+      return out(`Arbeitstage von "${t.title}": ${(t.workDays || []).join(', ') || '—'} (am ${date}${hrs})`);
+    }
+
+    case 'add_comment': {
+      const text = String(args.text || '').trim();
+      if (!text) throw new Error('Leerer Kommentar');
+      await api('POST', `/api/tasks/${encodeURIComponent(args.id)}/comments`, { text });
+      const t = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      return out(`Comment added to "${t.title}" (${(t.comments || []).length} total).`);
+    }
+
+    case 'delete_comment': {
+      await api('DELETE', `/api/comments/${encodeURIComponent(args.comment_id)}`);
+      return out('Comment deleted.');
+    }
+
+    case 'log_extra': {
+      const date = args.date || todayStr();
+      const title = String(args.title || '').trim();
+      if (!title) throw new Error('Leerer Titel');
+      const hours = Math.max(0, Math.min(24, Number(args.hours) || 0));
+      await api('POST', `/api/days/${encodeURIComponent(date)}/extras`, { title, hours });
+      return out(`Erfasst: "${title}" am ${date} (${String(hours).replace('.', ',')}h).`);
+    }
+
+    case 'list_days': {
+      const d = await api('GET', '/api/state');
+      const n = args.days || 10;
+      const lines = [];
+      let totalAll = 0;
+      for (let i = 0; i < n; i++) {
+        const dt = new Date(); dt.setDate(dt.getDate() - i);
+        const date = localDateStr(dt);
+        const done = d.tasks.filter((t) => t.completedAt && t.completedAt.startsWith(date));
+        const worked = d.tasks.filter((t) => (t.workDays || []).includes(date));
+        const extras = (d.days[date] && d.days[date].extras) || [];
+        const hours = worked.reduce((s, t) => s + ((t.workHours && t.workHours[date]) || 0), 0)
+          + extras.reduce((s, x) => s + (x.hours || 0), 0);
+        totalAll += hours;
+        const notes = (d.days[date] && d.days[date].notes || '').trim();
+        const label = i === 0 ? date + ' (heute)' : date;
+        lines.push(`${label}: erledigt=${done.length}, gearbeitet=${worked.length + extras.length}, stunden=${String(hours).replace('.', ',')}${notes ? ', Notiz ✓' : ''}`);
+        for (const t of done) lines.push(`   ✓ ${t.title}`);
+        for (const t of worked) if (!done.includes(t)) {
+          const h = (t.workHours && t.workHours[date]) || 0;
+          lines.push(`   🔧 ${t.title} (${String(h).replace('.', ',')}h)`);
+        }
+        for (const x of extras) lines.push(`   🌐 ${x.title} (${String(x.hours || 0).replace('.', ',')}h, ohne Task)`);
+      }
+      lines.push('', `Summe der ${n} Tage: ${String(totalAll).replace('.', ',')}h`);
+      return out(lines.join('\n'));
+    }
+
+    case 'get_day': {
+      const d = await api('GET', '/api/state');
+      const date = args.date || todayStr();
+      const done = d.tasks.filter((t) => t.completedAt && t.completedAt.startsWith(date));
+      const worked = d.tasks.filter((t) => (t.workDays || []).includes(date));
+      const notes = (d.days[date] && d.days[date].notes) || '';
+      const comments = [];
+      for (const t of d.tasks) {
+        for (const c of t.comments || []) {
+          if (c.createdAt.startsWith(date)) comments.push({ t, c });
+        }
+      }
+      comments.sort((a, b) => a.c.createdAt.localeCompare(b.c.createdAt));
+      const lines = [`Datum: ${date}`, '', 'ERLEDIGT:'];
+      for (const t of done) lines.push(`  [${t.id}] ${t.title} (${(t.completedAt || '').slice(11, 16)})`);
+      if (!done.length) lines.push('  —');
+      lines.push('', 'AUFGABEN:');
+      for (const t of worked) if (!done.includes(t)) lines.push(`  [${t.id}] ${t.title} (${LIST_NAMES[t.list] || t.list})`);
+      if (!worked.length) lines.push('  —');
+      const extras = (d.days[date] && d.days[date].extras) || [];
+      lines.push('', 'SONSTIGES (ohne Task):');
+      if (!extras.length) lines.push('  —');
+      for (const x of extras) lines.push(`  ${String(x.hours || 0).replace('.', ',')}h  ${x.title}`);
+      lines.push('', 'NOTIZEN (HTML):', notes.trim() ? notes : '(keine)');
+      lines.push('', 'KOMMENTARE AN DIESEM TAG:');
+      if (!comments.length) lines.push('  —');
+      for (const { t, c } of comments) {
+        lines.push(`  ${c.createdAt.slice(11, 16)} [${t.title}] ${c.text}`);
+      }
+      return out(lines.join('\n'));
+    }
+
+    case 'set_day_notes': {
+      const date = args.date || todayStr();
+      await api('PUT', `/api/days/${encodeURIComponent(date)}/notes`, { notes: String(args.html || '') });
+      return out(`Notes set for ${date}.`);
+    }
+
+    case 'get_task_history': {
+      const { history } = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}/history`);
+      if (!history.length) return out('Keine Historie vorhanden.');
+      const lines = history.map((h) => {
+        const fields = Object.keys(h.changes || {}).join(', ');
+        return `#${h.rev}  ${h.changedAt.slice(0, 16)}  [${h.actor}]  ${h.action} (${fields})`;
+      });
+      return out(lines.join('\n'));
+    }
+
+    case 'restore_task': {
+      const t = await api('POST', `/api/tasks/${encodeURIComponent(args.id)}/restore`, { rev: args.rev });
+      return out('Wiederhergestellt: ' + taskLine(t));
+    }
+
+    default:
+      throw new Error('Unbekanntes Tool: ' + name);
+  }
+}
+
+
+module.exports = { TOOLS, handleToolCall, taskLine };

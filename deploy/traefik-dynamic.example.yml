@@ -1,0 +1,20 @@
+# Example for the Traefik file provider (e.g. /etc/traefik/dynamic/mytodos.yml)
+http:
+  routers:
+    mytodos:
+      rule: "Host(`todos.example.org`)"
+      entryPoints:
+        - websecure
+      tls:
+        certResolver: letsencrypt
+      service: mytodos
+
+  services:
+    mytodos:
+      loadBalancer:
+        passHostHeader: true
+        responseForwarding:
+          # Important for SSE (/api/events): forward immediately without buffering
+          flushInterval: -1
+        servers:
+          - url: "http://127.0.0.1:3000"

@@ -1,0 +1,262 @@
+# HTTP API
+
+Base URL: the myTODOs server, for example `http://127.0.0.1:3000`.
+
+The API is used by the web UI, Electron, and MCP. It is JSON over HTTP, with
+session cookies for the UI and bearer tokens for MCP/scripts.
+
+## Conventions
+
+- Request/response bodies are JSON (`Content-Type: application/json`).
+- Authenticated UI requests send the session cookie.
+- Scripts/MCP send `Authorization: Bearer mtd_...`.
+- Mutating UI requests send `X-Client-Id` so SSE can exclude the originating
+  client from its own change echo.
+- Successful responses are endpoint-specific.
+- Errors are:
+
+```json
+{ "error": "Human-readable German message", "code": "STABLE_CODE" }
+```
+
+- JSON responses use `Cache-Control: no-store`.
+- `/healthz` and `/api/version` are public.
+
+## Version
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/version` | App/build/schema metadata; no authentication |
+
+```json
+{
+  "appVersion": "1.0.0",
+  "recordedAppVersion": "1.0.0",
+  "recordedCommit": "abc1234",
+  "recordedBuildTime": "2026-12-09T20:00:00.000Z",
+  "commit": "abc1234",
+  "buildTime": "2026-12-09T20:00:00.000Z",
+  "schemaVersion": "008",
+  "schemaVersionId": "008_app_meta",
+  "latestSchemaVersion": "008",
+  "latestSchemaVersionId": "008_app_meta",
+  "minCompatibleSchema": "001",
+  "database": "pglite",
+  "compatible": true
+}
+```
+
+`schemaVersion` is the version actually recorded by the migrator. If that row
+is missing, `schemaVersion`, `schemaVersionId` and `compatible` are `null`
+rather than pretending the app schema is the database schema.
+`minCompatibleSchema` is the oldest schema this app can migrate from, not the
+current one. The response contains no secrets or configuration. The app refuses
+to start when the database schema is newer than the app supports.
+
+## Authentication
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/auth/session` | Current session; `needsSetup` when no user exists |
+| `POST` | `/api/auth/setup` | Create the first user (admin); blocked after setup |
+| `POST` | `/api/auth/login` | Login; sets the session cookie |
+| `POST` | `/api/auth/logout` | Clear the session cookie |
+| `POST` | `/api/auth/logout-all` | Revoke all sessions, including the current one |
+| `POST` | `/api/auth/password` | Change password (authenticated); returns a fresh session cookie |
+| `PATCH` | `/api/auth/preferences` | Update locale/theme/accent/font size |
+| `GET` | `/api/auth/tokens` | List API tokens (metadata only) |
+| `POST` | `/api/auth/tokens` | Create an API token; raw value returned once |
+| `DELETE` | `/api/auth/tokens/:id` | Revoke an API token |
+
+`theme` accepts `light`, `dark`, `warm`, `nord`, `ozean`, `wald`,
+`mitternacht`, `rose` or `contrast`; an empty value
+means "no explicit choice" and keeps the local preference. `font_size` accepts
+`small`, `normal`, `large` or `xlarge`.
+
+Example login:
+
+```sh
+curl -i -c cookies.txt \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"roland","password":"..."}' \
+  http://127.0.0.1:3000/api/auth/login
+```
+
+Authenticated request:
+
+```sh
+curl -b cookies.txt http://127.0.0.1:3000/api/state
+```
+
+Bearer request:
+
+```sh
+curl -H "Authorization: Bearer $MYTODOS_API_TOKEN" \
+  http://127.0.0.1:3000/api/state
+```
+
+## Administration
+
+Admin routes require a **cookie session** with `role = "admin"`. Bearer/MCP
+tokens are rejected even when they belong to an admin.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/admin/users` | List active users (`?includeDeleted=1` includes soft-deleted) |
+| `POST` | `/api/admin/users` | Create a local member with a temporary password |
+| `PATCH` | `/api/admin/users/:id` | Change `role` and/or `isActive` |
+| `POST` | `/api/admin/users/:id/password-reset` | Set a temporary password; forces a change on next login |
+| `POST` | `/api/admin/users/:id/sessions/revoke` | Revoke all sessions for a user |
+| `GET` | `/api/admin/users/:id/tokens` | List a user's API tokens (metadata only) |
+| `POST` | `/api/admin/users/:id/tokens/revoke` | Revoke all API tokens for a user |
+| `DELETE` | `/api/admin/users/:id` | Soft-delete and anonymize a user; tasks/history are preserved |
+| `GET` | `/api/admin/audit` | Recent administrative audit entries (`?limit=100`) |
+| `GET` | `/api/admin/system` | Version, cached update state, last backup/upgrade, upgrade commands |
+| `POST` | `/api/admin/system/update-check` | Check GitHub Releases/tags; returns the update state |
+
+`GET /api/admin/system` never contacts GitHub. The explicit
+`POST /api/admin/system/update-check` does, with a short cache and fail-silent
+error handling. Set `MYTODOS_UPDATE_CHECK=off` to disable outbound checks, and
+`MYTODOS_UPDATE_REPO=owner/repo` to use a fork. The response contains release
+notes and the exact host upgrade command; the web app never executes it.
+
+The first setup user is an admin. The last active admin cannot be demoted,
+deactivated, or deleted. Admins cannot deactivate, delete, or demote themselves.
+Users created or reset by an admin have `must_change_password=true`; until they
+change it, protected API routes return `403 PASSWORD_CHANGE_REQUIRED`.
+
+## State and live sync
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/state` | Full task/day/tag state for the user |
+| `GET` | `/api/events` | SSE stream of `data-changed` events |
+
+`/api/events` is an authenticated `text/event-stream`:
+
+```text
+event: connected
+data: {"clientId":"..."}
+
+event: data-changed
+data: {"reason":"update","ts":...}
+```
+
+Mutations from the same `X-Client-Id` are not echoed back to that client. With
+Traefik, use `flushInterval: -1`.
+
+## Tasks
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/tasks` | Create a task |
+| `GET` | `/api/tasks/:id` | Get a task with nested data |
+| `PATCH` | `/api/tasks/:id` | Update fields |
+| `DELETE` | `/api/tasks/:id` | Delete (moves to trash) |
+| `POST` | `/api/tasks/:id/subtasks` | Add a subtask |
+| `PUT` | `/api/tasks/:id/subtasks/reorder` | Reorder subtasks |
+| `PATCH` | `/api/subtasks/:id` | Update a subtask |
+| `DELETE` | `/api/subtasks/:id` | Delete a subtask |
+| `POST` | `/api/tasks/:id/comments` | Add a journal comment |
+| `PATCH` | `/api/comments/:id` | Edit a comment (`{ text }`) |
+| `DELETE` | `/api/comments/:id` | Delete a comment |
+| `PUT` | `/api/tasks/:id/work/:date` | Set work hours for a day |
+| `DELETE` | `/api/tasks/:id/work/:date` | Remove a work day |
+
+Task fields include `title`, `list`, `done`, `completedAt`, `waitingFor`, `due`,
+`note`, `priority`, `prevList`, `tags`, and nested `subtasks`/`comments`/
+`workDays`/`workHours`.
+
+`due` is a date-only deadline (`YYYY-MM-DD`), evaluated in the user's local
+calendar. It is **not** a reminder: there is no time of day and no scheduler.
+The UI derives relative labels (overdue, today, tomorrow, next seven days,
+later) from this field; reminders are a separate concept.
+
+Create example:
+
+```sh
+curl -b cookies.txt \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Write docs","list":"inbox","priority":3,"tags":["docs"]}' \
+  http://127.0.0.1:3000/api/tasks
+```
+
+## History and trash
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/tasks/:id/history` | Revision list |
+| `POST` | `/api/tasks/:id/restore` | Restore a revision |
+| `GET` | `/api/trash` | Deleted tasks |
+
+## Diary
+
+| Method | Path | Description |
+|---|---|---|
+| `PUT` | `/api/days/:date/notes` | Set day notes |
+| `POST` | `/api/days/:date/extras` | Add an extra (work without a task) |
+| `PATCH` | `/api/extras/:id` | Update an extra |
+| `DELETE` | `/api/extras/:id` | Delete an extra |
+
+`:date` is `YYYY-MM-DD`.
+
+## Tags
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/tags` | Create a tag |
+| `PATCH` | `/api/tags/:name` | Rename or merge |
+| `DELETE` | `/api/tags/:name` | Delete a tag |
+
+## Attachments
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/attachments` | Upload base64 image (JSON body) |
+| `GET` | `/api/attachments/:id` | Download image (user-scoped) |
+
+Upload body:
+
+```json
+{ "mime": "image/png", "base64": "iVBORw0..." }
+```
+
+Limits: 15 MB JSON body (~10 MB image), image MIME types only. Downloads are
+served with `Content-Security-Policy: default-src 'none'; sandbox`.
+
+## Health
+
+| Method | Path | Description |
+|---|---|---|
+| `GET`/`HEAD` | `/healthz` | `{"ok":true,"db":"pg"}` or `"pglite"` |
+
+No authentication required.
+
+## Error codes
+
+| Code | Typical status | Meaning |
+|---|---|---|
+| `AUTH_REQUIRED` | 401 | No valid session/token |
+| `INVALID_CREDENTIALS` | 401 | Wrong username/password |
+| `SETUP_ALREADY_DONE` | 403 | First user already exists |
+| `FORBIDDEN` | 403 | Admin rights required |
+| `LAST_ADMIN` | 400 | The last active admin cannot be removed |
+| `SELF_ACTION_FORBIDDEN` | 400 | Action not allowed on the current account |
+| `USER_EXISTS` | 400 | Username already exists |
+| `USER_INACTIVE` | 401/403 | User is deactivated |
+| `PASSWORD_CHANGE_REQUIRED` | 403 | Temporary password must be changed first |
+| `RATE_LIMITED` | 429 | Too many login/setup attempts |
+| `NOT_FOUND` | 404 | Resource not found or not owned |
+| `VALIDATION_ERROR` | 400 | Invalid field/value |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | Unsupported upload type |
+| `PAYLOAD_TOO_LARGE` | 413 | Request body too large |
+| `INVALID_JSON` | 400 | Malformed JSON body |
+| `INTERNAL_ERROR` | 500 | Unexpected server error |
+
+## Notes
+
+- There is no OpenAPI document yet; this page is the canonical endpoint reference.
+- Add new endpoints to the relevant `server/routes/*.js` module and update this
+  page.
+- The UI localizes errors from `code`; the `error` text is a fallback for older
+  clients.
