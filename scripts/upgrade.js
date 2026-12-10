@@ -524,8 +524,10 @@ function checkout(commit) {
 }
 
 async function startPodman() {
-  log('building and starting Podman Compose');
-  run(CONFIG.composeCmd[0], [...CONFIG.composeCmd.slice(1), 'up', '-d', '--build']);
+  log(`building and starting Compose service ${CONFIG.composeAppService}`);
+  run(CONFIG.composeCmd[0], [
+    ...CONFIG.composeCmd.slice(1), 'up', '-d', '--build', CONFIG.composeAppService,
+  ]);
 }
 
 function lockPath() {

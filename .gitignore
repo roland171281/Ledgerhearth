@@ -5,3 +5,5 @@ dist-win/
 .env
 .env.*
 !.env.example
+
+backups/

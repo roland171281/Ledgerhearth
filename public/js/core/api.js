@@ -19,7 +19,7 @@ export const api = (() => {
   const changeListeners = new Set();
 
   async function request(method, url, body, opts = {}) {
-    const headers = { 'X-Client-Id': CLIENT_ID };
+    const headers = { 'X-Client-Id': CLIENT_ID, ...(opts.headers || {}) };
     let payload;
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -101,6 +101,10 @@ export const api = (() => {
     listAudit: (limit = 100) => request('GET', `/api/admin/audit?limit=${encodeURIComponent(limit)}`),
     getSystem: () => request('GET', '/api/admin/system'),
     checkUpdates: () => request('POST', '/api/admin/system/update-check', {}),
+    startUpgrade: (body) => request('POST', '/api/admin/system/upgrade', body, {
+      headers: { 'X-MyTODOS-Confirm': 'upgrade' },
+    }),
+    getUpgradeStatus: () => request('GET', '/api/admin/system/upgrade'),
 
     load: async () => JSON.stringify(await request('GET', '/api/state')),
     save: async () => true, // Legacy-No-Op (Mutationen laufen granular)

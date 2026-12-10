@@ -4,7 +4,7 @@ import { api } from '../core/api.js';
 import { tr, i18n, fmtTime } from '../core/format.js';
 import { askConfirm } from './modals.js';
 
-function askPassword({ title, hint }) {
+export function askPassword({ title, hint }) {
   return new Promise((resolve) => {
     document.querySelector('.admin-prompt-backdrop')?.remove();
     const bd = document.createElement('div');

@@ -22,7 +22,16 @@ test('Admin system API: version/status and explicit update check', async () => {
       };
     },
   };
-  const srv = await startTestServer({ updateChecker });
+  const upgradeCalls = [];
+  const upgradeClient = {
+    enabled: true,
+    start: async (body) => {
+      upgradeCalls.push(body);
+      return { job: { id: 'job_1', state: 'running', to: body.to, mode: body.mode } };
+    },
+    status: async () => ({ job: { id: 'job_1', state: 'succeeded', to: 'v1.1.0', mode: 'local' } }),
+  };
+  const srv = await startTestServer({ updateChecker, upgradeClient });
   try {
     const alice = createCookieClient(srv.baseUrl);
     const setup = await alice('POST', '/api/auth/setup', {
@@ -46,8 +55,33 @@ test('Admin system API: version/status and explicit update check', async () => {
     assert.equal(calls[0].currentVersion, pkg.version);
     assert.equal(calls[0].force, true);
 
+    // Upgrade start requires the confirmation header, the current password,
+    // the database-appropriate mode and the host helper.
+    const upgradeBody = { to: 'v1.1.0', mode: 'local', password: 'geheim' };
+    const noHeader = await alice('POST', '/api/admin/system/upgrade', upgradeBody);
+    assert.equal(noHeader.status, 400);
+    assert.equal(noHeader.data.code, 'UPGRADE_CONFIRMATION_REQUIRED');
+    const wrongPassword = await alice('POST', '/api/admin/system/upgrade', {
+      ...upgradeBody, password: 'wrong',
+    }, { 'X-MyTODOS-Confirm': 'upgrade' });
+    assert.equal(wrongPassword.status, 403);
+    assert.equal(wrongPassword.data.code, 'INVALID_CREDENTIALS');
+    const wrongMode = await alice('POST', '/api/admin/system/upgrade', {
+      ...upgradeBody, mode: 'podman',
+    }, { 'X-MyTODOS-Confirm': 'upgrade' });
+    assert.equal(wrongMode.status, 400);
+    const started = await alice('POST', '/api/admin/system/upgrade', upgradeBody, {
+      'X-MyTODOS-Confirm': 'upgrade',
+    });
+    assert.equal(started.status, 202);
+    assert.equal(started.data.job.id, 'job_1');
+    assert.deepEqual(upgradeCalls[0], { to: 'v1.1.0', mode: 'local' });
+    const job = await alice('GET', '/api/admin/system/upgrade');
+    assert.equal(job.data.job.state, 'succeeded');
+
     const audit = await alice('GET', '/api/admin/audit');
     assert.equal(audit.data.entries.some((e) => e.action === 'system.update_check'), true);
+    assert.equal(audit.data.entries.some((e) => e.action === 'system.upgrade_start'), true);
 
     // Members cannot read or trigger the system endpoints.
     await srv.store.createUser({ username: 'bob', password: 'bobpass', displayName: 'Bob' });
@@ -55,6 +89,7 @@ test('Admin system API: version/status and explicit update check', async () => {
     assert.equal((await bob('POST', '/api/auth/login', { username: 'bob', password: 'bobpass' })).status, 200);
     assert.equal((await bob('GET', '/api/admin/system')).status, 403);
     assert.equal((await bob('POST', '/api/admin/system/update-check')).status, 403);
+    assert.equal((await bob('GET', '/api/admin/system/upgrade')).status, 403);
   } finally {
     await srv.close();
   }

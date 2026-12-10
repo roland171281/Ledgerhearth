@@ -85,6 +85,7 @@ FAST_TESTS=(
   tests/ui.static.test.js
   tests/update-check.unit.test.js
   tests/system-status.unit.test.js
+  tests/upgrade-helper.unit.test.js
   tests/upgrade.unit.test.js
 )
 
@@ -104,6 +105,7 @@ UNIT_TESTS=(
   tests/today.unit.test.js
   tests/update-check.unit.test.js
   tests/system-status.unit.test.js
+  tests/upgrade-helper.unit.test.js
   tests/upgrade.unit.test.js
 )
 
