@@ -1,0 +1,67 @@
+# Upgrade function for hosted myTODOs
+
+## Goal
+Give administrators a safe, observable way to see the installed version and,
+in later phases, prepare and run an application upgrade including database
+migrations. The web process must never update itself in place.
+
+## Decisions
+- Primary target: Podman/rootless systemd; keep the host updater as
+  container-agnostic as practical.
+- Update source: GitHub Releases/tags or immutable image digests, never a
+  moving branch.
+- Phase 3 shows the exact upgrade command first. One-click upgrades are
+  optional and only through a narrowly scoped host helper.
+- App and DB compatibility are explicit: the app refuses to start when the DB
+  schema is newer than the app knows about.
+
+## Phases
+
+### Phase 1: version and compatibility (this ticket)
+- [ ] `package.json` is the single app-version source.
+- [ ] Add build metadata (`commit`, `buildTime`) from environment or git.
+- [ ] Add migration `008_app_meta.sql` with `app_meta(key, value, updated_at)`.
+- [ ] Migrator records `schema_version` after applying migrations and refuses
+      a DB whose schema is newer than the app.
+- [ ] Public `GET /api/version` returns app version, commit, build time,
+      schema version, target schema, minimum compatible schema, database mode
+      and compatibility.
+- [ ] Admin settings tab `System` shows app version, schema version, commit,
+      build time, database and compatibility (read-only).
+- [ ] Footer version line is loaded from `/api/version` instead of being
+      hardcoded.
+- [ ] Tests: version endpoint, migrator metadata, future-schema refusal,
+      admin System tab.
+- [ ] Docs updated.
+
+### Phase 2: host updater
+- [ ] `scripts/upgrade.sh`/`.js` with lock, preflight, maintenance mode,
+      stop, consistent backup, artifact install, start/migrate, healthcheck.
+- [ ] PGlite: stop app, copy data dir, verify backup. PostgreSQL: `pg_dump`.
+- [ ] Backup must exist and be verified before any migration.
+- [ ] Rollback = previous release/image + DB restore, tested in staging.
+- [ ] Audit log for check/apply/rollback.
+
+### Phase 3: UI and update check
+- [ ] Check GitHub Releases/tags, show release notes.
+- [ ] Show last verified backup and upgrade status.
+- [ ] Static maintenance page at proxy level during downtime.
+- [ ] Show command as the safe default.
+
+### Phase 4: optional one-click
+- [ ] Restricted host helper with fixed command API (no free-form shell).
+- [ ] Re-authentication, CSRF/same-origin, rate limit.
+- [ ] Patch-only auto-update only after operational experience.
+
+## Risks / constraints
+- PGlite is in-process: no `pg_dump`; file copy only while stopped.
+- Migrations are forward-only; a failed migration needs a DB restore.
+- Sessions live in the DB, so restoring the DB also rolls sessions back.
+- Do not expose update checks if a self-hoster disables them.
+
+## Acceptance criteria (Phase 1)
+- `/api/version` works without authentication and exposes no secrets.
+- `schema_version` is written by the migrator, not by app code.
+- A newer DB schema produces a clear startup failure.
+- Admin sees the System tab; members do not.
+- Existing tests stay green; new tests cover the points above.

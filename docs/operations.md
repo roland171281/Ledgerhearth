@@ -47,6 +47,8 @@ openssl rand -hex 32
 | `BOOTSTRAP_USER` | unset | Server | Create this user on startup |
 | `BOOTSTRAP_PASSWORD` | unset | Server | Password for bootstrap user |
 | `BOOTSTRAP_DISPLAY_NAME` | username | Server | Display name for bootstrap user |
+| `MYTODOS_COMMIT` | git HEAD | Server | Build commit shown in `/api/version` |
+| `MYTODOS_BUILD_TIME` | unset | Server | Build timestamp shown in `/api/version` |
 | `MYTODOS_URL` | unset | Electron | Initial server URL |
 | `MYTODOS_API_URL` | `http://127.0.0.1:3000` | MCP | REST base URL |
 | `MYTODOS_API_TOKEN` | unset | MCP | Bearer token |
@@ -160,7 +162,14 @@ podman compose up -d --build
 ```
 
 Migrations run automatically at app startup (`initSchema`). The PostgreSQL
-volume is preserved.
+volume is preserved. Admins can check the installed version, commit, schema and
+database mode under **Settings → System**; `GET /api/version` exposes the same
+non-secret metadata publicly.
+
+The migrator writes `app_meta.schema_version`; the normal server entry point
+also records `app_meta.app_version` and optional build metadata. The app refuses
+to start when the database schema is newer than the app. Upgrades are
+forward-only; take and verify a backup before updating.
 
 ## Backup and restore
 

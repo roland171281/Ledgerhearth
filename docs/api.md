@@ -20,7 +20,38 @@ session cookies for the UI and bearer tokens for MCP/scripts.
 ```
 
 - JSON responses use `Cache-Control: no-store`.
-- `/healthz` is public.
+- `/healthz` and `/api/version` are public.
+
+## Version
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/version` | App/build/schema metadata; no authentication |
+
+```json
+{
+  "appVersion": "0.2.0",
+  "recordedAppVersion": "0.2.0",
+  "recordedCommit": "abc1234",
+  "recordedBuildTime": "2026-12-09T20:00:00.000Z",
+  "commit": "abc1234",
+  "buildTime": "2026-12-09T20:00:00.000Z",
+  "schemaVersion": "008",
+  "schemaVersionId": "008_app_meta",
+  "latestSchemaVersion": "008",
+  "latestSchemaVersionId": "008_app_meta",
+  "minCompatibleSchema": "001",
+  "database": "pglite",
+  "compatible": true
+}
+```
+
+`schemaVersion` is the version actually recorded by the migrator. If that row
+is missing, `schemaVersion`, `schemaVersionId` and `compatible` are `null`
+rather than pretending the app schema is the database schema.
+`minCompatibleSchema` is the oldest schema this app can migrate from, not the
+current one. The response contains no secrets or configuration. The app refuses
+to start when the database schema is newer than the app supports.
 
 ## Authentication
 

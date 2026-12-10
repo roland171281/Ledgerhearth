@@ -2,6 +2,7 @@
 
 const { createDatabase } = require('./db');
 const { createApp } = require('./app');
+const { recordAppVersion } = require('./version');
 
 async function main() {
   const host = process.env.HOST || '127.0.0.1';
@@ -9,6 +10,7 @@ async function main() {
   const db = createDatabase();
 
   await db.initSchema();
+  await recordAppVersion(db);
 
   const { server, store, close } = createApp({ db });
 

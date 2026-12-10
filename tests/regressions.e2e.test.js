@@ -113,6 +113,15 @@ test('regression: admin UI creates users and forces the first password change', 
     await login(page, srv.baseUrl, { toInbox: false });
     await page.locator('[data-testid="account-btn"]').click();
     assert.match((await page.locator('[data-testid="account-title"]').textContent()) || '', /alice/);
+
+    // Phase 1 System tab: read-only version/schema contract.
+    await page.locator('[data-settings-tab="system"]').click();
+    await page.locator('[data-testid="system-app-version"]').waitFor();
+    assert.match((await page.locator('[data-testid="system-app-version"]').textContent()) || '', /^v\d+\.\d+\.\d+/);
+    assert.match((await page.locator('[data-testid="system-schema-version"]').textContent()) || '', /^\d{3} \/ \d{3}$/);
+    assert.equal((await page.locator('[data-testid="system-compatible"]').textContent()) || '', 'Ja');
+    assert.equal((await page.locator('[data-testid="system-database"]').textContent()) || '', 'PGlite');
+
     await page.locator('[data-settings-tab="admin"]').click();
     await page.locator('.admin-pane').waitFor();
 
@@ -174,6 +183,7 @@ test('regression: admin UI creates users and forces the first password change', 
     assert.match(title, /bob/);
     assert.doesNotMatch(title, /alice/);
     assert.equal(await page.locator('[data-settings-tab="admin"]').count(), 0);
+    assert.equal(await page.locator('[data-settings-tab="system"]').count(), 0);
     await page.locator('[data-settings-tab="security"]').click();
     await page.locator('#tok-label').fill('bob-token');
     await page.locator('#tok-add').click();

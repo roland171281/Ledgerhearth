@@ -65,6 +65,7 @@ export const api = (() => {
   }
 
   return {
+    getVersion: () => request('GET', '/api/version', undefined, { ignoreUnauthorized: true }),
     getSession: () => request('GET', '/api/auth/session', undefined, { ignoreUnauthorized: true }),
     setupFirstUser: (username, password, displayName) =>
       request('POST', '/api/auth/setup', { username, password, displayName }, { ignoreUnauthorized: true }),

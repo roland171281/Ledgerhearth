@@ -164,6 +164,7 @@ function openSettingsModal(initialTab = 'account') {
           <button type="button" data-settings-tab="appearance" role="tab">${tr('Darstellung')}</button>
           <button type="button" data-settings-tab="security" role="tab">${tr('Sicherheit')}</button>
           ${isAdmin ? `<button type="button" data-settings-tab="admin" role="tab">${tr('Administration')}</button>` : ''}
+          ${isAdmin ? `<button type="button" data-settings-tab="system" role="tab">${tr('System')}</button>` : ''}
         </nav>
         <div class="settings-content">
           <section data-settings-pane="account" role="tabpanel">
@@ -238,6 +239,7 @@ function openSettingsModal(initialTab = 'account') {
             </div>
           </section>
           ${isAdmin ? `<section data-settings-pane="admin" role="tabpanel" hidden><div id="admin-pane"></div></section>` : ''}
+          ${isAdmin ? `<section data-settings-pane="system" role="tabpanel" hidden><div id="system-pane"></div></section>` : ''}
         </div>
       </div>
       <div class="acc-actions settings-footer">
@@ -254,6 +256,52 @@ function openSettingsModal(initialTab = 'account') {
   const tabs = [...bd.querySelectorAll('[data-settings-tab]')];
   const panes = [...bd.querySelectorAll('[data-settings-pane]')];
   let adminRendered = false;
+  let systemRendered = false;
+
+  const renderSystem = async () => {
+    const pane = bd.querySelector('#system-pane');
+    pane.innerHTML = `
+      <div class="acc-section">
+        <h4>${tr('Systeminformationen')}</h4>
+        <div class="settings-account-info" id="system-info">${tr('Lade…')}</div>
+        <div class="admin-hint">${tr('Die Upgrade-Funktion wird in einem späteren Schritt ergänzt.')}</div>
+        <button type="button" class="acc-btn" id="system-refresh">${tr('Aktualisieren')}</button>
+      </div>
+    `;
+    const info = pane.querySelector('#system-info');
+    const addRow = (label, value, testid) => {
+      const row = document.createElement('div');
+      const key = document.createElement('span');
+      key.textContent = label;
+      const val = document.createElement('strong');
+      val.textContent = value;
+      if (testid) val.dataset.testid = testid;
+      row.append(key, val);
+      info.appendChild(row);
+    };
+    const load = async () => {
+      info.textContent = tr('Lade…');
+      try {
+        const v = await api.getVersion();
+        const build = v.buildTime ? new Date(v.buildTime) : null;
+        const buildText = build && !Number.isNaN(build.getTime())
+          ? build.toLocaleString(i18n.getLocale())
+          : (v.buildTime || '—');
+        info.innerHTML = '';
+        addRow(tr('App-Version'), `v${v.appVersion}`, 'system-app-version');
+        addRow(tr('Schema-Version'), v.schemaVersion ? `${v.schemaVersion} / ${v.latestSchemaVersion}` : tr('Unbekannt'), 'system-schema-version');
+        addRow(tr('Commit'), v.commit || '—', 'system-commit');
+        addRow(tr('Build'), buildText, 'system-build');
+        addRow(tr('Datenbank'), v.database === 'pg' ? 'PostgreSQL' : 'PGlite', 'system-database');
+        addRow(tr('Kompatibel'), v.compatible === null ? tr('Unbekannt') : (v.compatible ? tr('Ja') : tr('Nein')), 'system-compatible');
+      } catch (err) {
+        info.textContent = i18n.errorMessage(err) || tr('Systeminformationen konnten nicht geladen werden');
+      }
+    };
+    pane.querySelector('#system-refresh').onclick = load;
+    await load();
+  };
+
   const showTab = (name) => {
     if (name === 'admin' && !isAdmin) name = 'account';
     for (const tab of tabs) {
@@ -265,6 +313,10 @@ function openSettingsModal(initialTab = 'account') {
     if (name === 'admin' && !adminRendered) {
       adminRendered = true;
       adminUsers.renderInto(bd.querySelector('#admin-pane'));
+    }
+    if (name === 'system' && !systemRendered) {
+      systemRendered = true;
+      renderSystem();
     }
   };
   for (const tab of tabs) tab.onclick = () => showTab(tab.dataset.settingsTab);

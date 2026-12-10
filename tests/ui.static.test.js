@@ -37,6 +37,7 @@ test('UI contract: core/api.js exposes the API surface used by the frontend', ()
   const api = read('public/js/core/api.js');
 
   const requiredMethods = [
+    'getVersion',
     'getSession', 'setupFirstUser', 'login', 'logout', 'logoutAll', 'changePassword', 'updatePreferences',
     'listTokens', 'createToken', 'deleteToken',
     'listUsers', 'createUser', 'updateUser', 'resetUserPassword', 'revokeUserSessions',

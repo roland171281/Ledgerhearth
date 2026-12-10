@@ -10,6 +10,31 @@ const LEGACY_MARKERS = {
   '002_priority_invert': 'priority-scale-invert',
 };
 
+function listMigrationFiles() {
+  return fs.readdirSync(MIGRATIONS_DIR)
+    .filter((f) => /^\d+_.*\.sql$/i.test(f))
+    .sort();
+}
+
+/** Numeric schema version of a migration id/file, or null for legacy markers. */
+function migrationNumber(id) {
+  const match = String(id || '').match(/^(\d+)_/);
+  return match ? Number(match[1]) : null;
+}
+
+/** Latest schema version shipped with this app, e.g. "008". */
+function latestSchemaVersion() {
+  const files = listMigrationFiles();
+  const last = files[files.length - 1];
+  return last ? String(migrationNumber(last)).padStart(3, '0') : '000';
+}
+
+/** Latest migration id shipped with this app, e.g. "008_app_meta". */
+function latestSchemaVersionId() {
+  const files = listMigrationFiles();
+  return files.length ? files[files.length - 1].replace(/\.sql$/i, '') : null;
+}
+
 /**
  * Applies numbered SQL migrations in `server/db/migrations/*.sql` idempotently,
  * recording applied IDs in `schema_migrations`.
@@ -23,12 +48,22 @@ async function runMigrations({ transaction, query }) {
     'CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())'
   );
 
-  const files = fs.readdirSync(MIGRATIONS_DIR)
-    .filter((f) => /^\d+_.*\.sql$/i.test(f))
-    .sort();
+  const files = listMigrationFiles();
 
   const existingR = await query('SELECT id FROM schema_migrations');
   const applied = new Set(existingR.rows.map((r) => r.id));
+
+  // Refuse to run an older app against a newer database. Downgrades are not
+  // safe because migrations are forward-only; restore a backup instead.
+  const latest = Number(latestSchemaVersion());
+  const appliedNumbers = [...applied].map(migrationNumber).filter((n) => n !== null);
+  const appliedLatest = appliedNumbers.length ? Math.max(...appliedNumbers) : 0;
+  if (appliedLatest > latest) {
+    throw new Error(
+      `Database schema ${String(appliedLatest).padStart(3, '0')} is newer than this app supports ` +
+      `(latest ${String(latest).padStart(3, '0')}). Upgrade the app before starting.`
+    );
+  }
 
   for (const file of files) {
     const id = file.replace(/\.sql$/i, '');
@@ -48,6 +83,22 @@ async function runMigrations({ transaction, query }) {
     });
     applied.add(id);
   }
+
+  // The migrator owns schema_version: app code must never write it.
+  await transaction(async (tx) => {
+    await tx.query(
+      `INSERT INTO app_meta (key, value, updated_at)
+       VALUES ('schema_version', $1, NOW())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+      [latestSchemaVersion()]
+    );
+  });
 }
 
-module.exports = { runMigrations };
+module.exports = {
+  runMigrations,
+  listMigrationFiles,
+  migrationNumber,
+  latestSchemaVersion,
+  latestSchemaVersionId,
+};

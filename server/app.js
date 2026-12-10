@@ -17,6 +17,7 @@ const { createTagRoutes } = require('./routes/tag-routes');
 const { createAttachmentRoutes } = require('./routes/attachment-routes');
 const { createMcpHttpRoutes } = require('../mcp/http');
 const { serveStatic } = require('./router');
+const { getVersionInfo } = require('./version');
 
 function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit } = {}) {
   const store = createStore(db);
@@ -86,6 +87,12 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
           return res.end();
         }
         return sendJson(res, 200, { ok: true, db: db.getMode() });
+      }
+
+      // Public, secret-free version contract (footer, admin System tab,
+      // external monitoring). Never expose configuration here.
+      if (method === 'GET' && pathname === '/api/version') {
+        return sendJson(res, 200, await getVersionInfo(db));
       }
 
       const ctx = { req, res, url, pathname, method, store, auth, sse };

@@ -259,6 +259,19 @@ function allTagCounts() {
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
+async function loadVersionLine() {
+  try {
+    const info = await api.getVersion();
+    const line = $('#version-line');
+    if (line) {
+      const dbLabel = info.database === 'pg' ? 'PostgreSQL' : 'PGlite';
+      line.textContent = `myTODOs v${info.appVersion} · ${dbLabel}`;
+    }
+  } catch {
+    // The footer is decorative; a failed version request must not block the app.
+  }
+}
+
 async function loadAllData() {
   data = JSON.parse(await api.load());
   if (!data.days) data.days = {};
@@ -292,6 +305,7 @@ async function loadAllData() {
   applyTheme(localStorage.getItem('theme') || 'light', { sync: false });
   applyFontSize(localStorage.getItem('font_size') || 'normal', { sync: false });
   applyStaticI18n();
+  loadVersionLine();
   $('#theme-btn').onclick = () => applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
 
   // Esc closes the overlay or the filter popover

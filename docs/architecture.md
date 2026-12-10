@@ -34,6 +34,7 @@ MCP client ──stdio/HTTP──┘                         │
 server/
   app.js                  HTTP server, middleware, route dispatch, error mapping
   index.js                process entry point, migrations, bootstrap user
+  version.js              app/build/schema metadata and /api/version contract
   router.js               static serving from public/ (MIME, ETag, traversal guard)
   http.js                 JSON responses, body parsing, security headers
   errors.js               HttpError + stable error codes
@@ -45,6 +46,7 @@ server/
   routes/                 HTTP route modules
   auth/                   password, session, middleware, rate-limit
   db/                     pg/PGlite adapter, migrator, SQL migrations
+                          (app_meta records schema_version/app_version)
 
 public/
   index.html              static shell
@@ -71,7 +73,7 @@ tests/                    unit, API, migration, static, E2E, desktop smoke
 3. Each request goes through:
    - security headers (`nosniff`, `Referrer-Policy`, `X-Frame-Options`)
    - static file serving from `public/` (GET/HEAD only)
-   - `/healthz` (no auth)
+   - `/healthz` and `/api/version` (no auth)
    - public auth routes (`/api/auth/session`, setup, login, logout)
    - authentication for all other `/api/*` routes
    - route modules in order until one handles the request
