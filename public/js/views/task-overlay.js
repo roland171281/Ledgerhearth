@@ -180,7 +180,8 @@ function buildOverlay(t) {
   const fieldsEl = root.querySelector('#ov-fields');
   fieldsEl.innerHTML = `
     <button class="ghost-btn" id="ov-add-sub">${tr('＋ Unteraufgabe')}</button>
-    <label class="field" title="${tr('Mausrad: Liste wechseln')}">${tr('Liste')}
+    <label class="field field-pill" title="${tr('Mausrad: Liste wechseln')}">
+      <span class="field-label">${tr('Liste')}</span>
       <select id="f-list" ${t.list === 'done' ? `disabled title="${tr('Zum Wiedereröffnen zuerst "Erledigt" abwählen')}"` : ''}>
         <option value="inbox">INBOX</option>
         <option value="working">WORKING ON</option>
@@ -189,15 +190,17 @@ function buildOverlay(t) {
         ${t.list === 'done' ? `<option value="done" selected>${tr('DONE (erledigt)')}</option>` : ''}
       </select>
     </label>
-    <label class="field" title="${tr('Mausrad: Priorität ändern')}">${tr('Priorität')}
+    <label class="field field-pill" title="${tr('Mausrad: Priorität ändern')}">
+      <span class="field-label">${tr('Priorität')}</span>
       <select id="f-prio">
         ${[1,2,3,4,5].map((n) => `<option value="${n}">${n}${n === 1 ? ' ' + tr('(kritisch)') : n === 5 ? ' ' + tr('(niedrig)') : ''}</option>`).join('')}
       </select>
     </label>
-    <div class="field tags-field">${tr('Tags')}
+    <div class="field field-pill tags-field">
+      <span class="field-label">${tr('Tags')}</span>
       <div class="tag-editor" id="f-tags-editor"></div>
     </div>
-    <div class="field due-field">
+    <div class="field field-pill due-field">
       <span class="field-label">${tr('Fällig')}</span>
       <div class="due-editor">
         <button type="button" class="due-trigger" id="f-due-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="f-due-popover">

@@ -251,6 +251,16 @@ test('UI E2E: open task overlay, change title, save note, close', async (t) => {
     await page.locator('[data-testid="task-overlay"]').waitFor();
     await page.locator('[data-testid="overlay-title"]').waitFor();
 
+    // Field labels live inside the pill and are separated from the value.
+    assert.equal(await page.locator('.field-pill .field-label').count(), 4);
+    assert.equal(
+      await page.locator('.field-pill .field-label').first().evaluate((el) => getComputedStyle(el).borderRightWidth),
+      '1px'
+    );
+    const addSubColor = await page.locator('#ov-add-sub').evaluate((el) => getComputedStyle(el).color);
+    const bodyColor = await page.evaluate(() => getComputedStyle(document.body).color);
+    assert.equal(addSubColor, bodyColor);
+
     // Done and waiting controls share the same compact header geometry.
     const doneBox = await page.locator('#f-done-pill').boundingBox();
     const waitBox = await page.locator('#f-wait-btn').boundingBox();

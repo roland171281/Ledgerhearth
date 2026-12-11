@@ -348,6 +348,7 @@ body.dark .h-diff .h-ins, body.dark .h-diff-block.ins { color: var(--diff-ins-te
   border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: calc(13px * var(--font-scale));
 }
 .ghost-btn:hover { background: var(--hover); color: var(--text); }
+#ov-add-sub { color: var(--text); }
 
 /* Active WAITING button: filled like the DONE pill. Must live in this layer
    because the generic .ghost-btn rules here are later than components.css. */
