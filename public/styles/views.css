@@ -91,6 +91,7 @@
 
 .day-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
 .day-head > div { min-width: 0; }
+.day-head-spacer { flex: 1; min-width: 4px; }
 .day-nav {
   border: 1px solid var(--border); background: transparent; color: var(--muted);
   border-radius: 8px;

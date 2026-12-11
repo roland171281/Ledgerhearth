@@ -3,6 +3,7 @@
 import { iconSvg } from '../core/icons.js';
 import { tr, i18n, fmtDate, fmtHours, fmtTime, todayStr, localDateStr, $ } from '../core/format.js';
 import { weekDates, isoWeek } from '../core/dates.js';
+import { calendarModeToggleHtml, bindCalendarModeToggle } from '../components/calendar-mode.js';
 
 export function createWeekView({ getData, setView, render, dayTasks, dayHours, getHours }) {
   let showWeekComments = false;
@@ -29,9 +30,14 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
     const mon = dates[0];
     const sun = dates[dates.length - 1];
     const monD = new Date(mon + 'T12:00:00');
-    const sunD = new Date(sun + 'T12:00:00');
-    const prevAnchor = localDateStr(new Date((isMonth ? monthFirst : monD).getTime() - 864e5));
-    const nextAnchor = localDateStr(new Date((isMonth ? monthLast : sunD).getTime() + 864e5));
+    // Navigate by whole periods so switching back to "Tag" keeps a sensible
+    // anchor: the entered day, otherwise the first day of the visible period.
+    const prevAnchor = isMonth
+      ? localDateStr(new Date(anchorD.getFullYear(), anchorD.getMonth() - 1, 1, 12))
+      : localDateStr(new Date(monD.getTime() - 7 * 864e5));
+    const nextAnchor = isMonth
+      ? localDateStr(new Date(anchorD.getFullYear(), anchorD.getMonth() + 1, 1, 12))
+      : localDateStr(new Date(monD.getTime() + 7 * 864e5));
     const monthLabel = new Intl.DateTimeFormat(i18n.getLocale(), { month: 'long', year: 'numeric' }).format(anchorD);
     const rangeLabel = isMonth
       ? `${fmtDate(localDateStr(monthFirst))} – ${fmtDate(localDateStr(monthLast))}`
@@ -67,6 +73,8 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
       return { dateStr, index, isToday, hasActivity, status, tasks, extras, commentCount, totalHours, weekday, commentsFor };
     });
     const days = allDays.filter((day) => day.hasActivity);
+    const modeName = isMonth ? 'month' : 'week';
+    const dayTarget = dates.includes(anchorDateStr) ? anchorDateStr : dates[0];
 
     const weekCommentTasks = days.reduce((n, day) => n + day.tasks.filter((t) => day.commentsFor(t, day.dateStr).length > 0).length, 0);
 
@@ -79,10 +87,7 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
         </div>
         <button class="day-nav" id="w-next" title="${isMonth ? tr('Nächster Monat') : tr('Nächste Woche')}">›</button>
         <span class="week-head-spacer"></span>
-        <div class="view-toggle" id="week-mode-toggle" title="${tr('Ansicht umschalten')}">
-          <button type="button" data-mode="week" class="${isMonth ? '' : 'on'}">${tr('Woche')}</button>
-          <button type="button" data-mode="month" class="${isMonth ? 'on' : ''}">${tr('Monat')}</button>
-        </div>
+        ${calendarModeToggleHtml(modeName)}
         <button class="ghost-btn week-comments-toggle${!isMonth && showWeekComments ? ' active' : ''}" id="week-comments-toggle" type="button" aria-pressed="${!isMonth && showWeekComments}" ${isMonth ? 'disabled' : ''} title="${isMonth ? tr('Kommentare sind in der Monatsansicht nicht verfügbar') : tr('Alle Kommentare ein-/ausblenden')}">${iconSvg('message-square', 'icon-comments button-icon')} ${tr('Kommentare')}${isMonth ? '' : `<span class="comments-toggle-count">${weekCommentTasks}</span>`}</button>
       </div>
       <div class="week-grid" id="week-grid"></div>
@@ -90,13 +95,7 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
 
     $('#w-prev').onclick = () => { setView({ type: 'week', date: prevAnchor, mode }); render(); };
     $('#w-next').onclick = () => { setView({ type: 'week', date: nextAnchor, mode }); render(); };
-    for (const button of main.querySelectorAll('#week-mode-toggle button')) {
-      button.onclick = () => {
-        if (button.dataset.mode === mode) return;
-        setView({ type: 'week', date: anchorDateStr, mode: button.dataset.mode });
-        render();
-      };
-    }
+    bindCalendarModeToggle(main, { mode: modeName, date: dayTarget, setView, render });
     if (!isMonth) {
       $('#week-comments-toggle').onclick = () => { showWeekComments = !showWeekComments; render(); };
     }
@@ -292,28 +291,38 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
       }
 
       dayEl.innerHTML = `
-        <div class="week-day-head" role="button" tabindex="0" aria-expanded="${!collapsed}" aria-controls="week-day-${day.index}">
-          <span class="week-chevron">${iconSvg('chevron-right', 'week-chevron')}</span>
-          <span class="week-day-name">${esc(day.weekday)}${day.isToday ? `<span class="week-today">${tr('Heute')}</span>` : ''}</span>
-          <span class="week-day-date">${esc(fmtDate(day.dateStr))}</span>
+        <div class="week-day-head">
+          <button type="button" class="week-chevron" aria-expanded="${!collapsed}" aria-controls="week-day-${day.index}" title="${tr('Tag ein-/ausklappen')}">${iconSvg('chevron-right')}</button>
+          <button type="button" class="week-day-open" data-open-day="${day.dateStr}" title="${tr('Tag öffnen')}">
+            <span class="week-day-name">${esc(day.weekday)}${day.isToday ? `<span class="week-today">${tr('Heute')}</span>` : ''}</span>
+            <span class="week-day-date">${esc(fmtDate(day.dateStr))}</span>
+          </button>
           <span class="week-day-spacer"></span>
           ${day.totalHours > 0 ? `<span class="week-day-total">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(day.totalHours))}</span>` : ''}
         </div>
         <div class="week-day-body" id="week-day-${day.index}">${itemsHtml}</div>
       `;
 
-      const head = dayEl.querySelector('.week-day-head');
-      head.onclick = () => {
+      const openDay = () => {
+        setView({ type: 'day', date: day.dateStr });
+        render();
+      };
+      // Anywhere in the day card opens the day view; the chevron is the only
+      // control that expands/collapses the compact week list.
+      dayEl.onclick = (e) => {
+        // Keep future inline controls (buttons, links, inputs) inside the day
+        // from being swallowed by the day navigation.
+        const control = e.target.closest('button, a, input, textarea, select, [contenteditable="true"]');
+        if (control && !control.classList.contains('week-day-open')) return;
+        openDay();
+      };
+      const chevron = dayEl.querySelector('.week-chevron');
+      chevron.onclick = (e) => {
+        e.stopPropagation();
         const isCollapsed = dayEl.classList.toggle('collapsed');
-        head.setAttribute('aria-expanded', String(!isCollapsed));
+        chevron.setAttribute('aria-expanded', String(!isCollapsed));
         if (isCollapsed) collapsedWeekDays.add(day.dateStr);
         else collapsedWeekDays.delete(day.dateStr);
-      };
-      head.onkeydown = (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          head.click();
-        }
       };
       grid.appendChild(dayEl);
     }

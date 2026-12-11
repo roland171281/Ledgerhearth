@@ -10,6 +10,7 @@ import { collapsedDayCards } from '../core/state.js';
 import { startCommentEdit } from '../components/comment-edit.js';
 import { dueBadge } from '../components/due-badge.js';
 import { selectToday } from '../core/today.js';
+import { calendarModeToggleHtml, bindCalendarModeToggle } from '../components/calendar-mode.js';
 
 function byPriority(a, b) {
   return (a.priority || 5) - (b.priority || 5) || a.createdAt.localeCompare(b.createdAt);
@@ -46,6 +47,8 @@ function renderDay(main, dateStr) {
         <div class="subtitle">${tr('{done} erledigt · {worked} bearbeitet', { done: done.length, worked: worked.length + ((getData().days[dateStr] || {}).extras || []).length })}</div>
       </div>
       <button class="day-nav" id="d-next">›</button>
+      <span class="day-head-spacer"></span>
+      ${calendarModeToggleHtml('day')}
       <span class="day-total" id="day-total" title="${tr('Gesamtstunden an diesem Tag (Aufgaben + Sonstiges)')}"></span>
     </div>
 
@@ -545,6 +548,7 @@ function renderDay(main, dateStr) {
 
   $('#d-prev').onclick = () => { setView({ type: 'day', date: prev }); render(); };
   $('#d-next').onclick = () => { setView({ type: 'day', date: next }); render(); };
+  bindCalendarModeToggle(main, { mode: 'day', date: dateStr, setView, render });
 
   const day = getData().days[dateStr] || (getData().days[dateStr] = { notes: '' });
   buildEditor($('#day-editor'), () => day.notes, (html) => {

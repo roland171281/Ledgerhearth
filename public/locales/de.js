@@ -9,5 +9,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else (root.__MYTODOS_LOCALES = root.__MYTODOS_LOCALES || {}).de = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  return {};
+  return {
+    'Tagesansicht': 'Tag',
+  };
 });

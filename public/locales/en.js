@@ -38,6 +38,9 @@
 
     // Navigation / views
     'Tagebuch': 'Diary',
+    'Tagesansicht': 'Day',
+    'Tag ein-/ausklappen': 'Collapse/expand day',
+    'Tag öffnen': 'Open day',
     'Woche': 'Week',
     'KW {week}': 'CW {week}',
     'alle Tage …': 'all days …',
@@ -82,6 +85,7 @@
     'Ziehen zum Ändern der Bildgröße': 'Drag to resize image',
     'Aus diesem Tag ausblenden': 'Hide from this day',
     'Ansicht umschalten': 'Toggle view',
+    'Ansicht wählen': 'Choose view',
     ' · Mit der Maus zwischen den Spalten ziehen · Sortierung gilt für alle Spalten': ' · Drag columns with the mouse · sorting applies to all columns',
     'INBOX → WAITING': 'INBOX → WAITING',
     'WAITING → INBOX': 'WAITING → INBOX',

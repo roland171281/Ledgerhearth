@@ -400,6 +400,13 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     assert.ok((await longWeekTitle.evaluate((el) => el.closest('.week-item').getBoundingClientRect().height)) < 24);
     assert.ok((await page.locator('.week-item-extra .week-hours.empty').count()) >= 1);
 
+    // Task rows alternate very subtly so hours are easier to follow.
+    const weekRowBackgrounds = await page.locator('.week-item').evaluateAll((items) =>
+      items.slice(0, 2).map((el) => getComputedStyle(el).backgroundColor)
+    );
+    assert.equal(weekRowBackgrounds[0], 'rgba(0, 0, 0, 0)');
+    assert.notEqual(weekRowBackgrounds[1], 'rgba(0, 0, 0, 0)');
+
     // Comments are off by default and toggle like HEUTE.
     const commentsToggle = page.locator('#week-comments-toggle');
     assert.equal(await commentsToggle.getAttribute('aria-pressed'), 'false');
@@ -409,18 +416,46 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     await commentsToggle.click();
     assert.doesNotMatch((await page.locator('.week-grid').textContent()) || '', /Montag-Kommentar/);
 
-    // Each day can be collapsed/expanded.
+    // The chevron expands/collapses; any other click in the day opens it.
     const monday = page.locator('.week-day').first();
-    const mondayHead = monday.locator('.week-day-head');
-    await mondayHead.click();
-    assert.equal(await mondayHead.getAttribute('aria-expanded'), 'false');
+    const mondayChevron = monday.locator('.week-chevron');
+    await mondayChevron.click();
+    assert.equal(await mondayChevron.getAttribute('aria-expanded'), 'false');
     assert.equal(await monday.locator('.week-day-body').isVisible(), false);
-    await mondayHead.press('Enter');
-    assert.equal(await mondayHead.getAttribute('aria-expanded'), 'true');
+    await mondayChevron.press('Enter');
+    assert.equal(await mondayChevron.getAttribute('aria-expanded'), 'true');
     assert.equal(await monday.locator('.week-day-body').isVisible(), true);
 
+    await monday.locator('.week-day-body').click();
+    await page.locator('.day-head').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Montag|Monday/i);
+    assert.equal(await page.locator('.calendar-mode-toggle [data-calendar-mode="day"]').getAttribute('aria-pressed'), 'true');
+
+    // The open button is keyboard-operable; the header outside the chevron
+    // also opens the day.
+    await page.locator('.calendar-mode-toggle [data-calendar-mode="week"]').click();
+    await page.locator('.week-grid').waitFor();
+    await page.locator('.week-day-open').first().press('Enter');
+    await page.locator('.day-head').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Montag|Monday/i);
+    await page.locator('.calendar-mode-toggle [data-calendar-mode="week"]').click();
+    await page.locator('.week-grid').waitFor();
+    await page.locator('.week-day-total').first().click();
+    await page.locator('.day-head').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Montag|Monday/i);
+
+    // Day -> week -> day keeps the entered day, not "today".
+    await page.locator('.calendar-mode-toggle [data-calendar-mode="week"]').click();
+    await page.locator('.week-grid').waitFor();
+    assert.equal(await page.locator('.calendar-mode-toggle [data-calendar-mode="week"]').getAttribute('aria-pressed'), 'true');
+    await page.locator('.calendar-mode-toggle [data-calendar-mode="day"]').click();
+    await page.locator('.day-head').waitFor();
+    assert.match((await page.locator('#main h1').textContent()) || '', /Montag|Monday/i);
+    await page.locator('.calendar-mode-toggle [data-calendar-mode="week"]').click();
+    await page.locator('.week-grid').waitFor();
+
     // The same view has a month archive: all weekdays, compact cells, no comments.
-    await page.locator('#week-mode-toggle [data-mode="month"]').click();
+    await page.locator('.calendar-mode-toggle [data-calendar-mode="month"]').click();
     await page.locator('.month-calendar').waitFor();
     assert.match((await page.locator('#main h1').textContent()) || '', /Monatsansicht|Month/i);
     assert.ok((await page.locator('.month-week-row').count()) >= 4);
@@ -437,6 +472,7 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     await page.locator('#w-prev').click();
     await page.locator('.month-calendar').waitFor();
     assert.notEqual((await page.locator('#main h1').textContent()) || '', monthTitle);
+    assert.equal(await page.locator('.calendar-mode-toggle [data-calendar-mode="month"]').getAttribute('aria-pressed'), 'true');
     await page.locator('#w-next').click();
     await page.locator('.month-calendar').waitFor();
     assert.equal((await page.locator('#main h1').textContent()) || '', monthTitle);
@@ -480,8 +516,7 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     await page.locator(`.month-cell[data-date="${monStr}"]`).click();
     await page.locator('#main h1').waitFor();
     assert.match((await page.locator('#main h1').textContent()) || '', /Montag|Monday/i);
-    await page.locator('.nav-week-btn').click();
-    await page.locator('#week-mode-toggle [data-mode="week"]').click();
+    await page.locator('.calendar-mode-toggle [data-calendar-mode="week"]').click();
     await page.locator('#main h1').waitFor();
     assert.match((await page.locator('#main h1').textContent()) || '', /Wochenansicht|Week/i);
 
@@ -498,7 +533,7 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     assert.match((await page.locator('.week-grid').textContent()) || '', /Samstags-Einsatz/);
 
     // Weekend entries appear in the month archive only when they exist.
-    await page.locator('#week-mode-toggle [data-mode="month"]').click();
+    await page.locator('.calendar-mode-toggle [data-calendar-mode="month"]').click();
     await page.locator('.month-weekend-row').waitFor();
     assert.match((await page.locator('.month-weekend-row').textContent()) || '', /Samstags-Einsatz/);
     assert.equal(await page.locator(`.month-cell[data-date="${satStr}"]`).count(), 1);
