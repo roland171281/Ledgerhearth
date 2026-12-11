@@ -443,8 +443,34 @@ body.dark .done-pill { color: var(--done-text); }
 /* Due date in the overlay: date input + relative hint + quick actions. */
 .due-field { align-items: flex-start; }
 .due-field .field-label { padding-top: 6px; }
-.due-editor { display: flex; flex-direction: column; gap: 5px; }
-.due-input-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.due-editor { position: relative; display: flex; flex-direction: column; gap: 5px; }
+.due-trigger {
+  display: inline-flex; align-items: center; gap: 7px; justify-content: flex-start;
+  min-width: calc(150px * var(--font-scale));
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  border-radius: 8px; padding: 5px 9px; font-size: calc(13px * var(--font-scale)); cursor: pointer;
+}
+.due-trigger:hover { background: var(--hover); color: var(--text); }
+.due-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.due-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .45; flex: none; }
+.due-trigger-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.due-caret { margin-left: auto; font-size: calc(10px * var(--font-scale)); opacity: .65; }
+.due-trigger.due-overdue { color: var(--danger); border-color: var(--danger-border); }
+.due-trigger.due-today { color: var(--chip-amber-text); border-color: color-mix(in srgb, var(--chip-amber-text) 22%, transparent); }
+.due-trigger.due-tomorrow, .due-trigger.due-soon { color: var(--chip-sky-text); border-color: color-mix(in srgb, var(--chip-sky-text) 20%, transparent); }
+.due-trigger.due-later { color: var(--text); }
+.due-trigger.due-overdue .due-dot, .due-trigger.due-today .due-dot, .due-trigger.due-tomorrow .due-dot, .due-trigger.due-soon .due-dot, .due-trigger.due-later .due-dot { opacity: 1; }
+.due-popover {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+  width: calc(300px * var(--font-scale)); max-width: calc(100vw - 80px);
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); box-shadow: var(--shadow-lg);
+}
+.due-popover[hidden] { display: none; }
+.due-date-row { display: flex; align-items: center; gap: 8px; }
+.due-popover-label { font-size: calc(12px * var(--font-scale)); color: var(--muted); white-space: nowrap; }
+.due-date-row input { flex: 1; min-width: 0; }
 .due-hint { font-size: calc(11.5px * var(--font-scale)); color: var(--muted); }
 .due-hint.due-overdue { color: var(--danger); font-weight: 600; }
 .due-hint.due-today { color: var(--chip-amber-text); font-weight: 600; }

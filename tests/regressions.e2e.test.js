@@ -405,13 +405,20 @@ test('regression: due dates render overdue/today/later with accessible labels', 
     assert.equal(await laterSlot.evaluate((el) => el.classList.contains('due-later')), true);
     assert.doesNotMatch((await laterSlot.textContent()) || '', /Heute|Morgen|Überfällig|Today|Tomorrow|Overdue/);
 
-    // Overlay: relative hint plus quick actions.
+    // Overlay: compact due button opens the editor popover.
     await page.locator('.task', { hasText: 'Due overlay regression' }).locator('.title').click();
     await page.locator('[data-testid="task-overlay"]').waitFor();
+    const dueTrigger = page.locator('#f-due-trigger');
     const hint = page.locator('#f-due-hint');
+    assert.match((await dueTrigger.textContent()) || '', /Heute|Today/);
+    assert.equal(await dueTrigger.getAttribute('aria-expanded'), 'false');
+    await dueTrigger.click();
+    await page.locator('#f-due-popover').waitFor();
+    assert.equal(await dueTrigger.getAttribute('aria-expanded'), 'true');
     assert.match((await hint.textContent()) || '', /Heute|Today/);
     await page.locator('#f-due-quick button[data-due-days="1"]').click();
     await page.waitForTimeout(250);
+    assert.match((await dueTrigger.textContent()) || '', /Morgen|Tomorrow/);
     assert.match((await hint.textContent()) || '', /Morgen|Tomorrow/);
     let state = await alice('GET', '/api/state');
     let saved = (state.data.tasks || []).find((x) => x.id === overlayTask.data.id);
@@ -424,10 +431,14 @@ test('regression: due dates render overdue/today/later with accessible labels', 
     assert.equal(saved.due, localDate(nextWeek));
     await page.locator('#f-due-quick button[data-due-clear="1"]').click();
     await page.waitForTimeout(250);
+    assert.match((await dueTrigger.textContent()) || '', /Kein Datum|No date/);
     assert.match((await hint.textContent()) || '', /Kein Fälligkeitsdatum|No due date/);
     state = await alice('GET', '/api/state');
     saved = (state.data.tasks || []).find((x) => x.id === overlayTask.data.id);
     assert.equal(saved.due, '');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#f-due-popover').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'f-due-trigger');
     await page.locator('#ov-close').click();
 
     // The HEUTE cockpit keeps its dedicated groups for real deadlines.

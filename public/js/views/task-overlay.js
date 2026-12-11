@@ -197,18 +197,26 @@ function buildOverlay(t) {
     <div class="field tags-field">${tr('Tags')}
       <div class="tag-editor" id="f-tags-editor"></div>
     </div>
-    <div class="field due-field" title="${tr('Mausrad: Fälligkeitsdatum ±1 Tag (ohne Datum startet es bei heute)')}">
+    <div class="field due-field">
       <span class="field-label">${tr('Fällig')}</span>
       <div class="due-editor">
-        <div class="due-input-row">
-          <input type="date" id="f-due" />
-          <span class="due-hint" id="f-due-hint"></span>
-        </div>
-        <div class="due-quick" id="f-due-quick">
-          <button type="button" data-due-days="0">${tr('Heute')}</button>
-          <button type="button" data-due-days="1">${tr('Morgen')}</button>
-          <button type="button" data-due-days="7">${tr('Nächste Woche')}</button>
-          <button type="button" data-due-clear="1">${tr('Leeren')}</button>
+        <button type="button" class="due-trigger" id="f-due-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="f-due-popover">
+          <span class="due-dot" aria-hidden="true"></span>
+          <span class="due-trigger-label" id="f-due-label"></span>
+          <span class="due-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="due-popover" id="f-due-popover" role="dialog" aria-label="${tr('Fälligkeit')}" hidden>
+          <label class="due-date-row" for="f-due">
+            <span class="due-popover-label">${tr('Fällig am')}</span>
+            <input type="date" id="f-due" />
+          </label>
+          <div class="due-quick" id="f-due-quick">
+            <button type="button" data-due-days="0">${tr('Heute')}</button>
+            <button type="button" data-due-days="1">${tr('Morgen')}</button>
+            <button type="button" data-due-days="7">${tr('Nächste Woche')}</button>
+            <button type="button" data-due-clear="1">${tr('Leeren')}</button>
+          </div>
+          <div class="due-hint" id="f-due-hint"></div>
         </div>
       </div>
     </div>
@@ -233,6 +241,9 @@ function buildOverlay(t) {
   };
   const due = fieldsEl.querySelector('#f-due');
   const dueHint = fieldsEl.querySelector('#f-due-hint');
+  const dueTrigger = fieldsEl.querySelector('#f-due-trigger');
+  const dueTriggerLabel = fieldsEl.querySelector('#f-due-label');
+  const duePopover = fieldsEl.querySelector('#f-due-popover');
   const dueLabelOptions = {
     dateShort: fmtDateShort,
     dateLong: fmtDate,
@@ -244,10 +255,43 @@ function buildOverlay(t) {
   };
   const updateDueHint = () => {
     const info = t.due ? dueDateInfo(t.due, todayStr(), dueLabelOptions) : null;
+    const label = info ? info.label : tr('Kein Datum');
     dueHint.className = 'due-hint' + (info ? ` due-${info.state}` : '');
-    dueHint.textContent = info ? info.label : tr('Kein Fälligkeitsdatum');
+    dueHint.textContent = info ? info.title : tr('Kein Fälligkeitsdatum');
     dueHint.title = info ? info.title : '';
+    dueTrigger.className = 'due-trigger' + (info ? ` due-${info.state}` : ' due-none');
+    dueTriggerLabel.textContent = label;
+    dueTrigger.title = info ? info.title : tr('Kein Datum');
+    dueTrigger.setAttribute('aria-label', `${tr('Fällig')}: ${label}`);
   };
+  const openDuePopover = () => {
+    if (!duePopover.hidden) return;
+    duePopover.hidden = false;
+    dueTrigger.setAttribute('aria-expanded', 'true');
+    due.focus();
+  };
+  const closeDuePopover = (focusTrigger = false) => {
+    if (duePopover.hidden) return;
+    duePopover.hidden = true;
+    dueTrigger.setAttribute('aria-expanded', 'false');
+    if (focusTrigger) dueTrigger.focus();
+  };
+  dueTrigger.onclick = (e) => {
+    e.stopPropagation();
+    if (duePopover.hidden) openDuePopover();
+    else closeDuePopover(true);
+  };
+  duePopover.addEventListener('click', (e) => e.stopPropagation());
+  fieldsEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !duePopover.hidden) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeDuePopover(true);
+    }
+  });
+  root.addEventListener('click', (e) => {
+    if (!e.target.closest('.due-field')) closeDuePopover();
+  });
   const setDue = (value) => {
     t.due = value || '';
     due.value = t.due;
