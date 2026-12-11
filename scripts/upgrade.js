@@ -557,7 +557,10 @@ function checkout(commit) {
 
 async function startPodman() {
   log(`building and starting Compose service ${CONFIG.composeAppService}`);
-  run(CONFIG.composeCmd[0], composeArgs(['up', '-d', '--build', CONFIG.composeAppService]));
+  // podman-compose can reuse a stale image even after `up --build`; force a
+  // clean build and recreate the app container so the checked-out code wins.
+  run(CONFIG.composeCmd[0], composeArgs(['build', '--no-cache', CONFIG.composeAppService]));
+  run(CONFIG.composeCmd[0], composeArgs(['up', '-d', '--force-recreate', '--no-deps', CONFIG.composeAppService]));
 }
 
 function lockPath() {
