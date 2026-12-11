@@ -257,7 +257,7 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
       for (const t of day.tasks) {
         const hours = getHours(t, day.dateStr);
         const hoursHtml = hours > 0
-          ? `<span class="week-hours">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(hours))}</span>`
+          ? `<span class="week-hours">${esc(fmtHours(hours))}</span>`
           : `<span class="week-hours empty">—</span>`;
         const cs = day.commentsFor(t, day.dateStr);
         const commentsHtml = showWeekComments && cs.length ? `
@@ -272,7 +272,7 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
         itemsHtml += `
           <div class="week-item${t.done ? ' done' : ''}">
             <div class="week-item-head">
-              <span class="week-item-title">${esc(t.title || tr('(ohne Titel)'))}</span>
+              <span class="week-item-title" title="${esc(t.title || tr('(ohne Titel)'))}">${esc(t.title || tr('(ohne Titel)'))}</span>
               ${hoursHtml}
             </div>
             ${commentsHtml}
@@ -280,27 +280,24 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
       }
       for (const ex of day.extras) {
         const hoursHtml = ex.hours
-          ? `<span class="week-hours">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(ex.hours))}</span>`
+          ? `<span class="week-hours">${esc(fmtHours(ex.hours))}</span>`
           : `<span class="week-hours empty">—</span>`;
         itemsHtml += `
           <div class="week-item week-item-extra">
             <div class="week-item-head">
-              <span class="week-item-title">${iconSvg('globe', 'icon-overview chip-icon')}${esc(ex.title || tr('(ohne Titel)'))}</span>
+              <span class="week-item-title" title="${esc(ex.title || tr('(ohne Titel)'))}">${iconSvg('globe', 'icon-overview chip-icon')}${esc(ex.title || tr('(ohne Titel)'))}</span>
               ${hoursHtml}
             </div>
           </div>`;
       }
 
-      const count = day.tasks.length + day.extras.length;
       dayEl.innerHTML = `
         <div class="week-day-head" role="button" tabindex="0" aria-expanded="${!collapsed}" aria-controls="week-day-${day.index}">
           <span class="week-chevron">${iconSvg('chevron-right', 'week-chevron')}</span>
           <span class="week-day-name">${esc(day.weekday)}${day.isToday ? `<span class="week-today">${tr('Heute')}</span>` : ''}</span>
           <span class="week-day-date">${esc(fmtDate(day.dateStr))}</span>
           <span class="week-day-spacer"></span>
-          ${day.totalHours > 0 ? `<span class="day-hours">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(day.totalHours))}</span>` : ''}
-          <span class="day-count">${tr(count === 1 ? '{count} Eintrag' : '{count} Einträge', { count })}</span>
-          ${day.commentCount ? `<span class="day-comments">${iconSvg('message-square', 'icon-comments chip-icon')}${day.commentCount}</span>` : ''}
+          ${day.totalHours > 0 ? `<span class="week-day-total">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(day.totalHours))}</span>` : ''}
         </div>
         <div class="week-day-body" id="week-day-${day.index}">${itemsHtml}</div>
       `;

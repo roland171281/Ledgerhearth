@@ -324,6 +324,14 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
   });
   const noHours = await alice('POST', '/api/tasks', { title: 'Ohne Stunden', list: 'backlog' });
   await alice('PUT', `/api/tasks/${noHours.data.id}/work/${monStr}`, { hours: 0 });
+  const quoted = await alice('POST', '/api/tasks', { title: 'Zitat "Test" & <b>', list: 'working' });
+  await alice('PUT', `/api/tasks/${quoted.data.id}/work/${monStr}`, { hours: 1 });
+  const longWeek = await alice('POST', '/api/tasks', {
+    title: 'Wochenaufgabe mit sehr langem Titel ' + 'Y'.repeat(120),
+    list: 'working',
+  });
+  await alice('PUT', `/api/tasks/${longWeek.data.id}/work/${monStr}`, { hours: 1 });
+  await alice('POST', `/api/days/${monStr}/extras`, { title: 'Extra ohne Stunden', hours: 0 });
   const doneNoHours = await alice('POST', '/api/tasks', { title: 'Erledigt ohne Stunden', list: 'working' });
   await alice('PATCH', `/api/tasks/${doneNoHours.data.id}`, {
     done: true,
@@ -366,6 +374,31 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     assert.doesNotMatch(weekText || '', /Montag-Kommentar/);
     assert.doesNotMatch(weekText || '', /Geheime Tagesnotiz/);
     assert.equal(await page.locator('.week-grid .week-hours.empty').count() >= 2, true);
+
+    // Week rows use the compact month-style representation: no inner badges,
+    // no per-day counters and no rounded cards around each entry.
+    assert.equal(await page.locator('.week-day .day-count, .week-day .day-comments, .week-day .day-hours').count(), 0);
+    assert.equal(await page.locator('.week-day-total').count(), 1);
+    assert.equal(await page.locator('.week-hours .ui-icon').count(), 0);
+    const weekRowStyle = await page.locator('.week-item').first().evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { borderTop: s.borderTopWidth, radius: s.borderRadius, background: s.backgroundColor };
+    });
+    assert.deepEqual(weekRowStyle, { borderTop: '0px', radius: '0px', background: 'rgba(0, 0, 0, 0)' });
+    const weekHoursStyle = await page.locator('.week-hours').first().evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { background: s.backgroundColor, radius: s.borderRadius };
+    });
+    assert.deepEqual(weekHoursStyle, { background: 'rgba(0, 0, 0, 0)', radius: '0px' });
+    const quotedTitle = page.locator('.week-item-title', { hasText: 'Zitat "Test" & <b>' });
+    assert.equal(await quotedTitle.count(), 1);
+    assert.equal(await quotedTitle.getAttribute('title'), 'Zitat "Test" & <b>');
+    assert.equal(await quotedTitle.textContent(), 'Zitat "Test" & <b>');
+    assert.equal(await quotedTitle.locator('b').count(), 0);
+    const longWeekTitle = page.locator('.week-item-title', { hasText: 'Wochenaufgabe mit sehr langem Titel' });
+    assert.equal(await longWeekTitle.evaluate((el) => getComputedStyle(el).textOverflow), 'ellipsis');
+    assert.ok((await longWeekTitle.evaluate((el) => el.closest('.week-item').getBoundingClientRect().height)) < 24);
+    assert.ok((await page.locator('.week-item-extra .week-hours.empty').count()) >= 1);
 
     // Comments are off by default and toggle like HEUTE.
     const commentsToggle = page.locator('#week-comments-toggle');
