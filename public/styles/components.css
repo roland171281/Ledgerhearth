@@ -147,7 +147,7 @@
 /* Done pill in the style of the header buttons, subtly green; done = green fill + date */
 .done-pill {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  min-width: calc(109px * var(--font-scale)); line-height: 1.4;
+  width: calc(109px * var(--font-scale)); line-height: 1.4;
   border: 1px solid var(--border); background: transparent;
   color: var(--done-text);
   border-radius: 9px; padding: 7px 14px; font-size: calc(13px * var(--font-scale));
@@ -156,6 +156,7 @@
 body.dark .done-pill { color: var(--done-text); }
 .done-pill .pill-check { font-weight: 700; color: var(--done-check-bg); line-height: 1; }
 .done-pill.on {
+  width: auto; min-width: calc(109px * var(--font-scale));
   background: var(--done-check-bg); border-color: var(--done-check-bg);
   color: var(--on-accent); font-weight: 600;
 }
