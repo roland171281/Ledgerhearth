@@ -417,6 +417,9 @@ test('regression: due dates render overdue/today/later with accessible labels', 
     await page.locator('#f-due-popover').waitFor();
     assert.equal(await dueTrigger.getAttribute('aria-expanded'), 'true');
     assert.equal(await page.locator('#f-due-hint').count(), 0);
+    const dueFieldBox = await page.locator('.due-field').boundingBox();
+    const duePopoverBox = await page.locator('#f-due-popover').boundingBox();
+    assert.ok(Math.abs(duePopoverBox.x - dueFieldBox.x) < 2, 'due popover must align with the field pill, not the trigger');
     const clearDue = page.locator('#f-due-clear');
     assert.equal(await clearDue.isVisible(), true);
     assert.equal(await clearDue.getAttribute('aria-label'), 'Fälligkeit entfernen');

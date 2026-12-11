@@ -496,8 +496,9 @@ body.dark .done-pill { color: var(--done-text); }
 /* Due date in the overlay: date input + relative hint + quick actions. */
 .due-field { align-items: flex-start; }
 .due-field .field-label { padding-top: 6px; }
-.field-pill.due-field { align-items: center; }
+.field-pill.due-field { align-items: center; position: relative; }
 .field-pill.due-field .field-label { padding-top: 0; }
+.field-pill.due-field .due-editor { position: static; }
 .field-pill.due-field .due-trigger {
   border: 0; padding: 3px 0; background: transparent; min-width: calc(150px * var(--font-scale));
 }
