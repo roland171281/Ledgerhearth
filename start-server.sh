@@ -21,6 +21,8 @@ fi
 export HOST="${HOST:-127.0.0.1}"
 export PORT="${PORT:-3000}"
 export COOKIE_SECURE="${COOKIE_SECURE:-false}"
+# Explicitly forward the optional test/PGlite data directory.
+if [ -n "${PGLITE_DIR:-}" ]; then export PGLITE_DIR; fi
 PID_FILE="${MYTODOS_PID_FILE:-/tmp/mytodos-server.pid}"
 echo $$ > "$PID_FILE"
 

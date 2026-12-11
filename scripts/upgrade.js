@@ -46,6 +46,10 @@ const CONFIG = {
   stopCmd: process.env.MYTODOS_STOP_CMD || null,
   composeCmd: (process.env.MYTODOS_COMPOSE_CMD || 'podman compose').split(/\s+/).filter(Boolean),
   composeAppService: process.env.MYTODOS_COMPOSE_APP_SERVICE || 'app',
+  composeProject: process.env.MYTODOS_COMPOSE_PROJECT || null,
+  composeFile: process.env.MYTODOS_COMPOSE_FILE
+    ? path.resolve(process.env.MYTODOS_COMPOSE_FILE)
+    : null,
   timeoutMs: Number(process.env.MYTODOS_UPGRADE_TIMEOUT_MS || 90_000),
 };
 
@@ -193,6 +197,14 @@ function verifyDirCopy(source, copy) {
   const copyHash = hashDir(copy);
   if (sourceHash !== copyHash) fail('Backup verification failed: directory hash differs');
   return { hash: copyHash, files: copyFiles.length };
+}
+
+function composeArgs(extra = []) {
+  const args = [...CONFIG.composeCmd.slice(1)];
+  if (CONFIG.composeProject) args.push('-p', CONFIG.composeProject);
+  if (CONFIG.composeFile) args.push('-f', CONFIG.composeFile);
+  args.push(...extra);
+  return args;
 }
 
 function run(command, args, opts = {}) {
@@ -457,7 +469,7 @@ async function backupPodman(version) {
   try {
     result = spawnSync(
       CONFIG.composeCmd[0],
-      [...CONFIG.composeCmd.slice(1), 'exec', '-T', 'db', 'sh', '-c', 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
+      composeArgs(['exec', '-T', 'db', 'sh', '-c', 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"']),
       { cwd: CONFIG.root, encoding: 'utf8', stdio: ['ignore', outFd, 'pipe'] }
     );
   } finally {
@@ -513,22 +525,22 @@ async function restoreLocal(manifest) {
 
 async function restorePodman(manifest) {
   log('stopping app and restoring PostgreSQL database');
-  run(CONFIG.composeCmd[0], [...CONFIG.composeCmd.slice(1), 'stop', CONFIG.composeAppService]);
-  run(CONFIG.composeCmd[0], [...CONFIG.composeCmd.slice(1), 'up', '-d', 'db']);
+  run(CONFIG.composeCmd[0], composeArgs(['stop', CONFIG.composeAppService]));
+  run(CONFIG.composeCmd[0], composeArgs(['up', '-d', 'db']));
   // A dump contains CREATE TABLE statements. Restoring into the already
   // migrated database would fail; recreate it first and make psql strict.
   run(
     CONFIG.composeCmd[0],
-    [...CONFIG.composeCmd.slice(1), 'exec', '-T', 'db', 'sh', '-c',
-      'dropdb --if-exists --force -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"']
+    composeArgs(['exec', '-T', 'db', 'sh', '-c',
+      'dropdb --if-exists --force -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'])
   );
   const inFd = fs.openSync(manifest.file, 'r');
   let result;
   try {
     result = spawnSync(
       CONFIG.composeCmd[0],
-      [...CONFIG.composeCmd.slice(1), 'exec', '-T', 'db', 'sh', '-c',
-        'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
+      composeArgs(['exec', '-T', 'db', 'sh', '-c',
+        'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"']),
       { cwd: CONFIG.root, encoding: 'utf8', stdio: [inFd, 'pipe', 'pipe'] }
     );
   } finally {
@@ -545,9 +557,7 @@ function checkout(commit) {
 
 async function startPodman() {
   log(`building and starting Compose service ${CONFIG.composeAppService}`);
-  run(CONFIG.composeCmd[0], [
-    ...CONFIG.composeCmd.slice(1), 'up', '-d', '--build', CONFIG.composeAppService,
-  ]);
+  run(CONFIG.composeCmd[0], composeArgs(['up', '-d', '--build', CONFIG.composeAppService]));
 }
 
 function lockPath() {
@@ -719,6 +729,7 @@ module.exports = {
   verifyBackup,
   makeBackupDir,
   findServerPids,
+  composeArgs,
   audit,
   acquireLock,
   backupLocal,

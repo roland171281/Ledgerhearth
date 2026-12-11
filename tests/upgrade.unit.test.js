@@ -15,6 +15,7 @@ const {
   verifyBackup,
   backupLocal,
   restoreLocal,
+  composeArgs,
 } = require('../scripts/upgrade.js');
 
 test('upgrade: CLI parsing and required flags', () => {
@@ -114,5 +115,25 @@ test('upgrade: PGlite backup and restore keep the data directory intact', async 
   } finally {
     Object.assign(CONFIG, original);
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+
+test('upgrade: compose file/project flags stay before the subcommand', () => {
+  const original = { ...CONFIG };
+  try {
+    CONFIG.composeCmd = ['podman', 'compose'];
+    CONFIG.composeProject = 'mytodos-test-postgres';
+    CONFIG.composeFile = '/tmp/test-env/compose.postgres.yml';
+    assert.deepEqual(composeArgs(['up', '-d', 'app']), [
+      'compose', '-p', 'mytodos-test-postgres',
+      '-f', '/tmp/test-env/compose.postgres.yml',
+      'up', '-d', 'app',
+    ]);
+    CONFIG.composeProject = null;
+    CONFIG.composeFile = null;
+    assert.deepEqual(composeArgs(['exec', '-T', 'db']), ['compose', 'exec', '-T', 'db']);
+  } finally {
+    Object.assign(CONFIG, original);
   }
 });

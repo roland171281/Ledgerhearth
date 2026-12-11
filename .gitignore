@@ -7,3 +7,9 @@ dist-win/
 !.env.example
 
 backups/
+
+test-env/data/
+test-env/run/
+test-env/backups/
+test-env/logs/
+test-env/postgres.env

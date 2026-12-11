@@ -1,0 +1,44 @@
+name: mytodos-test-postgres
+
+services:
+  db:
+    image: docker.io/library/postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mytodos_test}
+      POSTGRES_USER: ${POSTGRES_USER:-mytodos_test}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mytodos_test} -d ${POSTGRES_DB:-mytodos_test}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: ..
+      dockerfile: Containerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3200}:3000"
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-mytodos_test}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-mytodos_test}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET missing}
+      COOKIE_SECURE: "false"
+      TRUST_PROXY: "false"
+      MYTODOS_UPDATE_CHECK: auto
+      MYTODOS_UPDATE_REPO: ${MYTODOS_UPDATE_REPO:-roland171281/myTODOs}
+      MYTODOS_UPDATE_TOKEN: ${MYTODOS_UPDATE_TOKEN:-}
+      MYTODOS_UPGRADE_HELPER_URL: http://host.containers.internal:3210
+      MYTODOS_UPGRADE_HELPER_TOKEN: ${MYTODOS_UPGRADE_HELPER_TOKEN:?MYTODOS_UPGRADE_HELPER_TOKEN missing}
+      MYTODOS_BACKUP_DIR: /app/backups
+    volumes:
+      - ./backups/postgres:/app/backups
+
+volumes:
+  pgdata:
