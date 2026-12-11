@@ -105,6 +105,11 @@ export const api = (() => {
       headers: { 'X-MyTODOS-Confirm': 'upgrade' },
     }),
     getUpgradeStatus: () => request('GET', '/api/admin/system/upgrade'),
+    updateSystemSettings: (body) => request('PATCH', '/api/admin/system/settings', body),
+    startBackup: (body) => request('POST', '/api/admin/system/backup', body, {
+      headers: { 'X-MyTODOS-Confirm': 'backup' },
+    }),
+    getBackupStatus: () => request('GET', '/api/admin/system/backup'),
 
     load: async () => JSON.stringify(await request('GET', '/api/state')),
     save: async () => true, // Legacy-No-Op (Mutationen laufen granular)

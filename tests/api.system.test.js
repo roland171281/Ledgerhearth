@@ -29,6 +29,10 @@ test('Admin system API: version/status and explicit update check', async () => {
       upgradeCalls.push(body);
       return { job: { id: 'job_1', state: 'running', to: body.to, mode: body.mode } };
     },
+    backup: async (body) => {
+      upgradeCalls.push({ backup: body });
+      return { job: { id: 'backup_1', state: 'running', action: 'backup', mode: body.mode } };
+    },
     status: async () => ({ job: { id: 'job_1', state: 'succeeded', to: 'v1.1.0', mode: 'local' } }),
   };
   const srv = await startTestServer({ updateChecker, upgradeClient });
@@ -79,9 +83,34 @@ test('Admin system API: version/status and explicit update check', async () => {
     const job = await alice('GET', '/api/admin/system/upgrade');
     assert.equal(job.data.job.state, 'succeeded');
 
+    const settings = await alice('PATCH', '/api/admin/system/settings', {
+      backupDir: '/tmp/mytodos-test-backups',
+    });
+    assert.equal(settings.status, 200);
+    assert.equal(settings.data.backupDir, '/tmp/mytodos-test-backups');
+    const systemAfterSettings = await alice('GET', '/api/admin/system');
+    assert.equal(systemAfterSettings.data.backupDir, '/tmp/mytodos-test-backups');
+
+    const backupNoHeader = await alice('POST', '/api/admin/system/backup', {
+      mode: 'local', password: 'geheim',
+    });
+    assert.equal(backupNoHeader.status, 400);
+    const backupWrongPassword = await alice('POST', '/api/admin/system/backup', {
+      mode: 'local', password: 'wrong',
+    }, { 'X-MyTODOS-Confirm': 'backup' });
+    assert.equal(backupWrongPassword.status, 403);
+    const backupStarted = await alice('POST', '/api/admin/system/backup', {
+      mode: 'local', password: 'geheim',
+    }, { 'X-MyTODOS-Confirm': 'backup' });
+    assert.equal(backupStarted.status, 202);
+    assert.equal(backupStarted.data.job.id, 'backup_1');
+    assert.deepEqual(upgradeCalls.at(-1), { backup: { mode: 'local', backupDir: '/tmp/mytodos-test-backups' } });
+
     const audit = await alice('GET', '/api/admin/audit');
     assert.equal(audit.data.entries.some((e) => e.action === 'system.update_check'), true);
     assert.equal(audit.data.entries.some((e) => e.action === 'system.upgrade_start'), true);
+    assert.equal(audit.data.entries.some((e) => e.action === 'system.backup_start'), true);
+    assert.equal(audit.data.entries.some((e) => e.action === 'system.backup_dir'), true);
 
     // Members cannot read or trigger the system endpoints.
     await srv.store.createUser({ username: 'bob', password: 'bobpass', displayName: 'Bob' });

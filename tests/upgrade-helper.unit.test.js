@@ -49,8 +49,8 @@ test('upgrade helper: authenticated fixed API runs one job at a time', async () 
     port: 0,
     root,
     backupDir: path.join(root, 'backups'),
-    runUpgrade: async (args) => {
-      calls.push(args);
+    runUpgrade: async (args, job, env) => {
+      calls.push({ args, env });
       await new Promise((resolve) => { release = resolve; });
     },
   });
@@ -69,7 +69,7 @@ test('upgrade helper: authenticated fixed API runs one job at a time', async () 
     });
     assert.equal(started.status, 202);
     assert.equal(calls.length, 1);
-    assert.match(calls[0].join(' '), /scripts\/upgrade\.js apply --mode local --to v1\.2\.3 --yes/);
+    assert.match(calls[0].args.join(' '), /scripts\/upgrade\.js apply --mode local --to v1\.2\.3 --yes/);
 
     const busy = await fetch(base + '/apply', {
       method: 'POST',
@@ -83,6 +83,22 @@ test('upgrade helper: authenticated fixed API runs one job at a time', async () 
     const status = await (await fetch(base + '/status', { headers })).json();
     assert.equal(status.job.state, 'succeeded');
     assert.equal(status.job.to, 'v1.2.3');
+
+    // Manual backup uses the configured directory via the child environment.
+    release = null;
+    const backup = await fetch(base + '/backup', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ mode: 'local', backupDir: path.join(root, 'exported') }),
+    });
+    assert.equal(backup.status, 202);
+    assert.match(calls[1].args.join(' '), /scripts\/upgrade\.js backup --mode local/);
+    assert.equal(calls[1].env.MYTODOS_BACKUP_DIR, path.join(root, 'exported'));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const backupStatus = await (await fetch(base + '/status', { headers })).json();
+    assert.equal(backupStatus.job.action, 'backup');
+    assert.equal(backupStatus.job.state, 'succeeded');
   } finally {
     await helper.close();
     fs.rmSync(root, { recursive: true, force: true });

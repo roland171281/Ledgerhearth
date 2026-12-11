@@ -3,6 +3,7 @@
 const { ERROR_CODES, HttpError } = require('../errors');
 const { sendJson, readJsonBody, decodeParam } = require('../http');
 const { getVersionInfo } = require('../version');
+const { getBackupDir, setBackupDir } = require('../settings');
 
 /**
  * Admin-only user administration.
@@ -27,6 +28,18 @@ function createAdminRoutes({ store, db, updateChecker, systemStatus, upgradeClie
 
   async function audit({ actorUserId, targetUserId, action, details }) {
     await store.recordAudit({ actorUserId, targetUserId, action, details });
+  }
+
+  function assertBackupRequest(req, body, expectedMode) {
+    if (req.headers['x-mytodos-confirm'] !== 'backup') {
+      throw new HttpError(400, ERROR_CODES.UPGRADE_CONFIRMATION_REQUIRED, 'Backup-Bestätigung fehlt');
+    }
+    if (!body || typeof body.password !== 'string' || !body.password) {
+      throw new HttpError(400, ERROR_CODES.UPGRADE_CONFIRMATION_REQUIRED, 'Passwortbestätigung fehlt');
+    }
+    if (body.mode !== expectedMode) {
+      throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, `Backup-Modus muss ${expectedMode} sein`);
+    }
   }
 
   function assertUpgradeRequest(req, body, expectedMode) {
@@ -198,12 +211,66 @@ function createAdminRoutes({ store, db, updateChecker, systemStatus, upgradeClie
 
     if (method === 'GET' && pathname === '/api/admin/system') {
       const version = db ? await getVersionInfo(db) : null;
-      const status = systemStatus ? systemStatus.read() : {};
+      const defaultBackupDir = systemStatus && systemStatus.backupDir;
+      const backupDir = db ? await getBackupDir(db, defaultBackupDir) : defaultBackupDir;
+      const status = systemStatus ? systemStatus.read({ backupDir }) : {};
       sendJson(res, 200, {
         version,
         update: updateChecker ? updateChecker.peek() : null,
+        backupDir,
         ...status,
       });
+      return true;
+    }
+
+    if (method === 'PATCH' && pathname === '/api/admin/system/settings') {
+      const body = await readJsonBody(req);
+      let backupDir;
+      try {
+        backupDir = await setBackupDir(db, body.backupDir);
+      } catch (err) {
+        throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, err.message);
+      }
+      await audit({
+        actorUserId: userId,
+        action: 'system.backup_dir',
+        details: { backupDir },
+      });
+      sendJson(res, 200, { ok: true, backupDir });
+      return true;
+    }
+
+    if (method === 'POST' && pathname === '/api/admin/system/backup') {
+      if (enforceUpgradeRateLimit) enforceUpgradeRateLimit(req);
+      const body = await readJsonBody(req);
+      const version = db ? await getVersionInfo(db) : null;
+      const expectedMode = version && version.database === 'pg' ? 'podman' : 'local';
+      assertBackupRequest(req, body, expectedMode);
+      if (!(await store.verifyUserPassword(userId, body.password))) {
+        throw new HttpError(403, ERROR_CODES.INVALID_CREDENTIALS, 'Passwort ist falsch');
+      }
+      if (!upgradeClient || !upgradeClient.enabled) {
+        throw new HttpError(503, ERROR_CODES.UPGRADE_HELPER_DISABLED, 'Host-Upgrade-Helper ist nicht konfiguriert');
+      }
+      const defaultBackupDir = systemStatus && systemStatus.backupDir;
+      const backupDir = await getBackupDir(db, defaultBackupDir);
+      const result = await upgradeClient.backup({ mode: expectedMode, backupDir });
+      await audit({
+        actorUserId: userId,
+        action: 'system.backup_start',
+        details: { mode: expectedMode, backupDir, jobId: result.job ? result.job.id : null },
+      });
+      sendJson(res, 202, { ok: true, job: result.job || null, backupDir });
+      return true;
+    }
+
+    if (method === 'GET' && pathname === '/api/admin/system/backup') {
+      if (!upgradeClient || !upgradeClient.enabled) {
+        sendJson(res, 200, { enabled: false, job: null });
+        return true;
+      }
+      const result = await upgradeClient.status();
+      sendJson(res, 200, { enabled: true, job: result.job || null });
       return true;
     }
 

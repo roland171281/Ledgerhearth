@@ -282,12 +282,27 @@ function openSettingsModal(initialTab = 'account') {
         <h4>${tr('Letzter Backup und letztes Upgrade')}</h4>
         <div class="settings-account-info" id="system-history">${tr('Lade…')}</div>
       </div>
+      <div class="acc-section">
+        <h4>${tr('Backup')}</h4>
+        <div class="system-backup-row">
+          <input id="system-backup-dir" data-testid="system-backup-dir" placeholder="${tr('Backup-Verzeichnis (absolut)')}" autocomplete="off" spellcheck="false" />
+          <button type="button" class="acc-btn" id="system-backup-save">${tr('Speichern')}</button>
+          <button type="button" class="acc-btn" id="system-backup-now" data-testid="system-backup-now">${tr('Backup jetzt erstellen')}</button>
+        </div>
+        <div class="system-upgrade-status" id="system-backup-status" data-testid="system-backup-status"></div>
+        <div class="admin-hint">${tr('Das Backup wird auf dem Host im angegebenen Verzeichnis abgelegt.')}</div>
+      </div>
     `;
     const info = pane.querySelector('#system-info');
     const history = pane.querySelector('#system-history');
     const updateEl = pane.querySelector('#system-update');
     const checkBtn = pane.querySelector('#system-update-check');
     const refreshBtn = pane.querySelector('#system-refresh');
+    const backupDirInput = pane.querySelector('#system-backup-dir');
+    const backupSave = pane.querySelector('#system-backup-save');
+    const backupNow = pane.querySelector('#system-backup-now');
+    const backupStatus = pane.querySelector('#system-backup-status');
+    let currentDatabase = null;
 
     const addRow = (container, label, value, testid) => {
       const row = document.createElement('div');
@@ -454,6 +469,8 @@ function openSettingsModal(initialTab = 'account') {
       try {
         const data = await api.getSystem();
         const v = data.version || {};
+        currentDatabase = v.database;
+        if (data.backupDir) backupDirInput.value = data.backupDir;
         const build = v.buildTime ? new Date(v.buildTime) : null;
         const buildText = build && !Number.isNaN(build.getTime())
           ? build.toLocaleString(i18n.getLocale())
@@ -471,6 +488,66 @@ function openSettingsModal(initialTab = 'account') {
         info.textContent = i18n.errorMessage(err) || tr('Systeminformationen konnten nicht geladen werden');
         history.textContent = '—';
         if (throwOnError) throw err;
+      }
+    };
+    backupSave.onclick = async () => {
+      backupStatus.textContent = '';
+      try {
+        const res = await api.updateSystemSettings({ backupDir: backupDirInput.value.trim() });
+        backupDirInput.value = res.backupDir || backupDirInput.value;
+        backupStatus.textContent = tr('Backup-Verzeichnis gespeichert');
+      } catch (err) {
+        backupStatus.textContent = i18n.errorMessage(err) || tr('Backup-Verzeichnis konnte nicht gespeichert werden');
+      }
+    };
+    backupNow.onclick = async () => {
+      const password = await askPassword({
+        title: tr('Backup bestätigen'),
+        hint: tr('Bitte das aktuelle Passwort eingeben. Das Backup wird auf dem Host erstellt.'),
+      });
+      if (!password) return;
+      backupNow.disabled = true;
+      backupStatus.textContent = tr('Backup wird erstellt…');
+      const isTransient = (err) => !err.status || err.status >= 500;
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const poll = async (attempt = 0) => {
+        try {
+          const res = await api.getBackupStatus();
+          const job = res.job;
+          if (!job || (job.action && job.action !== 'backup')) {
+            backupNow.disabled = false;
+            await load();
+            return;
+          }
+          if (job) {
+            const lines = [`${tr('Backup-Status')}: ${job.state}`];
+            if (job.error) lines.push(job.error);
+            if (job.logTail) lines.push(job.logTail);
+            backupStatus.textContent = lines.join('\n');
+            if (job.state === 'running') {
+              setTimeout(() => poll(0), 2000);
+              return;
+            }
+          }
+          backupNow.disabled = false;
+          await load();
+        } catch (err) {
+          if (isTransient(err) && attempt < 60) {
+            backupStatus.textContent = tr('Server startet neu…');
+            await wait(2000);
+            await poll(attempt + 1);
+            return;
+          }
+          backupStatus.textContent = i18n.errorMessage(err) || tr('Backup-Status konnte nicht geladen werden');
+          backupNow.disabled = false;
+        }
+      };
+      try {
+        await api.startBackup({ mode: currentDatabase === 'pg' ? 'podman' : 'local', password });
+        await poll();
+      } catch (err) {
+        backupStatus.textContent = i18n.errorMessage(err) || tr('Backup konnte nicht gestartet werden');
+        backupNow.disabled = false;
       }
     };
     refreshBtn.onclick = load;

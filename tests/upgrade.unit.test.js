@@ -13,6 +13,7 @@ const {
   verifyDirCopy,
   verifySqlDump,
   verifyBackup,
+  exportBackup,
   backupLocal,
   restoreLocal,
   composeArgs,
@@ -135,5 +136,36 @@ test('upgrade: compose file/project flags stay before the subcommand', () => {
     assert.deepEqual(composeArgs(['exec', '-T', 'db']), ['compose', 'exec', '-T', 'db']);
   } finally {
     Object.assign(CONFIG, original);
+  }
+});
+
+
+test('upgrade: backup export writes tar.gz for PGlite and gzip for PostgreSQL', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-upgrade-export-'));
+  try {
+    const pgliteDir = path.join(root, 'pglite-backup');
+    fs.mkdirSync(path.join(pgliteDir, 'pglite'), { recursive: true });
+    fs.writeFileSync(path.join(pgliteDir, 'pglite', 'db'), 'data');
+    fs.writeFileSync(path.join(pgliteDir, 'manifest.json'), '{}');
+    const pgliteOut = path.join(root, 'out', 'pglite.tar.gz');
+    const pglite = await exportBackup({
+      dir: pgliteDir,
+      manifest: { kind: 'pglite' },
+    }, pgliteOut);
+    assert.equal(fs.existsSync(pgliteOut), true);
+    assert.equal(pglite.bytes > 0, true);
+    assert.equal(pglite.hash.length, 64);
+
+    const sql = path.join(root, 'database.sql');
+    fs.writeFileSync(sql, '-- PostgreSQL database dump\n' + 'x'.repeat(200));
+    const pgOut = path.join(root, 'out', 'database.sql.gz');
+    const pg = await exportBackup({
+      manifest: { kind: 'postgres', file: sql },
+    }, pgOut);
+    assert.equal(fs.existsSync(pgOut), true);
+    assert.equal(require('zlib').gunzipSync(fs.readFileSync(pgOut)).toString('utf8').includes('PostgreSQL database dump'), true);
+    assert.equal(pg.bytes > 0, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });

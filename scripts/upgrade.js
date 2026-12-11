@@ -13,7 +13,7 @@
  *
  * Usage:
  *   node scripts/upgrade.js check [--mode local|podman]
- *   node scripts/upgrade.js backup [--mode local|podman]
+ *   node scripts/upgrade.js backup [--mode local|podman] [--output <file>]
  *   node scripts/upgrade.js apply --to <git-ref> [--mode local|podman] --yes
  *   node scripts/upgrade.js rollback --backup <manifest.json> --yes
  */
@@ -84,6 +84,7 @@ function parseArgs(argv) {
     if (arg === '--mode') opts.mode = argv[++i];
     else if (arg === '--to') opts.to = argv[++i];
     else if (arg === '--backup') opts.backup = argv[++i];
+    else if (arg === '--output') opts.output = argv[++i];
     else if (arg === '--no-fetch') opts.noFetch = true;
     else if (arg === '--install') opts.install = true;
     else if (arg === '--dry-run') opts.dryRun = true;
@@ -103,7 +104,7 @@ function help() {
 
 Commands:
   check                         Show version, health and available backups
-  backup                        Create and verify a backup
+  backup [--output <file>]      Create a verified backup (and optionally export it)
   apply --to <git-ref> --yes    Backup, update code, migrate, healthcheck
   rollback --backup <manifest> --yes
                                 Restore a backup and the previous release
@@ -412,6 +413,42 @@ function makeBackupDir(version) {
   return dir;
 }
 
+async function exportBackup(backup, output) {
+  let target = path.resolve(output);
+  if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
+    const name = backup.manifest.kind === 'pglite'
+      ? `mytodos-${stamp()}-pglite.tar.gz`
+      : `mytodos-${stamp()}-postgres.sql`;
+    target = path.join(target, name);
+  }
+  if (backup.manifest.kind === 'pglite' && !/\.(tar\.gz|tgz)$/i.test(target)) {
+    target += '.tar.gz';
+  }
+  if (backup.manifest.kind === 'postgres' && !/\.(sql|sql\.gz)$/i.test(target)) {
+    target += '.sql';
+  }
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+
+  if (backup.manifest.kind === 'pglite') {
+    run('tar', ['-czf', target, '-C', backup.dir, '.']);
+  } else if (target.toLowerCase().endsWith('.gz')) {
+    const { pipeline } = require('stream/promises');
+    const { createGzip } = require('zlib');
+    await pipeline(
+      fs.createReadStream(backup.manifest.file),
+      createGzip(),
+      fs.createWriteStream(target)
+    );
+  } else {
+    fs.copyFileSync(backup.manifest.file, target);
+  }
+
+  if (!fs.existsSync(target) || fs.statSync(target).size === 0) {
+    fail(`Backup export failed: ${target}`);
+  }
+  return { path: target, bytes: fs.statSync(target).size, hash: sha256File(target) };
+}
+
 function verifySqlDump(file) {
   if (!fs.existsSync(file)) fail(`SQL dump missing: ${file}`);
   const size = fs.statSync(file).size;
@@ -707,6 +744,10 @@ async function main() {
     if (opts.dryRun) return log('dry run: backup not created');
     const version = await getVersionSafe();
     const backup = await createBackup({ mode: opts.mode, version });
+    if (opts.output) {
+      const exported = await exportBackup(backup, opts.output);
+      backup.manifest.exported = exported;
+    }
     console.log(JSON.stringify(backup.manifest, null, 2));
     return;
   }
@@ -730,6 +771,7 @@ module.exports = {
   verifyDirCopy,
   verifySqlDump,
   verifyBackup,
+  exportBackup,
   makeBackupDir,
   findServerPids,
   composeArgs,

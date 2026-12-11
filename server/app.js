@@ -32,7 +32,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
   const sse = createSseHub();
   const authRateLimiter = createRateLimiter(loginRateLimit || { windowMs: 60_000, max: 10 });
   const mcpRateLimiter = createRateLimiter({ windowMs: 60_000, max: 120 });
-  const upgradeRateLimiter = createRateLimiter({ windowMs: 60_000, max: 5 });
+  const upgradeRateLimiter = createRateLimiter({ windowMs: 60_000, max: 10 });
 
   function clientKey(req) {
     if (trustProxyEnabled) {

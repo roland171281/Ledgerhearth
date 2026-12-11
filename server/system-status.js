@@ -39,11 +39,11 @@ function createSystemStatus(options = {}) {
   const backupDir = options.backupDir || process.env.MYTODOS_BACKUP_DIR || path.join(root, 'backups');
   const auditFile = options.auditFile || path.join(backupDir, 'upgrade-audit.jsonl');
 
-  function readBackups() {
+  function readBackups(dir = backupDir) {
     try {
-      return fs.readdirSync(backupDir)
+      return fs.readdirSync(dir)
         .map((name) => {
-          const manifest = readJson(path.join(backupDir, name, 'manifest.json'));
+          const manifest = readJson(path.join(dir, name, 'manifest.json'));
           if (!manifest) return null;
           return {
             dir: name,
@@ -79,8 +79,10 @@ function createSystemStatus(options = {}) {
   }
 
   return {
-    read() {
-      const backups = readBackups();
+    backupDir,
+    read(options = {}) {
+      const activeBackupDir = options.backupDir || backupDir;
+      const backups = readBackups(activeBackupDir);
       return {
         lastBackup: backups[0] || null,
         backups: backups.slice(0, 5),

@@ -43,6 +43,7 @@ test('UI contract: core/api.js exposes the API surface used by the frontend', ()
     'listUsers', 'createUser', 'updateUser', 'resetUserPassword', 'revokeUserSessions',
     'listUserTokens', 'revokeUserTokens', 'deleteUser', 'listAudit',
     'getSystem', 'checkUpdates', 'startUpgrade', 'getUpgradeStatus',
+    'updateSystemSettings', 'startBackup', 'getBackupStatus',
     'load', 'save',
     'createTask', 'patchTask', 'deleteTask',
     'addSubtask', 'patchSubtask', 'deleteSubtask', 'reorderSubtasks',

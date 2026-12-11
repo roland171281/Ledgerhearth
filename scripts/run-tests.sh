@@ -79,6 +79,7 @@ FAST_TESTS=(
   tests/mcp.test.js
   tests/mcp.http.test.js
   tests/migration.test.js
+  tests/settings.unit.test.js
   tests/store.unit.test.js
   tests/themes.unit.test.js
   tests/today.unit.test.js
@@ -100,6 +101,7 @@ UNIT_TESTS=(
   tests/due-date.unit.test.js
   tests/font-size.unit.test.js
   tests/i18n.test.js
+  tests/settings.unit.test.js
   tests/store.unit.test.js
   tests/themes.unit.test.js
   tests/today.unit.test.js

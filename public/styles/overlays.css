@@ -210,6 +210,12 @@
 }
 .admin-hint { margin-top: 7px; font-size: calc(11.5px * var(--font-scale)); color: var(--muted); }
 .system-update-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.system-backup-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; align-items: center; }
+.system-backup-row input {
+  flex: 1; min-width: 220px; padding: 7px 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--bg); color: var(--text);
+  font-size: calc(12.5px * var(--font-scale));
+}
 .system-update { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; font-size: calc(12.5px * var(--font-scale)); }
 .system-update-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .system-release-notes {

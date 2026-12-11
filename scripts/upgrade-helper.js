@@ -135,7 +135,7 @@ function createUpgradeHelper(options = {}) {
     return safeEqual(value, token);
   }
 
-  function startJob(args, meta) {
+  function startJob(args, meta, env = {}) {
     if (job && job.state === 'running') {
       const err = new Error('An upgrade is already running');
       err.code = 'UPGRADE_IN_PROGRESS';
@@ -154,7 +154,7 @@ function createUpgradeHelper(options = {}) {
     };
     if (runUpgrade) {
       Promise.resolve()
-        .then(() => runUpgrade(args, job))
+        .then(() => runUpgrade(args, job, env))
         .then(() => finish('succeeded', 0, null))
         .catch((err) => finish('failed', null, err.message));
       return job;
@@ -163,7 +163,7 @@ function createUpgradeHelper(options = {}) {
     const logFd = fs.openSync(logFile, 'a');
     child = spawn(process.execPath, args, {
       cwd: root,
-      env: process.env,
+      env: { ...process.env, ...env },
       stdio: ['ignore', logFd, logFd],
     });
     child.on('error', (err) => finish('failed', null, err.message));
@@ -196,6 +196,31 @@ function createUpgradeHelper(options = {}) {
           const started = startJob(
             [path.join(root, 'scripts', 'upgrade.js'), 'apply', '--mode', body.mode, '--to', body.to, '--yes'],
             { action: 'apply', to: body.to, mode: body.mode }
+          );
+          return send(res, 202, { job: started });
+        } catch (err) {
+          return send(res, err.code === 'UPGRADE_IN_PROGRESS' ? 409 : 500, { error: err.message });
+        }
+      }
+      if (req.method === 'POST' && url.pathname === '/backup') {
+        const body = await readJsonBody(req);
+        if (!validateMode(body.mode)) return send(res, 400, { error: 'Invalid mode' });
+        let backupDir = null;
+        if (body.backupDir !== undefined) {
+          try {
+            backupDir = path.resolve(String(body.backupDir));
+            if (!path.isAbsolute(String(body.backupDir)) || backupDir === path.parse(backupDir).root) {
+              return send(res, 400, { error: 'Invalid backup directory' });
+            }
+          } catch {
+            return send(res, 400, { error: 'Invalid backup directory' });
+          }
+        }
+        try {
+          const started = startJob(
+            [path.join(root, 'scripts', 'upgrade.js'), 'backup', '--mode', body.mode],
+            { action: 'backup', mode: body.mode, backupDir },
+            backupDir ? { MYTODOS_BACKUP_DIR: backupDir } : {}
           );
           return send(res, 202, { job: started });
         } catch (err) {

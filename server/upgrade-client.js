@@ -48,6 +48,7 @@ function createUpgradeClient(options = {}) {
   return {
     enabled,
     start: ({ to, mode }) => request('POST', '/apply', { to, mode }),
+    backup: ({ mode, backupDir }) => request('POST', '/backup', { mode, backupDir }),
     status: () => request('GET', '/status'),
   };
 }

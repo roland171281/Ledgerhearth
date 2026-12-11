@@ -181,12 +181,16 @@ node scripts/upgrade.js check --mode podman
 # Backup only (PGlite stops the app while copying; PostgreSQL uses pg_dump)
 node scripts/upgrade.js backup --mode podman
 
+# Export the verified backup to a file
+node scripts/upgrade.js backup --mode podman --output /srv/backups/mytodos.sql.gz
+node scripts/upgrade.js backup --mode local --output /srv/backups/mytodos.tar.gz
+
 # Upgrade to a tag/commit; creates a verified backup first
 node scripts/upgrade.js apply --mode podman --to v0.3.0 --yes
 
 # Roll back to the backup + previous commit
 node scripts/upgrade.js rollback --mode podman \
-  --backup backups/mytodos-YYYYMMDD-HHMMSS-v1.1.5/manifest.json --yes
+  --backup backups/mytodos-YYYYMMDD-HHMMSS-v1.2.0/manifest.json --yes
 ```
 
 For a local PGlite server, use `--mode local` (the default). Add `--install` if
@@ -288,6 +292,23 @@ back with it. The script also verifies the health/version endpoint, the schema
 version and (when available) the running commit after an upgrade.
 
 ## Backup and restore
+
+The default backup directory is `backups/` next to the checkout. Admins can
+change it under **Settings → System → Backup**; the value is stored in
+`app_meta.backup_dir`. The host helper receives the configured directory when it
+creates a manual backup. The directory must be absolute and writable by the
+helper user.
+
+The helper token is privileged: the `/backup` helper endpoint accepts an
+absolute, non-root target directory. Treat the token like a host-admin secret.
+The admin UI path only passes the directory stored in `app_meta.backup_dir`.
+
+`--output` writes an additional export file:
+
+- PGlite: `.tar.gz`
+- PostgreSQL: `.sql` or `.sql.gz`
+
+Existing manual commands:
 
 Backup:
 

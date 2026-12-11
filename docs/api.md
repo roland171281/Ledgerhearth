@@ -30,8 +30,8 @@ session cookies for the UI and bearer tokens for MCP/scripts.
 
 ```json
 {
-  "appVersion": "1.1.5",
-  "recordedAppVersion": "1.1.5",
+  "appVersion": "1.2.0",
+  "recordedAppVersion": "1.2.0",
   "recordedCommit": "abc1234",
   "recordedBuildTime": "2026-12-09T20:00:00.000Z",
   "commit": "abc1234",
@@ -113,6 +113,9 @@ tokens are rejected even when they belong to an admin.
 | `GET` | `/api/admin/audit` | Recent administrative audit entries (`?limit=100`) |
 | `GET` | `/api/admin/system` | Version, cached update state, last backup/upgrade, upgrade commands |
 | `POST` | `/api/admin/system/update-check` | Check GitHub Releases/tags; returns the update state |
+| `PATCH` | `/api/admin/system/settings` | Change the backup directory (`backupDir`) |
+| `POST` | `/api/admin/system/backup` | Create a manual backup (password + `X-MyTODOS-Confirm: backup`) |
+| `GET` | `/api/admin/system/backup` | Status of the current/last backup job |
 | `POST` | `/api/admin/system/upgrade` | Start one fixed upgrade job (password + `X-MyTODOS-Confirm: upgrade`) |
 | `GET` | `/api/admin/system/upgrade` | Status of the current/last host upgrade job |
 
