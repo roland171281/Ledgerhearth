@@ -214,9 +214,8 @@ function buildOverlay(t) {
             <button type="button" data-due-days="0">${tr('Heute')}</button>
             <button type="button" data-due-days="1">${tr('Morgen')}</button>
             <button type="button" data-due-days="7">${tr('Nächste Woche')}</button>
-            <button type="button" data-due-clear="1">${tr('Leeren')}</button>
+            <button type="button" class="due-clear" id="f-due-clear" data-due-clear="1" title="${tr('Fälligkeit entfernen')}" aria-label="${tr('Fälligkeit entfernen')}" hidden>${iconSvg('trash-2', 'icon-danger button-icon')}</button>
           </div>
-          <div class="due-hint" id="f-due-hint"></div>
         </div>
       </div>
     </div>
@@ -240,10 +239,10 @@ function buildOverlay(t) {
     render();
   };
   const due = fieldsEl.querySelector('#f-due');
-  const dueHint = fieldsEl.querySelector('#f-due-hint');
   const dueTrigger = fieldsEl.querySelector('#f-due-trigger');
   const dueTriggerLabel = fieldsEl.querySelector('#f-due-label');
   const duePopover = fieldsEl.querySelector('#f-due-popover');
+  const dueClear = fieldsEl.querySelector('#f-due-clear');
   const dueLabelOptions = {
     dateShort: fmtDateShort,
     dateLong: fmtDate,
@@ -253,16 +252,14 @@ function buildOverlay(t) {
     tomorrowLabel: tr('Morgen'),
     dueLabel: tr('Fällig'),
   };
-  const updateDueHint = () => {
+  const updateDueState = () => {
     const info = t.due ? dueDateInfo(t.due, todayStr(), dueLabelOptions) : null;
     const label = info ? info.label : tr('Kein Datum');
-    dueHint.className = 'due-hint' + (info ? ` due-${info.state}` : '');
-    dueHint.textContent = info ? info.title : tr('Kein Fälligkeitsdatum');
-    dueHint.title = info ? info.title : '';
     dueTrigger.className = 'due-trigger' + (info ? ` due-${info.state}` : ' due-none');
     dueTriggerLabel.textContent = label;
     dueTrigger.title = info ? info.title : tr('Kein Datum');
     dueTrigger.setAttribute('aria-label', `${tr('Fällig')}: ${label}`);
+    dueClear.hidden = !info;
   };
   const openDuePopover = () => {
     if (!duePopover.hidden) return;
@@ -295,15 +292,15 @@ function buildOverlay(t) {
   const setDue = (value) => {
     t.due = value || '';
     due.value = t.due;
-    updateDueHint();
+    updateDueState();
     patchTaskRemote(t.id, { due: t.due });
   };
   due.value = t.due || '';
-  updateDueHint();
+  updateDueState();
   due.onchange = () => setDue(due.value);
   for (const btn of fieldsEl.querySelectorAll('#f-due-quick button')) {
     btn.onclick = () => {
-      if (btn.dataset.dueClear) { setDue(''); return; }
+      if (btn.dataset.dueClear) { setDue(''); due.focus(); return; }
       const d = new Date();
       d.setDate(d.getDate() + Number(btn.dataset.dueDays));
       setDue(localDateStr(d));
@@ -438,7 +435,7 @@ function buildOverlay(t) {
     shownSub: undefined,
     syncDone,
     syncWait,
-    syncDue: updateDueHint,
+    syncDue: updateDueState,
     dueEl: due,
     listSel,
   };

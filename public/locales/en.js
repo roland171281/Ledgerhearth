@@ -31,6 +31,7 @@
     'Kein Fälligkeitsdatum': 'No due date',
     'Kein Datum': 'No date',
     'Fällig am': 'Due on',
+    'Fälligkeit entfernen': 'Remove due date',
     'Notiz': 'Note',
     'Papierkorb': 'Trash',
     'Neu': 'New',
