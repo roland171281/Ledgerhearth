@@ -285,7 +285,7 @@ test('regression: waiting-for entry lifecycle is exact', async (t) => {
     const button = page.locator('#f-wait-btn');
     const clear = page.locator('#f-wait-clear');
     const input = page.locator('#f-wait-input');
-    const list = page.locator('#f-list');
+    const list = page.locator('#f-list-value');
     const isActive = () => button.evaluate((el) => el.classList.contains('on'));
 
     // Inactive task: no clear action, no waiting editor.
@@ -302,7 +302,7 @@ test('regression: waiting-for entry lifecycle is exact', async (t) => {
     assert.equal(await input.isVisible(), false);
     assert.equal(await isActive(), true);
     assert.equal(await clear.isVisible(), true);
-    assert.equal(await list.inputValue(), 'waiting');
+    assert.match((await list.textContent()) || '', /WAITING/);
     let saved = await readTask();
     assert.equal(saved.list, 'waiting');
     assert.equal(saved.prevList, 'inbox');
@@ -314,14 +314,15 @@ test('regression: waiting-for entry lifecycle is exact', async (t) => {
     assert.equal(await input.isVisible(), false);
     assert.equal(await isActive(), false);
     assert.equal(await clear.isVisible(), false);
-    assert.equal(await list.inputValue(), 'inbox');
+    assert.match((await list.textContent()) || '', /INBOX/);
     saved = await readTask();
     assert.equal(saved.list, 'inbox');
     assert.equal(saved.prevList || null, null);
     assert.equal(saved.waitingFor, '');
 
     // Selecting WAITING manually also remembers the previous list, and x returns there.
-    await list.selectOption('waiting');
+    await page.locator('#f-list-trigger').click();
+    await page.locator('#f-list-menu .field-option[data-value="waiting"]').click();
     await page.waitForTimeout(250);
     assert.equal(await isActive(), true);
     assert.equal(await clear.isVisible(), true);
@@ -333,7 +334,7 @@ test('regression: waiting-for entry lifecycle is exact', async (t) => {
     await page.waitForTimeout(250);
     assert.equal(await isActive(), false);
     assert.equal(await clear.isVisible(), false);
-    assert.equal(await list.inputValue(), 'inbox');
+    assert.match((await list.textContent()) || '', /INBOX/);
     saved = await readTask();
     assert.equal(saved.list, 'inbox');
     assert.equal(saved.prevList || null, null);
@@ -348,12 +349,13 @@ test('regression: waiting-for entry lifecycle is exact', async (t) => {
     assert.equal(saved.list, 'waiting');
     assert.equal(saved.prevList, 'inbox');
     assert.equal(saved.waitingFor, 'Bob');
-    await list.selectOption('backlog');
+    await page.locator('#f-list-trigger').click();
+    await page.locator('#f-list-menu .field-option[data-value="backlog"]').click();
     await page.waitForTimeout(250);
     assert.equal(await isActive(), false);
     assert.equal(await clear.isVisible(), false);
     assert.equal(await input.isVisible(), false);
-    assert.equal(await list.inputValue(), 'backlog');
+    assert.match((await list.textContent()) || '', /BACKLOG/);
     saved = await readTask();
     assert.equal(saved.list, 'backlog');
     assert.equal(saved.prevList || null, null);

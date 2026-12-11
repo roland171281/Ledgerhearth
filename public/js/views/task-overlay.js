@@ -10,6 +10,7 @@ import { buildEditor } from '../components/rich-editor.js';
 import { askConfirm } from '../components/modals.js';
 import { startCommentEdit } from '../components/comment-edit.js';
 import { consumeSuppressClick, setSuppressNextClick } from '../components/drag-state.js';
+import { createFieldSelect } from '../components/field-select.js';
 
 export function createTaskOverlay({
   getData, LISTS, allTagCounts, tagEditor, getTask, isEmptyTask,
@@ -180,22 +181,22 @@ function buildOverlay(t) {
   const fieldsEl = root.querySelector('#ov-fields');
   fieldsEl.innerHTML = `
     <button class="ghost-btn" id="ov-add-sub">${tr('＋ Unteraufgabe')}</button>
-    <label class="field field-pill" title="${tr('Mausrad: Liste wechseln')}">
+    <div class="field field-pill select-field" id="f-list-field" title="${tr('Mausrad: Liste wechseln')}">
       <span class="field-label">${tr('Liste')}</span>
-      <select id="f-list" ${t.list === 'done' ? `disabled title="${tr('Zum Wiedereröffnen zuerst "Erledigt" abwählen')}"` : ''}>
-        <option value="inbox">INBOX</option>
-        <option value="working">WORKING ON</option>
-        <option value="backlog">BACKLOG</option>
-        <option value="waiting">WAITING</option>
-        ${t.list === 'done' ? `<option value="done" selected>${tr('DONE (erledigt)')}</option>` : ''}
-      </select>
-    </label>
-    <label class="field field-pill" title="${tr('Mausrad: Priorität ändern')}">
+      <button type="button" class="field-select-trigger" id="f-list-trigger">
+        <span class="field-select-value" id="f-list-value"></span>
+        <span class="field-select-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="field-menu" id="f-list-menu" hidden></div>
+    </div>
+    <div class="field field-pill select-field" id="f-prio-field" title="${tr('Mausrad: Priorität ändern')}">
       <span class="field-label">${tr('Priorität')}</span>
-      <select id="f-prio">
-        ${[1,2,3,4,5].map((n) => `<option value="${n}">${n}${n === 1 ? ' ' + tr('(kritisch)') : n === 5 ? ' ' + tr('(niedrig)') : ''}</option>`).join('')}
-      </select>
-    </label>
+      <button type="button" class="field-select-trigger" id="f-prio-trigger">
+        <span class="field-select-value" id="f-prio-value"></span>
+        <span class="field-select-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="field-menu" id="f-prio-menu" hidden></div>
+    </div>
     <div class="field field-pill tags-field">
       <span class="field-label">${tr('Tags')}</span>
       <div class="tag-editor" id="f-tags-editor"></div>
@@ -224,12 +225,20 @@ function buildOverlay(t) {
     </div>
   `;
 
-  const listSel = fieldsEl.querySelector('#f-list');
   fieldsEl.querySelector('#ov-add-sub').onclick = () => addSubtask(t);
-  listSel.value = t.list;
-  listSel.onchange = () => {
+  const listOptions = () => {
+    const options = [
+      { value: 'inbox', label: 'INBOX' },
+      { value: 'working', label: 'WORKING ON' },
+      { value: 'backlog', label: 'BACKLOG' },
+      { value: 'waiting', label: 'WAITING' },
+    ];
+    if (t.list === 'done') options.push({ value: 'done', label: tr('DONE (erledigt)') });
+    return options;
+  };
+  const setList = (value) => {
     const old = t.list;
-    t.list = listSel.value;
+    t.list = value;
     // WORKING and WAITING remember where the task came from so that clearing
     // the state can return it to the previous list.
     if (t.list === 'working' || t.list === 'waiting') {
@@ -241,6 +250,18 @@ function buildOverlay(t) {
     patchTaskRemote(t.id, { list: t.list, prevList: t.prevList || null, waitingFor: t.waitingFor });
     render();
   };
+  const listSelect = createFieldSelect({
+    root,
+    field: fieldsEl.querySelector('#f-list-field'),
+    trigger: fieldsEl.querySelector('#f-list-trigger'),
+    menu: fieldsEl.querySelector('#f-list-menu'),
+    valueEl: fieldsEl.querySelector('#f-list-value'),
+    options: listOptions,
+    label: tr('Liste'),
+    getValue: () => t.list,
+    onSelect: setList,
+    isDisabled: () => t.list === 'done',
+  });
   const due = fieldsEl.querySelector('#f-due');
   const dueTrigger = fieldsEl.querySelector('#f-due-trigger');
   const dueTriggerLabel = fieldsEl.querySelector('#f-due-label');
@@ -310,25 +331,44 @@ function buildOverlay(t) {
     };
   }
 
-  const prio = fieldsEl.querySelector('#f-prio');
-  prio.value = String(t.priority || 5);
-  prio.onchange = () => { t.priority = Number(prio.value); patchTaskRemote(t.id, { priority: t.priority }); render(); };
+  const prioOptions = [1, 2, 3, 4, 5].map((n) => ({
+    value: String(n),
+    label: `${n}${n === 1 ? ' ' + tr('(kritisch)') : n === 5 ? ' ' + tr('(niedrig)') : ''}`,
+  }));
+  const setPriority = (value) => {
+    t.priority = Number(value);
+    patchTaskRemote(t.id, { priority: t.priority });
+    render();
+  };
+  const prioSelect = createFieldSelect({
+    root,
+    field: fieldsEl.querySelector('#f-prio-field'),
+    trigger: fieldsEl.querySelector('#f-prio-trigger'),
+    menu: fieldsEl.querySelector('#f-prio-menu'),
+    valueEl: fieldsEl.querySelector('#f-prio-value'),
+    options: prioOptions,
+    label: tr('Priorität'),
+    getValue: () => String(t.priority || 5),
+    onSelect: setPriority,
+  });
 
   // Mouse wheel on list / priority / due: change the value directly on the field (like hours in the diary)
   const wheelStep = (el, fn) => el.addEventListener('wheel', (e) => {
     e.preventDefault();
     fn(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
-  wheelStep(listSel, (dir) => {
-    if (listSel.disabled) return;
-    const opts = [...listSel.options];
-    const i = opts.findIndex((o) => o.value === listSel.value);
+  const listTrigger = fieldsEl.querySelector('#f-list-trigger');
+  wheelStep(listTrigger, (dir) => {
+    if (listTrigger.disabled) return;
+    const opts = listOptions();
+    const i = opts.findIndex((o) => o.value === t.list);
     const ni = Math.max(0, Math.min(opts.length - 1, i + dir));
-    if (ni !== i) { listSel.value = opts[ni].value; listSel.onchange(); }
+    if (ni !== i) setList(opts[ni].value);
   });
-  wheelStep(prio, (dir) => {
-    const v = Math.max(1, Math.min(5, Number(prio.value) + dir));
-    if (String(v) !== prio.value) { prio.value = String(v); prio.onchange(); }
+  const prioTrigger = fieldsEl.querySelector('#f-prio-trigger');
+  wheelStep(prioTrigger, (dir) => {
+    const v = Math.max(1, Math.min(5, Number(t.priority || 5) + dir));
+    if (String(v) !== String(t.priority || 5)) setPriority(String(v));
   });
   wheelStep(due, (dir) => {
     // Empty = nothing set: the first wheel movement defaults to today,
@@ -384,7 +424,7 @@ function buildOverlay(t) {
       t.prevList = undefined;
     }
     patchTaskRemote(t.id, { waitingFor: '', list: t.list, prevList: t.prevList || null });
-    listSel.value = t.list;
+    listSelect.update();
     syncWait();
     render();
   };
@@ -403,7 +443,7 @@ function buildOverlay(t) {
       t.prevList = undefined;
     }
     patchTaskRemote(t.id, { waitingFor: t.waitingFor, list: t.list, prevList: t.prevList || null });
-    listSel.value = t.list;
+    listSelect.update();
     closeWaitInput();
     render();
   };
@@ -440,7 +480,8 @@ function buildOverlay(t) {
     syncWait,
     syncDue: updateDueState,
     dueEl: due,
-    listSel,
+    listSelect,
+    prioSelect,
   };
 
   if (overlay && overlay.isNew) titleEl.focus();
@@ -525,7 +566,8 @@ function syncOverlay(t, forceContent) {
   // Keep the done/waiting status and list select in sync
   overlayDom.syncDone && overlayDom.syncDone();
   overlayDom.syncWait && overlayDom.syncWait();
-  if (overlayDom.listSel && overlayDom.listSel.value !== t.list) overlayDom.listSel.value = t.list;
+  overlayDom.listSelect && overlayDom.listSelect.update();
+  overlayDom.prioSelect && overlayDom.prioSelect.update();
   if (overlayDom.dueEl && document.activeElement !== overlayDom.dueEl && overlayDom.dueEl.value !== (t.due || '')) {
     overlayDom.dueEl.value = t.due || '';
   }

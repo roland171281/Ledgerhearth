@@ -253,6 +253,20 @@ test('UI E2E: open task overlay, change title, save note, close', async (t) => {
 
     // Field labels live inside the pill and are separated from the value.
     assert.equal(await page.locator('.field-pill .field-label').count(), 4);
+    assert.equal(await page.locator('.field-pill select').count(), 0);
+    await page.locator('#f-prio-trigger').click();
+    await page.locator('#f-prio-menu .field-option[data-value="1"]').click();
+    await page.waitForTimeout(200);
+    assert.match((await page.locator('#f-prio-value').textContent()) || '', /1 \(kritisch\)/);
+    const priorityState = await alice('GET', '/api/state');
+    const priorityTask = (priorityState.data.tasks || []).find((x) => x.id === taskId);
+    assert.equal(priorityTask.priority, 1);
+    await page.locator('#f-prio-trigger').click();
+    await page.locator('#f-prio-menu').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#f-prio-menu').isVisible(), false);
+    assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 1);
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'f-prio-trigger');
     assert.equal(
       await page.locator('.field-pill .field-label').first().evaluate((el) => getComputedStyle(el).borderRightWidth),
       '1px'
