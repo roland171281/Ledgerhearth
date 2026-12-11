@@ -341,6 +341,10 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
   for (let i = 1; i <= 10; i++) {
     const extraTask = await alice('POST', '/api/tasks', { title: `Viele Aufgaben ${i}`, list: 'backlog' });
     await alice('PUT', `/api/tasks/${extraTask.data.id}/work/${monStr}`, { hours: 1 });
+    await alice('POST', `/api/tasks/${extraTask.data.id}/comments`, {
+      text: `Viel Kommentar ${i}`,
+      createdAt: `${monStr}T11:00:00`,
+    });
   }
   const longNow = new Date();
   const longDate = new Date(longNow.getFullYear(), longNow.getMonth(), 20);
@@ -362,8 +366,14 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
 
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="today"]').click();
+    await page.locator('.day-total').waitFor();
+    const dayTotalBox = await page.locator('.day-total').boundingBox();
     await page.locator('.nav-week-btn').click();
     await page.locator('.week-grid').waitFor();
+    const weekCommentsBox = await page.locator('#week-comments-toggle').boundingBox();
+    assert.equal(weekCommentsBox.width, dayTotalBox.width);
+    assert.equal(weekCommentsBox.height, dayTotalBox.height);
 
     // Only days with entries; Monday has tasks, all other days are hidden.
     assert.equal(await page.locator('.week-day').count(), 1);
@@ -399,6 +409,7 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     assert.equal(await longWeekTitle.evaluate((el) => getComputedStyle(el).textOverflow), 'ellipsis');
     assert.ok((await longWeekTitle.evaluate((el) => el.closest('.week-item').getBoundingClientRect().height)) < 24);
     assert.ok((await page.locator('.week-item-extra .week-hours.empty').count()) >= 1);
+    assert.match((await page.locator('#week-comments-toggle').textContent()) || '', /11/);
 
     // Task rows alternate very subtly so hours are easier to follow.
     const weekRowBackgrounds = await page.locator('.week-item').evaluateAll((items) =>
@@ -457,6 +468,9 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     // The same view has a month archive: all weekdays, compact cells, no comments.
     await page.locator('.calendar-mode-toggle [data-calendar-mode="month"]').click();
     await page.locator('.month-calendar').waitFor();
+    const monthCommentsBox = await page.locator('#week-comments-toggle').boundingBox();
+    assert.equal(monthCommentsBox.width, weekCommentsBox.width);
+    assert.equal(monthCommentsBox.height, weekCommentsBox.height);
     assert.match((await page.locator('#main h1').textContent()) || '', /Monatsansicht|Month/i);
     assert.ok((await page.locator('.month-week-row').count()) >= 4);
     assert.ok((await page.locator('.month-cell[data-date]').count()) > 20, 'all workdays of the month must be visible');
