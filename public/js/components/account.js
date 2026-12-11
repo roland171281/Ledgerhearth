@@ -243,14 +243,18 @@ function openSettingsModal(initialTab = 'account') {
         </div>
       </div>
       <div class="acc-actions settings-footer">
-        ${api.hasElectronBridge?.() ? `<button id="acc-server">${tr('Server-URL ändern')}</button>` : ''}
-        <button id="acc-logout" class="danger">${tr('Abmelden')}</button>
+        <div class="settings-footer-left">
+          ${api.hasElectronBridge?.() ? `<button id="acc-server">${tr('Server-URL ändern')}</button>` : ''}
+          <button id="acc-logout" class="danger">${tr('Abmelden')}</button>
+        </div>
+        <button type="button" id="acc-close-footer" class="acc-btn">${tr('Schließen')}</button>
       </div>
     </div>
   `;
   document.body.appendChild(bd);
   const close = () => bd.remove();
   bd.querySelector('.acc-close').onclick = close;
+  bd.querySelector('#acc-close-footer').onclick = close;
   bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
 
   const tabs = [...bd.querySelectorAll('[data-settings-tab]')];

@@ -226,6 +226,15 @@ test('regression: opening the account menu does not filter the current list', as
     await page.locator('.account-box').waitFor();
     assert.equal(await page.locator('#list-search').inputValue(), '');
     assert.equal(await page.locator('.task').count(), 1);
+    assert.equal(await page.locator('#acc-logout').count(), 1);
+    assert.equal(await page.locator('#acc-close-footer').count(), 1);
+    const footerLayout = await page.locator('.settings-footer').evaluate((el) => {
+      const logout = el.querySelector('#acc-logout').getBoundingClientRect();
+      const close = el.querySelector('#acc-close-footer').getBoundingClientRect();
+      return { logoutLeft: logout.left, closeLeft: close.left, closeTop: close.top };
+    });
+    assert.ok(footerLayout.logoutLeft < footerLayout.closeLeft, 'logout sits left of close');
+    assert.ok(footerLayout.closeTop > 0, 'close button is rendered in the footer');
   });
 });
 
