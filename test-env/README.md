@@ -1,7 +1,14 @@
 # Test environments
 
-Both instances run the **committed main checkout** (the directory above this
-folder). They do not use production data, ports, backups or sessions.
+## Prerequisites for a fresh checkout
+
+- Node.js 22+ (or set `NODE_BIN=/absolute/path/to/node`)
+- Podman with a working Compose provider (`podman compose version`)
+- `git`, `curl`
+- free ports `3100`, `3110`, `3200`, `3210`; production stays on `3000`
+
+Both test checkouts are independent clones on `main`. They are not Git
+worktrees of the production checkout.
 
 | Instance | URL | Helper | Data |
 |---|---|---|---|
@@ -20,6 +27,20 @@ The script starts `start-server.sh` with isolated PGlite data, backups, PID
 files, session secret and helper token. It is safe to run beside production on
 `3000`.
 
+For a fresh clone, install dependencies once:
+
+```sh
+cd myTODOs-tests/pglite
+npm ci
+./test-env/start-pglite.sh
+```
+
+If Node is not on `PATH`, pass it explicitly:
+
+```sh
+NODE_BIN=/absolute/path/to/node ./test-env/start-pglite.sh
+```
+
 ## PostgreSQL
 
 Prerequisite: a working `podman compose` provider.
@@ -33,6 +54,12 @@ Prerequisite: a working `podman compose` provider.
 `start-postgres.sh` creates `test-env/postgres.env` on first use (random
 database password, session secret and helper token), starts a host helper on
 `3210`, then starts Compose project `mytodos-test-postgres` on `3200`.
+
+If Node is not on `PATH`:
+
+```sh
+NODE_BIN=/absolute/path/to/node ./test-env/start-postgres.sh
+```
 
 The helper is reachable from the app container via
 `host.containers.internal:3210`; it allows private container networks only and

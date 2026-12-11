@@ -9,7 +9,9 @@ set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 
-if command -v node >/dev/null 2>&1; then
+if [ -n "${NODE_BIN:-}" ] && [ -x "$NODE_BIN" ]; then
+  :
+elif command -v node >/dev/null 2>&1; then
   NODE_BIN="$(command -v node)"
 elif [ -x "$HOME/.local/share/pi-node/current/bin/node" ]; then
   NODE_BIN="$HOME/.local/share/pi-node/current/bin/node"

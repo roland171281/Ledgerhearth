@@ -17,16 +17,27 @@ if ! podman compose version >/dev/null 2>&1; then
   exit 1
 fi
 
+if [ -n "${NODE_BIN:-}" ] && [ -x "$NODE_BIN" ]; then
+  :
+elif command -v node >/dev/null 2>&1; then
+  NODE_BIN="$(command -v node)"
+elif [ -x "$HOME/.local/share/pi-node/current/bin/node" ]; then
+  NODE_BIN="$HOME/.local/share/pi-node/current/bin/node"
+else
+  echo "Node.js not found." >&2
+  exit 1
+fi
+
 mkdir -p "$TEST_ENV/run" "$TEST_ENV/logs" "$TEST_ENV/backups/postgres"
 if [ ! -s "$ENV_FILE" ]; then
   (umask 077; cat > "$ENV_FILE" <<EOF
 HOST_PORT=3200
 POSTGRES_DB=mytodos_test
 POSTGRES_USER=mytodos_test
-POSTGRES_PASSWORD=$(node -e "process.stdout.write(require('crypto').randomBytes(24).toString('hex'))")
-SESSION_SECRET=$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")
+POSTGRES_PASSWORD=$("$NODE_BIN" -e "process.stdout.write(require('crypto').randomBytes(24).toString('hex'))")
+SESSION_SECRET=$("$NODE_BIN" -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")
 MYTODOS_UPDATE_REPO=roland171281/myTODOs
-MYTODOS_UPGRADE_HELPER_TOKEN=$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")
+MYTODOS_UPGRADE_HELPER_TOKEN=$("$NODE_BIN" -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")
 EOF
   )
 fi
@@ -40,9 +51,14 @@ if [ -z "${MYTODOS_UPDATE_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
 fi
 
 # Host helper for one-click updates of the test stack.
-if [ -f "$TEST_ENV/run/postgres-helper.pid" ] && kill -0 "$(cat "$TEST_ENV/run/postgres-helper.pid")" 2>/dev/null; then
-  :
-else
+HELPER_OK=0
+if command -v curl >/dev/null 2>&1; then
+  if curl -fsS -H "Authorization: Bearer $MYTODOS_UPGRADE_HELPER_TOKEN" \
+    http://127.0.0.1:3210/status >/dev/null 2>&1; then
+    HELPER_OK=1
+  fi
+fi
+if [ "$HELPER_OK" = "0" ]; then
   MYTODOS_HELPER_TOKEN="$MYTODOS_UPGRADE_HELPER_TOKEN" \
   MYTODOS_HELPER_HOST=0.0.0.0 \
   MYTODOS_HELPER_PORT=3210 \
@@ -54,8 +70,23 @@ else
   MYTODOS_COMPOSE_FILE="$COMPOSE_FILE" \
   MYTODOS_COMPOSE_PROJECT="$PROJECT" \
   MYTODOS_COMPOSE_APP_SERVICE=app \
-    setsid nohup node "$ROOT/scripts/upgrade-helper.js" >>"$TEST_ENV/logs/postgres-helper.log" 2>&1 < /dev/null &
+    setsid nohup "$NODE_BIN" "$ROOT/scripts/upgrade-helper.js" >>"$TEST_ENV/logs/postgres-helper.log" 2>&1 < /dev/null &
   echo $! > "$TEST_ENV/run/postgres-helper.pid"
+  if command -v curl >/dev/null 2>&1; then
+    i=0
+    while [ "$i" -lt 50 ]; do
+      if curl -fsS -H "Authorization: Bearer $MYTODOS_UPGRADE_HELPER_TOKEN" \
+        http://127.0.0.1:3210/status >/dev/null 2>&1; then
+        break
+      fi
+      i=$((i + 1))
+      sleep 0.1
+    done
+    if [ "$i" -ge 50 ]; then
+      echo "Upgrade helper failed to start; see $TEST_ENV/logs/postgres-helper.log" >&2
+      exit 1
+    fi
+  fi
 fi
 
 podman compose -f "$COMPOSE_FILE" -p "$PROJECT" --env-file "$ENV_FILE" up -d --build
