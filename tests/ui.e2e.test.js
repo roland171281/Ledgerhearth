@@ -251,6 +251,12 @@ test('UI E2E: open task overlay, change title, save note, close', async (t) => {
     await page.locator('[data-testid="task-overlay"]').waitFor();
     await page.locator('[data-testid="overlay-title"]').waitFor();
 
+    // Done and waiting controls share the same compact header geometry.
+    const doneBox = await page.locator('#f-done-pill').boundingBox();
+    const waitBox = await page.locator('#f-wait-btn').boundingBox();
+    assert.ok(Math.abs(doneBox.height - waitBox.height) < 1);
+    assert.ok(Math.abs(doneBox.width - waitBox.width) < 1);
+
     // Close sits at the far right, after the destructive delete action.
     const closeBox = await page.locator('#ov-close').boundingBox();
     const deleteBox = await page.locator('#ov-del').boundingBox();

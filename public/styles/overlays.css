@@ -361,6 +361,7 @@ body.dark .h-diff .h-ins, body.dark .h-diff-block.ins { color: var(--diff-ins-te
 body.dark .overlay-head .wait-btn.on,
 body.dark .overlay-head .wait-btn.on:hover { color: var(--on-waiting); }
 .overlay-head .wait-btn.on .ui-icon { color: currentColor; }
+.overlay-head .wait-btn { min-width: calc(109px * var(--font-scale)); }
 .wait-control { position: relative; display: inline-flex; align-items: center; }
 .wait-control .wait-btn.on { padding-right: 30px; }
 .wait-control.on .wait-clear { color: var(--on-accent); }
