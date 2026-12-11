@@ -251,6 +251,11 @@ test('UI E2E: open task overlay, change title, save note, close', async (t) => {
     await page.locator('[data-testid="task-overlay"]').waitFor();
     await page.locator('[data-testid="overlay-title"]').waitFor();
 
+    // Close sits at the far right, after the destructive delete action.
+    const closeBox = await page.locator('#ov-close').boundingBox();
+    const deleteBox = await page.locator('#ov-del').boundingBox();
+    assert.ok(closeBox.x > deleteBox.x, 'close button must be right of delete');
+
     // Change title.
     const titleInput = page.locator('[data-testid="overlay-title"]');
     await titleInput.fill('Overlay-Test changed');

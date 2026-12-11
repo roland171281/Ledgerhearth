@@ -117,7 +117,6 @@ function buildOverlay(t) {
   root.innerHTML = `
     <div class="overlay-card" data-testid="task-overlay">
       <div class="overlay-head">
-        <button class="back-btn" id="ov-close" data-testid="overlay-close" title="${tr('Schließen (Esc)')}">✕ ${tr('Schließen')}</button>
         <div class="done-pill" id="f-done-pill" title="${tr('Aufgabe erledigen / wiedereröffnen')}">
           <span class="pill-check">✓</span><span class="pill-label">${tr('Erledigt')}</span>
           <input type="date" id="f-done-date" class="pill-date" title="${tr('Erledigt am (änderbar, zählt fürs Tagebuch)')}" />
@@ -129,6 +128,7 @@ function buildOverlay(t) {
         <input type="text" class="wait-input" id="f-wait-input" placeholder="${tr('Wer wartet? (Enter)')}" style="display:none" />
         <span class="spacer"></span>
         <button class="danger-btn" id="ov-del" data-testid="overlay-delete">${tr('Löschen')}</button>
+        <button class="back-btn" id="ov-close" data-testid="overlay-close" title="${tr('Schließen (Esc)')}">✕ ${tr('Schließen')}</button>
       </div>
       <input id="detail-title" data-testid="overlay-title" placeholder="${tr('Titel')}" />
       <div class="fields" id="ov-fields"></div>
