@@ -379,7 +379,7 @@ body.dark .wait-control.on .wait-clear { color: var(--on-waiting); }
 .week-head-spacer { flex: 1; }
 .week-comments-toggle {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  min-width: calc(148px * var(--font-scale));
+  min-width: calc(160px * var(--font-scale));
 }
 .week-comments-toggle .ui-icon { width: 14px; height: 14px; margin: 0; }
 .week-comments-toggle.active {

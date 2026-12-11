@@ -101,7 +101,7 @@
 .day-total {
   margin-left: auto;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-width: calc(148px * var(--font-scale));
+  min-width: calc(160px * var(--font-scale));
   box-sizing: border-box;
   border: 1px solid transparent;
   background: var(--chip-blue-bg); color: var(--chip-blue-text);
