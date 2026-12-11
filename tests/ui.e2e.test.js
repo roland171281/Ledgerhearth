@@ -427,33 +427,22 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     await commentsToggle.click();
     assert.doesNotMatch((await page.locator('.week-grid').textContent()) || '', /Montag-Kommentar/);
 
-    // The chevron expands/collapses; any other click in the day opens it.
+    // The top bar expands/collapses and must not navigate. Only the lower
+    // body opens the day.
     const monday = page.locator('.week-day').first();
-    const mondayChevron = monday.locator('.week-chevron');
-    await mondayChevron.click();
-    assert.equal(await mondayChevron.getAttribute('aria-expanded'), 'false');
+    const mondayHead = monday.locator('.week-day-head');
+    await mondayHead.click();
+    assert.equal(await mondayHead.getAttribute('aria-expanded'), 'false');
     assert.equal(await monday.locator('.week-day-body').isVisible(), false);
-    await mondayChevron.press('Enter');
-    assert.equal(await mondayChevron.getAttribute('aria-expanded'), 'true');
+    assert.match((await page.locator('#main h1').textContent()) || '', /Wochenansicht|Week/i);
+    await mondayHead.press('Enter');
+    assert.equal(await mondayHead.getAttribute('aria-expanded'), 'true');
     assert.equal(await monday.locator('.week-day-body').isVisible(), true);
 
     await monday.locator('.week-day-body').click();
     await page.locator('.day-head').waitFor();
     assert.match((await page.locator('#main h1').textContent()) || '', /Montag|Monday/i);
     assert.equal(await page.locator('.calendar-mode-toggle [data-calendar-mode="day"]').getAttribute('aria-pressed'), 'true');
-
-    // The open button is keyboard-operable; the header outside the chevron
-    // also opens the day.
-    await page.locator('.calendar-mode-toggle [data-calendar-mode="week"]').click();
-    await page.locator('.week-grid').waitFor();
-    await page.locator('.week-day-open').first().press('Enter');
-    await page.locator('.day-head').waitFor();
-    assert.match((await page.locator('#main h1').textContent()) || '', /Montag|Monday/i);
-    await page.locator('.calendar-mode-toggle [data-calendar-mode="week"]').click();
-    await page.locator('.week-grid').waitFor();
-    await page.locator('.week-day-total').first().click();
-    await page.locator('.day-head').waitFor();
-    assert.match((await page.locator('#main h1').textContent()) || '', /Montag|Monday/i);
 
     // Day -> week -> day keeps the entered day, not "today".
     await page.locator('.calendar-mode-toggle [data-calendar-mode="week"]').click();

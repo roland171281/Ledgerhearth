@@ -291,38 +291,36 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
       }
 
       dayEl.innerHTML = `
-        <div class="week-day-head">
-          <button type="button" class="week-chevron" aria-expanded="${!collapsed}" aria-controls="week-day-${day.index}" title="${tr('Tag ein-/ausklappen')}">${iconSvg('chevron-right')}</button>
-          <button type="button" class="week-day-open" data-open-day="${day.dateStr}" title="${tr('Tag öffnen')}">
-            <span class="week-day-name">${esc(day.weekday)}${day.isToday ? `<span class="week-today">${tr('Heute')}</span>` : ''}</span>
-            <span class="week-day-date">${esc(fmtDate(day.dateStr))}</span>
-          </button>
+        <div class="week-day-head" role="button" tabindex="0" aria-expanded="${!collapsed}" aria-controls="week-day-${day.index}" title="${tr('Tag ein-/ausklappen')}">
+          <span class="week-chevron">${iconSvg('chevron-right')}</span>
+          <span class="week-day-name">${esc(day.weekday)}${day.isToday ? `<span class="week-today">${tr('Heute')}</span>` : ''}</span>
+          <span class="week-day-date">${esc(fmtDate(day.dateStr))}</span>
           <span class="week-day-spacer"></span>
           ${day.totalHours > 0 ? `<span class="week-day-total">${iconSvg('clock', 'icon-hours chip-icon')}${esc(fmtHours(day.totalHours))}</span>` : ''}
         </div>
-        <div class="week-day-body" id="week-day-${day.index}">${itemsHtml}</div>
+        <div class="week-day-body" id="week-day-${day.index}" role="link" tabindex="0" title="${tr('Tag öffnen')}" aria-label="${tr('Tag öffnen')}: ${esc(day.weekday)} ${esc(fmtDate(day.dateStr))}">${itemsHtml}</div>
       `;
+
+      const head = dayEl.querySelector('.week-day-head');
+      const toggleDay = () => {
+        const isCollapsed = dayEl.classList.toggle('collapsed');
+        head.setAttribute('aria-expanded', String(!isCollapsed));
+        if (isCollapsed) collapsedWeekDays.add(day.dateStr);
+        else collapsedWeekDays.delete(day.dateStr);
+      };
+      head.onclick = toggleDay;
+      head.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleDay(); }
+      };
 
       const openDay = () => {
         setView({ type: 'day', date: day.dateStr });
         render();
       };
-      // Anywhere in the day card opens the day view; the chevron is the only
-      // control that expands/collapses the compact week list.
-      dayEl.onclick = (e) => {
-        // Keep future inline controls (buttons, links, inputs) inside the day
-        // from being swallowed by the day navigation.
-        const control = e.target.closest('button, a, input, textarea, select, [contenteditable="true"]');
-        if (control && !control.classList.contains('week-day-open')) return;
-        openDay();
-      };
-      const chevron = dayEl.querySelector('.week-chevron');
-      chevron.onclick = (e) => {
-        e.stopPropagation();
-        const isCollapsed = dayEl.classList.toggle('collapsed');
-        chevron.setAttribute('aria-expanded', String(!isCollapsed));
-        if (isCollapsed) collapsedWeekDays.add(day.dateStr);
-        else collapsedWeekDays.delete(day.dateStr);
+      const body = dayEl.querySelector('.week-day-body');
+      body.onclick = openDay;
+      body.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDay(); }
       };
       grid.appendChild(dayEl);
     }
