@@ -760,6 +760,81 @@ test('regression: moving a framed image keeps width and disables native drag', a
   });
 });
 
+test('regression: screenshot button inserts a clipboard image in the browser', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Screenshot regression', list: 'inbox' });
+  const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+  await withPage(t, async (page) => {
+    await page.addInitScript((b64) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const blob = new Blob([bytes], { type: 'image/png' });
+      if (navigator.mediaDevices) {
+        navigator.mediaDevices.getDisplayMedia = async () => { throw new Error('capture cancelled'); };
+      }
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          read: async () => [{ types: ['image/png'], getType: async () => blob }],
+        },
+      });
+    }, pngBase64);
+
+    await login(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Screenshot regression' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const shotBtn = page.locator('#editor-wrap [data-act="shot"]');
+    await shotBtn.click();
+    const img = page.locator('#editor-wrap .editor img').first();
+    await img.waitFor({ timeout: 5000 });
+    assert.match(String(await img.getAttribute('src')), /^\/api\/attachments\/att/);
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#editor-wrap .editor img');
+      return !!el && el.complete && el.naturalWidth > 0;
+    });
+    assert.equal(await shotBtn.isEnabled(), true);
+  });
+});
+
+test('regression: screenshot button captures a browser screen frame', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Screen capture regression', list: 'inbox' });
+
+  await withPage(t, async (page) => {
+    await page.addInitScript(() => {
+      if (navigator.mediaDevices) {
+        navigator.mediaDevices.getDisplayMedia = async () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 64;
+          canvas.height = 48;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#4a7dff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          return canvas.captureStream(5);
+        };
+      }
+    });
+
+    await login(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Screen capture regression' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const shotBtn = page.locator('#editor-wrap [data-act="shot"]');
+    await shotBtn.click();
+    const img = page.locator('#editor-wrap .editor img').first();
+    await img.waitFor({ timeout: 5000 });
+    assert.match(String(await img.getAttribute('src')), /^\/api\/attachments\/att/);
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#editor-wrap .editor img');
+      return !!el && el.complete && el.naturalWidth > 0;
+    });
+    assert.equal(await shotBtn.isEnabled(), true);
+  });
+});
+
 test('regression: Ctrl+X / Ctrl+V work with a framed image', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
