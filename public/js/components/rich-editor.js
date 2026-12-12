@@ -404,31 +404,19 @@ function buildEditor(wrap, getHtml, setHtml) {
         btn.disabled = true;
         const insert = (html) => { ed.focus(); restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); };
         (async () => {
-          if (window.electronBridge?.launchScreenshot) {
-            // Desktop: start the native capture tool and wait for a NEW clipboard image.
-            const before = await readClipboardShot();
-            let launched = false;
-            try { launched = !!(await window.electronBridge.launchScreenshot()); } catch {}
-            if (launched) {
-              await waitForShot((sig) => sig !== (before?.sig || ''), insert, 60000);
-            } else if (before) {
-              await uploadAndInsertShot(before, insert);
-            } else {
-              await waitForShot(() => true, insert, 15000);
-            }
-            return;
-          }
-
-          // Browser: capture the screen directly. This avoids relying on an
-          // unregistered custom URL scheme and still allows clipboard fallback.
-          const captured = await captureScreenImage();
-          if (captured) {
-            await uploadAndInsertShot(captured, insert);
-            return;
-          }
           const before = await readClipboardShot();
-          if (before) await uploadAndInsertShot(before, insert);
-          else await waitForShot(() => true, insert, 15000);
+          let launched = false;
+          try { launched = !!(await window.electronBridge?.launchScreenshot?.()); } catch {}
+          if (!launched) launched = launchScreenshotViaScheme(); // Browser-Fallback über URL-Schema
+          if (launched) {
+            // Tool started: wait until a NEW image (different signature) lands in the clipboard
+            await waitForShot((sig) => sig !== (before?.sig || ''), insert, 60000);
+          } else if (before) {
+            await uploadAndInsertShot(before, insert);
+          } else {
+            // No tool available and no image yet: wait until one appears (e.g. the user takes a screenshot now)
+            await waitForShot(() => true, insert, 15000);
+          }
         })().finally(() => { btn.disabled = false; });
       }
       setHtml(ed.innerHTML);
@@ -540,50 +528,21 @@ async function uploadAndInsertShot(img, insert) {
   insert?.(`<img src="${src}"><br>`);
 }
 
-function blobToBase64(blob) {
-  return new Promise((resolve) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(',')[1] || '');
-    r.readAsDataURL(blob);
-  });
-}
-
-/* Browser capture: ask the browser for a screen/window stream and take one frame. */
-async function captureScreenImage() {
-  if (!navigator.mediaDevices?.getDisplayMedia) return null;
-  let stream = null;
+/* Browser: start the capture tool via a registered URL scheme (the browser may ask first) */
+function launchScreenshotViaScheme() {
+  const url = /Windows/i.test(navigator.userAgent)
+    ? 'ms-screenclip:'
+    : (localStorage.getItem('mytodos-shot-scheme') || 'mytodos-shot:');
+  if (!url) return false;
   try {
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: false });
-    const video = document.createElement('video');
-    video.muted = true;
-    video.playsInline = true;
-    video.srcObject = stream;
-    await new Promise((resolve, reject) => {
-      video.onloadedmetadata = resolve;
-      video.onerror = reject;
-    });
-    await video.play().catch(() => {});
-    // Give the compositor one frame; some browsers expose a black first frame.
-    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 80)));
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    if (!canvas.width || !canvas.height) return null;
-    canvas.getContext('2d').drawImage(video, 0, 0);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) return null;
-    const base64 = await blobToBase64(blob);
-    return {
-      mime: 'image/png',
-      base64,
-      filename: `screenshot-${Date.now()}.png`,
-      sig: String(base64.length) + ':' + base64.slice(-32),
-    };
-  } catch {
-    return null;
-  } finally {
-    stream?.getTracks().forEach((track) => track.stop());
-  }
+    const a = document.createElement('a');
+    a.href = url;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return true;
+  } catch { return false; }
 }
 
 /* Waits until an image matching accepted(sig) is in the clipboard, then inserts it */
