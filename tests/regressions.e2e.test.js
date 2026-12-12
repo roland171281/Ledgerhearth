@@ -687,6 +687,31 @@ test('regression: image resize keeps pixel width and the frame stays in the edit
     assert.ok(handle.x + handle.width <= editor.x + editor.width + 1);
     assert.ok(handle.y + handle.height <= editor.y + editor.height + 1);
 
+    // Pressing Enter before a selected image moves the image and must move the
+    // floating frame with it instead of leaving the frame behind.
+    await img.click();
+    await page.evaluate(() => {
+      const image = document.querySelector('#editor-wrap .editor img');
+      const ed = document.querySelector('#editor-wrap .editor');
+      ed.focus();
+      const range = document.createRange();
+      range.setStartBefore(image);
+      range.collapse(true);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    const imageBefore = await img.boundingBox();
+    const frameBefore = await page.locator('#editor-wrap .img-frame').boundingBox();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(250);
+    const imageAfter = await img.boundingBox();
+    const frameAfter = await page.locator('#editor-wrap .img-frame').boundingBox();
+    assert.ok(imageBefore && frameBefore && imageAfter && frameAfter);
+    assert.ok(imageAfter.y > imageBefore.y + 5, 'Enter must move the image down');
+    assert.ok(frameAfter.y > frameBefore.y + 5, 'the frame must follow the image');
+    assert.ok(Math.abs(frameAfter.y - (imageAfter.y - 3)) < 3, 'frame must stay aligned with the image');
+
     await page.locator('[data-testid="overlay-close"]').click();
     await page.waitForTimeout(350);
     await page.locator('.task .title', { hasText: 'Resize regression' }).click();

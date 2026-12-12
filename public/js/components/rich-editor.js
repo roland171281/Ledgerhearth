@@ -195,8 +195,16 @@ function buildEditor(wrap, getHtml, setHtml) {
   });
   // Remove the frame/handle as soon as the selected image disappears from the editor
   // (e.g. Backspace/Delete, content swap via setHtml)
+  const repositionImgHandleSoon = () => {
+    if (!imgCur) return;
+    requestAnimationFrame(() => positionImgHandle());
+  };
+  ed.addEventListener('input', repositionImgHandleSoon);
+  ed.addEventListener('keyup', repositionImgHandleSoon);
   new MutationObserver(() => {
-    if (imgCur && !imgCur.isConnected) hideImgHandle();
+    if (!imgCur) return;
+    if (!imgCur.isConnected) { hideImgHandle(); return; }
+    positionImgHandle();
   }).observe(ed, { childList: true, subtree: true });
   // Delete the selected image with Delete/Backspace (Esc clears the selection)
   ed.addEventListener('keydown', (e) => {
