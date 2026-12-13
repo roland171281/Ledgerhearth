@@ -718,6 +718,29 @@ test('regression: image resize keeps pixel width and the frame stays in the edit
   });
 });
 
+test('regression: typing clears image selection before deleting text', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Image selection typing', list: 'inbox' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await page.locator('.task .title', { hasText: 'Image selection typing' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    const img = await uploadImage(page, '#editor-wrap');
+    await img.click();
+    await page.locator('#editor-wrap .img-frame').waitFor();
+    await page.keyboard.type('X');
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('#editor-wrap .img-frame').count(), 0);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 1);
+    await page.keyboard.press('Backspace');
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('#editor-wrap .editor img').count(), 1);
+  });
+});
+
 test('regression: moving a framed image keeps width and disables native drag', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

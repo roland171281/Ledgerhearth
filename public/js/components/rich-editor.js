@@ -246,6 +246,13 @@ function buildEditor(wrap, getHtml, setHtml) {
       setHtml(ed.innerHTML);
     } else if (e.key === 'Escape') {
       hideImgHandle();
+    } else if (e.key === 'Enter' || e.key.length === 1 ||
+               e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' ||
+               e.key === 'PageUp' || e.key === 'PageDown' || e.key === 'Tab') {
+      // Any normal editing key leaves image-selection mode. Without this the
+      // frame stayed active and a later Backspace deleted the image instead
+      // of the text the user was editing.
+      hideImgHandle();
     }
   });
 
