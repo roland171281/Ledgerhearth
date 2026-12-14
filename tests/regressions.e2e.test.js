@@ -371,6 +371,16 @@ test('regression: keyboard shortcuts and command palette stay context-safe', asy
 
   await withPage(t, async (page) => {
     await login(page, srv.baseUrl);
+
+    // Sidebar help button opens the same shortcut overview and restores focus.
+    const helpBtn = page.locator('#shortcut-help-btn');
+    await helpBtn.waitFor();
+    await helpBtn.click();
+    await page.locator('#shortcut-help').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#shortcut-help').waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'shortcut-help-btn');
+
     await page.locator('#main h1').click();
 
     // N opens a new task only outside inputs.

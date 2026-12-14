@@ -10,7 +10,7 @@ import { FONT_SIZES } from '../core/font-size.js';
 
 export function createAccountUI({
   getUser, setUser, render, applyUserPreferences, applyTheme, setFontSize, effectiveAccent, setAccent,
-  loadAllData, flushMutations, setOverlay, resetData,
+  loadAllData, flushMutations, setOverlay, resetData, openShortcutHelp,
 }) {
 const adminUsers = createAdminUsersUI({ getUser });
 /* ---------- Auth & Account ---------- */
@@ -33,7 +33,19 @@ function renderAccountBar() {
   btn.dataset.testid = 'account-btn';
   btn.onclick = openAccountModal;
 
-  bar.append(name, btn);
+  const help = document.createElement('button');
+  help.type = 'button';
+  help.className = 'acc-btn acc-help-btn';
+  help.textContent = '?';
+  help.title = tr('Tastenkürzel (?)');
+  help.setAttribute('aria-label', tr('Tastenkürzel'));
+  help.setAttribute('aria-haspopup', 'dialog');
+  help.setAttribute('aria-keyshortcuts', '?');
+  help.id = 'shortcut-help-btn';
+  help.dataset.testid = 'shortcut-help-btn';
+  help.onclick = () => openShortcutHelp();
+
+  bar.append(name, btn, help);
 }
 
 function showAuthGate(needsSetup) {

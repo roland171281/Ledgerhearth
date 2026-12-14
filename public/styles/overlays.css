@@ -22,6 +22,18 @@
   border-color: var(--sidebar-hover-strong); background: var(--sidebar-hover); color: var(--sidebar-text);
 }
 .sidebar-footer .acc-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--sidebar-drag-over); }
+.sidebar-footer .acc-help-btn {
+  width: calc(24px * var(--font-scale));
+  height: calc(24px * var(--font-scale));
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 600;
+  line-height: 1;
+  flex-shrink: 0;
+}
 .acc-color {
   -webkit-appearance: none; appearance: none;
   width: 24px; height: 24px; flex-shrink: 0;

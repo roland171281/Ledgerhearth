@@ -113,7 +113,7 @@ Start here: [docs/README.md](docs/README.md).
 
 ### Keyboard
 
-- `Ctrl/Cmd+K` opens the command palette; `?` shows all shortcuts.
+- `Ctrl/Cmd+K` opens the command palette; `?` or the sidebar **?** button shows all shortcuts.
 - `N` creates a task, `/` focuses the current search.
 - `Ctrl/Cmd+Shift+S` adds a subtask in the task dialog.
 - `G` sequences navigate to Inbox, Today, Overview, and Diary.

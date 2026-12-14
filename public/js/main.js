@@ -162,6 +162,7 @@ const { renderAccountBar, showAuthGate, showPasswordChangeGate, openAccountModal
   flushMutations,
   setOverlay,
   resetData: () => { data = { tasks: [], days: {}, tags: [] }; },
+  openShortcutHelp,
 });
 
 const dayView = createDayView({

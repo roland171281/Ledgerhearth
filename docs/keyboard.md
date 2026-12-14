@@ -16,6 +16,9 @@ single keys, and optional `G` navigation sequences.
 Single-key shortcuts do not fire while an input, textarea, select or
 contenteditable is focused, or while an IME composition is active.
 
+The sidebar footer also has a `?` button next to **Konto**; it opens the same
+overview and returns focus to the button when closed.
+
 ## Task dialog
 
 | Shortcut | Action |

@@ -422,6 +422,7 @@
     'Befehlspalette': 'Command palette',
     'Suche fokussieren': 'Focus search',
     'Tastenkürzel': 'Keyboard shortcuts',
+    'Tastenkürzel (?)': 'Keyboard shortcuts (?)',
     'Schließen / eine Ebene zurück': 'Close / go back one level',
     'Aufgaben-Dialog': 'Task dialog',
     'Unteraufgabe hinzufügen': 'Add subtask',
