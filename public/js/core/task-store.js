@@ -2,7 +2,7 @@
 
 import { api } from './api.js';
 
-import { uid, todayStr } from './format.js';
+import { $, uid, todayStr } from './format.js';
 
 export function createTaskStore({ getData, getView, LISTS, setOverlay, render }) {
   const pendingMutations = new Map(); // key -> { timer, fn }
@@ -210,10 +210,11 @@ function isEmptyTask(t) {
   return !t.title.trim() && !(t.note || '').trim() && !(t.tags || []).length &&
          !t.due && !t.waitingFor && t.priority === 5 && !t.done && !(t.workDays || []).length;
 }
-function newTask() {
+function newTask(initialTitle = '') {
   // Create a new task where the user currently is (list view as the default in the dropdown)
   const cur = (getView().type === 'list' && LISTS.some((l) => l.id === getView().list)) ? getView().list : 'inbox';
-  const t = addTask('', cur, true); // Entwurf: ohne Titel wird nichts angelegt
+  const title = String(initialTitle || '').trim();
+  const t = addTask(title, cur, !title); // empty title stays a draft until the user types
   setOverlay({ id: t.id, isNew: true, sub: null });
   render();
   $('#detail-title')?.focus();

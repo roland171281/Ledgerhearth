@@ -1,6 +1,6 @@
 /* myTODOs - Renderer */
 import { api } from './core/api.js';
-import { $, i18n, todayStr } from './core/format.js';
+import { $, i18n, todayStr, tr } from './core/format.js';
 import { createPreferences } from './core/prefs.js';
 import { createTaskStore } from './core/task-store.js';
 import { KANBAN_COLS } from './core/sort.js';
@@ -16,6 +16,9 @@ import { createListView } from './views/list-view.js';
 import { createTaskOverlay } from './views/task-overlay.js';
 import { createDayView } from './views/day-view.js';
 import { createAccountUI } from './components/account.js';
+import { createCommandPalette } from './components/command-palette.js';
+import { createShortcutHelp } from './components/shortcut-help.js';
+import { setSort } from './core/sort.js';
 
 'use strict';
 
@@ -69,6 +72,7 @@ const {
 
 const {
   openTask, closeOverlay, renderOverlay, getOverlay, setOverlay, openTrashModal,
+  addSubtaskToCurrent,
 } = createTaskOverlay({
   getData: () => data,
   LISTS,
@@ -290,9 +294,216 @@ async function loadAllData() {
   }
 }
 
+/* ---------- Keyboard shortcuts / command palette ---------- */
+const palette = createCommandPalette({
+  createCommand: (query) => ({
+    label: tr('Neue Aufgabe: {title}', { title: query }),
+    hint: tr('Im aktuellen Kontext'),
+    shortcut: 'N',
+    group: tr('Aktionen'),
+    run: () => newTask(query),
+  }),
+});
+const shortcutHelp = createShortcutHelp();
+const shortcutHint = document.createElement('div');
+shortcutHint.id = 'shortcut-hint';
+shortcutHint.hidden = true;
+shortcutHint.textContent = 'G …';
+document.body.appendChild(shortcutHint);
+let gPending = false;
+let gTimer = null;
+
+function resetViewFilters() {
+  filterTags = [];
+  filterLists = [];
+  listSearch = '';
+  filterPanelOpen = false;
+  filterTagQuery = '';
+}
+function setMainView(next) {
+  resetViewFilters();
+  view = next;
+  render();
+}
+function viewKey() {
+  return view.type === 'kanban' ? 'overview' : view.list;
+}
+function currentSearchInput() {
+  if (view.type === 'tags') return document.querySelector('#tags-search');
+  if (view.type === 'list' || view.type === 'kanban') return document.querySelector('#list-search');
+  return null;
+}
+function focusCurrentSearch() {
+  const input = currentSearchInput();
+  if (!input) return false;
+  input.focus();
+  if (typeof input.select === 'function') input.select();
+  return true;
+}
+function isEditableFocus() {
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = String(el.tagName || '').toLowerCase();
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+}
+function shortcutHelpGroups() {
+  return [
+    {
+      title: tr('Global'),
+      items: [
+        { keys: 'Ctrl/Cmd+K', label: tr('Befehlspalette') },
+        { keys: 'N', label: tr('Neue Aufgabe') },
+        { keys: '/', label: tr('Suche fokussieren') },
+        { keys: '?', label: tr('Tastenkürzel') },
+        { keys: 'Esc', label: tr('Schließen / eine Ebene zurück') },
+      ],
+    },
+    {
+      title: tr('Aufgaben-Dialog'),
+      items: [
+        { keys: 'Ctrl/Cmd+Shift+S', label: tr('Unteraufgabe hinzufügen') },
+        { keys: 'Esc', label: tr('Dialog schließen') },
+      ],
+    },
+    {
+      title: tr('Navigation'),
+      items: [
+        { keys: 'G I', label: tr('Inbox') },
+        { keys: 'G T', label: tr('Heute') },
+        { keys: 'G O', label: tr('Übersicht') },
+        { keys: 'G D', label: tr('Tagebuch') },
+      ],
+    },
+  ];
+}
+function buildPaletteCommands() {
+  const commands = [
+    { label: tr('Neue Aufgabe'), hint: tr('Im aktuellen Kontext'), shortcut: 'N', group: tr('Aktionen'), run: () => newTask() },
+    { label: tr('Suche fokussieren'), shortcut: '/', group: tr('Aktionen'), run: () => focusCurrentSearch() },
+    { label: tr('Tastenkürzel'), shortcut: '?', group: tr('Aktionen'), run: () => openShortcutHelp() },
+    { label: tr('Konto & Einstellungen'), group: tr('Aktionen'), run: () => openAccountModal() },
+    { label: 'INBOX', group: tr('Ansichten'), run: () => setMainView({ type: 'list', list: 'inbox' }) },
+    { label: 'WORKING ON', group: tr('Ansichten'), run: () => setMainView({ type: 'list', list: 'working' }) },
+    { label: 'BACKLOG', group: tr('Ansichten'), run: () => setMainView({ type: 'list', list: 'backlog' }) },
+    { label: 'WAITING', group: tr('Ansichten'), run: () => setMainView({ type: 'list', list: 'waiting' }) },
+    { label: 'DONE', group: tr('Ansichten'), run: () => setMainView({ type: 'list', list: 'done' }) },
+    { label: tr('Heute'), group: tr('Ansichten'), run: () => setMainView({ type: 'day', date: todayStr() }) },
+    { label: tr('Woche'), group: tr('Ansichten'), run: () => setMainView({ type: 'week', date: todayStr(), mode: 'week' }) },
+    { label: tr('Monat'), group: tr('Ansichten'), run: () => setMainView({ type: 'week', date: todayStr(), mode: 'month' }) },
+    { label: 'OVERVIEW', group: tr('Ansichten'), run: () => setMainView({ type: 'kanban' }) },
+    { label: 'TAGS', group: tr('Ansichten'), run: () => setMainView({ type: 'tags' }) },
+  ];
+  if (view.type === 'list' || view.type === 'kanban') {
+    commands.push({ label: tr('Filter öffnen'), group: tr('Aktionen'), run: () => document.querySelector('#filter-btn')?.click() });
+    const key = viewKey();
+    commands.push(
+      { label: tr('Sortierung nach Priorität'), group: tr('Aktionen'), run: () => { setSort(key, 'priority', 0); render(); } },
+      { label: tr('Sortierung nach Fälligkeit'), group: tr('Aktionen'), run: () => { setSort(key, 'due', 0); render(); } },
+      { label: tr('Sortierung nach Titel'), group: tr('Aktionen'), run: () => { setSort(key, 'title', 0); render(); } },
+    );
+  }
+  const tasks = (data.tasks || []).filter((t) => !t._draft && t.title).slice(0, 40);
+  for (const t of tasks) {
+    commands.push({
+      label: t.title,
+      hint: LISTS.find((l) => l.id === t.list)?.name || t.list,
+      group: tr('Aufgaben'),
+      run: () => openTask(t.id),
+    });
+  }
+  return commands;
+}
+function openPalette() {
+  clearG();
+  if (shortcutHelp.isOpen()) shortcutHelp.close();
+  palette.open(buildPaletteCommands());
+}
+function openShortcutHelp() {
+  clearG();
+  if (palette.isOpen()) palette.close();
+  shortcutHelp.open(shortcutHelpGroups());
+}
+function clearG() {
+  gPending = false;
+  if (gTimer) clearTimeout(gTimer);
+  gTimer = null;
+  shortcutHint.hidden = true;
+}
+function startG() {
+  gPending = true;
+  shortcutHint.hidden = false;
+  if (gTimer) clearTimeout(gTimer);
+  gTimer = setTimeout(clearG, 1000);
+}
+function handleG(key) {
+  const target = {
+    i: { type: 'list', list: 'inbox' },
+    t: { type: 'day', date: todayStr() },
+    o: { type: 'kanban' },
+    d: { type: 'week', date: todayStr(), mode: 'week' },
+  }[key];
+  clearG();
+  if (!target) return false;
+  setMainView(target);
+  return true;
+}
+function handleShortcutKeydown(e) {
+  if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.altKey && (e.key === 'k' || e.key === 'K')) {
+    e.preventDefault();
+    if (palette.isOpen()) palette.close();
+    else openPalette();
+    return;
+  }
+  if (shortcutHelp.isOpen() && e.key === '?') {
+    e.preventDefault();
+    shortcutHelp.close();
+    return;
+  }
+  if (palette.isOpen() || shortcutHelp.isOpen()) return;
+  if (mod && e.shiftKey && !e.altKey && (e.key === 's' || e.key === 'S') && getOverlay()) {
+    e.preventDefault();
+    addSubtaskToCurrent();
+    return;
+  }
+  if (isEditableFocus() || mod || e.altKey) return;
+  if (getOverlay()) {
+    if (e.key === '?') {
+      e.preventDefault();
+      openShortcutHelp();
+    }
+    return;
+  }
+  if (gPending) {
+    e.preventDefault();
+    handleG(e.key.toLowerCase());
+    return;
+  }
+  if (e.key === 'n' || e.key === 'N') {
+    e.preventDefault();
+    newTask();
+    return;
+  }
+  if (e.key === '/') {
+    e.preventDefault();
+    focusCurrentSearch();
+    return;
+  }
+  if (e.key === '?') {
+    e.preventDefault();
+    openShortcutHelp();
+    return;
+  }
+  if (e.key === 'g' || e.key === 'G') {
+    e.preventDefault();
+    startG();
+  }
+}
+
 /* ---------- Start ---------- */
 (async function init() {
-  $('#new-task-btn')?.addEventListener('click', newTask);
+  $('#new-task-btn')?.addEventListener('click', () => newTask());
   // Windows: title bar hidden -> add a real drag strip at the top edge
   if (/Windows/.test(navigator.userAgent)) {
     document.body.classList.add('win');
@@ -308,9 +519,13 @@ async function loadAllData() {
   loadVersionLine();
   $('#theme-btn').onclick = () => applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
 
+  document.addEventListener('keydown', handleShortcutKeydown);
+
   // Esc closes the overlay or the filter popover
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (palette.isOpen()) { palette.close(); return; }
+    if (shortcutHelp.isOpen()) { shortcutHelp.close(); return; }
     const ov = getOverlay();
     if (ov) {
       if (ov.sub) { setOverlay({ ...ov, sub: null }); renderOverlay(); } else closeOverlay();

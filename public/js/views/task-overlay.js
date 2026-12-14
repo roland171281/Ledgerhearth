@@ -1000,6 +1000,13 @@ async function openTrashModal() {
 
   function getOverlay() { return overlay; }
   function setOverlay(next) { overlay = next; }
+  function addSubtaskToCurrent() {
+    if (!overlay) return false;
+    const t = getTask(overlay.id);
+    if (!t) return false;
+    addSubtask(t);
+    return true;
+  }
 
-  return { openTask, closeOverlay, renderOverlay, getOverlay, setOverlay, openTrashModal };
+  return { openTask, closeOverlay, renderOverlay, getOverlay, setOverlay, openTrashModal, addSubtaskToCurrent };
 }

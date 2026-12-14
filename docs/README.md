@@ -44,6 +44,7 @@ This directory contains the canonical documentation. The top-level
 | [security.md](security.md) | Authentication, sessions, tokens, rate limits, proxy trust |
 | [mcp.md](mcp.md) | MCP setup and tool reference |
 | [desktop.md](desktop.md) | Electron thin client and packaging |
+| [keyboard.md](keyboard.md) | Keyboard shortcuts, command palette and focus rules |
 | [api.md](api.md) | REST API, error codes, SSE events |
 | [migration-json.md](migration-json.md) | Import the legacy local `data.json` |
 | [troubleshooting.md](troubleshooting.md) | Symptom → cause → fix |

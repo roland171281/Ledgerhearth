@@ -3,6 +3,8 @@
 Cross-reference: GitHub issue #3 (`Add a command palette and keyboard-first
 navigation`).
 
+Status: implemented (pending release).
+
 ## Background
 
 Research across browser-based products (GitHub, Linear, Slack, Gmail, Notion,
@@ -121,13 +123,13 @@ Only after R1–R5 are stable:
 
 ## Acceptance criteria
 
-- [ ] Shortcut dispatcher ignores inputs/contenteditables/IME.
-- [ ] `Ctrl/Cmd+K` opens the palette from anywhere in the app.
-- [ ] Palette is fully keyboard-operable and restores focus on close.
-- [ ] `N`, `/`, `?` work only in the intended context.
-- [ ] `Esc` staircase remains intact.
-- [ ] `Ctrl/Cmd+Shift+S` adds and focuses a subtask in the task dialog.
-- [ ] Palette command for subtasks works and shows the shortcut.
-- [ ] Shortcut help overlay lists all bindings.
-- [ ] Browser-reserved shortcuts are not broken.
-- [ ] E2E tests for guards, palette, subtask shortcut and Esc staircase.
+- [x] Shortcut dispatcher ignores inputs/contenteditables/IME.
+- [x] `Ctrl/Cmd+K` opens the palette from anywhere in the app.
+- [x] Palette is fully keyboard-operable and restores focus on close.
+- [x] `N`, `/`, `?` work only in the intended context.
+- [x] `Esc` staircase remains intact.
+- [x] `Ctrl/Cmd+Shift+S` adds and focuses a subtask in the task dialog.
+- [x] Palette command for subtasks works and shows the shortcut.
+- [x] Shortcut help overlay lists all bindings.
+- [x] Browser-reserved shortcuts are not broken.
+- [x] E2E tests for guards, palette, subtask shortcut and Esc staircase.

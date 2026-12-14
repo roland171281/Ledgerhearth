@@ -363,6 +363,88 @@ test('regression: waiting-for entry lifecycle is exact', async (t) => {
   });
 });
 
+test('regression: keyboard shortcuts and command palette stay context-safe', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Keyboard Alpha', list: 'inbox' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+
+    // N opens a new task only outside inputs.
+    await page.keyboard.press('n');
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'detail-title');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-testid="task-overlay"]').waitFor({ state: 'detached' });
+
+    // Slash focuses the current search; typing there must not trigger N.
+    await page.keyboard.press('/');
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'list-search');
+    await page.keyboard.type('n');
+    assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 0);
+    await page.keyboard.press('Control+k');
+    await page.locator('#command-palette').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#command-palette').waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'list-search');
+    await page.locator('#list-search').press('Escape');
+
+    // Help overlay opens with ? and closes with Escape.
+    await page.keyboard.press('Shift+Slash');
+    await page.locator('#shortcut-help').waitFor();
+    assert.match((await page.locator('#shortcut-help').textContent()) || '', /Tastenkürzel|Keyboard shortcuts/);
+    await page.keyboard.press('Escape');
+    await page.locator('#shortcut-help').waitFor({ state: 'hidden' });
+
+    // Palette opens from anywhere, filters tasks and restores focus after Esc.
+    await page.keyboard.press('Control+k');
+    await page.locator('#command-palette').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'palette-input');
+    await page.keyboard.type('Keyboard Alpha');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    assert.equal(await page.locator('[data-testid="overlay-title"]').inputValue(), 'Keyboard Alpha');
+
+    // Subtask shortcut works from the task dialog.
+    await page.keyboard.press('Control+Shift+S');
+    await page.locator('#sub-title').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'sub-title');
+    await page.locator('#ov-close').click();
+    await page.locator('[data-testid="task-overlay"]').waitFor({ state: 'detached' });
+
+    // Typing a new title in the palette creates the task.
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('Palette created task');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    assert.equal(await page.locator('[data-testid="overlay-title"]').inputValue(), 'Palette created task');
+    await page.locator('#ov-close').click();
+    await page.waitForTimeout(250);
+    const state = await alice('GET', '/api/state');
+    assert.ok((state.data.tasks || []).some((x) => x.title === 'Palette created task'));
+
+    // G sequences navigate without modifiers.
+    await page.keyboard.press('g');
+    await page.keyboard.press('t');
+    await page.waitForTimeout(200);
+    assert.match((await page.locator('#main h1').textContent()) || '', /Heute|Today/i);
+
+    // Esc closes the palette first, then the task overlay.
+    await page.locator('[data-nav="inbox"]').click();
+    await page.locator('.task .title', { hasText: 'Keyboard Alpha' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    await page.keyboard.press('Control+k');
+    await page.locator('#command-palette').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#command-palette').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 1);
+    await page.keyboard.press('Escape');
+    await page.locator('[data-testid="task-overlay"]').waitFor({ state: 'detached' });
+  });
+});
+
 test('regression: due dates render overdue/today/later with accessible labels', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

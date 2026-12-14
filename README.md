@@ -86,6 +86,7 @@ npm run test:desktop              # Electron smoke test (Linux/Xvfb)
 | [docs/mcp.md](docs/mcp.md) | AI/MCP users | Tokens, config, tool reference |
 | [docs/desktop.md](docs/desktop.md) | Desktop users | Electron client and Windows build |
 | [docs/api.md](docs/api.md) | Integrators | REST endpoints, errors, SSE |
+| [docs/keyboard.md](docs/keyboard.md) | Everyone | Keyboard shortcuts and command palette |
 | [docs/migration-json.md](docs/migration-json.md) | Operators | Import legacy `data.json` |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Everyone | Common failures and fixes |
 
@@ -109,6 +110,14 @@ Start here: [docs/README.md](docs/README.md).
 - Tag filter popover with usage counts and removable active-filter chips.
 - Sort pills per list (priority, due, created, title; more under "More"),
   persisted locally. OVERVIEW uses one sort order for all columns.
+
+### Keyboard
+
+- `Ctrl/Cmd+K` opens the command palette; `?` shows all shortcuts.
+- `N` creates a task, `/` focuses the current search.
+- `Ctrl/Cmd+Shift+S` adds a subtask in the task dialog.
+- `G` sequences navigate to Inbox, Today, Overview, and Diary.
+- Single-key shortcuts are disabled inside inputs, the editor, and IME composition.
 
 ### Comments and history
 
