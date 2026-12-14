@@ -375,6 +375,7 @@ test('regression: keyboard shortcuts and command palette stay context-safe', asy
     // Sidebar help button opens the same shortcut overview and restores focus.
     const helpBtn = page.locator('#shortcut-help-btn');
     await helpBtn.waitFor();
+    assert.equal(await helpBtn.locator('svg').count(), 1);
     await helpBtn.click();
     await page.locator('#shortcut-help').waitFor();
     await page.keyboard.press('Escape');

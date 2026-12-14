@@ -36,7 +36,7 @@ function renderAccountBar() {
   const help = document.createElement('button');
   help.type = 'button';
   help.className = 'acc-btn acc-help-btn';
-  help.textContent = '?';
+  help.innerHTML = iconSvg('keyboard', 'icon-help');
   help.title = tr('Tastenkürzel (?)');
   help.setAttribute('aria-label', tr('Tastenkürzel'));
   help.setAttribute('aria-haspopup', 'dialog');

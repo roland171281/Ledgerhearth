@@ -34,6 +34,7 @@
   line-height: 1;
   flex-shrink: 0;
 }
+.acc-help-btn .ui-icon { width: 16px; height: 16px; stroke-width: 1.8; }
 .acc-color {
   -webkit-appearance: none; appearance: none;
   width: 24px; height: 24px; flex-shrink: 0;
