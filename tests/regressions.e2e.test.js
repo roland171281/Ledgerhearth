@@ -371,6 +371,7 @@ test('regression: keyboard shortcuts and command palette stay context-safe', asy
 
   await withPage(t, async (page) => {
     await login(page, srv.baseUrl);
+    await page.locator('#main h1').click();
 
     // N opens a new task only outside inputs.
     await page.keyboard.press('n');
