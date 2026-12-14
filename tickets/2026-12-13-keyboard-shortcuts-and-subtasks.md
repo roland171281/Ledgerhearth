@@ -3,7 +3,7 @@
 Cross-reference: GitHub issue #3 (`Add a command palette and keyboard-first
 navigation`).
 
-Status: implemented (pending release).
+Status: released in 1.4.0.
 
 ## Background
 
