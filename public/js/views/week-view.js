@@ -7,6 +7,7 @@ import { calendarModeToggleHtml, bindCalendarModeToggle } from '../components/ca
 
 export function createWeekView({ getData, setView, render, dayTasks, dayHours, getHours }) {
   let showWeekComments = false;
+  const expandedWeekComments = new Set(); // per-task inline comments: `${dateStr}:${taskId}`
   let monthResizeHandler = null;
   let monthResizeObserver = null;
   const collapsedWeekDays = new Set();
@@ -129,6 +130,16 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
 
       const firstMonday = new Date(monthFirst.getTime());
       firstMonday.setDate(firstMonday.getDate() - ((firstMonday.getDay() + 6) % 7));
+      // Weekend columns are month-wide per weekday: the Saturday column is
+      // shown only if a Saturday in the month has activity, the Sunday
+      // column only if a Sunday has activity. Exception: an active Sunday
+      // keeps the Saturday column as a placeholder so Sunday stays in its
+      // calendar position (7th column, all seven days shown). With neither
+      // active, the calendar has only the five weekday columns.
+      const hasWeekendActivityOn = (weekday) => allMonthDays.some((day) =>
+        new Date(day.dateStr + 'T12:00:00').getDay() === weekday && day.hasActivity);
+      const showSatColumn = hasWeekendActivityOn(6) || hasWeekendActivityOn(0);
+      const showSunColumn = hasWeekendActivityOn(0);
       const weeks = [];
       for (const cur = new Date(firstMonday.getTime()); cur <= monthLast; cur.setDate(cur.getDate() + 7)) {
         const weekdays = [];
@@ -142,26 +153,25 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
         for (let i = 5; i < 7; i++) {
           const d = new Date(cur.getTime());
           d.setDate(d.getDate() + i);
-          if (d < monthFirst || d > monthLast) continue;
-          const day = byDate.get(localDateStr(d));
-          if (day && day.hasActivity) weekends.push(day);
+          weekends.push(d >= monthFirst && d <= monthLast ? byDate.get(localDateStr(d)) : null);
         }
         weeks.push({ weekdays, weekends });
       }
 
+      // Sat/Sun sit right of Friday in the same week row. The column count
+      // is uniform for the whole month so Friday never shifts between weeks;
+      // a lone active Saturday therefore keeps normal cell width instead of
+      // stretching across the full width.
+      const monthCols = 5 + (showSatColumn ? 1 : 0) + (showSunColumn ? 1 : 0);
       gridEl.classList.add('month-calendar');
       for (const week of weeks) {
         const row = document.createElement('div');
         row.className = 'month-week-row';
-        row.innerHTML = week.weekdays.map(cellHtml).join('');
+        row.style.gridTemplateColumns = `repeat(${monthCols}, minmax(0, 1fr))`;
+        row.innerHTML = week.weekdays.map(cellHtml).join('')
+          + (showSatColumn ? cellHtml(week.weekends[0]) : '')
+          + (showSunColumn ? cellHtml(week.weekends[1]) : '');
         gridEl.appendChild(row);
-        if (week.weekends.length) {
-          const weekendRow = document.createElement('div');
-          weekendRow.className = 'month-weekend-row';
-          weekendRow.style.gridTemplateColumns = `repeat(${week.weekends.length}, minmax(0, 1fr))`;
-          weekendRow.innerHTML = week.weekends.map(cellHtml).join('');
-          gridEl.appendChild(weekendRow);
-        }
       }
 
       const fitCell = (cell) => {
@@ -259,7 +269,8 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
           ? `<span class="week-hours">${esc(fmtHours(hours))}</span>`
           : `<span class="week-hours empty">—</span>`;
         const cs = day.commentsFor(t, day.dateStr);
-        const commentsHtml = showWeekComments && cs.length ? `
+        const commKey = `${day.dateStr}:${t.id}`;
+        const commentsHtml = (showWeekComments || expandedWeekComments.has(commKey)) && cs.length ? `
           <div class="week-comments">
             ${cs.map((c) => `
               <div class="week-comment">
@@ -273,6 +284,7 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
             <div class="week-item-head">
               <span class="week-item-title" title="${esc(t.title || tr('(ohne Titel)'))}">${esc(t.title || tr('(ohne Titel)'))}</span>
               ${hoursHtml}
+              <button type="button" class="c-btn week-c-btn${cs.length ? ' has-comments' : ''}${expandedWeekComments.has(commKey) ? ' active' : ''}" data-week-comment="${commKey}" title="${tr('Kommentare')}" aria-label="${tr('Kommentare')}" aria-expanded="${expandedWeekComments.has(commKey)}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cs.length || ''}</span></button>
             </div>
             ${commentsHtml}
           </div>`;
@@ -317,6 +329,16 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
         setView({ type: 'day', date: day.dateStr });
         render();
       };
+      for (const btn of dayEl.querySelectorAll('.week-c-btn')) {
+        btn.addEventListener('mousedown', (e) => e.stopPropagation());
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const key = btn.dataset.weekComment;
+          if (expandedWeekComments.has(key)) expandedWeekComments.delete(key);
+          else expandedWeekComments.add(key);
+          render();
+        };
+      }
       const body = dayEl.querySelector('.week-day-body');
       body.onclick = openDay;
       body.onkeydown = (e) => {

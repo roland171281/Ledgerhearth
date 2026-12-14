@@ -124,6 +124,7 @@ const taskRow = createTaskRow({
   deleteTaskRemote,
   makeDraggable: (el, t) => makeDraggable(el, t),
   subBadge,
+  addComment,
 });
 
 const makeDraggable = createDragDrop({ getTask, completeTask, startWork, patchTaskRemote, render });

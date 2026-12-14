@@ -502,7 +502,13 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     assert.equal(await page.locator('#week-comments-toggle').isDisabled(), true);
     assert.equal(await page.locator('.month-cell .day-comments').count(), 0);
     assert.equal(await page.locator('.month-cell .day-count, .month-cell .week-hours').count(), 0);
-    assert.equal(await page.locator('.month-weekend-row').count(), 0, 'weekends without entries stay hidden');
+    const hiddenWeekendCells = await page.locator('.month-cell[data-date]').evaluateAll((els) =>
+      els.filter((e) => {
+        const wd = new Date(e.dataset.date + 'T12:00:00').getDay();
+        return wd === 0 || wd === 6;
+      }).length
+    );
+    assert.equal(hiddenWeekendCells, 0, 'weekends without entries stay hidden');
     assert.equal(await page.locator('.month-cell input, .month-cell textarea, .month-cell [contenteditable="true"]').count(), 0);
 
     // Month navigation stays in month mode.
@@ -571,10 +577,71 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     assert.match((await page.locator('.week-grid').textContent()) || '', /Samstags-Einsatz/);
 
     // Weekend entries appear in the month archive only when they exist.
+    // Visibility is month-wide per weekday: an active Saturday shows ALL
+    // Saturdays of the month, but the Sunday column stays hidden while no
+    // Sunday in the month has activity. Cells are never stretched.
     await page.locator('.calendar-mode-toggle [data-calendar-mode="month"]').click();
-    await page.locator('.month-weekend-row').waitFor();
-    assert.match((await page.locator('.month-weekend-row').textContent()) || '', /Samstags-Einsatz/);
+    await page.locator(`.month-cell[data-date="${satStr}"]`).waitFor();
+    assert.match((await page.locator('.month-calendar').textContent()) || '', /Samstags-Einsatz/);
     assert.equal(await page.locator(`.month-cell[data-date="${satStr}"]`).count(), 1);
+    const monthWeekendDates = await page.locator('.month-cell[data-date]').evaluateAll((els) =>
+      els.map((e) => e.dataset.date).filter((ds) => {
+        const wd = new Date(ds + 'T12:00:00').getDay();
+        return wd === 0 || wd === 6;
+      }).sort()
+    );
+    const [satY, satM] = satStr.split('-').map(Number);
+    const expectedWeekends = [];
+    for (let day = 1; day <= 31; day++) {
+      const dt = new Date(satY, satM - 1, day, 12);
+      if (dt.getMonth() !== satM - 1) break;
+      if (dt.getDay() === 6) {
+        expectedWeekends.push(`${satY}-${String(satM).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+      }
+    }
+    assert.deepEqual(monthWeekendDates, expectedWeekends.sort(),
+      'an active Saturday shows every Saturday, but no Sunday column without Sunday activity');
+    const satBox = await page.locator(`.month-cell[data-date="${satStr}"]`).boundingBox();
+    const satDate = new Date(satStr + 'T12:00:00');
+    const friDate = new Date(satDate);
+    friDate.setDate(friDate.getDate() - 1);
+    const friStr = `${friDate.getFullYear()}-${String(friDate.getMonth() + 1).padStart(2, '0')}-${String(friDate.getDate()).padStart(2, '0')}`;
+    const friBox = await page.locator(`.month-cell[data-date="${friStr}"]`).boundingBox();
+    assert.ok(satBox.x > friBox.x, 'Saturday sits right of Friday in the same week row');
+    assert.ok(Math.abs(satBox.y - friBox.y) < 2, 'Saturday shares the Friday week row');
+    assert.ok(Math.abs(satBox.width - friBox.width) < 2,
+      'Saturday has the same column width as Friday (not stretched)');
+
+    // Sunday-only month: an active Sunday shows all seven days — the
+    // Saturday column stays as a placeholder so Sunday keeps column 7.
+    const nextMonthBase = new Date(satY, satM, 1, 12);
+    const ny = nextMonthBase.getFullYear();
+    const nm = nextMonthBase.getMonth();
+    let nextSunDate = null;
+    const expectedNextWeekends = [];
+    for (let day = 1; day <= 31; day++) {
+      const dt = new Date(ny, nm, day, 12);
+      if (dt.getMonth() !== nm) break;
+      const ds = `${ny}-${String(nm + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      if (dt.getDay() === 0 && !nextSunDate) nextSunDate = dt;
+      if (dt.getDay() === 0 || dt.getDay() === 6) expectedNextWeekends.push(ds);
+    }
+    assert.ok(nextSunDate, 'next month has a Sunday');
+    const nextSunStr = `${nextSunDate.getFullYear()}-${String(nextSunDate.getMonth() + 1).padStart(2, '0')}-${String(nextSunDate.getDate()).padStart(2, '0')}`;
+    const tSun = await alice('POST', '/api/tasks', { title: 'Sonntags-Einsatz', list: 'backlog' });
+    await alice('PUT', `/api/tasks/${tSun.data.id}/work/${nextSunStr}`, { hours: 1 });
+    await page.locator('#w-next').click();
+    await page.locator(`.month-cell[data-date="${nextSunStr}"]`).waitFor();
+    const nextMonthWeekendDates = await page.locator('.month-cell[data-date]').evaluateAll((els) =>
+      els.map((e) => e.dataset.date).filter((ds) => {
+        const wd = new Date(ds + 'T12:00:00').getDay();
+        return wd === 0 || wd === 6;
+      }).sort()
+    );
+    assert.deepEqual(nextMonthWeekendDates, expectedNextWeekends.sort(),
+      'an active Sunday (without any Saturday) still shows all seven days');
+    await page.locator('#w-prev').click();
+    await page.locator(`.month-cell[data-date="${satStr}"]`).waitFor();
   });
 });
 

@@ -336,14 +336,16 @@ body.dark .done-pill { color: var(--done-text); }
 .tag-dd-item.new { color: var(--muted); }
 .tag-dd-item.new.sel { color: var(--on-accent); }
 
-/* Progress badge on tasks */
+/* Subtask progress pill: same filled pill family as prio/tags (no border).
+   Fully completed subtasks switch to the green done styling. */
 .sub-badge {
-  font-size: calc(10.5px * var(--font-scale)); color: var(--muted);
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: 99px; padding: 1px 7px; white-space: nowrap;
-  flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: calc(11px * var(--font-scale)); font-weight: 600; color: var(--muted);
+  background: var(--hover); border-radius: 9px; padding: 2px 8px;
+  white-space: nowrap; flex-shrink: 0; line-height: 1.35;
 }
-.kcard .sub-badge { background: var(--bg); }
+.sub-badge .ui-icon { width: 12px; height: 12px; }
+.sub-badge.is-done { background: var(--chip-green-bg); color: var(--chip-green-text); }
 
 .detail-head .ghost-btn {
   border: 1px solid var(--border); background: transparent; color: var(--muted);

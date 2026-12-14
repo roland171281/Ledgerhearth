@@ -2,7 +2,8 @@
 
 import { api } from './api.js';
 
-import { $, uid, todayStr } from './format.js';
+import { $, uid, todayStr, tr } from './format.js';
+import { iconSvg } from './icons.js';
 
 export function createTaskStore({ getData, getView, LISTS, setOverlay, render }) {
   const pendingMutations = new Map(); // key -> { timer, fn }
@@ -193,7 +194,10 @@ function subBadge(t) {
   const subs = t.subtasks || [];
   if (!subs.length) return '';
   const done = subs.filter((s) => s.done).length;
-  return `<span class="sub-badge" title="Unteraufgaben">☐ ${done}/${subs.length}</span>`;
+  const allDone = done === subs.length;
+  const icon = allDone ? 'check' : 'list-checks';
+  const title = tr('Unteraufgaben ({done}/{total})', { done, total: subs.length });
+  return `<span class="sub-badge${allDone ? ' is-done' : ''}" title="${title}">${iconSvg(icon, 'icon-subs')}${done}/${subs.length}</span>`;
 }
 
 function dayTasks(dateStr) {

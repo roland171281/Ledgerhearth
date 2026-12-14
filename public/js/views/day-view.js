@@ -173,6 +173,7 @@ function renderDay(main, dateStr) {
     panel.dataset.for = t.id;
     panel.innerHTML = `<div class="mc-list"></div><div class="mc-input-row"><input placeholder="Kommentar … (Enter)"><button title="Hinzufügen">+</button></div>`;
     row.after(panel);
+    row.querySelector('.c-btn')?.classList.add('active');
     const renderPanel = () => {
       const list = panel.querySelector('.mc-list');
       list.innerHTML = '';
@@ -210,7 +211,7 @@ function renderDay(main, dateStr) {
         list.appendChild(item);
       }
       const btn = row.querySelector('.c-btn');
-      if (btn) { btn.innerHTML = iconSvg('message-square', 'icon-comments button-icon') + `<span class="c-count">${cs.length || ''}</span>`; btn.classList.toggle('has-comments', !!cs.length); }
+      if (btn) { btn.innerHTML = iconSvg('message-square', 'icon-comments button-icon') + `<span class="c-count">${cs.length || ''}</span>`; btn.classList.toggle('has-comments', !!cs.length); btn.title = tr('Kommentare an diesem Tag'); }
     };
     renderPanel();
     const input = panel.querySelector('input');
@@ -231,6 +232,7 @@ function renderDay(main, dateStr) {
     const root = $('#sec-worked');
     if (!root) return;
     root.querySelectorAll('.mini-comments').forEach((x) => x.remove());
+    root.querySelectorAll('.c-btn.active').forEach((x) => x.classList.remove('active'));
     if (!showAllComments) return;
     for (const row of root.querySelectorAll('.mini-task[data-task-id]')) {
       const t = getTask(row.dataset.taskId);
@@ -256,7 +258,7 @@ function renderDay(main, dateStr) {
     const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(dateStr)).length;
     // Done tasks keep their comments too: the button also reserves the same
     // width as open rows so the hours inputs stay aligned.
-    const cBtn = `<button class="c-btn${cCount ? ' has-comments' : ''}" title="Kommentare an diesem Tag">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
+    const cBtn = `<button class="c-btn${cCount ? ' has-comments' : ''}" title="${tr('Kommentare an diesem Tag')}" aria-label="${tr('Kommentare an diesem Tag')}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
     const subsBadge = subBadge(t);
     // Keep the due badge directly left of the hours input, even when subtasks are present.
     row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${due.html}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
@@ -273,7 +275,7 @@ function renderDay(main, dateStr) {
     row.querySelector('.c-btn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       const old = row.parentElement.querySelector('.mini-comments[data-for="' + t.id + '"]');
-      if (old) { old.remove(); return; }
+      if (old) { old.remove(); row.querySelector('.c-btn')?.classList.remove('active'); return; }
       openCommentPanel(row, t);
     });
     row.onclick = () => {
