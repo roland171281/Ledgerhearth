@@ -502,5 +502,7 @@
     'Status': 'Status',
     'Icon': 'Icon',
     'Reihenfolge': 'Order',
+    '+ Bestehende Aufgabe hinzufügen …': '+ Add an existing task …',
+    'Keine Treffer': 'No matches',
   };
 });

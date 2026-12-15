@@ -1432,6 +1432,7 @@ test('UI E2E: Projects — category, list, project window and nested task window
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
   await alice('POST', '/api/projects', { name: 'Zweites' });
+  await alice('POST', '/api/tasks', { title: 'Bestehende Aufgabe', list: 'done', done: true });
 
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl);
@@ -1475,6 +1476,17 @@ test('UI E2E: Projects — category, list, project window and nested task window
     assert.match((await page.locator('.project-meta').textContent()) || '', /0 von 1 erledigt/);
     assert.equal(await page.locator('[data-testid="project-complete"]').isDisabled(), true);
 
+    // Existing task picker (HEUTE-style) assigns a task to the project.
+    await page.locator('[data-el="existingToggle"]').click();
+    await page.locator('[data-el="existingSearch"]').fill('Bestehende');
+    await page.locator('[data-el="existingGroups"] .add-item', { hasText: 'Bestehende Aufgabe' }).click();
+    await page.locator('.project-task-head', { hasText: 'DONE' }).click();
+    await page.locator('.task .title', { hasText: 'Bestehende Aufgabe' }).waitFor();
+    const projectsForTask = (await alice('GET', '/api/projects')).data.projects;
+    const umzug = projectsForTask.find((p) => p.name === 'Umzug');
+    const existingTask = (await alice('GET', '/api/state')).data.tasks.find((t) => t.title === 'Bestehende Aufgabe');
+    assert.equal(existingTask.projectId, umzug.id);
+
     // Project journal: comments and history belong to the project.
     await page.locator('#project-comments-input').fill('Mit dem Vermieter klären');
     await page.locator('#project-comments-input').press('Enter');
@@ -1515,7 +1527,7 @@ test('UI E2E: Projects — category, list, project window and nested task window
     // Completing the last open task enables the guarded Complete button.
     await page.locator('.task[data-task-id="' + kartons.id + '"] [data-testid="task-check"]').click();
     await page.waitForFunction(() => !document.querySelector('[data-testid="project-complete"]')?.disabled);
-    assert.match((await page.locator('.project-meta').textContent()) || '', /1 von 1 erledigt/);
+    assert.match((await page.locator('.project-meta').textContent()) || '', /2 von 2 erledigt/);
 
     await page.locator('[data-testid="project-complete"]').click();
     await page.locator('.project-status', { hasText: 'abgeschlossen' }).waitFor();

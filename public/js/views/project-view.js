@@ -107,7 +107,7 @@ export function createProjectsView({ getData, render, loadAllData, projectCounts
         row.dataset.projectId = p.id;
         row.title = p.name;
         row.innerHTML = `
-          <span class="proj-dot proj-dot-lg"${p.color ? ` style="background:${p.color}"` : ''}></span>
+          ${iconSvg('folder', 'project-list-icon')}
           <span class="project-row-name"></span>
           <span class="project-row-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span>
           <span class="project-row-meta">${tr('{done} von {total} erledigt', { done: counts.done, total: counts.total })}</span>`;
@@ -480,6 +480,13 @@ export function createProjectOverlay({
             <div class="project-add-row">
               <input data-testid="project-quick-add" placeholder="${tr('Neue Aufgabe in diesem Projekt … (Enter)')}" autocomplete="off" spellcheck="false" />
             </div>
+            <div class="add-picker project-existing-picker" data-el="existingPicker">
+              <button type="button" class="add-toggle" data-el="existingToggle">${tr('+ Bestehende Aufgabe hinzufügen …')}</button>
+              <div class="add-panel" data-el="existingPanel" style="display:none">
+                <input data-el="existingSearch" placeholder="${tr('Suchen …')}" autocomplete="off" spellcheck="false" />
+                <div data-el="existingGroups"></div>
+              </div>
+            </div>
             <div data-el="tasksBox"></div>
           </section>
           <div class="comments-block overlay-comments" data-el="comments"></div>
@@ -609,6 +616,71 @@ export function createProjectOverlay({
       addInput.focus();
       render();
     };
+
+    // Add an existing task to this project (HEUTE-style search picker).
+    const existingPicker = q('[data-el="existingPicker"]');
+    const existingToggle = q('[data-el="existingToggle"]');
+    const existingPanel = q('[data-el="existingPanel"]');
+    const existingSearch = q('[data-el="existingSearch"]');
+    const existingGroups = q('[data-el="existingGroups"]');
+    const pickerGroupOrder = ['working', 'inbox', 'backlog', 'waiting', 'done'];
+    const renderExistingGroups = (query) => {
+      const ql = String(query || '').trim().toLowerCase();
+      existingGroups.innerHTML = '';
+      for (const gid of pickerGroupOrder) {
+        const meta = LISTS.find((l) => l.id === gid);
+        if (!meta) continue;
+        const tasks = getData().tasks
+          .filter((t) => !t._draft && t.list === gid && t.projectId !== openId)
+          .filter((t) => !ql || (t.title || '').toLowerCase().includes(ql) || (t.tags || []).some((x) => x.toLowerCase().includes(ql)))
+          .sort((a, b) => (Number(a.priority) || 5) - (Number(b.priority) || 5));
+        if (!tasks.length) continue;
+        const group = document.createElement('div');
+        const open = ql ? true : gid === 'working';
+        group.className = 'add-group' + (open ? ' open' : '');
+        const head = document.createElement('div');
+        head.className = 'add-group-head';
+        head.innerHTML = `<span class="caret-mini">${open ? '▾' : '▸'}</span><span>${iconSvg(meta.icon, `icon-${meta.color} button-icon`)} ${meta.name}</span><span class="kcount">${tasks.length}</span>`;
+        const list = document.createElement('div');
+        list.className = 'add-group-list';
+        list.style.display = open ? '' : 'none';
+        for (const t of tasks) {
+          const item = document.createElement('div');
+          item.className = 'add-item';
+          item.innerHTML = `<span class="t"></span><span class="prio">P${Number(t.priority) || 5}</span>`;
+          item.querySelector('.t').textContent = t.title || tr('(ohne Titel)');
+          item.onclick = () => {
+            t.projectId = openId;
+            patchTaskRemote(t.id, { projectId: openId });
+            existingPanel.style.display = 'none';
+            existingSearch.value = '';
+            render();
+          };
+          list.appendChild(item);
+        }
+        head.onclick = () => {
+          const isOpen = group.classList.toggle('open');
+          list.style.display = isOpen ? '' : 'none';
+          head.querySelector('.caret-mini').textContent = isOpen ? '▾' : '▸';
+        };
+        group.append(head, list);
+        existingGroups.appendChild(group);
+      }
+      if (!existingGroups.children.length) {
+        existingGroups.innerHTML = `<div class="add-empty">${tr('Keine Treffer')}</div>`;
+      }
+    };
+    existingToggle.onclick = () => {
+      const show = existingPanel.style.display === 'none';
+      existingPanel.style.display = show ? '' : 'none';
+      if (show) {
+        existingSearch.value = '';
+        renderExistingGroups('');
+        existingSearch.focus();
+        requestAnimationFrame(() => existingPanel.scrollIntoView({ block: 'nearest' }));
+      }
+    };
+    existingSearch.oninput = () => renderExistingGroups(existingSearch.value);
 
     buildProjectComments(els.comments, project.id);
     buildProjectHistory(els.history, project.id);

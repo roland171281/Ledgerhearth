@@ -587,7 +587,6 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
   background: transparent; border: none; padding: 4px; cursor: pointer; border-radius: 50%;
 }
 .project-color-btn:hover { background: var(--hover); }
-.proj-dot-lg { width: 16px; height: 16px; }
 .project-title-input {
   font-size: calc(20px * var(--font-scale)); font-weight: 700; color: var(--text);
   background: transparent; border: none; border-bottom: 1px solid transparent;
@@ -657,6 +656,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 }
 .project-row:hover { border-color: var(--accent); background: var(--hover); }
 .project-row.is-finished { opacity: .65; }
+.project-list-icon { width: 15px; height: 15px; color: var(--muted); flex: 0 0 auto; }
 .project-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .project-row-bar { flex: 0 0 120px; height: 6px; background: var(--hover); border-radius: 4px; overflow: hidden; }
 .project-row-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
@@ -781,7 +781,9 @@ body.project-overlay-open #overlay-root { padding: 60px; }
   min-width: 22px; padding: 1px 7px; border-radius: 999px; text-align: center;
   background: var(--hover); color: var(--muted); font-size: calc(11px * var(--font-scale));
 }
-.project-tasks .project-add-row { margin: 0 0 12px; }
+.project-tasks .project-add-row { margin: 0 0 8px; }
+.project-existing-picker { margin: 0 0 12px; max-width: 480px; }
+.project-existing-picker .add-panel { max-height: 320px; overflow-y: auto; }
 .project-task-card {
   margin-bottom: 8px; border: 1px solid var(--border); border-radius: 11px;
   background: var(--card); overflow: hidden;

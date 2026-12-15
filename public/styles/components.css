@@ -701,10 +701,6 @@ body.dark .done-pill { color: var(--done-text); }
 }
 .project-chip:hover { background: var(--tag-hover-bg); }
 .project-chip.is-inactive, .project-dot-chip.is-inactive { opacity: .55; }
-.proj-dot {
-  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
-  background: var(--accent);
-}
 .project-dot-chip { display: inline-flex; align-items: center; flex-shrink: 0; cursor: default; }
 .project-chip .project-chip-icon { width: 12px; height: 12px; color: var(--muted); }
 .project-dot-chip .project-mini-icon { width: 13px; height: 13px; color: var(--muted); }
