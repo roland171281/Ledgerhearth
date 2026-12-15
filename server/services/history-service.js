@@ -39,7 +39,7 @@ function diffSnapshots(oldSnap, newSnap) {
   const changes = {};
   if (!oldSnap || !newSnap) return changes;
 
-  const scalarKeys = ['title', 'list', 'done', 'completedAt', 'waitingFor', 'due', 'priority', 'note'];
+  const scalarKeys = ['title', 'list', 'done', 'completedAt', 'waitingFor', 'due', 'priority', 'note', 'projectId'];
   for (const k of scalarKeys) {
     const a = oldSnap[k] ?? null;
     const b = newSnap[k] ?? null;

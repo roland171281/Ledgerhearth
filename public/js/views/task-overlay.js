@@ -197,6 +197,14 @@ function buildOverlay(t) {
       </button>
       <div class="field-menu" id="f-prio-menu" hidden></div>
     </div>
+    <div class="field field-pill select-field" id="f-project-field">
+      <span class="field-label">${tr('Projekt')}</span>
+      <button type="button" class="field-select-trigger" id="f-project-trigger">
+        <span class="field-select-value" id="f-project-value"></span>
+        <span class="field-select-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="field-menu" id="f-project-menu" hidden></div>
+    </div>
     <div class="field field-pill tags-field">
       <span class="field-label">${tr('Tags')}</span>
       <div class="tag-editor" id="f-tags-editor"></div>
@@ -352,6 +360,37 @@ function buildOverlay(t) {
     onSelect: setPriority,
   });
 
+  // Project: exactly one (or none). Only active projects can be newly
+  // assigned; the current finished project stays selectable so it can be
+  // kept or cleared (server enforces the same rule on write).
+  const projectOptions = () => {
+    const opts = [{ value: '', label: tr('Kein Projekt') }];
+    for (const p of getData().projects || []) {
+      if (p.status === 'active') {
+        opts.push({ value: p.id, label: p.name });
+      } else if (p.id === t.projectId) {
+        opts.push({ value: p.id, label: `${p.name} (${p.status === 'completed' ? tr('abgeschlossen') : tr('archiviert')})` });
+      }
+    }
+    return opts;
+  };
+  const setProject = (value) => {
+    t.projectId = value || null;
+    patchTaskRemote(t.id, { projectId: t.projectId });
+    render();
+  };
+  const projectSelect = createFieldSelect({
+    root,
+    field: fieldsEl.querySelector('#f-project-field'),
+    trigger: fieldsEl.querySelector('#f-project-trigger'),
+    menu: fieldsEl.querySelector('#f-project-menu'),
+    valueEl: fieldsEl.querySelector('#f-project-value'),
+    options: projectOptions,
+    label: tr('Projekt'),
+    getValue: () => t.projectId || '',
+    onSelect: setProject,
+  });
+
   // Mouse wheel on list / priority / due: change the value directly on the field (like hours in the diary)
   const wheelStep = (el, fn) => el.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -482,6 +521,7 @@ function buildOverlay(t) {
     dueEl: due,
     listSelect,
     prioSelect,
+    projectSelect,
   };
 
   if (overlay && overlay.isNew) titleEl.focus();
@@ -568,6 +608,7 @@ function syncOverlay(t, forceContent) {
   overlayDom.syncWait && overlayDom.syncWait();
   overlayDom.listSelect && overlayDom.listSelect.update();
   overlayDom.prioSelect && overlayDom.prioSelect.update();
+  overlayDom.projectSelect && overlayDom.projectSelect.update();
   if (overlayDom.dueEl && document.activeElement !== overlayDom.dueEl && overlayDom.dueEl.value !== (t.due || '')) {
     overlayDom.dueEl.value = t.due || '';
   }

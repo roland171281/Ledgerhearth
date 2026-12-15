@@ -41,7 +41,7 @@ server/
   domain.js               lists, validation, ID/date/tag/priority helpers
   store.js                facade that composes repositories
   repositories/           SQL access (user, task, subtask, comment, diary,
-                          tag, history, attachment)
+                          tag, project, history, attachment)
   services/               pure domain logic (history diffs, SSE hub)
   routes/                 HTTP route modules
   auth/                   password, session, middleware, rate-limit
@@ -55,7 +55,8 @@ public/
                           history-diff, task-store, today, state
   js/components/          sidebar, task-row, filter-bar, drag-drop, tooltip,
                           tag-editor, rich-editor, modals, account
-  js/views/               list, overview, task-overlay, day, diary, week, tags
+  js/views/               list, overview, task-overlay, day, diary, week, tags,
+                          project
   locales/                de.js (source keys), en.js
   styles/                 main.css + @layer partials
 

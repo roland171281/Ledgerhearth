@@ -5,7 +5,7 @@ import { iconSvg } from '../core/icons.js';
 import { tr, $ } from '../core/format.js';
 import { askConfirm } from '../components/modals.js';
 
-export function createTagsView({ getData, getFilterTags, setFilterTags, render, openTask, allTagCounts, LISTS }) {
+export function createTagsView({ getData, getFilterTags, setFilterTags, render, openTask, allTagCounts, LISTS, loadAllData }) {
 let tagsSearch = '';
 const tagsOpen = new Set();
 
@@ -51,6 +51,7 @@ function renderTags(main) {
     row.innerHTML = `
       <span class="t"></span>
       <span class="meta">${count} ${count === 1 ? 'Task' : 'Tasks'}</span>
+      <button class="adm-project" title="${tr('Als Projekt übernehmen (Tag bleibt erhalten)')}">${iconSvg('folder-plus', 'icon-accent button-icon')}</button>
       <button class="adm-rename" title="${tr('Umbenennen (Name eines vorhandenen Tags = zusammenführen)')}">${iconSvg('pencil-line', 'icon-accent button-icon')}</button>
       <button class="adm-del" title="${tr('Tag von allen Aufgaben entfernen')}">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
     `;
@@ -60,6 +61,30 @@ function renderTags(main) {
       render();
     };
     row.querySelector('.adm-rename').onclick = (e) => { e.stopPropagation(); startTagRename(row, tag); };
+    row.querySelector('.adm-project').onclick = (e) => {
+      e.stopPropagation();
+      const tagged = tasksWithTag(tag);
+      const open = tagged.filter((t) => !t.done && t.list !== 'done').length;
+      const existing = (getData().projects || []).find(
+        (p) => p.status === 'active' && p.name.toLowerCase() === tag.toLowerCase());
+      const msg = existing
+        ? tr('Tag „{tag}“ dem vorhandenen Projekt „{tag}“ zuordnen? {open} offene / {count} Aufgabe(n) werden zugeordnet, der Tag bleibt erhalten.', { tag, open, count: tagged.length })
+        : tr('Aus Tag „{tag}“ ein Projekt machen? {open} offene / {count} Aufgabe(n) werden zugeordnet, der Tag bleibt erhalten.', { tag, open, count: tagged.length });
+      askConfirm(msg, async () => {
+        try {
+          let project = existing;
+          if (!project) project = await api.createProject({ name: tag });
+          for (const t of tagged) {
+            t.projectId = project.id;
+            await api.patchTask(t.id, { projectId: project.id }).catch((err) => console.error('[convertTag]', err));
+          }
+          if (loadAllData) await loadAllData();
+        } catch (err) {
+          console.error('[convertTag]', err);
+        }
+        render();
+      }, tr('Projekt zuordnen'));
+    };
     row.querySelector('.adm-del').onclick = (e) => {
       e.stopPropagation();
       const removeMsg = count > 0

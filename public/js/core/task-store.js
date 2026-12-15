@@ -97,6 +97,7 @@ function addTask(title, list, draft = false) {
     note: '',
     tags: [],
     priority: 5,
+    projectId: newTaskProjectId(),
     prevList: list === 'working' ? 'backlog' : list,
   };
   if (draft) {
@@ -190,6 +191,52 @@ function reopenTask(t) {
 // Replaces window.confirm: the native window steals focus under Wayland,
 // after which fields/keyboard stop responding.
 
+/* ---------- Projects (flat parent grouping above tasks) ---------- */
+function projectById(projectId) {
+  if (!projectId) return null;
+  return (getData().projects || []).find((p) => p.id === projectId) || null;
+}
+function isTaskDone(t) {
+  return !!t.done || t.list === 'done';
+}
+// Derived counts (mirror the server's definition): open = not done.
+// Trashed tasks are absent from data.tasks and never counted; subtasks are
+// separate objects and likewise excluded.
+function projectCounts(projectId) {
+  let open = 0;
+  let done = 0;
+  for (const t of getData().tasks) {
+    if (t.projectId !== projectId) continue;
+    if (isTaskDone(t)) done++; else open++;
+  }
+  return { open, done, total: open + done };
+}
+function escHtml(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+// Colored dot + name chip for a task's project. Compact = dot only (day/week views).
+// Finished (completed/archived) projects render muted so their tasks stay
+// visible but recognizable as belonging to a closed project.
+function projectBadge(t, compact = false) {
+  const p = projectById(t.projectId);
+  if (!p) return '';
+  const finished = p.status !== 'active';
+  const dotStyle = p.color ? ` style="background:${escHtml(p.color)}"` : '';
+  const statusHint = p.status === 'completed' ? tr('Projekt abgeschlossen')
+    : p.status === 'archived' ? tr('Projekt archiviert') : tr('Projekt');
+  const title = `${statusHint}: ${escHtml(p.name)}`;
+  if (compact) {
+    return `<span class="project-dot-chip${finished ? ' is-inactive' : ''}" data-project="${escHtml(p.id)}" title="${title}"><span class="proj-dot"${dotStyle}></span></span>`;
+  }
+  return `<span class="project-chip${finished ? ' is-inactive' : ''}" data-project="${escHtml(p.id)}" title="${title}"><span class="proj-dot"${dotStyle}></span>${escHtml(p.name)}</span>`;
+}
+
+// New task created from a project page belongs to that project.
+function newTaskProjectId() {
+  const v = getView();
+  return v && v.type === 'project' ? (v.projectId || null) : null;
+}
+
 function subBadge(t) {
   const subs = t.subtasks || [];
   if (!subs.length) return '';
@@ -214,11 +261,12 @@ function isEmptyTask(t) {
   return !t.title.trim() && !(t.note || '').trim() && !(t.tags || []).length &&
          !t.due && !t.waitingFor && t.priority === 5 && !t.done && !(t.workDays || []).length;
 }
-function newTask(initialTitle = '') {
+function newTask(initialTitle = '', projectId = null) {
   // Create a new task where the user currently is (list view as the default in the dropdown)
   const cur = (getView().type === 'list' && LISTS.some((l) => l.id === getView().list)) ? getView().list : 'inbox';
   const title = String(initialTitle || '').trim();
-  const t = addTask(title, cur, !title); // empty title stays a draft until the user types
+  const t = addTask(title, cur, !title); // empty title stays a draft until the user types (projectId follows the current view)
+  if (projectId) t.projectId = projectId;
   setOverlay({ id: t.id, isNew: true, sub: null });
   render();
   $('#detail-title')?.focus();
@@ -232,6 +280,6 @@ function newTask(initialTitle = '') {
     patchTaskRemote, promoteDraft, discardDraft, deleteTaskRemote,
     addTask, getTask, tasksIn, doneCount, toggleWorkDay, getHours, dayHours,
     addComment, startWork, completeTask, reopenTask, subBadge, dayTasks,
-    isEmptyTask, newTask,
+    isEmptyTask, newTask, projectById, projectCounts, projectBadge, isTaskDone,
   };
 }

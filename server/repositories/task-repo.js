@@ -10,11 +10,20 @@ const {
   clampPriority,
 } = require('../domain');
 const { parseJsonCol } = require('../services/history-service');
+const { PROJECT_SELECT, mapProjectRow } = require('./project-repo');
 
 /** Tasks, full-state assembly and revision restore. */
-function createTaskRepo(db, { history, tags }) {
+function createTaskRepo(db, { history, tags, projects }) {
+  // Project assignment guard (active + owned). Optional so direct repo
+  // constructions in older call sites keep working.
+  const assertAssignable = projects && projects.assertAssignable
+    ? (q, u, p) => projects.assertAssignable(q, u, p)
+    : async (q, u, p) => (p ? String(p) : null);
+  const assignableProjectId = projects && projects.assignableProjectId
+    ? (q, u, p) => projects.assignableProjectId(q, u, p)
+    : async (q, u, p) => (p ? String(p) : null);
   async function getState(userId) {
-    const [tasksR, subsR, commentsR, workR, taskTagsR, daysR, extrasR, tagsR] = await Promise.all([
+    const [tasksR, subsR, commentsR, workR, taskTagsR, daysR, extrasR, tagsR, projectsR] = await Promise.all([
       db.query('SELECT * FROM tasks WHERE user_id = $1 ORDER BY created_at DESC, id DESC', [userId]),
       db.query('SELECT * FROM subtasks WHERE user_id = $1 ORDER BY position ASC, id ASC', [userId]),
       db.query('SELECT * FROM comments WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
@@ -23,6 +32,7 @@ function createTaskRepo(db, { history, tags }) {
       db.query('SELECT work_date, notes FROM days WHERE user_id = $1', [userId]),
       db.query('SELECT id, work_date, title, hours FROM day_extras WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
       db.query('SELECT name FROM tags WHERE user_id = $1 ORDER BY name ASC', [userId]),
+      db.query(`${PROJECT_SELECT} WHERE p.user_id = $1 GROUP BY p.id ORDER BY p.sort_order ASC, p.created_at ASC, p.id ASC`, [userId]),
     ]);
 
     const taskMap = new Map();
@@ -40,6 +50,7 @@ function createTaskRepo(db, { history, tags }) {
         note: row.note || '',
         priority: Number(row.priority) || 5,
         prevList: row.prev_list || undefined,
+        projectId: row.project_id || null,
         tags: [],
         workDays: [],
       };
@@ -102,7 +113,8 @@ function createTaskRepo(db, { history, tags }) {
     }
 
     const tagNames = tagsR.rows.map((r) => r.name);
-    return { tasks, days, tags: tagNames };
+    const projectsList = projectsR.rows.map(mapProjectRow);
+    return { tasks, days, tags: tagNames, projects: projectsList };
   }
 
   async function createTask(userId, input = {}, actor = 'system') {
@@ -122,10 +134,13 @@ function createTaskRepo(db, { history, tags }) {
     const tagList = normTags(input.tags);
 
     await db.transaction(async (tx) => {
+      // Only active, owned projects may receive a task (no-op without projectId;
+      // legacy clients that never send projectId keep working unchanged).
+      const projectId = await assertAssignable(tx, userId, input.projectId);
       await tx.query(
-        `INSERT INTO tasks (id, user_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-        [id, userId, title, list, done, createdAt, completedAt, waitingFor, due, note, priority, prevList]
+        `INSERT INTO tasks (id, user_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list, project_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [id, userId, title, list, done, createdAt, completedAt, waitingFor, due, note, priority, prevList, projectId]
       );
 
       for (const raw of tagList) {
@@ -209,6 +224,10 @@ function createTaskRepo(db, { history, tags }) {
       if (patch.note !== undefined) addSet('note', String(patch.note));
       if (patch.priority !== undefined) addSet('priority', clampPriority(patch.priority));
       if (patch.prevList !== undefined) addSet('prev_list', patch.prevList ? String(patch.prevList) : null);
+      if (patch.projectId !== undefined) {
+        // null clears the assignment; a value must be an active owned project.
+        addSet('project_id', await assertAssignable(tx, userId, patch.projectId));
+      }
 
       if (sets.length > 1) {
         vals.push(taskId, userId);
@@ -272,13 +291,16 @@ function createTaskRepo(db, { history, tags }) {
 
       const list = LISTS.has(snap.list) ? snap.list : 'inbox';
       const done = !!snap.done || list === 'done';
+      // Legacy snapshots have no projectId -> null. Existing/inactive/foreign
+      // projects are dropped instead of failing the restore.
+      const projectId = await assignableProjectId(tx, userId, snap.projectId);
 
       if (oldSnap) {
         await tx.query(
           `UPDATE tasks
            SET title = $1, list = $2, done = $3, completed_at = $4, waiting_for = $5,
-               due = $6, note = $7, priority = $8, prev_list = $9, updated_at = NOW()
-           WHERE id = $10 AND user_id = $11`,
+               due = $6, note = $7, priority = $8, prev_list = $9, project_id = $10, updated_at = NOW()
+           WHERE id = $11 AND user_id = $12`,
           [
             String(snap.title || ''),
             list,
@@ -289,6 +311,7 @@ function createTaskRepo(db, { history, tags }) {
             String(snap.note || ''),
             clampPriority(snap.priority),
             snap.prevList || null,
+            projectId,
             taskId,
             userId,
           ]
@@ -298,8 +321,8 @@ function createTaskRepo(db, { history, tags }) {
         await tx.query('DELETE FROM work_logs WHERE task_id = $1 AND user_id = $2', [taskId, userId]);
       } else {
         await tx.query(
-          `INSERT INTO tasks (id, user_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          `INSERT INTO tasks (id, user_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list, project_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
           [
             taskId,
             userId,
@@ -313,6 +336,7 @@ function createTaskRepo(db, { history, tags }) {
             String(snap.note || ''),
             clampPriority(snap.priority),
             snap.prevList || null,
+            projectId,
           ]
         );
       }

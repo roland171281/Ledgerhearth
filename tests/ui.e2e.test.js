@@ -252,7 +252,8 @@ test('UI E2E: open task overlay, change title, save note, close', async (t) => {
     await page.locator('[data-testid="overlay-title"]').waitFor();
 
     // Field labels live inside the pill and are separated from the value.
-    assert.equal(await page.locator('.field-pill .field-label').count(), 4);
+    // (Liste, Priorität, Projekt, Tags, Fällig)
+    assert.equal(await page.locator('.field-pill .field-label').count(), 5);
     assert.equal(await page.locator('.field-pill select').count(), 0);
     await page.locator('#f-prio-trigger').click();
     await page.locator('#f-prio-menu .field-option[data-value="1"]').click();
@@ -1423,5 +1424,95 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
     // Comments remain available in the day cockpit.
     await page.locator('[data-group="overdue"] .c-btn').first().click();
     await page.locator('.mini-comments').waitFor();
+  });
+});
+
+test('UI E2E: Projects — category, list, project window and nested task window', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/projects', { name: 'Zweites' });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+
+    // Category opens the project list; the list row opens the project window.
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="projects-view"]').waitFor();
+    await page.locator('[data-testid="project-create"]').click();
+    await page.locator('[data-testid="project-create-name"]').fill('Umzug');
+    await page.locator('[data-testid="project-create-submit"]').click();
+    await page.locator('[data-testid="project-overlay"]').waitFor();
+    await page.locator('[data-testid="project-close"]').click();
+    await page.locator('[data-testid="project-overlay"]').waitFor({ state: 'detached' });
+    await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).click();
+    await page.locator('[data-testid="project-overlay"]').waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-testid="project-title"]')?.value === 'Umzug');
+
+    // Pending description edits stay bound to their project when switching quickly.
+    await page.locator('[data-testid="project-description"] .editor').click();
+    await page.keyboard.type('Umzug-Basis');
+    await page.keyboard.press('Control+k');
+    await page.locator('#palette-input').fill('Zweites');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('[data-testid="project-title"]')?.value === 'Zweites');
+    await page.waitForTimeout(700);
+    const afterSwitch = (await alice('GET', '/api/projects')).data.projects;
+    assert.equal(afterSwitch.find((p) => p.name === 'Umzug').description, 'Umzug-Basis');
+    assert.equal(afterSwitch.find((p) => p.name === 'Zweites').description, '');
+
+    await page.locator('[data-testid="project-close"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).click();
+    await page.locator('[data-testid="project-overlay"]').waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-testid="project-title"]')?.value === 'Umzug');
+
+    // Quick-add creates a task inside the project.
+    await page.locator('[data-testid="project-quick-add"]').fill('Kartons kaufen');
+    await page.locator('[data-testid="project-quick-add"]').press('Enter');
+    await page.locator('.task .title', { hasText: 'Kartons kaufen' }).waitFor();
+    await page.locator('.task .project-chip', { hasText: 'Umzug' }).waitFor();
+    assert.match((await page.locator('.project-meta').textContent()) || '', /0 von 1 erledigt/);
+    assert.equal(await page.locator('[data-testid="project-complete"]').isDisabled(), true);
+
+    // A task opens 20px inset on every side inside the project window.
+    await page.waitForTimeout(250); // let the overlay-in animation finish
+    const projectBox = await page.locator('[data-testid="project-overlay"]').boundingBox();
+    await page.locator('.task .title', { hasText: 'Kartons kaufen' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    await page.waitForTimeout(250);
+    const taskBox = await page.locator('[data-testid="task-overlay"]').boundingBox();
+    assert.ok(Math.abs(taskBox.x - projectBox.x - 20) < 1.5, 'task is 20px inset left');
+    assert.ok(Math.abs(taskBox.y - projectBox.y - 20) < 1.5, 'task is 20px inset top');
+    assert.ok(Math.abs((projectBox.x + projectBox.width) - (taskBox.x + taskBox.width) - 20) < 1.5, 'task is 20px inset right');
+    assert.ok(Math.abs((projectBox.y + projectBox.height) - (taskBox.y + taskBox.height) - 20) < 1.5, 'task is 20px inset bottom');
+
+    // Overlay picker: shows the project, can clear and reassign it.
+    await page.waitForFunction(() => document.querySelector('#f-project-value')?.textContent?.trim() === 'Umzug');
+    await page.locator('#f-project-trigger').click();
+    await page.locator('#f-project-menu .field-option', { hasText: 'Kein Projekt' }).click();
+    await page.waitForFunction(() => document.querySelector('#f-project-value')?.textContent?.trim() === 'Kein Projekt');
+    const tasksAfterClear = (await alice('GET', '/api/state')).data.tasks;
+    const kartons = tasksAfterClear.find((x) => x.title === 'Kartons kaufen');
+    assert.equal(kartons.projectId, null);
+
+    await page.locator('#f-project-trigger').click();
+    await page.locator('#f-project-menu .field-option', { hasText: 'Umzug' }).click();
+    await page.waitForFunction(() => document.querySelector('#f-project-value')?.textContent?.trim() === 'Umzug');
+
+    // Closing the task returns to the still-open project window.
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.locator('[data-testid="task-overlay"]').waitFor({ state: 'detached' });
+    await page.locator('[data-testid="project-overlay"]').waitFor();
+
+    // Completing the last open task enables the guarded Complete button.
+    await page.locator('.task[data-task-id="' + kartons.id + '"] [data-testid="task-check"]').click();
+    await page.waitForFunction(() => !document.querySelector('[data-testid="project-complete"]')?.disabled);
+    assert.match((await page.locator('.project-meta').textContent()) || '', /1 von 1 erledigt/);
+
+    await page.locator('[data-testid="project-complete"]').click();
+    await page.locator('.project-status', { hasText: 'abgeschlossen' }).waitFor();
+
+    const projects = (await alice('GET', '/api/projects')).data.projects;
+    assert.equal(projects.find((p) => p.name === 'Umzug').status, 'completed');
   });
 });

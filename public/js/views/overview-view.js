@@ -15,7 +15,7 @@ export function getOverviewMode() { return overviewMode; }
 
 export function createOverviewView({
   LISTS, KANBAN_COLS, tasksIn, matchesSearch, taskRow, render,
-  renderFilterBar, makeDraggable, openTask, subBadge,
+  renderFilterBar, makeDraggable, openTask, subBadge, projectBadge,
   getFilterTags, setFilterTags, getFilterLists, setFilterLists,
   getListSearch, setListSearch,
 }) {
@@ -142,7 +142,8 @@ function renderOverview(main) {
       const prio = `<span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
       const tags = (t.tags || []).map((g) => `<span class="tag">${g}</span>`).join('');
       const due = dueBadge(t);
-      card.innerHTML = `<div class="kt"></div><div class="kbadges">${prio}${tags}${subBadge(t)}</div><div class="kmeta">${due.html}</div>`;
+      const proj = projectBadge ? projectBadge(t) : '';
+      card.innerHTML = `<div class="kt"></div><div class="kbadges">${prio}${tags}${proj}${subBadge(t)}</div><div class="kmeta">${due.html}</div>`;
       if (t.waitingFor) {
         const wait = document.createElement('span');
         wait.className = 'kmeta-text';

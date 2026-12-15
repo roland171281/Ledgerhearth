@@ -173,6 +173,18 @@ function renderNav() {
   tagsItem.innerHTML = `<span class="icon">${iconSvg('tag', 'icon-tags nav-icon')}</span>TAGS<span class="count">${allTagCounts().length}</span>`;
   tagsItem.onclick = () => { setView({ type: 'tags' }); render(); };
   navBottom.appendChild(tagsItem);
+
+  // Projects category: flat parent grouping above tasks (same row style as TAGS).
+  const activeProjects = (getData().projects || []).filter((p) => p.status === 'active');
+  const projectsItem = document.createElement('div');
+  projectsItem.className = 'nav-item' + (currentView.type === 'projects' ? ' active' : '');
+  projectsItem.dataset.nav = 'projects';
+  projectsItem.dataset.testid = 'nav-projects';
+  projectsItem.id = 'nav-projects';
+  projectsItem.innerHTML = `<span class="icon">${iconSvg('folder', 'icon-projects nav-icon')}</span>${tr('PROJEKTE')}<span class="count">${activeProjects.length}</span>`;
+  projectsItem.onclick = () => { setView({ type: 'projects' }); render(); };
+  navBottom.appendChild(projectsItem);
+
 }
 
 /* Sorting: priority (critical = P1 first), then age */

@@ -44,6 +44,7 @@ function createHistoryRepo(db) {
       note: row.note || '',
       priority: Number(row.priority) || 5,
       prevList: row.prev_list || null,
+      projectId: row.project_id || null,
       tags: tagsR.rows.map((r) => r.tag_name),
       subtasks: subsR.rows.map((s) => ({
         id: s.id,

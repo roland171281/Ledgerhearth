@@ -119,6 +119,13 @@ Start here: [docs/README.md](docs/README.md).
 - `G` sequences navigate to Inbox, Today, Overview, and Diary.
 - Single-key shortcuts are disabled inside inputs, the editor, and IME composition.
 
+### Projects
+
+- A single **PROJEKTE** category in the sidebar opens the project list.
+- Projects open in a window like tasks; the rich-text description sits above the project's tasks.
+- Tasks opened from a project are inset 20 px and return to the project when closed.
+- Projects have active/completed/archived states; completion is blocked while open tasks remain.
+
 ### Comments and history
 
 - Per-task journal comments, separate from the description.

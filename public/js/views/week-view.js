@@ -5,7 +5,7 @@ import { tr, i18n, fmtDate, fmtHours, fmtTime, todayStr, localDateStr, $ } from 
 import { weekDates, isoWeek } from '../core/dates.js';
 import { calendarModeToggleHtml, bindCalendarModeToggle } from '../components/calendar-mode.js';
 
-export function createWeekView({ getData, setView, render, dayTasks, dayHours, getHours }) {
+export function createWeekView({ getData, setView, render, dayTasks, dayHours, getHours, projectBadge }) {
   let showWeekComments = false;
   const expandedWeekComments = new Set(); // per-task inline comments: `${dateStr}:${taskId}`
   let monthResizeHandler = null;
@@ -282,6 +282,7 @@ export function createWeekView({ getData, setView, render, dayTasks, dayHours, g
         itemsHtml += `
           <div class="week-item${t.done ? ' done' : ''}">
             <div class="week-item-head">
+              ${projectBadge ? projectBadge(t, true) : ''}
               <span class="week-item-title" title="${esc(t.title || tr('(ohne Titel)'))}">${esc(t.title || tr('(ohne Titel)'))}</span>
               ${hoursHtml}
               <button type="button" class="c-btn week-c-btn${cs.length ? ' has-comments' : ''}${expandedWeekComments.has(commKey) ? ' active' : ''}" data-week-comment="${commKey}" title="${tr('Kommentare')}" aria-label="${tr('Kommentare')}" aria-expanded="${expandedWeekComments.has(commKey)}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cs.length || ''}</span></button>

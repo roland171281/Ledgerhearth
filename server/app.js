@@ -14,6 +14,7 @@ const { createTaskRoutes } = require('./routes/task-routes');
 const { createHistoryRoutes } = require('./routes/history-routes');
 const { createDiaryRoutes } = require('./routes/diary-routes');
 const { createTagRoutes } = require('./routes/tag-routes');
+const { createProjectRoutes } = require('./routes/project-routes');
 const { createAttachmentRoutes } = require('./routes/attachment-routes');
 const { createMcpHttpRoutes } = require('../mcp/http');
 const { serveStatic } = require('./router');
@@ -78,6 +79,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
   const historyRoutes = createHistoryRoutes({ store });
   const diaryRoutes = createDiaryRoutes({ store });
   const tagRoutes = createTagRoutes({ store });
+  const projectRoutes = createProjectRoutes({ store });
   const attachmentRoutes = createAttachmentRoutes({ store });
   const mcpRoutes = createMcpHttpRoutes({
     internalApiBase: () => {
@@ -170,6 +172,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
       if (await taskRoutes.handle(ctx)) return;
       if (await diaryRoutes.handle(ctx)) return;
       if (await tagRoutes.handle(ctx)) return;
+      if (await projectRoutes.handle(ctx)) return;
       if (await attachmentRoutes.handle(ctx)) return;
 
       return sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Unbekannter Endpunkt');

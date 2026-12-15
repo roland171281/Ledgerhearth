@@ -18,7 +18,7 @@ function byPriority(a, b) {
 
 export function createDayView({
   getData, setView, render, LISTS, dayTasks, dayHours, getHours, toggleWorkDay,
-  addComment, getTask, openTask, subBadge, queueMutation, cancelMutation,
+  addComment, getTask, openTask, subBadge, projectBadge, queueMutation, cancelMutation,
   afterTaskCreated, makeDraggable,
 }) {
   let pickerOutsideHandler = null; // Klick außerhalb schließt den Add-Picker
@@ -260,8 +260,9 @@ function renderDay(main, dateStr) {
     // width as open rows so the hours inputs stay aligned.
     const cBtn = `<button class="c-btn${cCount ? ' has-comments' : ''}" title="${tr('Kommentare an diesem Tag')}" aria-label="${tr('Kommentare an diesem Tag')}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
     const subsBadge = subBadge(t);
+    const projBadge = projectBadge ? projectBadge(t, true) : ''; // compact dot: HEUTE rows stay compact
     // Keep the due badge directly left of the hours input, even when subtasks are present.
-    row.innerHTML = `<span class="t"></span>${stamp}${subsBadge}${due.html}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
+    row.innerHTML = `<span class="t"></span>${projBadge}${stamp}${subsBadge}${due.html}${hours}${cBtn}<button class="mini-x" title="${tr('Aus diesem Tag ausblenden')}">✕</button>`;
     row.querySelector('.t').textContent = t.title;
     row.querySelector('.mini-x').onclick = (e) => {
       e.stopPropagation();

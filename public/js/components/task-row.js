@@ -11,7 +11,7 @@ import { startCommentEdit } from './comment-edit.js';
 export function createTaskRow({
   getView, getOverviewMode, getData, getFilterTags, setFilterTags,
   LISTS, render, openTask, completeTask, reopenTask, startWork,
-  deleteTaskRemote, makeDraggable, subBadge, addComment,
+  deleteTaskRemote, makeDraggable, subBadge, addComment, projectBadge, onOpenProject,
 }) {
 function taskRow(t) {
   const el = document.createElement('div');
@@ -33,6 +33,7 @@ function taskRow(t) {
   const listIco = listMeta ? `<span class="list-ico" title="${listMeta.name}">${iconSvg(listMeta.icon, `icon-${listMeta.color}`)}</span>` : '';
   const tags = (t.tags || []).map((g) => `<span class="tag" data-tag="${g}">${g}</span>`).join('');
   const subs = subBadge(t);
+  const proj = projectBadge ? projectBadge(t) : '';
   const workBtnActive = !(t.done || t.list === 'working');
   // Invisible placeholders keep the right column aligned even when there is no work button
   const workBtn = workBtnActive
@@ -45,7 +46,7 @@ function taskRow(t) {
     <div class="check" data-testid="task-check" title="${tr('Erledigt')}"></div>
     <span class="prio-slot">${listIco}${prio}</span>
     <span class="title" data-testid="task-title"></span>
-    ${tags}${subs}
+    ${tags}${proj}${subs}
     <span class="meta">${meta}${dueSlot}</span>
     ${cBtn}${workBtn}
     <button class="del" title="${tr('Löschen')}">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
@@ -59,6 +60,10 @@ function taskRow(t) {
       setFilterTags(currentTags.includes(tag) ? currentTags.filter((x) => x !== tag) : [...currentTags, tag]);
       render();
     };
+  }
+  const projEl = el.querySelector('.project-chip');
+  if (projEl && onOpenProject) {
+    projEl.onclick = (e) => { e.stopPropagation(); onOpenProject(projEl.dataset.project); };
   }
   el.querySelector('.check').onclick = (e) => {
     e.stopPropagation();

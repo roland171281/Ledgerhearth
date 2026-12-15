@@ -12,6 +12,7 @@ import { createDragDrop } from './components/drag-drop.js';
 import { createTaskRow } from './components/task-row.js';
 import { createWeekView } from './views/week-view.js';
 import { createTagsView } from './views/tags-view.js';
+import { createProjectsView, createProjectOverlay } from './views/project-view.js';
 import { createListView } from './views/list-view.js';
 import { createTaskOverlay } from './views/task-overlay.js';
 import { createDayView } from './views/day-view.js';
@@ -23,7 +24,7 @@ import { setSort } from './core/sort.js';
 'use strict';
 
 /* ---------- State ---------- */
-let data = { tasks: [], days: {} };
+let data = { tasks: [], days: {}, tags: [], projects: [] };
 let view = { type: 'day', date: todayStr() }; // HEUTE is the default landing view
 let filterTags = [];
 let filterPanelOpen = false;      // Tag-Filter-Popover offen?
@@ -67,7 +68,7 @@ const {
   patchTaskRemote, promoteDraft, discardDraft, deleteTaskRemote,
   addTask, getTask, tasksIn, doneCount, toggleWorkDay, getHours, dayHours,
   addComment, startWork, completeTask, reopenTask, subBadge, dayTasks,
-  isEmptyTask, newTask,
+  isEmptyTask, newTask, projectById, projectCounts, projectBadge,
 } = taskStore;
 
 const {
@@ -106,6 +107,8 @@ function render() {
   else if (view.type === 'week') weekView(main, view.date, view.mode || 'week');
   else if (view.type === 'kanban') overviewView(main);
   else if (view.type === 'tags') tagsView(main);
+  else if (view.type === 'projects' || view.type === 'project') projectsView(main);
+  projectOverlay.renderProjectOverlay();
   renderOverlay();
 }
 
@@ -125,6 +128,8 @@ const taskRow = createTaskRow({
   makeDraggable: (el, t) => makeDraggable(el, t),
   subBadge,
   addComment,
+  projectBadge,
+  onOpenProject: (projectId) => projectOverlay.open(projectId),
 });
 
 const makeDraggable = createDragDrop({ getTask, completeTask, startWork, patchTaskRemote, render });
@@ -142,6 +147,7 @@ const overviewView = createOverviewView({
   makeDraggable: (el, t) => makeDraggable(el, t),
   openTask,
   subBadge,
+  projectBadge,
   getFilterTags: () => filterTags,
   setFilterTags: (v) => { filterTags = v; },
   getFilterLists: () => filterLists,
@@ -162,7 +168,7 @@ const { renderAccountBar, showAuthGate, showPasswordChangeGate, openAccountModal
   loadAllData,
   flushMutations,
   setOverlay,
-  resetData: () => { data = { tasks: [], days: {}, tags: [] }; },
+  resetData: () => { data = { tasks: [], days: {}, tags: [], projects: [] }; },
   openShortcutHelp,
 });
 
@@ -179,6 +185,7 @@ const dayView = createDayView({
   getTask,
   openTask,
   subBadge,
+  projectBadge,
   queueMutation,
   cancelMutation,
   afterTaskCreated,
@@ -224,6 +231,7 @@ const tagsView = createTagsView({
   openTask,
   allTagCounts,
   LISTS,
+  loadAllData,
 });
 
 const weekView = createWeekView({
@@ -233,6 +241,29 @@ const weekView = createWeekView({
   dayTasks,
   dayHours,
   getHours,
+  projectBadge,
+});
+
+const projectOverlay = createProjectOverlay({
+  getData: () => data,
+  getView: () => view,
+  setView: (v) => { view = v; },
+  render,
+  LISTS,
+  taskRow: (t) => taskRow(t),
+  addTask,
+  patchTaskRemote,
+  projectById,
+  projectCounts,
+  loadAllData,
+});
+
+const projectsView = createProjectsView({
+  getData: () => data,
+  render,
+  loadAllData,
+  projectCounts,
+  onOpenProject: (projectId) => projectOverlay.open(projectId),
 });
 
 let listSearch = ''; // Textfilter für Listenansichten (case-insensitiv)
@@ -282,6 +313,7 @@ async function loadAllData() {
   data = JSON.parse(await api.load());
   if (!data.days) data.days = {};
   if (!data.tags) data.tags = [];
+  if (!data.projects) data.projects = []; // older server without projects
   for (const t of data.tasks) registerTags(t.tags);
   for (const t of data.tasks) {
     if (t.working) {
@@ -394,6 +426,7 @@ function buildPaletteCommands() {
     { label: tr('Monat'), group: tr('Ansichten'), run: () => setMainView({ type: 'week', date: todayStr(), mode: 'month' }) },
     { label: 'OVERVIEW', group: tr('Ansichten'), run: () => setMainView({ type: 'kanban' }) },
     { label: 'TAGS', group: tr('Ansichten'), run: () => setMainView({ type: 'tags' }) },
+    { label: tr('Projekte'), group: tr('Ansichten'), run: () => setMainView({ type: 'projects' }) },
   ];
   if (view.type === 'list' || view.type === 'kanban') {
     commands.push({ label: tr('Filter öffnen'), group: tr('Aktionen'), run: () => document.querySelector('#filter-btn')?.click() });
@@ -402,6 +435,12 @@ function buildPaletteCommands() {
       { label: tr('Sortierung nach Priorität'), group: tr('Aktionen'), run: () => { setSort(key, 'priority', 0); render(); } },
       { label: tr('Sortierung nach Fälligkeit'), group: tr('Aktionen'), run: () => { setSort(key, 'due', 0); render(); } },
       { label: tr('Sortierung nach Titel'), group: tr('Aktionen'), run: () => { setSort(key, 'title', 0); render(); } },
+    );
+  }
+  for (const p of (data.projects || []).filter((x) => x.status === 'active')) {
+    commands.push(
+      { label: p.name, hint: tr('Projekt öffnen'), group: tr('Projekte'), run: () => projectOverlay.open(p.id) },
+      { label: tr('Neue Aufgabe in {name}', { name: p.name }), hint: tr('Projekt'), group: tr('Projekte'), run: () => { projectOverlay.open(p.id); newTask('', p.id); } },
     );
   }
   const tasks = (data.tasks || []).filter((t) => !t._draft && t.title).slice(0, 40);
@@ -470,7 +509,7 @@ function handleShortcutKeydown(e) {
     return;
   }
   if (isEditableFocus() || mod || e.altKey) return;
-  if (getOverlay()) {
+  if (getOverlay() || projectOverlay.isOpen()) {
     if (e.key === '?') {
       e.preventDefault();
       openShortcutHelp();
@@ -531,6 +570,8 @@ function handleShortcutKeydown(e) {
     const ov = getOverlay();
     if (ov) {
       if (ov.sub) { setOverlay({ ...ov, sub: null }); renderOverlay(); } else closeOverlay();
+    } else if (projectOverlay.isOpen()) {
+      projectOverlay.close();
     } else if (filterPanelOpen) {
       filterPanelOpen = false;
       const pop = document.querySelector('#filter-pop');

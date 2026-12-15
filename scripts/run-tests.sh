@@ -67,6 +67,7 @@ FAST_TESTS=(
   tests/api.auth.test.js
   tests/api.history.test.js
   tests/api.misc.test.js
+  tests/api.projects.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
   tests/api.tasks.test.js
@@ -117,6 +118,7 @@ API_TESTS=(
   tests/api.auth.test.js
   tests/api.history.test.js
   tests/api.misc.test.js
+  tests/api.projects.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
   tests/api.tasks.test.js

@@ -138,6 +138,13 @@ export const api = (() => {
     renameTag: (oldName, newName) => request('PATCH', `/api/tags/${encodeURIComponent(oldName)}`, { name: newName }),
     deleteTag: (name) => request('DELETE', `/api/tags/${encodeURIComponent(name)}`),
 
+    createProject: (project) => request('POST', '/api/projects', project),
+    patchProject: (id, patch) => request('PATCH', `/api/projects/${encodeURIComponent(id)}`, patch),
+    deleteProject: (id) => request('DELETE', `/api/projects/${encodeURIComponent(id)}`),
+    completeProject: (id) => request('POST', `/api/projects/${encodeURIComponent(id)}/complete`, {}),
+    reopenProject: (id) => request('POST', `/api/projects/${encodeURIComponent(id)}/reopen`, {}),
+    archiveProject: (id) => request('POST', `/api/projects/${encodeURIComponent(id)}/archive`, {}),
+
     getTaskHistory: (taskId) => request('GET', `/api/tasks/${encodeURIComponent(taskId)}/history`),
     restoreTask: (taskId, rev) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/restore`, { rev }),
     listTrash: () => request('GET', '/api/trash'),
