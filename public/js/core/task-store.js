@@ -214,21 +214,21 @@ function projectCounts(projectId) {
 function escHtml(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-// Colored dot + name chip for a task's project. Compact = dot only (day/week views).
-// Finished (completed/archived) projects render muted so their tasks stay
-// visible but recognizable as belonging to a closed project.
+// Folder icon + name chip for a task's project. Compact = folder icon only
+// (day/week views). The project color stays in the project list/header; a
+// colored dot in every task row was too noisy and looked like a status.
 function projectBadge(t, compact = false) {
   const p = projectById(t.projectId);
   if (!p) return '';
   const finished = p.status !== 'active';
-  const dotStyle = p.color ? ` style="background:${escHtml(p.color)}"` : '';
   const statusHint = p.status === 'completed' ? tr('Projekt abgeschlossen')
     : p.status === 'archived' ? tr('Projekt archiviert') : tr('Projekt');
   const title = `${statusHint}: ${escHtml(p.name)}`;
+  const icon = iconSvg('folder', compact ? 'project-mini-icon' : 'project-chip-icon');
   if (compact) {
-    return `<span class="project-dot-chip${finished ? ' is-inactive' : ''}" data-project="${escHtml(p.id)}" title="${title}"><span class="proj-dot"${dotStyle}></span></span>`;
+    return `<span class="project-dot-chip${finished ? ' is-inactive' : ''}" data-project="${escHtml(p.id)}" title="${title}">${icon}</span>`;
   }
-  return `<span class="project-chip${finished ? ' is-inactive' : ''}" data-project="${escHtml(p.id)}" title="${title}"><span class="proj-dot"${dotStyle}></span>${escHtml(p.name)}</span>`;
+  return `<span class="project-chip${finished ? ' is-inactive' : ''}" data-project="${escHtml(p.id)}" title="${title}">${icon}${escHtml(p.name)}</span>`;
 }
 
 // New task created from a project page belongs to that project.

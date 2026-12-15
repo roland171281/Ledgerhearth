@@ -71,7 +71,7 @@ function isUniqueViolation(err) {
   return err && (err.code === '23505' || /duplicate key|unique/i.test(String(err.message || '')));
 }
 
-function createProjectRepo(db) {
+function createProjectRepo(db, { journal = null } = {}) {
   /** Active project with the same (case-insensitive) name owned by the user? */
   async function findActiveByName(q, userId, name, excludeId = null) {
     const r = await q.query(
@@ -141,7 +141,7 @@ function createProjectRepo(db) {
     return mapProjectRow(r.rows[0]);
   }
 
-  async function createProject(userId, input = {}) {
+  async function createProject(userId, input = {}, actor = 'system') {
     const name = cleanName(input.name);
     const color = cleanColor(input.color);
     const icon = String(input.icon || '').trim();
@@ -157,7 +157,13 @@ function createProjectRepo(db) {
            VALUES ($1, $2, $3, $4, $5, $6, 'active', $7)`,
           [id, userId, name, color, icon, description, sortOrder]
         );
-        return getProjectInTx(tx, userId, id);
+        const created = await getProjectInTx(tx, userId, id);
+        if (journal) {
+          await journal.recordProjectHistoryTx(tx, {
+            userId, projectId: id, actor, action: 'create', newSnap: journal.projectSnapshot(created),
+          });
+        }
+        return created;
       });
     } catch (err) {
       if (isUniqueViolation(err)) throw nameTakenError();
@@ -175,7 +181,7 @@ function createProjectRepo(db) {
     return mapProjectRow(r.rows[0]);
   }
 
-  async function updateProject(userId, projectId, patch = {}) {
+  async function updateProject(userId, projectId, patch = {}, actor = 'system') {
     try {
       return await db.transaction(async (tx) => {
         const curR = await tx.query(
@@ -184,6 +190,7 @@ function createProjectRepo(db) {
         );
         const cur = curR.rows[0];
         if (!cur) return null;
+        const oldProject = journal ? await getProjectInTx(tx, userId, projectId) : null;
 
         const sets = ['updated_at = NOW()'];
         const vals = [];
@@ -214,7 +221,14 @@ function createProjectRepo(db) {
             vals
           );
         }
-        return getProjectInTx(tx, userId, projectId);
+        const updated = await getProjectInTx(tx, userId, projectId);
+        if (journal) {
+          await journal.recordProjectHistoryTx(tx, {
+            userId, projectId, actor, action: 'update',
+            oldSnap: journal.projectSnapshot(oldProject), newSnap: journal.projectSnapshot(updated),
+          });
+        }
+        return updated;
       });
     } catch (err) {
       if (isUniqueViolation(err)) throw nameTakenError();
@@ -228,7 +242,7 @@ function createProjectRepo(db) {
    * project, so a parallel create/update cannot slip a task in between.
    * Returns { project } | { blocked: true, openCount } | { invalidState: true, status } | null.
    */
-  async function completeProject(userId, projectId) {
+  async function completeProject(userId, projectId, actor = 'system') {
     return db.transaction(async (tx) => {
       const r = await tx.query(
         'SELECT * FROM projects WHERE id = $1 AND user_id = $2 FOR UPDATE',
@@ -246,17 +260,25 @@ function createProjectRepo(db) {
       const openCount = Number(cR.rows[0].n) || 0;
       if (openCount > 0) return { blocked: true, openCount };
 
+      const oldProject = await getProjectInTx(tx, userId, projectId);
       await tx.query(
         `UPDATE projects SET status = 'completed', completed_at = NOW(), archived_at = NULL, updated_at = NOW()
          WHERE id = $1 AND user_id = $2`,
         [projectId, userId]
       );
-      return { project: await getProjectInTx(tx, userId, projectId) };
+      const updated = await getProjectInTx(tx, userId, projectId);
+      if (journal) {
+        await journal.recordProjectHistoryTx(tx, {
+          userId, projectId, actor, action: 'update',
+          oldSnap: journal.projectSnapshot(oldProject), newSnap: journal.projectSnapshot(updated),
+        });
+      }
+      return { project: updated };
     });
   }
 
   /** completed/archived -> active. Returns the project or null. */
-  async function reopenProject(userId, projectId) {
+  async function reopenProject(userId, projectId, actor = 'system') {
     try {
       return await db.transaction(async (tx) => {
         const curR = await tx.query(
@@ -268,12 +290,20 @@ function createProjectRepo(db) {
         if (cur.status === 'active') return getProjectInTx(tx, userId, projectId); // idempotent
         // Reopening must not create two active projects with the same name.
         if (await findActiveByName(tx, userId, cur.name, projectId)) throw nameTakenError();
+        const oldProject = await getProjectInTx(tx, userId, projectId);
         await tx.query(
           `UPDATE projects SET status = 'active', completed_at = NULL, archived_at = NULL, updated_at = NOW()
            WHERE id = $1 AND user_id = $2`,
           [projectId, userId]
         );
-        return getProjectInTx(tx, userId, projectId);
+        const updated = await getProjectInTx(tx, userId, projectId);
+        if (journal) {
+          await journal.recordProjectHistoryTx(tx, {
+            userId, projectId, actor, action: 'update',
+            oldSnap: journal.projectSnapshot(oldProject), newSnap: journal.projectSnapshot(updated),
+          });
+        }
+        return updated;
       });
     } catch (err) {
       if (isUniqueViolation(err)) throw nameTakenError();
@@ -282,18 +312,24 @@ function createProjectRepo(db) {
   }
 
   /** active/completed -> archived (anytime). Returns the project or null. */
-  async function archiveProject(userId, projectId) {
+  async function archiveProject(userId, projectId, actor = 'system') {
     return db.transaction(async (tx) => {
+      const oldProject = await getProjectInTx(tx, userId, projectId);
+      if (!oldProject) return null;
       const r = await tx.query(
         `UPDATE projects SET status = 'archived', archived_at = NOW(), updated_at = NOW()
          WHERE id = $1 AND user_id = $2 AND status IN ('active', 'completed')`,
         [projectId, userId]
       );
-      if (r.rowCount === 0) {
-        const cur = await tx.query('SELECT id FROM projects WHERE id = $1 AND user_id = $2', [projectId, userId]);
-        if (!cur.rows[0]) return null;
+      if (r.rowCount === 0) return oldProject;
+      const updated = await getProjectInTx(tx, userId, projectId);
+      if (journal) {
+        await journal.recordProjectHistoryTx(tx, {
+          userId, projectId, actor, action: 'update',
+          oldSnap: journal.projectSnapshot(oldProject), newSnap: journal.projectSnapshot(updated),
+        });
       }
-      return getProjectInTx(tx, userId, projectId);
+      return updated;
     });
   }
 
@@ -301,10 +337,15 @@ function createProjectRepo(db) {
    * Deletes the project; tasks are detached via FK ON DELETE SET NULL.
    * Returns { openCount, totalCount } of detached tasks, or null if not found.
    */
-  async function deleteProject(userId, projectId) {
+  async function deleteProject(userId, projectId, actor = 'system') {
     return db.transaction(async (tx) => {
       const before = await getProjectInTx(tx, userId, projectId);
       if (!before) return null;
+      if (journal) {
+        await journal.recordProjectHistoryTx(tx, {
+          userId, projectId, actor, action: 'delete', oldSnap: journal.projectSnapshot(before),
+        });
+      }
       await tx.query('DELETE FROM projects WHERE id = $1 AND user_id = $2', [projectId, userId]);
       return { openCount: before.openCount, totalCount: before.totalCount };
     });

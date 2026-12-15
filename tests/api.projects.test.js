@@ -25,6 +25,20 @@ test('Projects API: CRUD, assignment guard, completion guard and isolation', asy
     assert.equal(created.data.openCount, 0);
     const pid = created.data.id;
 
+    // Project journal: comments and a create/update history.
+    const comment = await alice('POST', `/api/projects/${pid}/comments`, { text: 'Erste Notiz' });
+    assert.equal(comment.status, 201);
+    assert.equal(comment.data.text, 'Erste Notiz');
+    const stateWithComment = await alice('GET', '/api/state');
+    assert.equal(stateWithComment.data.projects.find((p) => p.id === pid).comments[0].text, 'Erste Notiz');
+    const editedComment = await alice('PATCH', `/api/project-comments/${comment.data.id}`, { text: 'Bearbeitete Notiz' });
+    assert.equal(editedComment.status, 200);
+    assert.equal(editedComment.data.text, 'Bearbeitete Notiz');
+    const createHistory = await alice('GET', `/api/projects/${pid}/history`);
+    assert.equal(createHistory.status, 200);
+    assert.equal(createHistory.data.history.length, 1);
+    assert.ok(createHistory.data.history[0].changes.created);
+
     const dup = await alice('POST', '/api/projects', { name: 'umzug' });
     assert.equal(dup.status, 409);
     assert.equal(dup.data.code, 'PROJECT_NAME_TAKEN');
@@ -119,6 +133,14 @@ test('Projects API: CRUD, assignment guard, completion guard and isolation', asy
     assert.equal(renamed.data.name, 'Umzug 2027');
     assert.equal(renamed.data.color, '#112233');
     assert.equal(renamed.data.description, '<p>Neue Grundlage</p>');
+    const updatedHistory = await alice('GET', `/api/projects/${pid}/history`);
+    assert.equal(updatedHistory.status, 200);
+    assert.ok(updatedHistory.data.history.some((h) => h.changes.name && h.changes.name.new === 'Umzug 2027'));
+    assert.ok(updatedHistory.data.history.some((h) => h.changes.status && h.changes.status.new === 'completed'));
+
+    // The owner can delete a comment.
+    const delComment = await alice('DELETE', `/api/project-comments/${comment.data.id}`);
+    assert.equal(delComment.status, 200);
 
     // Tenant isolation: Bob cannot see or assign Alice's project.
     await srv.store.createUser({ username: 'bob', password: 'geheim' });
@@ -131,6 +153,8 @@ test('Projects API: CRUD, assignment guard, completion guard and isolation', asy
     const bobTask = await bob('POST', '/api/tasks', { title: 'Fremd' });
     const bobAssign = await bob('PATCH', `/api/tasks/${bobTask.data.id}`, { projectId: pid });
     assert.equal(bobAssign.status, 404);
+    const bobComment = await bob('POST', `/api/projects/${pid}/comments`, { text: 'Fremd' });
+    assert.equal(bobComment.status, 404);
 
     // Delete detaches tasks (FK SET NULL) and reports counts.
     const t3 = await alice('POST', '/api/tasks', { title: 'Noch was', projectId: pid });
@@ -186,7 +210,7 @@ test('Projects: snapshot/restore keeps projectId, legacy snapshots restore witho
   }
 });
 
-test('Kompatibilität: Datenbank auf Schema 008 wird auf 010 migriert (Update-Pfad)', async () => {
+test('Kompatibilität: Datenbank auf Schema 008 wird auf 011 migriert (Update-Pfad)', async () => {
   // Simulate an old installation: apply only migrations <= 008, seed data
   // the old way (no project_id anywhere), then boot the new migrator.
   const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
@@ -213,13 +237,13 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 010 migriert (Update-Pf
        VALUES ('t-old', 'u-old', 'Bestandsaufgabe', 'inbox', FALSE, '2026-01-01T00:00:00Z', 3)`
     );
 
-    // New app boots: migrator applies 009+010 on top of 008.
+    // New app boots: migrator applies 009+010+011 on top of 008.
     await runMigrations({ transaction: db.transaction, query: (sql, params = []) => db.query(sql, params) });
     const applied = await db.query('SELECT id FROM schema_migrations ORDER BY id');
     assert.deepEqual(applied.rows.map((r) => r.id), [
       '001_init', '002_priority_invert', '003_user_locale', '004_user_prefs',
       '005_theme_unset', '006_user_admin', '007_user_font_size', '008_app_meta',
-      '009_projects', '010_project_description',
+      '009_projects', '010_project_description', '011_project_journal',
     ]);
 
     // Old-style writes (no project_id) still work; the column defaults to NULL.

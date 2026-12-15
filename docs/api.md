@@ -30,16 +30,16 @@ session cookies for the UI and bearer tokens for MCP/scripts.
 
 ```json
 {
-  "appVersion": "1.2.0",
-  "recordedAppVersion": "1.2.0",
+  "appVersion": "1.5.0",
+  "recordedAppVersion": "1.5.0",
   "recordedCommit": "abc1234",
   "recordedBuildTime": "2026-12-09T20:00:00.000Z",
   "commit": "abc1234",
   "buildTime": "2026-12-09T20:00:00.000Z",
-  "schemaVersion": "008",
-  "schemaVersionId": "008_app_meta",
-  "latestSchemaVersion": "008",
-  "latestSchemaVersionId": "008_app_meta",
+  "schemaVersion": "011",
+  "schemaVersionId": "011_project_journal",
+  "latestSchemaVersion": "011",
+  "latestSchemaVersionId": "011_project_journal",
   "minCompatibleSchema": "001",
   "database": "pglite",
   "compatible": true
@@ -142,7 +142,7 @@ change it, protected API routes return `403 PASSWORD_CHANGE_REQUIRED`.
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/state` | Full task/day/tag state for the user |
+| `GET` | `/api/state` | Full task/day/tag/project state for the user |
 | `GET` | `/api/events` | SSE stream of `data-changed` events |
 
 `/api/events` is an authenticated `text/event-stream`:
@@ -193,6 +193,27 @@ curl -b cookies.txt \
   -d '{"title":"Write docs","list":"inbox","priority":3,"tags":["docs"]}' \
   http://127.0.0.1:3000/api/tasks
 ```
+
+## Projects
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/projects` | Projects with derived open/done counts |
+| `POST` | `/api/projects` | Create a project (`{ name, color?, icon?, description? }`) |
+| `GET` | `/api/projects/:id` | Project detail with counts |
+| `PATCH` | `/api/projects/:id` | Update name/color/icon/description/sort order |
+| `DELETE` | `/api/projects/:id` | Delete; tasks are detached |
+| `POST` | `/api/projects/:id/complete` | Complete with zero open tasks; `409 PROJECT_HAS_OPEN_TASKS` otherwise |
+| `POST` | `/api/projects/:id/reopen` | Reopen a completed/archived project |
+| `POST` | `/api/projects/:id/archive` | Archive an active/completed project |
+| `POST` | `/api/projects/:id/comments` | Add a project comment |
+| `PATCH` | `/api/project-comments/:id` | Edit a project comment (`{ text }`) |
+| `DELETE` | `/api/project-comments/:id` | Delete a project comment |
+| `GET` | `/api/projects/:id/history` | Project change history |
+
+Projects are flat, belong to one user, and can be assigned to tasks through
+`projectId`. `/api/state` includes `projects` with nested `comments`; project
+history is loaded on demand by the project window.
 
 ## History and trash
 

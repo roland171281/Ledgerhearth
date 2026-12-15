@@ -23,7 +23,7 @@ function createTaskRepo(db, { history, tags, projects }) {
     ? (q, u, p) => projects.assignableProjectId(q, u, p)
     : async (q, u, p) => (p ? String(p) : null);
   async function getState(userId) {
-    const [tasksR, subsR, commentsR, workR, taskTagsR, daysR, extrasR, tagsR, projectsR] = await Promise.all([
+    const [tasksR, subsR, commentsR, workR, taskTagsR, daysR, extrasR, tagsR, projectsR, projectCommentsR] = await Promise.all([
       db.query('SELECT * FROM tasks WHERE user_id = $1 ORDER BY created_at DESC, id DESC', [userId]),
       db.query('SELECT * FROM subtasks WHERE user_id = $1 ORDER BY position ASC, id ASC', [userId]),
       db.query('SELECT * FROM comments WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
@@ -33,6 +33,7 @@ function createTaskRepo(db, { history, tags, projects }) {
       db.query('SELECT id, work_date, title, hours FROM day_extras WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
       db.query('SELECT name FROM tags WHERE user_id = $1 ORDER BY name ASC', [userId]),
       db.query(`${PROJECT_SELECT} WHERE p.user_id = $1 GROUP BY p.id ORDER BY p.sort_order ASC, p.created_at ASC, p.id ASC`, [userId]),
+      db.query('SELECT id, project_id, text, created_at FROM project_comments WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
     ]);
 
     const taskMap = new Map();
@@ -114,6 +115,13 @@ function createTaskRepo(db, { history, tags, projects }) {
 
     const tagNames = tagsR.rows.map((r) => r.name);
     const projectsList = projectsR.rows.map(mapProjectRow);
+    const projectMap = new Map(projectsList.map((p) => [p.id, p]));
+    for (const c of projectCommentsR.rows) {
+      const p = projectMap.get(c.project_id);
+      if (!p) continue;
+      if (!p.comments) p.comments = [];
+      p.comments.push({ id: c.id, text: c.text, createdAt: c.created_at });
+    }
     return { tasks, days, tags: tagNames, projects: projectsList };
   }
 

@@ -499,5 +499,8 @@
     'Projekt konnte nicht erstellt werden.': 'Project could not be created.',
     'Noch keine Projekte.': 'No projects yet.',
     'Aufgaben in diesem Projekt': 'Tasks in this project',
+    'Status': 'Status',
+    'Icon': 'Icon',
+    'Reihenfolge': 'Order',
   };
 });

@@ -2,10 +2,12 @@
 
 import { api } from '../core/api.js';
 import { iconSvg } from '../core/icons.js';
-import { tr, $ } from '../core/format.js';
+import { tr, $, fmtTime, i18n } from '../core/format.js';
 import { askConfirm } from '../components/modals.js';
 import { buildEditor } from '../components/rich-editor.js';
 import { sortTasks } from '../core/sort.js';
+import { startCommentEdit } from '../components/comment-edit.js';
+import { buildTextDiffEl } from '../core/history-diff.js';
 
 /**
  * Projects list view (sidebar category "PROJEKTE"): all projects as rows.
@@ -140,6 +142,14 @@ export function createProjectOverlay({
   let dom = null; // { root, builtFor, els }
   let pendingDesc = null; // { id, html } — survives project switches until flushed
   let descTimer = null;
+  let descCollapsed = false;
+  const taskGroupOpen = new Map(); // `${projectId}:${list}` -> boolean
+
+  function plainText(html) {
+    const node = document.createElement('div');
+    node.innerHTML = String(html || '').replace(/<\/(p|div|li|h[1-6]|ul|ol)>/gi, '$& ');
+    return (node.textContent || '').replace(/\s+/g, ' ').trim();
+  }
 
   async function refresh() {
     await loadAllData();
@@ -195,11 +205,31 @@ export function createProjectOverlay({
       );
       if (!tasks.length) continue;
       anyTasks = true;
-      const group = document.createElement('section');
-      group.className = 'project-group';
-      group.innerHTML = `<h3><span>${iconSvg(listMeta.icon, `icon-${listMeta.color} section-icon`)}${listMeta.name}</span><span class="kcount">${tasks.length}</span></h3>`;
-      for (const t of tasks) group.appendChild(taskRow(t));
-      box.appendChild(group);
+      const key = `${project.id}:${listMeta.id}`;
+      if (!taskGroupOpen.has(key)) taskGroupOpen.set(key, listMeta.id !== 'done');
+      const open = taskGroupOpen.get(key);
+
+      const card = document.createElement('section');
+      card.className = 'project-task-card';
+      const head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'project-task-head';
+      head.setAttribute('aria-expanded', String(open));
+      head.innerHTML = `<span class="project-task-caret">▾</span>
+        <span class="project-task-title">${iconSvg(listMeta.icon, `icon-${listMeta.color} section-icon`)}${listMeta.name}</span>
+        <span class="kcount">${tasks.length}</span>`;
+      const body = document.createElement('div');
+      body.className = 'project-task-body';
+      body.hidden = !open;
+      for (const t of tasks) body.appendChild(taskRow(t));
+      head.onclick = () => {
+        const next = body.hidden;
+        body.hidden = !next;
+        head.setAttribute('aria-expanded', String(next));
+        taskGroupOpen.set(key, next);
+      };
+      card.append(head, body);
+      box.appendChild(card);
     }
     if (!anyTasks) {
       const empty = document.createElement('div');
@@ -209,12 +239,174 @@ export function createProjectOverlay({
     }
   }
 
+  function buildProjectComments(c, projectId) {
+    c.innerHTML = `
+      <h3 id="project-comments-toggle" title="${tr('Ein-/Ausklappen')}">${iconSvg('message-square', 'icon-comments section-icon')}${tr('Kommentare')} <span class="kcount" id="project-comments-count"></span><span class="c-caret">▾</span></h3>
+      <div class="c-body">
+        <div class="c-list" id="project-comments-list"></div>
+        <div class="c-input-row">
+          <input id="project-comments-input" placeholder="${tr('Kommentar schreiben … (Enter)')}" />
+          <button id="project-comments-add" title="${tr('Kommentar hinzufügen')}">+</button>
+        </div>
+      </div>`;
+    const render = () => {
+      const list = c.querySelector('#project-comments-list');
+      if (!list) return;
+      const project = projectById(projectId);
+      const comments = (project && project.comments) || [];
+      const count = c.querySelector('#project-comments-count');
+      if (count) count.textContent = comments.length ? String(comments.length) : '';
+      list.innerHTML = '';
+      if (!comments.length) {
+        list.innerHTML = `<div class="c-empty">${tr('Noch keine Kommentare')}</div>`;
+        return;
+      }
+      for (const co of comments) {
+        const item = document.createElement('div');
+        item.className = 'c-item';
+        const text = document.createElement('span');
+        text.className = 'c-text';
+        text.textContent = co.text;
+        const stamp = document.createElement('span');
+        stamp.className = 'stamp';
+        stamp.textContent = fmtTime(co.createdAt);
+        const edit = document.createElement('button');
+        edit.className = 'comment-edit-btn';
+        edit.title = tr('Kommentar bearbeiten');
+        edit.innerHTML = iconSvg('pencil-line', 'button-icon');
+        edit.onmousedown = (e) => e.preventDefault();
+        edit.onclick = (e) => {
+          e.preventDefault();
+          startCommentEdit({ item, comment: co, textEl: text, rerender: render, update: api.updateProjectComment });
+        };
+        const del = document.createElement('button');
+        del.className = 'mini-x';
+        del.title = tr('Kommentar löschen');
+        del.textContent = '✕';
+        del.onclick = () => {
+          const project = projectById(projectId);
+          if (project) project.comments = (project.comments || []).filter((x) => x.id !== co.id);
+          api.deleteProjectComment(co.id).catch((e) => console.error('[deleteProjectComment]', e));
+          render();
+        };
+        item.append(text, stamp, edit, del);
+        list.appendChild(item);
+      }
+    };
+    const add = async () => {
+      const input = c.querySelector('#project-comments-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      try {
+        const comment = await api.addProjectComment(projectId, { text });
+        const project = projectById(projectId);
+        if (project) project.comments = [...(project.comments || []), comment];
+        render();
+      } catch (e) {
+        console.error('[addProjectComment]', e);
+        input.value = text;
+      }
+    };
+    c.querySelector('#project-comments-add').onclick = add;
+    c.querySelector('#project-comments-input').onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); add(); }
+    };
+    c.querySelector('#project-comments-toggle').onclick = () => c.classList.toggle('collapsed');
+    c._renderComments = render;
+    render();
+  }
+
+  const PROJECT_HISTORY_LABELS = {
+    name: 'Name',
+    color: 'Farbe',
+    icon: 'Icon',
+    description: 'Beschreibung',
+    status: 'Status',
+    sortOrder: 'Reihenfolge',
+    created: 'Erstellt',
+    deleted: 'Gelöscht',
+  };
+
+  function projectHistoryValue(key, value) {
+    if (value === null || value === undefined || value === '') return '—';
+    if (key === 'status') return tr(value === 'completed' ? 'abgeschlossen' : value === 'archived' ? 'archiviert' : 'aktiv');
+    return String(value);
+  }
+
+  function buildProjectHistory(c, projectId) {
+    c.innerHTML = `
+      <h3 id="project-history-toggle" title="${tr('Änderungshistorie ein-/ausklappen')}">${iconSvg('history', 'icon-history section-icon')}${tr('Verlauf')} <span class="kcount" id="project-history-count"></span><span class="c-caret">▾</span></h3>
+      <div class="c-body">
+        <div class="h-list" id="project-history-list"><div class="c-empty">${tr('Zum Laden aufklappen …')}</div></div>
+      </div>`;
+    let loaded = false;
+    const refresh = async () => {
+      const list = c.querySelector('#project-history-list');
+      if (!list) return;
+      list.innerHTML = `<div class="c-empty">${tr('Lade Verlauf …')}</div>`;
+      try {
+        const { history } = await api.getProjectHistory(projectId);
+        loaded = true;
+        const count = c.querySelector('#project-history-count');
+        if (count) count.textContent = history.length ? String(history.length) : '';
+        list.innerHTML = '';
+        if (!history.length) {
+          list.innerHTML = `<div class="c-empty">${tr('Noch keine Änderungen protokolliert')}</div>`;
+          return;
+        }
+        for (const entry of history) {
+          const item = document.createElement('div');
+          item.className = 'h-item';
+          const head = document.createElement('div');
+          head.className = 'h-head';
+          const meta = document.createElement('span');
+          meta.className = 'h-meta';
+          meta.textContent = `#${entry.rev} · ${fmtTime(entry.changedAt)} · ${entry.actor}`;
+          head.appendChild(meta);
+          item.appendChild(head);
+          const changesBox = document.createElement('div');
+          changesBox.className = 'h-changes';
+          for (const [key, delta] of Object.entries(entry.changes || {})) {
+            const row = document.createElement('div');
+            row.className = 'h-change-row';
+            const label = document.createElement('b');
+            label.textContent = tr(PROJECT_HISTORY_LABELS[key] || key) + ': ';
+            row.appendChild(label);
+            if (key === 'description') {
+              row.appendChild(buildTextDiffEl(delta.old, delta.new));
+            } else if (key === 'created' || key === 'deleted') {
+              const value = document.createElement('span');
+              value.textContent = String((key === 'created' ? delta.new : delta.old) || '');
+              row.appendChild(value);
+            } else {
+              const value = document.createElement('span');
+              value.textContent = `${projectHistoryValue(key, delta.old)} → ${projectHistoryValue(key, delta.new)}`;
+              row.appendChild(value);
+            }
+            changesBox.appendChild(row);
+          }
+          item.appendChild(changesBox);
+          list.appendChild(item);
+        }
+      } catch (err) {
+        list.innerHTML = `<div class="c-empty">${tr('Fehler: {message}', { message: i18n.errorMessage(err) })}</div>`;
+      }
+    };
+    c.querySelector('#project-history-toggle').onclick = () => {
+      const collapsed = c.classList.toggle('collapsed');
+      if (!collapsed && !loaded) refresh();
+    };
+    c._refreshHistory = refresh;
+  }
+
   function sync(project) {
     const els = dom.els;
     const counts = projectCounts(project.id);
     const pct = counts.total ? Math.round((counts.done / counts.total) * 100) : 0;
     if (document.activeElement !== els.title) els.title.value = project.name;
-    els.dot.style.background = project.color || '';
+    els.titleBlock.style.borderLeftColor = project.color || 'var(--border)';
+    els.colorInput.value = project.color && /^#[0-9a-f]{6}$/i.test(project.color) ? project.color : '#5b8cff';
     const statusLabel = project.status === 'completed' ? tr('abgeschlossen')
       : project.status === 'archived' ? tr('archiviert') : tr('aktiv');
     els.status.textContent = statusLabel;
@@ -225,10 +417,17 @@ export function createProjectOverlay({
     els.hint.textContent = counts.open === 0 ? '' : (counts.open === 1
       ? tr('Noch {count} offene Aufgabe', { count: counts.open })
       : tr('Noch {count} offene Aufgaben', { count: counts.open }));
+    els.taskCount.textContent = String(counts.total);
+    els.descPreview.textContent = plainText(project.description)
+      ? plainText(project.description).slice(0, 150)
+      : tr('Keine Beschreibung');
+    els.descCard.classList.toggle('collapsed', descCollapsed);
+    els.descToggle.setAttribute('aria-expanded', String(!descCollapsed));
     els.completeBtn.disabled = counts.open > 0 || project.status !== 'active';
     els.reopenBtn.hidden = project.status === 'active';
     els.archiveBtn.hidden = project.status === 'archived';
     renderTasksInto(els.tasksBox, project);
+    if (els.comments && !els.comments.contains(document.activeElement)) els.comments._renderComments?.();
   }
 
   function build(project) {
@@ -238,41 +437,62 @@ export function createProjectOverlay({
     root.innerHTML = `
       <div class="overlay-card project-overlay-card" data-testid="project-overlay" role="dialog" aria-modal="true" aria-label="${tr('Projekt')}">
         <div class="overlay-head project-head">
-          <button type="button" class="project-color-btn" data-testid="project-color" title="${tr('Projektfarbe ändern')}">
-            <span class="proj-dot proj-dot-lg" data-el="dot"></span>
-          </button>
-          <input type="color" class="project-color-input" hidden aria-label="${tr('Projektfarbe')}" />
-          <input class="project-title-input" data-testid="project-title" value="" aria-label="${tr('Projektname')}" />
-          <span class="project-status" data-el="status"></span>
+          <div class="project-title-block">
+            <span class="project-color-line" data-el="colorLine"></span>
+            <input class="project-title-input" data-testid="project-title" value="" aria-label="${tr('Projektname')}" />
+            <div class="project-subline">
+              <span class="project-status" data-el="status"></span>
+              <span class="project-progress project-progress-sm" data-el="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="${tr('Fortschritt')}">
+                <span class="project-progress-bar" data-el="bar"></span>
+              </span>
+              <span class="project-meta" data-el="metaText"></span>
+              <span class="project-open-hint" data-el="hint"></span>
+            </div>
+          </div>
           <span class="spacer"></span>
           <button type="button" class="btn project-complete-btn" data-testid="project-complete">${iconSvg('check', 'button-icon')} ${tr('Abschließen')}</button>
-          <span class="project-open-hint" data-el="hint"></span>
           <button type="button" class="btn" data-testid="project-reopen" hidden>${tr('Wieder öffnen')}</button>
           <button type="button" class="btn" data-testid="project-archive">${tr('Archivieren')}</button>
-          <button type="button" class="btn danger-btn" data-testid="project-delete">${tr('Löschen')}</button>
+          <details class="project-more">
+            <summary title="${tr('Mehr')}" aria-label="${tr('Mehr')}">⋯</summary>
+            <div class="project-more-menu">
+              <label class="project-color-menu">${tr('Farbe')}<input type="color" data-el="color" aria-label="${tr('Projektfarbe')}" /></label>
+              <button type="button" class="danger-btn" data-testid="project-delete">${tr('Löschen')}</button>
+            </div>
+          </details>
           <button type="button" class="back-btn" data-testid="project-close" title="${tr('Schließen (Esc)')}">✕ ${tr('Schließen')}</button>
         </div>
         <div class="project-scroll">
-          <div class="project-meta">
-            <div class="project-progress" data-el="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="${tr('Fortschritt')}">
-              <div class="project-progress-bar" data-el="bar"></div>
+          <section class="project-desc-card" data-el="descCard">
+            <button type="button" class="project-desc-head" data-el="descToggle" aria-expanded="true">
+              <span class="project-desc-caret">▾</span>
+              <span class="project-desc-title">${tr('Beschreibung')}</span>
+              <span class="project-desc-preview" data-el="descPreview"></span>
+            </button>
+            <div class="project-desc-body" data-testid="project-description"></div>
+          </section>
+          <section class="project-tasks">
+            <div class="project-tasks-head">
+              <h2>${tr('Aufgaben')}</h2>
+              <span class="project-task-count" data-el="taskCount"></span>
+              <span class="spacer"></span>
             </div>
-            <span data-el="metaText"></span>
-          </div>
-          <div class="project-section-label">${tr('Beschreibung')}</div>
-          <div data-testid="project-description"></div>
-          <div class="project-section-label">${tr('Aufgaben in diesem Projekt')}</div>
-          <div class="project-add-row">
-            <input data-testid="project-quick-add" placeholder="${tr('Neue Aufgabe in diesem Projekt … (Enter)')}" autocomplete="off" spellcheck="false" />
-          </div>
-          <div data-el="tasksBox"></div>
+            <div class="project-add-row">
+              <input data-testid="project-quick-add" placeholder="${tr('Neue Aufgabe in diesem Projekt … (Enter)')}" autocomplete="off" spellcheck="false" />
+            </div>
+            <div data-el="tasksBox"></div>
+          </section>
+          <div class="comments-block overlay-comments" data-el="comments"></div>
+          <div class="comments-block overlay-history collapsed" data-el="history"></div>
         </div>
       </div>`;
     document.body.appendChild(root);
 
     const q = (sel) => root.querySelector(sel);
     const els = {
-      dot: q('[data-el="dot"]'),
+      titleBlock: q('.project-title-block'),
+      colorLine: q('[data-el="colorLine"]'),
+      colorInput: q('[data-el="color"]'),
       title: q('[data-testid="project-title"]'),
       status: q('[data-el="status"]'),
       hint: q('[data-el="hint"]'),
@@ -282,12 +502,28 @@ export function createProjectOverlay({
       progress: q('[data-el="progress"]'),
       bar: q('[data-el="bar"]'),
       metaText: q('[data-el="metaText"]'),
+      taskCount: q('[data-el="taskCount"]'),
+      descCard: q('[data-el="descCard"]'),
+      descToggle: q('[data-el="descToggle"]'),
+      descPreview: q('[data-el="descPreview"]'),
       tasksBox: q('[data-el="tasksBox"]'),
+      comments: q('[data-el="comments"]'),
+      history: q('[data-el="history"]'),
     };
     els.title.value = project.name;
+    descCollapsed = !plainText(project.description);
 
     root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
     q('[data-testid="project-close"]').onclick = () => close();
+
+    // Description can collapse to a short preview, like the HEUTE cards.
+    els.descToggle.onclick = () => {
+      descCollapsed = !descCollapsed;
+      els.descCard.classList.toggle('collapsed', descCollapsed);
+      els.descToggle.setAttribute('aria-expanded', String(!descCollapsed));
+      if (!descCollapsed) els.descCard.querySelector('.editor')?.focus();
+      else els.descToggle.focus();
+    };
 
     // Title editing (commit on Enter/blur, like tag rename)
     let titleCommitted = false;
@@ -306,12 +542,9 @@ export function createProjectOverlay({
     };
     els.title.onblur = () => { titleCommitted = false; commitTitle(); };
 
-    // Color picker (hidden native input behind the dot button)
-    const colorInput = q('.project-color-input');
-    colorInput.value = project.color && /^#[0-9a-f]{6}$/i.test(project.color) ? project.color : '#5b8cff';
-    q('[data-testid="project-color"]').onclick = () => colorInput.click();
-    colorInput.onchange = () => {
-      api.patchProject(openId, { color: colorInput.value })
+    // Color lives in the quiet "more" menu, not as an unexplained dot in the header.
+    els.colorInput.onchange = () => {
+      api.patchProject(openId, { color: els.colorInput.value })
         .then(refresh)
         .catch((e) => console.error('[patchProject]', e));
     };
@@ -355,11 +588,13 @@ export function createProjectOverlay({
         const p = projectById(openId);
         if (!p) return;
         p.description = html;
+        els.descPreview.textContent = plainText(html).slice(0, 150) || tr('Keine Beschreibung');
         scheduleDescription(p.id, html);
       },
     );
 
-    // Quick-add into this project (lands in INBOX, project pre-assigned)
+    // Quick-add into this project (lands in INBOX, project pre-assigned).
+    // Clear + keep focus after Enter; the project remains the active context.
     const addInput = q('[data-testid="project-quick-add"]');
     addInput.onkeydown = (e) => {
       if (e.key === 'Escape') return; // let the global Esc staircase close the project
@@ -370,8 +605,13 @@ export function createProjectOverlay({
       const t = addTask(title, 'inbox');
       t.projectId = openId;
       patchTaskRemote(t.id, { projectId: openId });
+      addInput.value = '';
+      addInput.focus();
       render();
     };
+
+    buildProjectComments(els.comments, project.id);
+    buildProjectHistory(els.history, project.id);
 
     return { root, builtFor: project.id, els };
   }

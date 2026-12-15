@@ -5,7 +5,7 @@ const { sendJson, sendError, readJsonBody, decodeParam } = require('../http');
 
 /** Project CRUD plus guarded complete/reopen/archive transitions. */
 function createProjectRoutes({ store }) {
-  async function handle({ req, res, method, pathname, userId, notify }) {
+  async function handle({ req, res, method, pathname, userId, actor, notify }) {
     if (method === 'GET' && pathname === '/api/projects') {
       sendJson(res, 200, { projects: await store.listProjects(userId) });
       return true;
@@ -13,7 +13,7 @@ function createProjectRoutes({ store }) {
 
     if (method === 'POST' && pathname === '/api/projects') {
       const body = await readJsonBody(req);
-      const project = await store.createProject(userId, body);
+      const project = await store.createProject(userId, body, actor);
       notify('project:create');
       sendJson(res, 201, project);
       return true;
@@ -29,7 +29,7 @@ function createProjectRoutes({ store }) {
 
     if (method === 'PATCH' && (m = pathname.match(/^\/api\/projects\/([^/]+)$/))) {
       const body = await readJsonBody(req);
-      const project = await store.updateProject(userId, decodeParam(m[1]), body);
+      const project = await store.updateProject(userId, decodeParam(m[1]), body, actor);
       if (!project) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
         return true;
@@ -40,7 +40,7 @@ function createProjectRoutes({ store }) {
     }
 
     if (method === 'DELETE' && (m = pathname.match(/^\/api\/projects\/([^/]+)$/))) {
-      const info = await store.deleteProject(userId, decodeParam(m[1]));
+      const info = await store.deleteProject(userId, decodeParam(m[1]), actor);
       if (!info) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
         return true;
@@ -51,7 +51,7 @@ function createProjectRoutes({ store }) {
     }
 
     if (method === 'POST' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/complete$/))) {
-      const result = await store.completeProject(userId, decodeParam(m[1]));
+      const result = await store.completeProject(userId, decodeParam(m[1]), actor);
       if (!result) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
         return true;
@@ -74,7 +74,7 @@ function createProjectRoutes({ store }) {
     }
 
     if (method === 'POST' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/reopen$/))) {
-      const project = await store.reopenProject(userId, decodeParam(m[1]));
+      const project = await store.reopenProject(userId, decodeParam(m[1]), actor);
       if (!project) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
         return true;
@@ -85,13 +85,54 @@ function createProjectRoutes({ store }) {
     }
 
     if (method === 'POST' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/archive$/))) {
-      const project = await store.archiveProject(userId, decodeParam(m[1]));
+      const project = await store.archiveProject(userId, decodeParam(m[1]), actor);
       if (!project) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
         return true;
       }
       notify('project:update');
       sendJson(res, 200, project);
+      return true;
+    }
+
+    if (method === 'GET' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/history$/))) {
+      const history = await store.getProjectHistory(userId, decodeParam(m[1]));
+      sendJson(res, 200, { history });
+      return true;
+    }
+
+    if (method === 'POST' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/comments$/))) {
+      const body = await readJsonBody(req);
+      const comment = await store.addProjectComment(userId, decodeParam(m[1]), body);
+      if (!comment) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
+        return true;
+      }
+      notify('project:comment');
+      sendJson(res, 201, comment);
+      return true;
+    }
+
+    if (method === 'PATCH' && (m = pathname.match(/^\/api\/project-comments\/([^/]+)$/))) {
+      const body = await readJsonBody(req);
+      const comment = await store.updateProjectComment(userId, decodeParam(m[1]), body);
+      if (!comment) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Kommentar nicht gefunden');
+        return true;
+      }
+      notify('project:comment');
+      sendJson(res, 200, comment);
+      return true;
+    }
+
+    if (method === 'DELETE' && (m = pathname.match(/^\/api\/project-comments\/([^/]+)$/))) {
+      const ok = await store.deleteProjectComment(userId, decodeParam(m[1]));
+      if (!ok) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Kommentar nicht gefunden');
+        return true;
+      }
+      notify('project:comment');
+      sendJson(res, 200, { ok: true });
       return true;
     }
 

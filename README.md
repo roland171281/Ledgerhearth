@@ -125,6 +125,7 @@ Start here: [docs/README.md](docs/README.md).
 - Projects open in a window like tasks; the rich-text description sits above the project's tasks.
 - Tasks opened from a project are inset 20 px and return to the project when closed.
 - Projects have active/completed/archived states; completion is blocked while open tasks remain.
+- Project comments and a project change history live in the project window.
 
 ### Comments and history
 

@@ -1450,6 +1450,7 @@ test('UI E2E: Projects — category, list, project window and nested task window
     await page.waitForFunction(() => document.querySelector('[data-testid="project-title"]')?.value === 'Umzug');
 
     // Pending description edits stay bound to their project when switching quickly.
+    await page.locator('[data-el="descToggle"]').click(); // empty description starts collapsed
     await page.locator('[data-testid="project-description"] .editor').click();
     await page.keyboard.type('Umzug-Basis');
     await page.keyboard.press('Control+k');
@@ -1470,9 +1471,16 @@ test('UI E2E: Projects — category, list, project window and nested task window
     await page.locator('[data-testid="project-quick-add"]').fill('Kartons kaufen');
     await page.locator('[data-testid="project-quick-add"]').press('Enter');
     await page.locator('.task .title', { hasText: 'Kartons kaufen' }).waitFor();
-    await page.locator('.task .project-chip', { hasText: 'Umzug' }).waitFor();
+    assert.equal(await page.locator('.project-task-body .project-chip').first().isHidden(), true);
     assert.match((await page.locator('.project-meta').textContent()) || '', /0 von 1 erledigt/);
     assert.equal(await page.locator('[data-testid="project-complete"]').isDisabled(), true);
+
+    // Project journal: comments and history belong to the project.
+    await page.locator('#project-comments-input').fill('Mit dem Vermieter klären');
+    await page.locator('#project-comments-input').press('Enter');
+    await page.locator('#project-comments-list .c-item', { hasText: 'Mit dem Vermieter klären' }).waitFor();
+    await page.locator('#project-history-toggle').click();
+    await page.locator('#project-history-list .h-item').first().waitFor();
 
     // A task opens 20px inset on every side inside the project window.
     await page.waitForTimeout(250); // let the overlay-in animation finish

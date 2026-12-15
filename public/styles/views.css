@@ -694,3 +694,112 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 
 /* Task opened from a project: project = 40px viewport padding, task = 20px more inset */
 body.project-overlay-open #overlay-root { padding: 60px; }
+
+/* ---------- Project cockpit demo ---------- */
+.project-overlay-card .project-head { align-items: flex-start; gap: 8px; }
+.project-title-block {
+  display: flex; flex-direction: column; gap: 5px; flex: 1 1 320px; min-width: 0;
+  border-left: 4px solid var(--border); padding-left: 12px;
+}
+.project-color-line { display: none; }
+.project-overlay-card .project-title-input {
+  flex: 0 0 auto; width: 100%; min-width: 0; max-width: none;
+  font-size: calc(22px * var(--font-scale)); padding: 1px 3px; border-bottom-color: transparent;
+}
+.project-subline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 22px; }
+.project-progress-sm { flex: 0 0 90px; width: 90px; height: 6px; border-radius: 3px; margin: 0; }
+.project-meta { display: inline; margin: 0; font-size: calc(11.5px * var(--font-scale)); white-space: nowrap; }
+.project-open-hint { font-size: calc(11.5px * var(--font-scale)); }
+.project-head .btn { padding: 6px 10px; }
+.project-head .back-btn { padding: 6px 10px; }
+
+/* Quiet overflow menu: color + delete live here, not in the header. */
+.project-more { position: relative; flex: none; }
+.project-more summary {
+  list-style: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 31px; height: 31px; border: 1px solid var(--border); border-radius: 8px;
+  background: transparent; color: var(--muted); cursor: pointer; font-size: calc(18px * var(--font-scale));
+}
+.project-more summary::-webkit-details-marker { display: none; }
+.project-more summary:hover { background: var(--hover); color: var(--text); }
+.project-more-menu {
+  position: absolute; right: 0; top: calc(100% + 5px); z-index: 20;
+  display: none; flex-direction: column; gap: 2px; min-width: 170px;
+  padding: 5px; background: var(--card); border: 1px solid var(--border);
+  border-radius: 9px; box-shadow: var(--shadow-lg);
+}
+.project-more[open] .project-more-menu { display: flex; }
+.project-color-menu {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 9px; font-size: calc(12px * var(--font-scale)); color: var(--muted);
+}
+.project-color-menu input[type="color"] {
+  width: 34px; height: 22px; padding: 1px; border: 1px solid var(--border);
+  border-radius: 5px; background: var(--bg); cursor: pointer;
+}
+.project-more-menu .danger-btn {
+  border: none; background: transparent; color: var(--danger); text-align: left;
+  border-radius: 6px; padding: 7px 9px; cursor: pointer; font-size: calc(12px * var(--font-scale));
+}
+.project-more-menu .danger-btn:hover { background: var(--danger-hover-bg); }
+
+/* Collapsible description card. */
+.project-desc-card {
+  margin: 2px 0 20px; background: var(--card); border: 1px solid var(--border);
+  border-radius: 11px; overflow: hidden;
+}
+.project-desc-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  border: none; background: var(--hover); color: var(--text);
+  padding: 9px 12px; cursor: pointer; text-align: left;
+  font-size: calc(11px * var(--font-scale)); font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.project-desc-head:hover { background: var(--tag-hover-bg); }
+.project-desc-caret { color: var(--muted); transition: transform .15s ease; font-size: calc(13px * var(--font-scale)); }
+.project-desc-card.collapsed .project-desc-caret { transform: rotate(-90deg); }
+.project-desc-title { flex: none; }
+.project-desc-preview {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin-left: 4px; color: var(--muted); font-size: calc(12px * var(--font-scale));
+  font-weight: 400; letter-spacing: 0; text-transform: none;
+}
+.project-desc-card:not(.collapsed) .project-desc-preview { display: none; }
+.project-desc-body { padding: 0; }
+.project-desc-card.collapsed .project-desc-body { display: none; }
+.project-desc-body .toolbar { border-radius: 0; border-left: none; border-right: none; border-top: none; }
+.project-desc-body .editor {
+  min-height: 300px; max-height: 52vh; border-radius: 0 0 10px 10px;
+  border-left: none; border-right: none; border-bottom: none;
+}
+
+/* Project tasks: HEUTE-like collapsible list cards. */
+.project-tasks { margin-bottom: 0; }
+.project-tasks-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.project-tasks-head h2 { margin: 0; font-size: calc(17px * var(--font-scale)); }
+.project-task-count {
+  min-width: 22px; padding: 1px 7px; border-radius: 999px; text-align: center;
+  background: var(--hover); color: var(--muted); font-size: calc(11px * var(--font-scale));
+}
+.project-tasks .project-add-row { margin: 0 0 12px; }
+.project-task-card {
+  margin-bottom: 8px; border: 1px solid var(--border); border-radius: 11px;
+  background: var(--card); overflow: hidden;
+}
+.project-task-head {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  padding: 8px 12px; border: none; background: var(--hover); color: var(--text);
+  cursor: pointer; text-align: left; font-size: calc(12px * var(--font-scale)); font-weight: 650;
+}
+.project-task-head:hover { background: var(--tag-hover-bg); }
+.project-task-caret { color: var(--muted); font-size: calc(12px * var(--font-scale)); transition: transform .15s ease; }
+.project-task-head[aria-expanded="false"] .project-task-caret { transform: rotate(-90deg); }
+.project-task-title { display: flex; align-items: center; gap: 6px; flex: 1; }
+.project-task-head .kcount { margin-left: auto; color: var(--muted); font-size: calc(10.5px * var(--font-scale)); font-weight: 400; }
+.project-task-body { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--bg); }
+.project-task-body[hidden] { display: none; }
+.project-task-body .project-chip { display: none; }
+
+/* Project comments/history live inside the scrolling project page. */
+.project-scroll .overlay-comments { margin-top: 18px; }
+.project-scroll .overlay-history { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }

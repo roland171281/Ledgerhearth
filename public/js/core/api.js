@@ -144,6 +144,10 @@ export const api = (() => {
     completeProject: (id) => request('POST', `/api/projects/${encodeURIComponent(id)}/complete`, {}),
     reopenProject: (id) => request('POST', `/api/projects/${encodeURIComponent(id)}/reopen`, {}),
     archiveProject: (id) => request('POST', `/api/projects/${encodeURIComponent(id)}/archive`, {}),
+    addProjectComment: (id, comment) => request('POST', `/api/projects/${encodeURIComponent(id)}/comments`, comment),
+    updateProjectComment: (commentId, text) => request('PATCH', `/api/project-comments/${encodeURIComponent(commentId)}`, { text }),
+    deleteProjectComment: (commentId) => request('DELETE', `/api/project-comments/${encodeURIComponent(commentId)}`),
+    getProjectHistory: (id) => request('GET', `/api/projects/${encodeURIComponent(id)}/history`),
 
     getTaskHistory: (taskId) => request('GET', `/api/tasks/${encodeURIComponent(taskId)}/history`),
     restoreTask: (taskId, rev) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/restore`, { rev }),

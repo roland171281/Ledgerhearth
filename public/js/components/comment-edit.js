@@ -6,7 +6,7 @@ import { api } from '../core/api.js';
  * Turn a rendered comment text into an inline input.
  * Enter/blur saves, Esc cancels. Empty or unchanged text is discarded.
  */
-export function startCommentEdit({ item, comment, textEl, rerender }) {
+export function startCommentEdit({ item, comment, textEl, rerender, update = api.updateComment }) {
   const previous = comment.text;
   const input = document.createElement('input');
   input.type = 'text';
@@ -26,7 +26,7 @@ export function startCommentEdit({ item, comment, textEl, rerender }) {
       return;
     }
     comment.text = text;
-    api.updateComment(comment.id, text).catch((e) => {
+    update(comment.id, text).catch((e) => {
       comment.text = previous;
       console.error('[updateComment]', e);
       rerender();
