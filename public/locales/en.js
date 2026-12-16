@@ -504,5 +504,11 @@
     'Reihenfolge': 'Order',
     '+ Bestehende Aufgabe hinzufügen …': '+ Add an existing task …',
     'Keine Treffer': 'No matches',
+    'Projekte durchsuchen …': 'Search projects …',
+    'Neues Projekt … (Enter)': 'New project … (Enter)',
+    '{shown} von {total} gefiltert': '{shown} of {total} filtered',
+    'Keine Projekte gefunden.': 'No projects found.',
+    'Beschreibung maximieren': 'Maximize description',
+    'Beschreibung verkleinern': 'Minimize description',
   };
 });

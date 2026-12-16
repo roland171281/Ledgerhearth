@@ -122,7 +122,8 @@ Start here: [docs/README.md](docs/README.md).
 ### Projects
 
 - A single **PROJEKTE** category in the sidebar opens the project list.
-- Projects open in a window like tasks; the rich-text description sits above the project's tasks.
+- Projects open in a window like tasks; the collapsible, maximizable rich-text description sits above the project's tasks.
+- The task area mirrors the HEUTE cockpit: one blue Aufgaben box, colored dot headings, compact rows, checkbox, priority and task comments.
 - Tasks opened from a project are inset 20 px and return to the project when closed.
 - Projects have active/completed/archived states; completion is blocked while open tasks remain.
 - Project comments and a project change history live in the project window.

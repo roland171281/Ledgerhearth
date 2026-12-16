@@ -256,6 +256,11 @@ const projectOverlay = createProjectOverlay({
   projectById,
   projectCounts,
   loadAllData,
+  openTask,
+  subBadge,
+  addComment,
+  completeTask,
+  reopenTask,
 });
 
 const projectsView = createProjectsView({

@@ -237,7 +237,8 @@
 .nav-item .icon-overview { color: var(--icon-nav-overview); }
 .nav-item .icon-diary-nav { color: var(--icon-nav-diary); }
 .nav-item .icon-tags { color: var(--icon-nav-tags); }
-.nav-item .icon-projects { color: var(--icon-nav-backlog); }
+.nav-item .icon-projects { color: #6b7280; }
+body.dark .nav-item .icon-projects { color: #9ca3af; }
 .nav-item .icon-today { color: var(--icon-nav-today); }
 .nav-item.active .ui-icon { color: currentColor; }
 .nav-item .count {
@@ -357,6 +358,7 @@ h1 { font-size: calc(24px * var(--font-scale)); margin-bottom: 4px; }
 .list-bar-waiting { --lb-hue: var(--icon-waiting); }
 .list-bar-done    { --lb-hue: var(--icon-done); }
 .list-bar-overview { --lb-hue: var(--icon-overview); }
+.list-bar-projects { --lb-hue: #6b7280; }
 /* Light: stronger tint so categories are clearly distinguishable */
 body:not(.dark) .list-bar {
   background: color-mix(in srgb, var(--lb-hue) 15%, var(--card));
