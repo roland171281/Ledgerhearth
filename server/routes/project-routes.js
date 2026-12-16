@@ -151,6 +151,12 @@ function createProjectRoutes({ store }) {
       return true;
     }
 
+    if (method === 'GET' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/share-candidates$/))) {
+      const candidates = await store.listShareCandidates(userId, decodeParam(m[1]));
+      sendJson(res, 200, { candidates });
+      return true;
+    }
+
     if (method === 'POST' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/members$/))) {
       const body = await readJsonBody(req);
       const member = await store.addMember(userId, decodeParam(m[1]), body);

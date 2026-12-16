@@ -211,6 +211,7 @@ curl -b cookies.txt \
 | `DELETE` | `/api/project-comments/:id` | Delete a project comment |
 | `GET` | `/api/projects/:id/history` | Project change history |
 | `GET` | `/api/projects/:id/members` | Project members and roles |
+| `GET` | `/api/projects/:id/share-candidates` | Active users not yet in the project (owner only) |
 | `POST` | `/api/projects/:id/members` | Add member (`{username, role}`); owner only |
 | `PATCH` | `/api/projects/:id/members/:userId` | Change member role; owner only |
 | `DELETE` | `/api/projects/:id/members/:userId` | Remove member; owner only |

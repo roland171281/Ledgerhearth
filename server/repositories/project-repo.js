@@ -394,10 +394,26 @@ function createProjectRepo(db, { journal = null, access }) {
     return r.rowCount > 0;
   }
 
+  async function listShareCandidates(userId, projectId) {
+    if ((await roleInTx(db, userId, projectId)) !== 'owner') throw forbidden('Nur Owner dürfen Benutzer suchen');
+    const r = await db.query(
+      `SELECT u.id, u.username, u.display_name
+       FROM users u
+       WHERE u.is_active = TRUE
+         AND NOT EXISTS (
+           SELECT 1 FROM project_members pm
+           WHERE pm.project_id = $1 AND pm.user_id = u.id
+         )
+       ORDER BY COALESCE(u.display_name, u.username)`,
+      [projectId]
+    );
+    return r.rows.map((row) => ({ id: row.id, username: row.username, displayName: row.display_name || row.username }));
+  }
+
   return {
     assertAssignable, assignableProjectId, listProjects, getProject, getProjectInTx,
     createProject, updateProject, completeProject, reopenProject, archiveProject, deleteProject,
-    listMembers, addMember, updateMember, removeMember, roleInTx,
+    listMembers, listShareCandidates, addMember, updateMember, removeMember, roleInTx,
   };
 }
 

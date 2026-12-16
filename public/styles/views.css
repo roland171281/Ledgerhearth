@@ -872,7 +872,7 @@ body.project-overlay-open #overlay-root { padding: 60px; }
 .project-share-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-share-row select { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 4px 6px; }
 .project-share-add { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
-.project-share-add input { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 7px; padding: 7px 9px; }
+.project-share-add input, .project-share-add > select:first-of-type { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 7px; padding: 7px 9px; }
 .project-share-add select { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 7px; padding: 7px 6px; }
 .project-share-add button, .project-share-btn { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 7px; padding: 7px 10px; cursor: pointer; }
 .project-share-add button:hover, .project-share-btn:hover { background: var(--hover); }
@@ -894,3 +894,38 @@ body.project-overlay-open #overlay-root { padding: 60px; }
 .task-read-only #ov-del,
 .task-read-only .overlay-comments .c-input-row { pointer-events: none; opacity: .7; }
 .task-read-only #ov-close { pointer-events: auto; opacity: 1; }
+
+/* Sharing: member stack, task owner initials, archive menu */
+.project-member-stack {
+  display: inline-flex; align-items: center; flex: none;
+  border: none; background: transparent; padding: 2px; cursor: pointer;
+}
+.project-member-avatar {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--accent) 14%, var(--card));
+  color: var(--text); border: 1px solid var(--border);
+  font-size: calc(10px * var(--font-scale)); font-weight: 700;
+  margin-left: -5px;
+}
+.project-member-avatar:first-child { margin-left: 0; }
+.project-member-avatar[data-role="owner"] { border-color: var(--accent); color: var(--accent); }
+.project-member-avatar.more { background: var(--hover); color: var(--muted); font-weight: 600; }
+.project-member-stack:hover .project-member-avatar { border-color: var(--accent); }
+.project-task-owner {
+  width: 20px; height: 20px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+  border: 1px solid var(--border); color: var(--muted);
+  font-size: calc(9px * var(--font-scale)); font-weight: 700;
+}
+.project-shared-badge {
+  flex: none; font-size: calc(10px * var(--font-scale)); font-weight: 600;
+  color: var(--muted); background: var(--hover); border-radius: 999px;
+  padding: 2px 7px;
+}
+.project-more-menu .project-archive-btn {
+  border: none; background: transparent; color: var(--text); text-align: left;
+  border-radius: 6px; padding: 7px 9px; cursor: pointer; font-size: calc(12px * var(--font-scale));
+}
+.project-more-menu .project-archive-btn:hover { background: var(--hover); }

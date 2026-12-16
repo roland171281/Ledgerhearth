@@ -1458,7 +1458,8 @@ test('UI E2E: Projects — header, search, quick-create and description maximize
     await page.locator('.project-more summary').click();
     await page.locator('[data-testid="project-share"]').click();
     await page.locator('.project-share-box').waitFor();
-    await page.locator('[data-testid="project-share-user"]').fill('bob');
+    await page.waitForFunction(() => document.querySelector('[data-testid="project-share-user"] option[value="bob"]'));
+    await page.locator('[data-testid="project-share-user"]').selectOption('bob');
     await page.locator('[data-testid="project-share-role"]').selectOption('editor');
     await page.locator('[data-testid="project-share-submit"]').click();
     await page.locator('.project-share-row', { hasText: 'Bob' }).waitFor();
@@ -1481,6 +1482,7 @@ test('UI E2E: Projects — header, search, quick-create and description maximize
     assert.equal(await page.locator('[data-testid="project-quick-add"]').inputValue(), '');
     assert.equal((await kartons.locator('.prio').textContent()).trim(), 'P5');
     assert.equal(await kartons.locator('.check').count(), 1);
+    assert.equal(await kartons.locator('.project-task-owner').count(), 1);
     assert.equal(await page.locator('.project-mini-task .project-chip').count(), 0);
     assert.match((await page.locator('.project-meta').textContent()) || '', /0 von 1 erledigt/);
     assert.equal(await page.locator('[data-testid="project-complete"]').isDisabled(), true);
@@ -1580,6 +1582,7 @@ test('UI E2E: Projects — HEUTE tasks box, checkbox, existing picker, comments,
     await page.locator('[data-testid="project-reopen"]').click();
     await page.waitForTimeout(400);
     assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'active');
+    await page.locator('.project-more summary').click();
     await page.locator('[data-testid="project-archive"]').click();
     await page.waitForTimeout(400);
     assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'archived');

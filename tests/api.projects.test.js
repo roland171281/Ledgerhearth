@@ -280,6 +280,11 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     await srv.store.createUser({ username: 'dave', password: 'geheim', displayName: 'Dave' });
     const project = (await alice('POST', '/api/projects', { name: 'Gemeinsam' })).data;
 
+    const candidates = await alice('GET', `/api/projects/${project.id}/share-candidates`);
+    assert.equal(candidates.status, 200);
+    assert.ok(candidates.data.candidates.some((u) => u.username === 'bob'));
+    assert.ok(!candidates.data.candidates.some((u) => u.username === 'alice'));
+
     const bobMember = await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'owner' });
     assert.equal(bobMember.status, 201);
     const carolMember = await alice('POST', `/api/projects/${project.id}/members`, { username: 'carol', role: 'viewer' });

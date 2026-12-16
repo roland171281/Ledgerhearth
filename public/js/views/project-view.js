@@ -67,6 +67,7 @@ export function createProjectsView({ getData, render, loadAllData, projectCounts
         row.innerHTML = `
           ${iconSvg('folder', 'project-list-icon')}
           <span class="project-row-name"></span>
+          ${p.members && p.members.length > 1 ? `<span class="project-shared-badge">${tr('Geteilt')} · ${p.members.length}</span>` : ''}
           <span class="project-row-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span>
           <span class="project-row-meta">${tr('{done} von {total} erledigt', { done: counts.done, total: counts.total })}</span>`;
         row.querySelector('.project-row-name').textContent = p.name;
@@ -147,6 +148,23 @@ export function createProjectOverlay({
     const node = document.createElement('div');
     node.innerHTML = String(html || '').replace(/<\/(p|div|li|h[1-6]|ul|ol)>/gi, '$& ');
     return (node.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function initials(name) {
+    return String(name || '?').trim().split(/\s+/).map((x) => x[0] || '').slice(0, 2).join('').toUpperCase();
+  }
+
+  function memberStack(project) {
+    const members = project.members || [];
+    if (!members.length) return '';
+    const shown = members.slice(0, 4).map((m) =>
+      `<span class="project-member-avatar" data-role="${m.role}" title="${m.displayName || m.username} (${m.role})">${initials(m.displayName || m.username)}</span>`
+    ).join('');
+    const more = members.length > 4 ? `<span class="project-member-avatar more">+${members.length - 4}</span>` : '';
+    const owner = project.role === 'owner';
+    const tag = owner ? 'button' : 'div';
+    const attrs = owner ? 'type="button" data-el="memberStack"' : '';
+    return `<${tag} ${attrs} class="project-member-stack" title="${owner ? tr('Mitglieder verwalten') : tr('Projektmitglieder')}">${shown}${more}</${tag}>`;
   }
 
   async function refresh() {
@@ -272,7 +290,8 @@ export function createProjectOverlay({
     const stamp = `<span class="stamp">in ${listName}</span>`;
     const subs = subBadge(t);
     const cCount = taskCommentCount(t);
-    row.innerHTML = `<div class="check" title="${tr('Erledigt')}"></div><span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span><span class="t"></span>${stamp}${subs}${due.html}<button class="c-btn${cCount ? ' has-comments' : ''}" title="${tr('Kommentare')}" aria-label="${tr('Kommentare')}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
+    const ownerInitials = initials(t.ownerName || t.ownerId || '?');
+    row.innerHTML = `<div class="check" title="${tr('Erledigt')}"></div><span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span><span class="project-task-owner" title="${tr('Eigentümer')}: ${t.ownerName || t.ownerId || ''}">${ownerInitials}</span><span class="t"></span>${stamp}${subs}${due.html}<button class="c-btn${cCount ? ' has-comments' : ''}" title="${tr('Kommentare')}" aria-label="${tr('Kommentare')}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
     row.querySelector('.t').textContent = t.title || tr('(ohne Titel)');
     row.querySelector('.check').onclick = (e) => {
       e.stopPropagation();
@@ -497,7 +516,9 @@ export function createProjectOverlay({
         <div class="project-create-title">${tr('Projekt teilen')}</div>
         <div class="project-share-members"></div>
         <div class="project-share-add">
-          <input data-testid="project-share-user" placeholder="${tr('Benutzername')}" autocomplete="off" spellcheck="false" />
+          <select data-testid="project-share-user" aria-label="${tr('Benutzer')}">
+            <option value="">${tr('Benutzer auswählen …')}</option>
+          </select>
           <select data-testid="project-share-role" aria-label="${tr('Rolle')}">
             <option value="editor">${tr('Editor')}</option>
             <option value="viewer">${tr('Viewer')}</option>
@@ -542,22 +563,35 @@ export function createProjectOverlay({
       }
     };
     renderMembers(projectById(id) || project);
+    const userSelect = bd.querySelector('[data-testid="project-share-user"]');
+    const loadCandidates = async () => {
+      try {
+        const { candidates } = await api.listProjectShareCandidates(id);
+        const current = userSelect.value;
+        userSelect.innerHTML = `<option value="">${tr('Benutzer auswählen …')}</option>` +
+          candidates.map((u) => `<option value="${u.username}">${u.displayName} (@${u.username})</option>`).join('');
+        if (candidates.some((u) => u.username === current)) userSelect.value = current;
+      } catch (e) {
+        error.textContent = e.message || tr('Benutzer konnten nicht geladen werden.'); error.hidden = false;
+      }
+    };
+    loadCandidates();
     const close = () => bd.remove();
     bd.querySelector('.c-no').onclick = close;
     bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
     bd.querySelector('[data-testid="project-share-submit"]').onclick = async () => {
-      const username = bd.querySelector('[data-testid="project-share-user"]').value.trim();
+      const username = bd.querySelector('[data-testid="project-share-user"]').value;
       const role = bd.querySelector('[data-testid="project-share-role"]').value;
       if (!username) return;
       try {
         await api.addProjectMember(id, { username, role });
-        bd.querySelector('[data-testid="project-share-user"]').value = '';
         await loadAllData(); render();
         renderMembers(projectById(id));
+        await loadCandidates();
         error.hidden = true;
       } catch (e) { error.textContent = e.message || tr('Mitglied konnte nicht hinzugefügt werden.'); error.hidden = false; }
     };
-    bd.querySelector('[data-testid="project-share-user"]').focus();
+    userSelect.focus();
   }
 
   function sync(project) {
@@ -602,14 +636,15 @@ export function createProjectOverlay({
               <input class="project-title-input" data-testid="project-title" value="" aria-label="${tr('Projektname')}" />
             </div>
           </div>
+          ${memberStack(project)}
           <span class="spacer"></span>
           <button type="button" class="btn project-complete-btn" data-testid="project-complete">${iconSvg('check', 'button-icon')} ${tr('Abschließen')}</button>
           <button type="button" class="btn" data-testid="project-reopen" hidden>${tr('Wieder öffnen')}</button>
-          <button type="button" class="btn" data-testid="project-archive">${tr('Archivieren')}</button>
           <details class="project-more">
             <summary title="${tr('Mehr')}" aria-label="${tr('Mehr')}">⋯</summary>
             <div class="project-more-menu">
               ${project.role === 'owner' ? `<button type="button" class="project-share-btn" data-testid="project-share">${tr('Teilen')}</button>` : ''}
+              <button type="button" class="project-archive-btn" data-testid="project-archive">${tr('Archivieren')}</button>
               <button type="button" class="danger-btn" data-testid="project-delete">${tr('Löschen')}</button>
             </div>
           </details>
@@ -754,6 +789,7 @@ export function createProjectOverlay({
       api.archiveProject(openId).then(refresh).catch((e) => console.error('[archiveProject]', e));
     });
     q('[data-testid="project-share"]')?.addEventListener('click', () => openShareDialog(projectById(openId)));
+    q('[data-el="memberStack"]')?.addEventListener('click', () => openShareDialog(projectById(openId)));
     q('[data-testid="project-delete"]').onclick = () => {
       const p = projectById(openId);
       if (!p) return;

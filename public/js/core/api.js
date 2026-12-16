@@ -149,6 +149,7 @@ export const api = (() => {
     deleteProjectComment: (commentId) => request('DELETE', `/api/project-comments/${encodeURIComponent(commentId)}`),
     getProjectHistory: (id) => request('GET', `/api/projects/${encodeURIComponent(id)}/history`),
     listProjectMembers: (id) => request('GET', `/api/projects/${encodeURIComponent(id)}/members`),
+    listProjectShareCandidates: (id) => request('GET', `/api/projects/${encodeURIComponent(id)}/share-candidates`),
     addProjectMember: (id, member) => request('POST', `/api/projects/${encodeURIComponent(id)}/members`, member),
     updateProjectMember: (id, userId, role) => request('PATCH', `/api/projects/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`, { role }),
     removeProjectMember: (id, userId) => request('DELETE', `/api/projects/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`),
