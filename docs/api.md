@@ -30,8 +30,8 @@ session cookies for the UI and bearer tokens for MCP/scripts.
 
 ```json
 {
-  "appVersion": "1.6.0",
-  "recordedAppVersion": "1.6.0",
+  "appVersion": "1.7.0",
+  "recordedAppVersion": "1.7.0",
   "recordedCommit": "abc1234",
   "recordedBuildTime": "2026-12-09T20:00:00.000Z",
   "commit": "abc1234",
