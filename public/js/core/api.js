@@ -148,13 +148,17 @@ export const api = (() => {
     updateProjectComment: (commentId, text) => request('PATCH', `/api/project-comments/${encodeURIComponent(commentId)}`, { text }),
     deleteProjectComment: (commentId) => request('DELETE', `/api/project-comments/${encodeURIComponent(commentId)}`),
     getProjectHistory: (id) => request('GET', `/api/projects/${encodeURIComponent(id)}/history`),
+    listProjectMembers: (id) => request('GET', `/api/projects/${encodeURIComponent(id)}/members`),
+    addProjectMember: (id, member) => request('POST', `/api/projects/${encodeURIComponent(id)}/members`, member),
+    updateProjectMember: (id, userId, role) => request('PATCH', `/api/projects/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`, { role }),
+    removeProjectMember: (id, userId) => request('DELETE', `/api/projects/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`),
 
     getTaskHistory: (taskId) => request('GET', `/api/tasks/${encodeURIComponent(taskId)}/history`),
     restoreTask: (taskId, rev) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/restore`, { rev }),
     listTrash: () => request('GET', '/api/trash'),
 
-    saveImage: async (mime, base64, filename) => {
-      const res = await request('POST', '/api/attachments', { mime, base64, filename });
+    saveImage: async (mime, base64, filename, projectId = null) => {
+      const res = await request('POST', '/api/attachments', { mime, base64, filename, projectId });
       return res.url;
     },
 

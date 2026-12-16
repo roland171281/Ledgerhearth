@@ -94,9 +94,9 @@ function createProjectJournalRepo(db) {
     const r = await db.query(
       `SELECT id, project_id, rev, changed_at, actor, action, changes
        FROM project_history
-       WHERE user_id = $1 AND project_id = $2
+       WHERE project_id = $1
        ORDER BY rev DESC`,
-      [userId, projectId]
+      [projectId]
     );
     return r.rows.map((row) => ({
       id: row.id,
@@ -125,8 +125,12 @@ function createProjectJournalRepo(db) {
   async function addProjectComment(userId, projectId, input = {}) {
     const text = String(input.text || '').trim();
     if (!text) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Leerer Kommentar');
-    const p = await db.query('SELECT id FROM projects WHERE id = $1 AND user_id = $2', [projectId, userId]);
-    if (!p.rows.length) return null;
+    const p = await db.query(
+      `SELECT pm.role FROM projects p JOIN project_members pm
+       ON pm.project_id = p.id AND pm.user_id = $2 WHERE p.id = $1`,
+      [projectId, userId]
+    );
+    if (!p.rows.length || !['owner', 'editor'].includes(p.rows[0].role)) return null;
     const id = input.id ? String(input.id) : uid('pc');
     const createdAt = input.createdAt || new Date().toISOString();
     await db.query(

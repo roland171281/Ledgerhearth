@@ -4,12 +4,16 @@ const { ERROR_CODES, HttpError } = require('../errors');
 const { uid } = require('../domain');
 
 /** Task journal comments. */
-function createCommentRepo(db) {
+function createCommentRepo(db, { access = null } = {}) {
   async function addComment(userId, taskId, input = {}) {
     const text = String(input.text || '').trim();
     if (!text) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Leerer Kommentar');
-    const tR = await db.query('SELECT id FROM tasks WHERE id = $1 AND user_id = $2', [taskId, userId]);
-    if (tR.rows.length === 0) return null;
+    if (access) {
+      if (!(await access.canEditTask(db, userId, taskId))) return null;
+    } else {
+      const tR = await db.query('SELECT id FROM tasks WHERE id = $1 AND user_id = $2', [taskId, userId]);
+      if (tR.rows.length === 0) return null;
+    }
     const id = input.id ? String(input.id) : uid('c');
     const createdAt = input.createdAt || new Date().toISOString();
     await db.query(

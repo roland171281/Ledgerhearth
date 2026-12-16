@@ -96,7 +96,12 @@ function createProjectRoutes({ store }) {
     }
 
     if (method === 'GET' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/history$/))) {
-      const history = await store.getProjectHistory(userId, decodeParam(m[1]));
+      const projectId = decodeParam(m[1]);
+      if (!(await store.getProject(userId, projectId))) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
+        return true;
+      }
+      const history = await store.getProjectHistory(userId, projectId);
       sendJson(res, 200, { history });
       return true;
     }
@@ -132,6 +137,47 @@ function createProjectRoutes({ store }) {
         return true;
       }
       notify('project:comment');
+      sendJson(res, 200, { ok: true });
+      return true;
+    }
+
+    if (method === 'GET' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/members$/))) {
+      const members = await store.listMembers(userId, decodeParam(m[1]));
+      if (!members) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
+        return true;
+      }
+      sendJson(res, 200, { members });
+      return true;
+    }
+
+    if (method === 'POST' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/members$/))) {
+      const body = await readJsonBody(req);
+      const member = await store.addMember(userId, decodeParam(m[1]), body);
+      notify('project:update');
+      sendJson(res, 201, member);
+      return true;
+    }
+
+    if (method === 'PATCH' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/members\/([^/]+)$/))) {
+      const body = await readJsonBody(req);
+      const member = await store.updateMember(userId, decodeParam(m[1]), decodeParam(m[2]), body);
+      if (!member) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Mitglied nicht gefunden');
+        return true;
+      }
+      notify('project:update');
+      sendJson(res, 200, member);
+      return true;
+    }
+
+    if (method === 'DELETE' && (m = pathname.match(/^\/api\/projects\/([^/]+)\/members\/([^/]+)$/))) {
+      const ok = await store.removeMember(userId, decodeParam(m[1]), decodeParam(m[2]));
+      if (!ok) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Mitglied nicht gefunden');
+        return true;
+      }
+      notify('project:update');
       sendJson(res, 200, { ok: true });
       return true;
     }

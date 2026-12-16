@@ -114,7 +114,7 @@ function renderOverlay() {
 function buildOverlay(t) {
   const root = document.createElement('div');
   root.id = 'overlay-root';
-  root.className = 'overlay-backdrop';
+  root.className = 'overlay-backdrop' + (t.accessRole === 'viewer' ? ' task-read-only' : '');
   root.innerHTML = `
     <div class="overlay-card" data-testid="task-overlay">
       <div class="overlay-head">
@@ -204,6 +204,14 @@ function buildOverlay(t) {
         <span class="field-select-caret" aria-hidden="true">▾</span>
       </button>
       <div class="field-menu" id="f-project-menu" hidden></div>
+    </div>
+    <div class="field field-pill select-field" id="f-owner-field" hidden>
+      <span class="field-label">${tr('Eigentümer')}</span>
+      <button type="button" class="field-select-trigger" id="f-owner-trigger">
+        <span class="field-select-value" id="f-owner-value"></span>
+        <span class="field-select-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="field-menu" id="f-owner-menu" hidden></div>
     </div>
     <div class="field field-pill tags-field">
       <span class="field-label">${tr('Tags')}</span>
@@ -391,6 +399,33 @@ function buildOverlay(t) {
     onSelect: setProject,
   });
 
+  const ownerField = fieldsEl.querySelector('#f-owner-field');
+  const projectMembers = () => {
+    const p = (getData().projects || []).find((x) => x.id === t.projectId);
+    return p?.members || [];
+  };
+  const ownerOptions = () => projectMembers().map((m) => ({
+    value: m.id,
+    label: m.displayName || m.username || m.id,
+  }));
+  const setOwner = (value) => {
+    if (!value) return;
+    t.ownerId = value;
+    patchTaskRemote(t.id, { ownerId: value });
+    render();
+  };
+  const ownerSelect = createFieldSelect({
+    root,
+    field: ownerField,
+    trigger: fieldsEl.querySelector('#f-owner-trigger'),
+    menu: fieldsEl.querySelector('#f-owner-menu'),
+    valueEl: fieldsEl.querySelector('#f-owner-value'),
+    options: ownerOptions,
+    label: tr('Eigentümer'),
+    getValue: () => t.ownerId || '',
+    onSelect: setOwner,
+  });
+
   // Mouse wheel on list / priority / due: change the value directly on the field (like hours in the diary)
   const wheelStep = (el, fn) => el.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -522,6 +557,8 @@ function buildOverlay(t) {
     listSelect,
     prioSelect,
     projectSelect,
+    ownerSelect,
+    ownerField,
   };
 
   if (overlay && overlay.isNew) titleEl.focus();
@@ -609,6 +646,12 @@ function syncOverlay(t, forceContent) {
   overlayDom.listSelect && overlayDom.listSelect.update();
   overlayDom.prioSelect && overlayDom.prioSelect.update();
   overlayDom.projectSelect && overlayDom.projectSelect.update();
+  if (overlayDom.ownerField) {
+    const p = (getData().projects || []).find((x) => x.id === t.projectId);
+    const show = !!p && (p.members || []).length > 1;
+    overlayDom.ownerField.hidden = !show;
+    if (show) overlayDom.ownerSelect && overlayDom.ownerSelect.update();
+  }
   if (overlayDom.dueEl && document.activeElement !== overlayDom.dueEl && overlayDom.dueEl.value !== (t.due || '')) {
     overlayDom.dueEl.value = t.due || '';
   }
@@ -717,7 +760,7 @@ function buildContent(t, s) {
       queueMutation('sub-note:' + s.id, (opts) =>
         afterTaskCreated(t.id, () => api.patchSubtask(s.id, { note: s.note }, opts))
       );
-    });
+    }, { getProjectId: () => t.projectId });
     return;
   }
 
@@ -729,7 +772,7 @@ function buildContent(t, s) {
   buildEditor(c.querySelector('#editor-wrap'), () => t.note, (html) => {
     t.note = html;
     queueMutation('task-note:' + t.id, (opts) => patchTaskRemote(t.id, { note: t.note }, opts));
-  });
+  }, { getProjectId: () => t.projectId });
   // "created on" on the right in the editor toolbar next to the image buttons
   c.querySelector('#editor-wrap .toolbar')?.insertAdjacentHTML('beforeend',
     `<span class="created-at" title="${tr('Angelegt am')}">${tr('angelegt: {time}', { time: fmtTime(t.createdAt) })}</span>`);

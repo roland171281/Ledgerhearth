@@ -210,7 +210,7 @@ test('Projects: snapshot/restore keeps projectId, legacy snapshots restore witho
   }
 });
 
-test('Kompatibilität: Datenbank auf Schema 008 wird auf 011 migriert (Update-Pfad)', async () => {
+test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pfad)', async () => {
   // Simulate an old installation: apply only migrations <= 008, seed data
   // the old way (no project_id anywhere), then boot the new migrator.
   const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
@@ -237,13 +237,13 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 011 migriert (Update-Pf
        VALUES ('t-old', 'u-old', 'Bestandsaufgabe', 'inbox', FALSE, '2026-01-01T00:00:00Z', 3)`
     );
 
-    // New app boots: migrator applies 009+010+011 on top of 008.
+    // New app boots: migrator applies 009..012 on top of 008.
     await runMigrations({ transaction: db.transaction, query: (sql, params = []) => db.query(sql, params) });
     const applied = await db.query('SELECT id FROM schema_migrations ORDER BY id');
     assert.deepEqual(applied.rows.map((r) => r.id), [
       '001_init', '002_priority_invert', '003_user_locale', '004_user_prefs',
       '005_theme_unset', '006_user_admin', '007_user_font_size', '008_app_meta',
-      '009_projects', '010_project_description', '011_project_journal',
+      '009_projects', '010_project_description', '011_project_journal', '012_project_sharing',
     ]);
 
     // Old-style writes (no project_id) still work; the column defaults to NULL.
@@ -267,5 +267,90 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 011 migriert (Update-Pf
     assert.equal(updated.projectId, project.id);
   } finally {
     await db.close();
+  }
+});
+
+test('Projects sharing: owners, editors, viewers and explicit task owner transfer', async () => {
+  const srv = await startTestServer();
+  try {
+    const alice = createCookieClient(srv.baseUrl);
+    await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' });
+    const bob = (await srv.store.createUser({ username: 'bob', password: 'geheim', displayName: 'Bob' }));
+    const carol = (await srv.store.createUser({ username: 'carol', password: 'geheim', displayName: 'Carol' }));
+    await srv.store.createUser({ username: 'dave', password: 'geheim', displayName: 'Dave' });
+    const project = (await alice('POST', '/api/projects', { name: 'Gemeinsam' })).data;
+
+    const bobMember = await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'owner' });
+    assert.equal(bobMember.status, 201);
+    const carolMember = await alice('POST', `/api/projects/${project.id}/members`, { username: 'carol', role: 'viewer' });
+    assert.equal(carolMember.status, 201);
+
+    const bobClient = createCookieClient(srv.baseUrl);
+    await bobClient('POST', '/api/auth/login', { username: 'bob', password: 'geheim' });
+    const carolClient = createCookieClient(srv.baseUrl);
+    await carolClient('POST', '/api/auth/login', { username: 'carol', password: 'geheim' });
+
+    const bobProjects = await bobClient('GET', '/api/projects');
+    assert.equal(bobProjects.data.projects.find((p) => p.id === project.id).role, 'owner');
+    const carolProjects = await carolClient('GET', '/api/projects');
+    assert.equal(carolProjects.data.projects.find((p) => p.id === project.id).role, 'viewer');
+
+    // Creator keeps ownership of a task inside a shared project.
+    const task = (await bobClient('POST', '/api/tasks', { title: 'Von Bob', projectId: project.id })).data;
+    assert.equal(task.ownerId, bob.id);
+    assert.equal((await alice('GET', '/api/state')).data.tasks.find((t) => t.id === task.id).ownerId, bob.id);
+    await bobClient('PATCH', `/api/tasks/${task.id}`, { title: 'Von Bob geändert' });
+    assert.equal((await alice('GET', '/api/state')).data.tasks.find((t) => t.id === task.id).title, 'Von Bob geändert');
+
+    // Viewer cannot edit or assign.
+    const viewerEdit = await carolClient('PATCH', `/api/tasks/${task.id}`, { title: 'Nein' });
+    assert.equal(viewerEdit.status, 404);
+    const viewerCreate = await carolClient('POST', '/api/tasks', { title: 'Nein', projectId: project.id });
+    assert.equal(viewerCreate.status, 403);
+
+    // Worklogs require task access; a viewer cannot write them.
+    const viewerWork = await carolClient('PUT', `/api/tasks/${task.id}/work/2026-12-16`, { hours: 1 });
+    assert.equal(viewerWork.status, 404);
+
+    // Attachments can be scoped to a project and read by members, not outsiders.
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=', 'base64').toString('base64');
+    const att = await bobClient('POST', '/api/attachments', { mime: 'image/png', base64: png, filename: 'shared.png', projectId: project.id });
+    assert.equal(att.status, 201);
+    const aliceAtt = await alice('GET', att.data.url);
+    assert.equal(aliceAtt.status, 200);
+    const daveClient = createCookieClient(srv.baseUrl);
+    await daveClient('POST', '/api/auth/login', { username: 'dave', password: 'geheim' });
+    assert.equal((await daveClient('GET', att.data.url)).status, 404);
+
+    // A viewer cannot become task owner.
+    const transferToViewer = await alice('PATCH', `/api/tasks/${task.id}`, { ownerId: carol.id });
+    assert.equal(transferToViewer.status, 400);
+    await alice('PATCH', `/api/projects/${project.id}/members/${carol.id}`, { role: 'editor' });
+
+    // Explicit owner transfer; no assigned_to.
+    const transferred = await alice('PATCH', `/api/tasks/${task.id}`, { ownerId: carol.id });
+    assert.equal(transferred.status, 200);
+    assert.equal(transferred.data.ownerId, carol.id);
+    const carolEdit = await carolClient('PATCH', `/api/tasks/${task.id}`, { title: 'Von Carol' });
+    assert.equal(carolEdit.status, 200);
+    assert.equal((await alice('GET', '/api/state')).data.tasks.find((t) => t.id === task.id).ownerId, carol.id);
+
+    // Restore is owner-only; Alice (project owner) cannot restore Bob's/Carol's task history.
+    const restoreForeign = await alice('POST', `/api/tasks/${task.id}/restore`, { rev: 1 });
+    assert.equal(restoreForeign.status, 404);
+
+    // A member owning tasks cannot be removed silently.
+    const blockedRemove = await alice('DELETE', `/api/projects/${project.id}/members/${carol.id}`);
+    assert.equal(blockedRemove.status, 409);
+    assert.equal(blockedRemove.data.code, 'PROJECT_MEMBER_HAS_TASKS');
+
+    // Last owner protection: Bob demotes Alice, then cannot demote himself.
+    const aliceId = (await srv.store.getUserByUsername('alice')).id;
+    assert.equal((await bobClient('PATCH', `/api/projects/${project.id}/members/${aliceId}`, { role: 'editor' })).status, 200);
+    const demoteLast = await bobClient('PATCH', `/api/projects/${project.id}/members/${bob.id}`, { role: 'editor' });
+    assert.equal(demoteLast.status, 409);
+    assert.equal(demoteLast.data.code, 'PROJECT_LAST_OWNER');
+  } finally {
+    await srv.close();
   }
 });

@@ -11,7 +11,7 @@ let selHandler = null;
 /* Is a screenshot clipboard poll currently running? (prevents double starts) */
 let shotPoll = null;
 
-function buildEditor(wrap, getHtml, setHtml) {
+function buildEditor(wrap, getHtml, setHtml, { getProjectId = null } = {}) {
   wrap.innerHTML = `
     <div class="toolbar">
       <button data-cmd="bold" title="${tr('Fett')}"><b>B</b></button>
@@ -402,7 +402,7 @@ function buildEditor(wrap, getHtml, setHtml) {
         const file = wrap.querySelector('input[type=file]');
         file.onchange = async () => {
           // Like paste/drop: insert the image into the editor at the saved cursor
-          if (file.files[0]) await insertImageFile(file.files[0], (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
+          if (file.files[0]) await insertImageFile(file.files[0], (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); }, getProjectId);
           file.value = '';
         };
         file.click();
@@ -419,7 +419,7 @@ function buildEditor(wrap, getHtml, setHtml) {
             // Tool started: wait until a NEW image (different signature) lands in the clipboard
             await waitForShot((sig) => sig !== (before?.sig || ''), insert, 60000);
           } else if (before) {
-            await uploadAndInsertShot(before, insert);
+            await uploadAndInsertShot(before, insert, getProjectId);
           } else {
             // No tool available and no image yet: wait until one appears (e.g. the user takes a screenshot now)
             await waitForShot(() => true, insert, 15000);
@@ -467,7 +467,7 @@ function buildEditor(wrap, getHtml, setHtml) {
     saveSel();
     for (const item of items) {
       const file = item.getAsFile();
-      if (file) await insertImageFile(file, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); applyClipboardImageWidth(); });
+      if (file) await insertImageFile(file, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); applyClipboardImageWidth(); }, getProjectId);
     }
   });
 
@@ -497,12 +497,12 @@ function buildEditor(wrap, getHtml, setHtml) {
     saveSel();
     const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
     for (const f of files) {
-      await insertImageFile(f, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); });
+      await insertImageFile(f, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); }, getProjectId);
     }
   });
 }
 
-async function insertImageFile(file, insert) {
+async function insertImageFile(file, insert, getProjectId = null) {
   const dataUrl = await new Promise((res) => {
     const r = new FileReader();
     r.onload = () => res(r.result);
@@ -510,7 +510,7 @@ async function insertImageFile(file, insert) {
   });
   const [meta, b64] = dataUrl.split(',');
   const mime = meta.match(/data:(.*?);/)[1];
-  const imgUrl = await api.saveImage(mime, b64, file.name);
+  const imgUrl = await api.saveImage(mime, b64, file.name, getProjectId ? getProjectId() : null);
   const src = (imgUrl.startsWith('/') || imgUrl.startsWith('http') || imgUrl.startsWith('appimg:'))
     ? imgUrl
     : ('appimg:///' + imgUrl);
@@ -529,8 +529,8 @@ async function readClipboardShot() {
   } catch { return null; }
 }
 
-async function uploadAndInsertShot(img, insert) {
-  const url = await api.saveImage(img.mime, img.base64, img.filename || 'screenshot.png');
+async function uploadAndInsertShot(img, insert, getProjectId = null) {
+  const url = await api.saveImage(img.mime, img.base64, img.filename || 'screenshot.png', getProjectId ? getProjectId() : null);
   const src = (url.startsWith('/') || url.startsWith('http') || url.startsWith('appimg:')) ? url : ('appimg:///' + url);
   insert?.(`<img src="${src}"><br>`);
 }
@@ -560,7 +560,7 @@ function waitForShot(accepted, insert, timeoutMs) {
       const img = await readClipboardShot();
       if (img && accepted(img.sig || '')) {
         clearInterval(id); if (shotPoll === id) shotPoll = null;
-        try { await uploadAndInsertShot(img, insert); } catch (err) { console.error('[screenshot]', err); }
+        try { await uploadAndInsertShot(img, insert, getProjectId); } catch (err) { console.error('[screenshot]', err); }
         resolve();
       } else if (Date.now() - started > timeoutMs) {
         clearInterval(id); if (shotPoll === id) shotPoll = null;

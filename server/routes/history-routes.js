@@ -9,14 +9,33 @@ function createHistoryRoutes({ store }) {
     let m;
 
     if (method === 'GET' && (m = pathname.match(/^\/api\/tasks\/([^/]+)\/history$/))) {
-      const history = await store.getTaskHistory(userId, decodeParam(m[1]));
+      const taskId = decodeParam(m[1]);
+      if (!(await store.getTaskById(userId, taskId))) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Aufgabe nicht gefunden');
+        return true;
+      }
+      const history = await store.getTaskHistory(userId, taskId);
       sendJson(res, 200, { history });
       return true;
     }
 
     if (method === 'POST' && (m = pathname.match(/^\/api\/tasks\/([^/]+)\/restore$/))) {
+      const taskId = decodeParam(m[1]);
+      const current = await store.getTaskById(userId, taskId);
+      if (current) {
+        if (current.ownerId !== userId) {
+          sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Revision nicht gefunden');
+          return true;
+        }
+      } else {
+        const deleted = await store.listDeletedTasks(userId);
+        if (!deleted.some((entry) => entry.taskId === taskId)) {
+          sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Revision nicht gefunden');
+          return true;
+        }
+      }
       const body = await readJsonBody(req);
-      const task = await store.restoreTaskRevision(userId, decodeParam(m[1]), body.rev, actor);
+      const task = await store.restoreTaskRevision(userId, taskId, body.rev, actor);
       if (!task) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Revision nicht gefunden');
         return true;

@@ -488,6 +488,78 @@ export function createProjectOverlay({
     c._refreshHistory = refresh;
   }
 
+  async function openShareDialog(project) {
+    const id = project.id;
+    const bd = document.createElement('div');
+    bd.className = 'confirm-backdrop project-share-backdrop';
+    bd.innerHTML = `
+      <div class="confirm-box project-share-box">
+        <div class="project-create-title">${tr('Projekt teilen')}</div>
+        <div class="project-share-members"></div>
+        <div class="project-share-add">
+          <input data-testid="project-share-user" placeholder="${tr('Benutzername')}" autocomplete="off" spellcheck="false" />
+          <select data-testid="project-share-role" aria-label="${tr('Rolle')}">
+            <option value="editor">${tr('Editor')}</option>
+            <option value="viewer">${tr('Viewer')}</option>
+            <option value="owner">${tr('Owner')}</option>
+          </select>
+          <button type="button" data-testid="project-share-submit">${tr('Hinzufügen')}</button>
+        </div>
+        <div class="project-create-error" data-testid="project-share-error" hidden></div>
+        <div class="confirm-btns"><button type="button" class="c-no">${tr('Schließen')}</button></div>
+      </div>`;
+    document.body.appendChild(bd);
+    const error = bd.querySelector('[data-testid="project-share-error"]');
+    const renderMembers = (p) => {
+      const box = bd.querySelector('.project-share-members');
+      box.innerHTML = '';
+      for (const m of p.members || []) {
+        const row = document.createElement('div');
+        row.className = 'project-share-row';
+        const name = document.createElement('span');
+        name.className = 'project-share-name';
+        name.textContent = m.displayName || m.username;
+        const role = document.createElement('select');
+        role.innerHTML = ['owner', 'editor', 'viewer'].map((r) => `<option value="${r}"${r === m.role ? ' selected' : ''}>${tr(r === 'owner' ? 'Owner' : r === 'editor' ? 'Editor' : 'Viewer')}</option>`).join('');
+        role.onchange = async () => {
+          try {
+            await api.updateProjectMember(id, m.id, role.value);
+            await loadAllData(); render();
+            renderMembers(projectById(id));
+          } catch (e) { error.textContent = e.message || tr('Rolle konnte nicht geändert werden.'); error.hidden = false; }
+        };
+        const del = document.createElement('button');
+        del.type = 'button'; del.className = 'mini-x'; del.title = tr('Mitglied entfernen'); del.textContent = '✕';
+        del.onclick = async () => {
+          try {
+            await api.removeProjectMember(id, m.id);
+            await loadAllData(); render();
+            renderMembers(projectById(id));
+          } catch (e) { error.textContent = e.message || tr('Mitglied konnte nicht entfernt werden.'); error.hidden = false; }
+        };
+        row.append(name, role, del);
+        box.appendChild(row);
+      }
+    };
+    renderMembers(projectById(id) || project);
+    const close = () => bd.remove();
+    bd.querySelector('.c-no').onclick = close;
+    bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
+    bd.querySelector('[data-testid="project-share-submit"]').onclick = async () => {
+      const username = bd.querySelector('[data-testid="project-share-user"]').value.trim();
+      const role = bd.querySelector('[data-testid="project-share-role"]').value;
+      if (!username) return;
+      try {
+        await api.addProjectMember(id, { username, role });
+        bd.querySelector('[data-testid="project-share-user"]').value = '';
+        await loadAllData(); render();
+        renderMembers(projectById(id));
+        error.hidden = true;
+      } catch (e) { error.textContent = e.message || tr('Mitglied konnte nicht hinzugefügt werden.'); error.hidden = false; }
+    };
+    bd.querySelector('[data-testid="project-share-user"]').focus();
+  }
+
   function sync(project) {
     const els = dom.els;
     const counts = projectCounts(project.id);
@@ -519,7 +591,7 @@ export function createProjectOverlay({
   function build(project) {
     const root = document.createElement('div');
     root.id = 'project-overlay-root';
-    root.className = 'overlay-backdrop project-backdrop';
+    root.className = 'overlay-backdrop project-backdrop' + (project.role === 'viewer' ? ' project-read-only' : '');
     root.innerHTML = `
       <div class="overlay-card project-overlay-card" data-testid="project-overlay" role="dialog" aria-modal="true" aria-label="${tr('Projekt')}">
         <div class="overlay-head project-head">
@@ -537,6 +609,7 @@ export function createProjectOverlay({
           <details class="project-more">
             <summary title="${tr('Mehr')}" aria-label="${tr('Mehr')}">⋯</summary>
             <div class="project-more-menu">
+              ${project.role === 'owner' ? `<button type="button" class="project-share-btn" data-testid="project-share">${tr('Teilen')}</button>` : ''}
               <button type="button" class="danger-btn" data-testid="project-delete">${tr('Löschen')}</button>
             </div>
           </details>
@@ -680,6 +753,7 @@ export function createProjectOverlay({
     els.archiveBtn.addEventListener('click', () => {
       api.archiveProject(openId).then(refresh).catch((e) => console.error('[archiveProject]', e));
     });
+    q('[data-testid="project-share"]')?.addEventListener('click', () => openShareDialog(projectById(openId)));
     q('[data-testid="project-delete"]').onclick = () => {
       const p = projectById(openId);
       if (!p) return;
@@ -712,6 +786,7 @@ export function createProjectOverlay({
         els.descPreview.textContent = plainText(html).slice(0, 150) || tr('Keine Beschreibung');
         scheduleDescription(p.id, html);
       },
+      { getProjectId: () => openId },
     );
 
     // Quick-add into this project (lands in INBOX, project pre-assigned).

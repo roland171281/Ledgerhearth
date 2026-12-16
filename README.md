@@ -127,6 +127,7 @@ Start here: [docs/README.md](docs/README.md).
 - Tasks opened from a project are inset 20 px and return to the project when closed.
 - Projects have active/completed/archived states; completion is blocked while open tasks remain.
 - Project comments and a project change history live in the project window.
+- Projects can be shared with owners, editors and viewers; tasks stay owned by their creator and can be transferred explicitly.
 
 ### Comments and history
 

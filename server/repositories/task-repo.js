@@ -10,10 +10,9 @@ const {
   clampPriority,
 } = require('../domain');
 const { parseJsonCol } = require('../services/history-service');
-const { PROJECT_SELECT, mapProjectRow } = require('./project-repo');
 
 /** Tasks, full-state assembly and revision restore. */
-function createTaskRepo(db, { history, tags, projects }) {
+function createTaskRepo(db, { history, tags, projects, access }) {
   // Project assignment guard (active + owned). Optional so direct repo
   // constructions in older call sites keep working.
   const assertAssignable = projects && projects.assertAssignable
@@ -23,19 +22,25 @@ function createTaskRepo(db, { history, tags, projects }) {
     ? (q, u, p) => projects.assignableProjectId(q, u, p)
     : async (q, u, p) => (p ? String(p) : null);
   async function getState(userId) {
-    const [tasksR, subsR, commentsR, workR, taskTagsR, daysR, extrasR, tagsR, projectsR, projectCommentsR] = await Promise.all([
-      db.query('SELECT * FROM tasks WHERE user_id = $1 ORDER BY created_at DESC, id DESC', [userId]),
-      db.query('SELECT * FROM subtasks WHERE user_id = $1 ORDER BY position ASC, id ASC', [userId]),
-      db.query('SELECT * FROM comments WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
-      db.query('SELECT task_id, work_date, hours FROM work_logs WHERE user_id = $1 ORDER BY work_date ASC', [userId]),
-      db.query('SELECT task_id, tag_name FROM task_tags WHERE user_id = $1 ORDER BY tag_name ASC', [userId]),
+    const ownedOrShared = `SELECT id FROM tasks
+      WHERE COALESCE(owner_id, user_id) = $1
+         OR project_id IN (SELECT project_id FROM project_members WHERE user_id = $1)`;
+    const [tasksR, subsR, commentsR, workR, taskTagsR, daysR, extrasR, tagsR, projectsList, projectCommentsR] = await Promise.all([
+      db.query(`SELECT t.*, COALESCE(ou.display_name, ou.username, '') AS owner_name
+        FROM tasks t LEFT JOIN users ou ON ou.id = COALESCE(t.owner_id, t.user_id)
+        WHERE t.id IN (${ownedOrShared}) ORDER BY t.created_at DESC, t.id DESC`, [userId]),
+      db.query(`SELECT * FROM subtasks WHERE task_id IN (${ownedOrShared}) ORDER BY position ASC, id ASC`, [userId]),
+      db.query(`SELECT * FROM comments WHERE task_id IN (${ownedOrShared}) ORDER BY created_at ASC, id ASC`, [userId]),
+      db.query(`SELECT task_id, work_date, hours FROM work_logs WHERE task_id IN (${ownedOrShared}) ORDER BY work_date ASC`, [userId]),
+      db.query(`SELECT task_id, tag_name FROM task_tags WHERE task_id IN (${ownedOrShared}) ORDER BY tag_name ASC`, [userId]),
       db.query('SELECT work_date, notes FROM days WHERE user_id = $1', [userId]),
       db.query('SELECT id, work_date, title, hours FROM day_extras WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
       db.query('SELECT name FROM tags WHERE user_id = $1 ORDER BY name ASC', [userId]),
-      db.query(`${PROJECT_SELECT} WHERE p.user_id = $1 GROUP BY p.id ORDER BY p.sort_order ASC, p.created_at ASC, p.id ASC`, [userId]),
-      db.query('SELECT id, project_id, text, created_at FROM project_comments WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
+      projects.listProjects(userId),
+      db.query('SELECT id, project_id, text, created_at FROM project_comments WHERE project_id IN (SELECT project_id FROM project_members WHERE user_id = $1) ORDER BY created_at ASC, id ASC', [userId]),
     ]);
 
+    const projectRoleById = new Map(projectsList.map((p) => [p.id, p.role]));
     const taskMap = new Map();
     const tasks = [];
     for (const row of tasksR.rows) {
@@ -52,9 +57,14 @@ function createTaskRepo(db, { history, tags, projects }) {
         priority: Number(row.priority) || 5,
         prevList: row.prev_list || undefined,
         projectId: row.project_id || null,
+        ownerId: row.owner_id || row.user_id || null,
+        ownerName: row.owner_name || '',
+        createdBy: row.user_id || null,
+        accessRole: null,
         tags: [],
         workDays: [],
       };
+      t.accessRole = t.ownerId === userId ? 'owner' : (projectRoleById.get(t.projectId) || null);
       taskMap.set(t.id, t);
       tasks.push(t);
     }
@@ -114,7 +124,6 @@ function createTaskRepo(db, { history, tags, projects }) {
     }
 
     const tagNames = tagsR.rows.map((r) => r.name);
-    const projectsList = projectsR.rows.map(mapProjectRow);
     const projectMap = new Map(projectsList.map((p) => [p.id, p]));
     for (const c of projectCommentsR.rows) {
       const p = projectMap.get(c.project_id);
@@ -146,8 +155,8 @@ function createTaskRepo(db, { history, tags, projects }) {
       // legacy clients that never send projectId keep working unchanged).
       const projectId = await assertAssignable(tx, userId, input.projectId);
       await tx.query(
-        `INSERT INTO tasks (id, user_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list, project_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        `INSERT INTO tasks (id, user_id, owner_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list, project_id)
+         VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         [id, userId, title, list, done, createdAt, completedAt, waitingFor, due, note, priority, prevList, projectId]
       );
 
@@ -210,6 +219,7 @@ function createTaskRepo(db, { history, tags, projects }) {
 
   async function updateTask(userId, taskId, patch = {}, actor = 'system') {
     return db.transaction(async (tx) => {
+      if (!(await access.canEditTask(tx, userId, taskId))) return null;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
       if (!oldSnap) return null;
 
@@ -233,26 +243,43 @@ function createTaskRepo(db, { history, tags, projects }) {
       if (patch.priority !== undefined) addSet('priority', clampPriority(patch.priority));
       if (patch.prevList !== undefined) addSet('prev_list', patch.prevList ? String(patch.prevList) : null);
       if (patch.projectId !== undefined) {
-        // null clears the assignment; a value must be an active owned project.
+        // null clears the assignment; a value must be an active editable project.
         addSet('project_id', await assertAssignable(tx, userId, patch.projectId));
+      }
+      if (patch.ownerId !== undefined) {
+        if (!(await access.canTransferTask(tx, userId, taskId))) {
+          throw new HttpError(403, ERROR_CODES.PROJECT_FORBIDDEN, 'Keine Berechtigung zum Übertragen dieser Aufgabe');
+        }
+        const task = await access.taskRow(tx, taskId);
+        const nextOwner = patch.ownerId ? String(patch.ownerId) : null;
+        if (task.project_id) {
+          if (!nextOwner) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Projektaufgaben brauchen einen Owner');
+          const role = await access.roleFor(tx, nextOwner, task.project_id);
+          if (role !== 'owner' && role !== 'editor') {
+            throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Neuer Owner muss Owner oder Editor im Projekt sein');
+          }
+        }
+        addSet('owner_id', nextOwner);
       }
 
       if (sets.length > 1) {
-        vals.push(taskId, userId);
+        vals.push(taskId);
         await tx.query(
-          `UPDATE tasks SET ${sets.join(', ')} WHERE id = $${vals.length - 1} AND user_id = $${vals.length}`,
+          `UPDATE tasks SET ${sets.join(', ')} WHERE id = $${vals.length}`,
           vals
         );
       }
 
       if (patch.tags !== undefined) {
-        await tx.query('DELETE FROM task_tags WHERE user_id = $1 AND task_id = $2', [userId, taskId]);
+        const task = await access.taskRow(tx, taskId);
+        const dataOwner = task.owner_id || task.user_id;
+        await tx.query('DELETE FROM task_tags WHERE user_id = $1 AND task_id = $2', [dataOwner, taskId]);
         for (const raw of normTags(patch.tags)) {
-          const canon = await tags.ensureTag(tx, userId, raw);
+          const canon = await tags.ensureTag(tx, dataOwner, raw);
           if (canon) {
             await tx.query(
               'INSERT INTO task_tags (user_id, task_id, tag_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-              [userId, taskId, canon]
+              [dataOwner, taskId, canon]
             );
           }
         }
@@ -267,9 +294,10 @@ function createTaskRepo(db, { history, tags, projects }) {
 
   async function deleteTask(userId, taskId, actor = 'system') {
     return db.transaction(async (tx) => {
+      if (!(await access.canDeleteTask(tx, userId, taskId))) return false;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
       if (!oldSnap) return false;
-      const r = await tx.query('DELETE FROM tasks WHERE id = $1 AND user_id = $2', [taskId, userId]);
+      const r = await tx.query('DELETE FROM tasks WHERE id = $1', [taskId]);
       if (r.rowCount > 0) {
         await history.recordHistoryTx(tx, { userId, taskId, actor, action: 'delete', oldSnap, newSnap: null });
         return true;
@@ -283,13 +311,13 @@ function createTaskRepo(db, { history, tags, projects }) {
       let histR;
       if (rev !== undefined && rev !== null) {
         histR = await tx.query(
-          'SELECT rev, snapshot FROM task_history WHERE user_id = $1 AND task_id = $2 AND rev = $3',
-          [userId, taskId, Number(rev)]
+          'SELECT rev, snapshot FROM task_history WHERE task_id = $1 AND rev = $2',
+          [taskId, Number(rev)]
         );
       } else {
         histR = await tx.query(
-          'SELECT rev, snapshot FROM task_history WHERE user_id = $1 AND task_id = $2 ORDER BY rev DESC LIMIT 1',
-          [userId, taskId]
+          'SELECT rev, snapshot FROM task_history WHERE task_id = $1 ORDER BY rev DESC LIMIT 1',
+          [taskId]
         );
       }
       if (!histR.rows[0]) return null;
@@ -308,7 +336,7 @@ function createTaskRepo(db, { history, tags, projects }) {
           `UPDATE tasks
            SET title = $1, list = $2, done = $3, completed_at = $4, waiting_for = $5,
                due = $6, note = $7, priority = $8, prev_list = $9, project_id = $10, updated_at = NOW()
-           WHERE id = $11 AND user_id = $12`,
+           WHERE id = $11`,
           [
             String(snap.title || ''),
             list,
@@ -321,16 +349,15 @@ function createTaskRepo(db, { history, tags, projects }) {
             snap.prevList || null,
             projectId,
             taskId,
-            userId,
           ]
         );
-        await tx.query('DELETE FROM subtasks WHERE task_id = $1 AND user_id = $2', [taskId, userId]);
-        await tx.query('DELETE FROM task_tags WHERE task_id = $1 AND user_id = $2', [taskId, userId]);
-        await tx.query('DELETE FROM work_logs WHERE task_id = $1 AND user_id = $2', [taskId, userId]);
+        await tx.query('DELETE FROM subtasks WHERE task_id = $1', [taskId]);
+        await tx.query('DELETE FROM task_tags WHERE task_id = $1', [taskId]);
+        await tx.query('DELETE FROM work_logs WHERE task_id = $1', [taskId]);
       } else {
         await tx.query(
-          `INSERT INTO tasks (id, user_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list, project_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          `INSERT INTO tasks (id, user_id, owner_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list, project_id)
+           VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
           [
             taskId,
             userId,

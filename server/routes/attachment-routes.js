@@ -32,7 +32,15 @@ function createAttachmentRoutes({ store }) {
       }
       const buffer = Buffer.from(b64, 'base64');
       const filename = body.filename || `img-${Date.now()}${ext}`;
-      const saved = await store.saveAttachment(userId, { filename, mime, buffer });
+      const projectId = body.projectId ? String(body.projectId) : null;
+      if (projectId) {
+        const project = await store.getProject(userId, projectId);
+        if (!project || !['owner', 'editor'].includes(project.role)) {
+          sendError(res, 403, ERROR_CODES.FORBIDDEN, 'Keine Berechtigung für dieses Projekt');
+          return true;
+        }
+      }
+      const saved = await store.saveAttachment(userId, { filename, mime, buffer, projectId });
       sendJson(res, 201, saved);
       return true;
     }

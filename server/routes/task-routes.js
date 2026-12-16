@@ -138,6 +138,11 @@ function createTaskRoutes({ store }) {
 
     // Work Logs
     if (method === 'PUT' && (m = pathname.match(/^\/api\/tasks\/([^/]+)\/work\/([^/]+)$/))) {
+      const task = await store.getTaskById(userId, decodeParam(m[1]));
+      if (!task || !['owner', 'editor'].includes(task.accessRole)) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Aufgabe nicht gefunden');
+        return true;
+      }
       const body = await readJsonBody(req);
       const workLog = await store.setWorkLog(
         userId,
@@ -156,6 +161,11 @@ function createTaskRoutes({ store }) {
     }
 
     if (method === 'DELETE' && (m = pathname.match(/^\/api\/tasks\/([^/]+)\/work\/([^/]+)$/))) {
+      const task = await store.getTaskById(userId, decodeParam(m[1]));
+      if (!task || !['owner', 'editor'].includes(task.accessRole)) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Aufgabe nicht gefunden');
+        return true;
+      }
       const ok = await store.deleteWorkLog(userId, decodeParam(m[1]), decodeParam(m[2]), actor);
       notify('work:delete');
       sendJson(res, 200, { ok });

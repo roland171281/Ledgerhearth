@@ -36,10 +36,10 @@ session cookies for the UI and bearer tokens for MCP/scripts.
   "recordedBuildTime": "2026-12-09T20:00:00.000Z",
   "commit": "abc1234",
   "buildTime": "2026-12-09T20:00:00.000Z",
-  "schemaVersion": "011",
-  "schemaVersionId": "011_project_journal",
-  "latestSchemaVersion": "011",
-  "latestSchemaVersionId": "011_project_journal",
+  "schemaVersion": "012",
+  "schemaVersionId": "012_project_sharing",
+  "latestSchemaVersion": "012",
+  "latestSchemaVersionId": "012_project_sharing",
   "minCompatibleSchema": "001",
   "database": "pglite",
   "compatible": true
@@ -210,10 +210,17 @@ curl -b cookies.txt \
 | `PATCH` | `/api/project-comments/:id` | Edit a project comment (`{ text }`) |
 | `DELETE` | `/api/project-comments/:id` | Delete a project comment |
 | `GET` | `/api/projects/:id/history` | Project change history |
+| `GET` | `/api/projects/:id/members` | Project members and roles |
+| `POST` | `/api/projects/:id/members` | Add member (`{username, role}`); owner only |
+| `PATCH` | `/api/projects/:id/members/:userId` | Change member role; owner only |
+| `DELETE` | `/api/projects/:id/members/:userId` | Remove member; owner only |
 
-Projects are flat, belong to one user, and can be assigned to tasks through
-`projectId`. `/api/state` includes `projects` with nested `comments`; project
-history is loaded on demand by the project window.
+Projects can have multiple owners, editors and viewers through
+`project_members`. `projects.user_id` remains the creator for compatibility;
+authorization uses membership roles. Tasks keep their creator in `user_id` and
+carry `ownerId` for explicit ownership transfer. `/api/state` includes projects
+with `role`, `members` and nested `comments`; project history is loaded on
+demand by the project window.
 
 ## History and trash
 

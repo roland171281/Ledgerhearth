@@ -864,3 +864,33 @@ body.project-overlay-open #overlay-root { padding: 60px; }
 .notes-overlay-card .notes-head-btn { color: var(--muted); }
 .notes-overlay-body { padding: 0; }
 .notes-overlay-body .editor { border-radius: 0; }
+
+.field[hidden] { display: none; }
+.project-share-box { width: 100%; max-width: 520px; }
+.project-share-members { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; max-height: 280px; overflow-y: auto; }
+.project-share-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; }
+.project-share-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-share-row select { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 4px 6px; }
+.project-share-add { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+.project-share-add input { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 7px; padding: 7px 9px; }
+.project-share-add select { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 7px; padding: 7px 6px; }
+.project-share-add button, .project-share-btn { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 7px; padding: 7px 10px; cursor: pointer; }
+.project-share-add button:hover, .project-share-btn:hover { background: var(--hover); }
+.project-more-menu .project-share-btn { text-align: left; font-size: calc(12px * var(--font-scale)); }
+
+/* Viewer read-only guards (server still enforces every write). */
+.project-read-only .project-add-row,
+.project-read-only .project-existing-picker,
+.project-read-only #project-comments-input,
+.project-read-only #project-comments-add,
+.project-read-only .mc-input-row { display: none; }
+.project-read-only .project-mini-task .check { pointer-events: none; opacity: .55; }
+.task-read-only .fields,
+.task-read-only #detail-title,
+.task-read-only .overlay-content,
+.task-read-only .sub-rail,
+.task-read-only .done-pill,
+.task-read-only .wait-control,
+.task-read-only #ov-del,
+.task-read-only .overlay-comments .c-input-row { pointer-events: none; opacity: .7; }
+.task-read-only #ov-close { pointer-events: auto; opacity: 1; }

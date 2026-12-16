@@ -8,6 +8,7 @@ const { createDiaryRepo } = require('./repositories/diary-repo');
 const { createTagRepo } = require('./repositories/tag-repo');
 const { createProjectRepo } = require('./repositories/project-repo');
 const { createProjectJournalRepo } = require('./repositories/project-journal-repo');
+const { createProjectAccess } = require('./services/project-access');
 const { createHistoryRepo } = require('./repositories/history-repo');
 const { createAttachmentRepo } = require('./repositories/attachment-repo');
 const { createAuditRepo } = require('./repositories/audit-repo');
@@ -42,10 +43,11 @@ function createStore(db) {
   const history = createHistoryRepo(db);
   const users = createUserRepo(db);
   const projectJournal = createProjectJournalRepo(db);
-  const projects = createProjectRepo(db, { journal: projectJournal });
-  const tasks = createTaskRepo(db, { history, tags, projects });
-  const subtasks = createSubtaskRepo(db, { history });
-  const comments = createCommentRepo(db);
+  const projectAccess = createProjectAccess(db);
+  const projects = createProjectRepo(db, { journal: projectJournal, access: projectAccess });
+  const tasks = createTaskRepo(db, { history, tags, projects, access: projectAccess });
+  const subtasks = createSubtaskRepo(db, { history, access: projectAccess });
+  const comments = createCommentRepo(db, { access: projectAccess });
   const diary = createDiaryRepo(db, { history });
   const attachments = createAttachmentRepo(db);
   const audit = createAuditRepo(db);
@@ -63,6 +65,7 @@ function createStore(db) {
     },
     projects,
     projectJournal,
+    projectAccess,
     attachments,
     audit,
     {

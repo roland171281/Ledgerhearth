@@ -55,7 +55,9 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
 
   function notifyChange(req, userId, reason = 'update') {
     const clientId = String(req.headers['x-client-id'] || '');
-    sse.broadcast(userId, 'data-changed', { reason, ts: Date.now() }, clientId);
+    // MVP shared projects: all connected clients may need a state refetch.
+    // Clients only load their own authorized state; no payload data is leaked.
+    sse.broadcastAll('data-changed', { reason, ts: Date.now() }, clientId);
   }
 
   const authRoutes = createAuthRoutes({ store, auth, enforceAuthRateLimit });

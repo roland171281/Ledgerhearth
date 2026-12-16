@@ -252,8 +252,8 @@ test('UI E2E: open task overlay, change title, save note, close', async (t) => {
     await page.locator('[data-testid="overlay-title"]').waitFor();
 
     // Field labels live inside the pill and are separated from the value.
-    // (Liste, Priorität, Projekt, Tags, Fällig)
-    assert.equal(await page.locator('.field-pill .field-label').count(), 5);
+    // (Liste, Priorität, Projekt, Tags, Fällig; Owner field is hidden without a shared project)
+    assert.equal(await page.locator('.field-pill:not([hidden]) .field-label').count(), 5);
     assert.equal(await page.locator('.field-pill select').count(), 0);
     await page.locator('#f-prio-trigger').click();
     await page.locator('#f-prio-menu .field-option[data-value="1"]').click();
@@ -1431,6 +1431,7 @@ test('UI E2E: Projects — header, search, quick-create and description maximize
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
+  const bob = await srv.store.createUser({ username: 'bob', password: 'geheim', displayName: 'Bob' });
   await alice('POST', '/api/projects', { name: 'Zweites' });
 
   await withPage(t, async (page) => {
@@ -1452,6 +1453,19 @@ test('UI E2E: Projects — header, search, quick-create and description maximize
     await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).click();
     await page.locator('[data-testid="project-overlay"]').waitFor();
     assert.equal((await page.locator('.project-title-pill .field-label').textContent()).trim(), 'Titel');
+
+    // Owner can share the project by username and role.
+    await page.locator('.project-more summary').click();
+    await page.locator('[data-testid="project-share"]').click();
+    await page.locator('.project-share-box').waitFor();
+    await page.locator('[data-testid="project-share-user"]').fill('bob');
+    await page.locator('[data-testid="project-share-role"]').selectOption('editor');
+    await page.locator('[data-testid="project-share-submit"]').click();
+    await page.locator('.project-share-row', { hasText: 'Bob' }).waitFor();
+    const sharedProject = (await alice('GET', '/api/projects')).data.projects.find((p) => p.name === 'Umzug');
+    assert.ok(sharedProject.members.some((m) => m.username === 'bob' && m.role === 'editor'));
+    await page.locator('.project-share-box .c-no').click();
+
     await page.locator('[data-el="descToggle"]').click();
     await page.locator('[data-testid="project-description"] .editor').fill('Umzug-Basis');
     await page.locator('[data-el="descMax"]').click();
@@ -1470,6 +1484,18 @@ test('UI E2E: Projects — header, search, quick-create and description maximize
     assert.equal(await page.locator('.project-mini-task .project-chip').count(), 0);
     assert.match((await page.locator('.project-meta').textContent()) || '', /0 von 1 erledigt/);
     assert.equal(await page.locator('[data-testid="project-complete"]').isDisabled(), true);
+
+    // Shared projects expose an explicit task-owner transfer (no assigned_to).
+    await kartons.locator('.t').click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    assert.equal(await page.locator('#f-owner-field').isHidden(), false);
+    await page.locator('#f-owner-trigger').click();
+    await page.locator('#f-owner-menu .field-option', { hasText: 'Bob' }).click();
+    await page.waitForTimeout(300);
+    const ownedTask = (await alice('GET', '/api/state')).data.tasks.find((t) => t.title === 'Kartons kaufen');
+    assert.equal(ownedTask.ownerId, bob.id);
+    await page.locator('[data-testid="overlay-close"]').click();
+    await page.locator('[data-testid="task-overlay"]').waitFor({ state: 'detached' });
   });
 });
 

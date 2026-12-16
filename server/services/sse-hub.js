@@ -54,6 +54,10 @@ function createSseHub() {
     }
   }
 
+  function broadcastAll(event, payload = {}, excludeClientId = '') {
+    for (const userId of clientsByUser.keys()) broadcast(userId, event, payload, excludeClientId);
+  }
+
   function close() {
     clearInterval(heartbeat);
     for (const set of clientsByUser.values()) {
@@ -64,7 +68,7 @@ function createSseHub() {
     clientsByUser.clear();
   }
 
-  return { subscribe, broadcast, close };
+  return { subscribe, broadcast, broadcastAll, close };
 }
 
 module.exports = { createSseHub };

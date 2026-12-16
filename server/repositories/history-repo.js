@@ -14,14 +14,14 @@ const {
  */
 function createHistoryRepo(db) {
   async function buildTaskSnapshotTx(tx, userId, taskId) {
-    const tR = await tx.query('SELECT * FROM tasks WHERE id = $1 AND user_id = $2', [taskId, userId]);
+    const tR = await tx.query('SELECT * FROM tasks WHERE id = $1', [taskId]);
     const row = tR.rows[0];
     if (!row) return null;
 
     const [subsR, workR, tagsR] = await Promise.all([
-      tx.query('SELECT id, title, done, note FROM subtasks WHERE task_id = $1 AND user_id = $2 ORDER BY position ASC, id ASC', [taskId, userId]),
-      tx.query('SELECT work_date, hours FROM work_logs WHERE task_id = $1 AND user_id = $2 ORDER BY work_date ASC', [taskId, userId]),
-      tx.query('SELECT tag_name FROM task_tags WHERE task_id = $1 AND user_id = $2 ORDER BY tag_name ASC', [taskId, userId]),
+      tx.query('SELECT id, title, done, note FROM subtasks WHERE task_id = $1 ORDER BY position ASC, id ASC', [taskId]),
+      tx.query('SELECT work_date, hours FROM work_logs WHERE task_id = $1 ORDER BY work_date ASC', [taskId]),
+      tx.query('SELECT tag_name FROM task_tags WHERE task_id = $1 ORDER BY tag_name ASC', [taskId]),
     ]);
 
     const workDays = [];
@@ -124,9 +124,9 @@ function createHistoryRepo(db) {
     const r = await db.query(
       `SELECT id, task_id, rev, changed_at, actor, action, changes, snapshot
        FROM task_history
-       WHERE user_id = $1 AND task_id = $2
+       WHERE task_id = $1
        ORDER BY rev DESC`,
-      [userId, taskId]
+      [taskId]
     );
     return r.rows.map((row) => ({
       id: row.id,
