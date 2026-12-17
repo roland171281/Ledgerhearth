@@ -887,7 +887,7 @@ body.project-overlay-open #overlay-root { padding: 60px; }
 .project-read-only #project-comments-input,
 .project-read-only #project-comments-add,
 .project-read-only .mc-input-row { display: none; }
-.project-read-only .project-mini-task .check { pointer-events: none; opacity: .55; }
+.project-read-only .project-mini-task .check { opacity: .55; cursor: not-allowed; }
 .task-read-only .fields,
 .task-read-only #detail-title,
 .task-read-only .overlay-content,

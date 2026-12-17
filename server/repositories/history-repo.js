@@ -20,7 +20,7 @@ function createHistoryRepo(db) {
 
     const [subsR, workR, tagsR] = await Promise.all([
       tx.query('SELECT id, title, done, note FROM subtasks WHERE task_id = $1 ORDER BY position ASC, id ASC', [taskId]),
-      tx.query('SELECT work_date, hours FROM work_logs WHERE task_id = $1 ORDER BY work_date ASC', [taskId]),
+      tx.query('SELECT work_date, hours FROM work_logs WHERE task_id = $1 AND user_id = $2 ORDER BY work_date ASC', [taskId, userId]),
       tx.query('SELECT tag_name FROM task_tags WHERE task_id = $1 ORDER BY tag_name ASC', [taskId]),
     ]);
 
@@ -122,22 +122,33 @@ function createHistoryRepo(db) {
 
   async function getTaskHistory(userId, taskId) {
     const r = await db.query(
-      `SELECT id, task_id, rev, changed_at, actor, action, changes, snapshot
+      `SELECT id, task_id, user_id, rev, changed_at, actor, action, changes, snapshot
        FROM task_history
        WHERE task_id = $1
        ORDER BY rev DESC`,
       [taskId]
     );
-    return r.rows.map((row) => ({
-      id: row.id,
-      taskId: row.task_id,
-      rev: Number(row.rev),
-      changedAt: row.changed_at,
-      actor: row.actor,
-      action: row.action,
-      changes: parseJsonCol(row.changes),
-      snapshot: parseJsonCol(row.snapshot),
-    }));
+    return r.rows.map((row) => {
+      const changes = parseJsonCol(row.changes);
+      const snapshot = parseJsonCol(row.snapshot);
+      // Worklogs are personal. Another member may see the task revision, but
+      // never the work hours of a different actor.
+      if (row.user_id !== userId) {
+        snapshot.workDays = [];
+        snapshot.workHours = {};
+        delete changes.work;
+      }
+      return {
+        id: row.id,
+        taskId: row.task_id,
+        rev: Number(row.rev),
+        changedAt: row.changed_at,
+        actor: row.actor,
+        action: row.action,
+        changes,
+        snapshot,
+      };
+    });
   }
 
   async function listDeletedTasks(userId) {

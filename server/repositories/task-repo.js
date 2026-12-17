@@ -377,7 +377,7 @@ function createTaskRepo(db, { history, tags, projects, access }) {
         );
         await tx.query('DELETE FROM subtasks WHERE task_id = $1', [taskId]);
         await tx.query('DELETE FROM task_tags WHERE task_id = $1', [taskId]);
-        await tx.query('DELETE FROM work_logs WHERE task_id = $1', [taskId]);
+        await tx.query('DELETE FROM work_logs WHERE task_id = $1 AND user_id = $2', [taskId, userId]);
       } else {
         await tx.query(
           `INSERT INTO tasks (id, user_id, owner_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list, project_id)

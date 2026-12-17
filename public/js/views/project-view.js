@@ -365,7 +365,10 @@ export function createProjectOverlay({
       openOwnerMenu(ownerBtn, t, canTransfer);
     };
     row.querySelector('.check').onclick = (e) => {
+      // Never let a checkbox click fall through to the task row.
       e.stopPropagation();
+      const canComplete = project.role !== 'viewer' || t.owned;
+      if (!canComplete) return;
       if (t.done) reopenTask(t); else completeTask(t);
       render();
     };

@@ -297,6 +297,13 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     const carolClient = createCookieClient(srv.baseUrl);
     await carolClient('POST', '/api/auth/login', { username: 'carol', password: 'geheim' });
 
+    // Private tasks/day notes/tags of another user never leak through state.
+    await alice('POST', '/api/tasks', { title: 'Nur Alice' });
+    await alice('PUT', '/api/days/2026-12-16/notes', { notes: 'Privates Tagebuch' });
+    const bobLeakState = await bobClient('GET', '/api/state');
+    assert.equal(bobLeakState.data.tasks.some((t) => t.title === 'Nur Alice'), false);
+    assert.equal(bobLeakState.data.days['2026-12-16']?.notes || '', '');
+
     const bobProjects = await bobClient('GET', '/api/projects');
     assert.equal(bobProjects.data.projects.find((p) => p.id === project.id).role, 'owner');
     const carolProjects = await carolClient('GET', '/api/projects');
@@ -318,6 +325,9 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     // Worklogs are personal time tracking; viewers may book time on project tasks.
     const viewerWork = await carolClient('PUT', `/api/tasks/${task.id}/work/2026-12-16`, { hours: 1 });
     assert.equal(viewerWork.status, 200);
+    const viewerProjectTime = await carolClient('POST', '/api/days/2026-12-16/extras', { title: 'Viewer Meeting', hours: 1, projectId: project.id });
+    assert.equal(viewerProjectTime.status, 201);
+    assert.equal(viewerProjectTime.data.projectId, project.id);
     assert.equal((await carolClient('PATCH', `/api/tasks/${task.id}`, { title: 'Nein' })).status, 404);
 
     // Attachments can be scoped to a project and read by members, not outsiders.
@@ -329,6 +339,9 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     const daveClient = createCookieClient(srv.baseUrl);
     await daveClient('POST', '/api/auth/login', { username: 'dave', password: 'geheim' });
     assert.equal((await daveClient('GET', att.data.url)).status, 404);
+    assert.equal((await daveClient('POST', '/api/days/2026-12-16/extras', { title: 'Nein', hours: 1, projectId: project.id })).status, 404);
+    assert.equal((await daveClient('PATCH', `/api/extras/${viewerProjectTime.data.id}`, { projectId: project.id })).status, 404);
+    assert.equal((await daveClient('DELETE', `/api/extras/${viewerProjectTime.data.id}`)).status, 404);
 
     // A viewer cannot become task owner.
     const transferToViewer = await alice('PATCH', `/api/tasks/${task.id}`, { ownerId: carol.id });
@@ -339,6 +352,7 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     const transferred = await alice('PATCH', `/api/tasks/${task.id}`, { ownerId: carol.id });
     assert.equal(transferred.status, 200);
     assert.equal(transferred.data.ownerId, carol.id);
+    assert.deepEqual(Object.keys(transferred.data).sort(), ['id', 'ok', 'ownerId']);
     const carolEdit = await carolClient('PATCH', `/api/tasks/${task.id}`, { title: 'Von Carol' });
     assert.equal(carolEdit.status, 200);
     assert.equal((await alice('GET', '/api/state')).data.tasks.find((t) => t.id === task.id).ownerId, carol.id);
@@ -363,8 +377,38 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     assert.equal(historical.title, 'Persönliche Arbeit');
     assert.equal(historical.hours, 2);
 
-    // Last owner protection: Bob demotes Alice, then cannot demote himself.
     const aliceId = (await srv.store.getUserByUsername('alice')).id;
+    // Restoring a shared task must not delete or absorb another worker's logs.
+    const sharedTask = (await alice('POST', '/api/tasks', { title: 'Gemeinsame Aufgabe', projectId: project.id })).data;
+    await bobClient('PUT', `/api/tasks/${sharedTask.id}/work/2026-12-17`, { hours: 1 });
+    await alice('PUT', `/api/tasks/${sharedTask.id}/work/2026-12-17`, { hours: 2 });
+    await alice('PATCH', `/api/tasks/${sharedTask.id}`, { title: 'Gemeinsame Aufgabe geändert' });
+    const sharedHistory = await alice('GET', `/api/tasks/${sharedTask.id}/history`);
+    const ownSnap = sharedHistory.data.history[0].snapshot;
+    assert.deepEqual(ownSnap.workHours, { '2026-12-17': 2 });
+    const bobHistory = await bobClient('GET', `/api/tasks/${sharedTask.id}/history`);
+    assert.ok(bobHistory.data.history.every((h) => Object.values(h.snapshot.workHours || {}).every((v) => v <= 1)));
+    const ownRev = sharedHistory.data.history[0].rev;
+    await alice('POST', `/api/tasks/${sharedTask.id}/restore`, { rev: ownRev });
+    const bobLogs = await srv.db.query('SELECT hours FROM work_logs WHERE task_id = $1 AND user_id = $2', [sharedTask.id, bob.id]);
+    assert.equal(Number(bobLogs.rows[0].hours), 1);
+    const aliceLogs = await srv.db.query('SELECT hours FROM work_logs WHERE task_id = $1 AND user_id = $2', [sharedTask.id, aliceId]);
+    assert.equal(Number(aliceLogs.rows[0].hours), 2);
+
+    // Project time is personal but can be linked to a shared project.
+    const projectTime = await alice('POST', '/api/days/2026-12-16/extras', { title: 'Projekt-Meeting', hours: 2, projectId: project.id });
+    assert.equal(projectTime.status, 201);
+    assert.equal(projectTime.data.projectId, project.id);
+
+    // Deleting a project keeps personal project-time extras (SET NULL).
+    const disposable = (await alice('POST', '/api/projects', { name: 'Disposable' })).data;
+    const disposableTime = await alice('POST', '/api/days/2026-12-16/extras', { title: 'Bleibt', hours: 1, projectId: disposable.id });
+    await alice('DELETE', `/api/projects/${disposable.id}`);
+    const keptExtra = (await alice('GET', '/api/state')).data.days['2026-12-16'].extras.find((x) => x.id === disposableTime.data.id);
+    assert.ok(keptExtra);
+    assert.equal(keptExtra.projectId, null);
+
+    // Last owner protection: Bob demotes Alice, then cannot demote himself.
     assert.equal((await bobClient('PATCH', `/api/projects/${project.id}/members/${aliceId}`, { role: 'editor' })).status, 200);
     const demoteLast = await bobClient('PATCH', `/api/projects/${project.id}/members/${bob.id}`, { role: 'editor' });
     assert.equal(demoteLast.status, 409);

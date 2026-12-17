@@ -1498,6 +1498,13 @@ test('UI E2E: Projects — header, search, quick-create and description maximize
     assert.equal(ownedTask.ownerId, bob.id);
     await page.locator('[data-testid="overlay-close"]').click();
     await page.locator('[data-testid="task-overlay"]').waitFor({ state: 'detached' });
+
+    // After transfer, the task no longer leaks into Alice's personal list.
+    await page.locator('[data-testid="project-close"]').click();
+    await page.locator('[data-testid="project-overlay"]').waitFor({ state: 'detached' });
+    await page.locator('[data-nav="inbox"]').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.task .title', { hasText: 'Kartons kaufen' }).count(), 0);
   });
 });
 
@@ -1630,5 +1637,27 @@ test('UI E2E: project task picker and private project time', async (t) => {
     const extra = (await alice('GET', '/api/state')).data.days[today].extras.find((x) => x.projectId === project.id);
     assert.equal(extra.projectId, project.id);
     assert.equal(extra.hours, 2);
+  });
+});
+
+
+test('UI E2E: project viewer cannot complete a task via the checkbox', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await srv.store.createUser({ username: 'carol', password: 'geheim', displayName: 'Carol' });
+  const project = (await alice('POST', '/api/projects', { name: 'Nur Lesen' })).data;
+  await alice('POST', `/api/projects/${project.id}/members`, { username: 'carol', role: 'viewer' });
+  const task = (await alice('POST', '/api/tasks', { title: 'Nicht abhaken', projectId: project.id })).data;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl, { username: 'carol', password: 'geheim' });
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Nur Lesen' }).click();
+    await page.locator('[data-testid="project-overlay"]').waitFor();
+    await page.locator('.project-mini-task .check').click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 0);
+    assert.equal((await alice('GET', `/api/tasks/${task.id}`)).data.done, false);
   });
 });

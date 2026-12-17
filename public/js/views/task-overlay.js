@@ -411,9 +411,15 @@ function buildOverlay(t) {
   const setOwner = (value) => {
     if (!value) return;
     t.ownerId = value;
+    // The selected task is no longer owned by the current user; refresh the
+    // authoritative state so `owned`/access lists do not keep a stale entry.
+    t.owned = false;
     const member = ownerOptions().find((m) => m.value === value);
     if (member) t.ownerName = member.label;
-    patchTaskRemote(t.id, { ownerId: value });
+    Promise.resolve(patchTaskRemote(t.id, { ownerId: value }))
+      .then(() => loadAllData())
+      .then(() => render())
+      .catch((e) => console.error('[transferTask]', e));
     render();
   };
   const ownerSelect = createFieldSelect({
