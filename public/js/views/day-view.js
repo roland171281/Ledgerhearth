@@ -415,12 +415,15 @@ function renderDay(main, dateStr) {
       const row = document.createElement('div');
       row.className = 'mini-task extra-row' + (hist ? ' historical' : '');
       row.innerHTML = `<span class="t"></span>
+        ${x.projectId ? '<span class="extra-project"></span>' : ''}
         <span class="hours-wrap" title="${tr('Stunden (Mausrad = ±0,5h)')}">
           <input class="hours-input extra-hours" type="text" inputmode="decimal" data-xid="${x.id}"
                  value="${fmtHours(x.hours || 0).slice(0, -1)}" ${hist ? 'readonly' : ''} /> h</span>
         ${hist ? '' : '<button class="mini-x" title="' + tr('Eintrag löschen') + '">✕</button>'}`;
       const tEl = row.querySelector('.t');
       tEl.textContent = x.title;
+      const projectEl = row.querySelector('.extra-project');
+      if (projectEl) projectEl.textContent = (getData().projects || []).find((p) => p.id === x.projectId)?.name || '';
       if (hist) {
         tEl.title = tr('Historische Arbeit an einer nicht mehr sichtbaren Aufgabe');
       } else {

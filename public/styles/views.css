@@ -1059,3 +1059,24 @@ body.project-overlay-open #overlay-root { padding: 60px; }
 .add-project-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .add-owner { color: var(--muted); font-size: calc(10.5px * var(--font-scale)); max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mini-task.today-task.is-project-work { border-left: 3px solid var(--accent); }
+
+/* Private project time card in the project window. */
+.project-time-host { flex: none; margin: 10px 0 0; }
+.project-time-card { border: 1px solid var(--border); border-radius: 10px; background: var(--card); overflow: hidden; }
+.project-time-head { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border-bottom: 1px solid var(--border); }
+.project-time-head h3 { margin: 0; font-size: calc(12px * var(--font-scale)); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.project-time-total { font-size: calc(12px * var(--font-scale)); font-weight: 700; color: var(--text); }
+.project-time-head .spacer { flex: 1; }
+.project-time-add { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 7px; padding: 5px 9px; cursor: pointer; font-size: calc(11.5px * var(--font-scale)); }
+.project-time-add:hover { border-color: var(--accent); color: var(--accent); }
+.project-time-private { padding: 5px 11px 0; font-size: calc(10px * var(--font-scale)); color: var(--muted); font-style: italic; }
+.project-time-list { padding: 4px 8px 8px; }
+.project-time-row { display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-bottom: 1px solid var(--border); font-size: calc(12px * var(--font-scale)); }
+.project-time-row:last-child { border-bottom: 0; }
+.project-time-date { color: var(--muted); white-space: nowrap; }
+.project-time-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-time-hours { font-weight: 600; white-space: nowrap; }
+.project-time-row .mini-x { opacity: .45; }
+.project-time-row:hover .mini-x { opacity: 1; }
+.project-time-box { width: 100%; max-width: 360px; }
+.extra-project { margin-left: auto; color: var(--muted); font-size: calc(10.5px * var(--font-scale)); white-space: nowrap; }

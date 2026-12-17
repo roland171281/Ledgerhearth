@@ -62,12 +62,13 @@ function createDiaryRepo(db, { history }) {
     if (!title) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Leerer Titel');
     const id = input.id ? String(input.id) : uid('x');
     const hours = clampHours(input.hours || 0);
+    const projectId = input.projectId ? String(input.projectId) : null;
     const createdAt = input.createdAt || new Date().toISOString();
     await db.query(
-      'INSERT INTO day_extras (id, user_id, work_date, title, hours, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
-      [id, userId, workDate, title, hours, createdAt]
+      'INSERT INTO day_extras (id, user_id, work_date, title, hours, project_id, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+      [id, userId, workDate, title, hours, projectId, createdAt]
     );
-    return { id, date: workDate, title, hours };
+    return { id, date: workDate, title, hours, projectId };
   }
 
   async function updateExtra(userId, extraId, patch = {}) {
@@ -81,10 +82,14 @@ function createDiaryRepo(db, { history }) {
       vals.push(clampHours(patch.hours));
       sets.push(`hours = $${vals.length}`);
     }
+    if (patch.projectId !== undefined) {
+      vals.push(patch.projectId ? String(patch.projectId) : null);
+      sets.push(`project_id = $${vals.length}`);
+    }
     if (!sets.length) return null;
     vals.push(extraId, userId);
     const r = await db.query(
-      `UPDATE day_extras SET ${sets.join(', ')} WHERE id = $${vals.length - 1} AND user_id = $${vals.length} RETURNING id, work_date, title, hours`,
+      `UPDATE day_extras SET ${sets.join(', ')} WHERE id = $${vals.length - 1} AND user_id = $${vals.length} RETURNING id, work_date, title, hours, project_id`,
       vals
     );
     if (!r.rows[0]) return null;

@@ -18,6 +18,10 @@ function createDiaryRoutes({ store }) {
 
     if (method === 'POST' && (m = pathname.match(/^\/api\/days\/([^/]+)\/extras$/))) {
       const body = await readJsonBody(req);
+      if (body.projectId && !(await store.getProject(userId, String(body.projectId)))) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
+        return true;
+      }
       const extra = await store.addExtra(userId, decodeParam(m[1]), body);
       notify('extra:create');
       sendJson(res, 201, extra);
@@ -26,6 +30,10 @@ function createDiaryRoutes({ store }) {
 
     if (method === 'PATCH' && (m = pathname.match(/^\/api\/extras\/([^/]+)$/))) {
       const body = await readJsonBody(req);
+      if (body.projectId && !(await store.getProject(userId, String(body.projectId)))) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
+        return true;
+      }
       const extra = await store.updateExtra(userId, decodeParam(m[1]), body);
       if (!extra) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Eintrag nicht gefunden');

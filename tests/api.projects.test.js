@@ -245,6 +245,7 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pf
       '005_theme_unset', '006_user_admin', '007_user_font_size', '008_app_meta',
       '009_projects', '010_project_description', '011_project_journal', '012_project_sharing',
       '013_worklog_history',
+      '014_project_time',
     ]);
 
     // Old-style writes (no project_id) still work; the column defaults to NULL.

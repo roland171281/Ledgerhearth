@@ -1588,3 +1588,47 @@ test('UI E2E: Projects — HEUTE tasks box, checkbox, existing picker, comments,
     assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'archived');
   });
 });
+
+
+test('UI E2E: project task picker and private project time', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const pad = (n) => String(n).padStart(2, '0');
+  const localDate = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const today = localDate();
+  await srv.store.createUser({ username: 'bob', password: 'geheim', displayName: 'Bob' });
+  const project = (await alice('POST', '/api/projects', { name: 'Umzug' })).data;
+  await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'editor' });
+  const bob = createCookieClient(srv.baseUrl);
+  await bob('POST', '/api/auth/login', { username: 'bob', password: 'geheim' });
+  const bobTask = (await bob('POST', '/api/tasks', { title: 'Wagen buchen', projectId: project.id, priority: 3 })).data;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="today"]').click();
+    await page.locator('#add-toggle').click();
+    await page.locator('.add-project-root-head').click();
+    await page.locator('.add-project-head').click();
+    await page.locator('.add-project-group .add-item', { hasText: 'Wagen buchen' }).click();
+    await page.locator('#sec-worked .today-group-head', { hasText: 'PROJEKTARBEIT' }).waitFor();
+    const row = page.locator('#sec-worked .mini-task', { hasText: 'Wagen buchen' });
+    await row.waitFor();
+    await row.locator('.hours-input').fill('1,5');
+    await row.locator('.hours-input').blur();
+    await page.waitForTimeout(300);
+    const workState = (await alice('GET', '/api/state')).data.tasks.find((x) => x.id === bobTask.id);
+    assert.deepEqual(workState.workHours, { [today]: 1.5 });
+
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).click();
+    await page.locator('[data-testid="project-time-add"]').click();
+    await page.locator('[data-testid="project-time-hours"]').fill('2');
+    await page.locator('[data-testid="project-time-title"]').fill('Projekt-Meeting');
+    await page.locator('[data-testid="project-time-submit"]').click();
+    await page.locator('[data-testid="project-time"] .project-time-row', { hasText: 'Projekt-Meeting' }).waitFor();
+    const extra = (await alice('GET', '/api/state')).data.days[today].extras.find((x) => x.title === 'Projekt-Meeting');
+    assert.equal(extra.projectId, project.id);
+    assert.equal(extra.hours, 2);
+  });
+});

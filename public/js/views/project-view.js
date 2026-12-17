@@ -2,7 +2,7 @@
 
 import { api } from '../core/api.js';
 import { iconSvg } from '../core/icons.js';
-import { tr, $, fmtTime, i18n, todayStr, prioClass } from '../core/format.js';
+import { tr, $, fmtTime, fmtDateShort, fmtHours, i18n, todayStr, prioClass } from '../core/format.js';
 import { askConfirm } from '../components/modals.js';
 import { buildEditor } from '../components/rich-editor.js';
 import { sortTasks } from '../core/sort.js';
@@ -666,6 +666,69 @@ export function createProjectOverlay({
     userSelect.focus();
   }
 
+  function projectTimeEntries(project) {
+    const entries = [];
+    for (const [date, day] of Object.entries(getData().days || {})) {
+      for (const x of day.extras || []) {
+        if (x.projectId === project.id) entries.push({ ...x, date });
+      }
+    }
+    return entries.sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  function projectTimeCard(project) {
+    const entries = projectTimeEntries(project);
+    const total = entries.reduce((sum, x) => sum + (Number(x.hours) || 0), 0);
+    const rows = entries.map((x) => `<div class="project-time-row">
+      <span class="project-time-date">${fmtDateShort(x.date)}</span>
+      <span class="project-time-title" data-time-title="${x.id}"></span>
+      <span class="project-time-hours">${fmtHours(x.hours || 0)}</span>
+      <button type="button" class="mini-x" data-time-delete="${x.id}" title="${tr('Eintrag löschen')}">✕</button>
+    </div>`).join('');
+    return `<section class="project-time-card" data-testid="project-time">
+      <div class="project-time-head">
+        <h3>${iconSvg('clock', 'icon-hours section-icon')}${tr('Meine Projektzeit')}</h3>
+        <span class="project-time-total">${fmtHours(total)}</span>
+        <span class="spacer"></span>
+        <button type="button" class="project-time-add" data-testid="project-time-add">${tr('+ Zeit buchen')}</button>
+      </div>
+      <div class="project-time-private">${tr('Nur für dich sichtbar')}</div>
+      <div class="project-time-list">${rows || `<div class="c-empty">${tr('Noch keine Projektzeit gebucht.')}</div>`}</div>
+    </section>`;
+  }
+
+  function openProjectTimeDialog(project) {
+    document.querySelector('.project-time-backdrop')?.remove();
+    const bd = document.createElement('div');
+    bd.className = 'confirm-backdrop project-time-backdrop';
+    bd.innerHTML = `<div class="confirm-box project-time-box">
+      <div class="project-create-title">${tr('Projektzeit buchen')}</div>
+      <label class="project-create-label">${tr('Datum')}<input type="date" data-testid="project-time-date" value="${todayStr()}" /></label>
+      <label class="project-create-label">${tr('Dauer (Stunden)')}<input type="number" min="0.25" max="24" step="0.25" value="1" data-testid="project-time-hours" /></label>
+      <label class="project-create-label">${tr('Notiz')}<input data-testid="project-time-title" placeholder="${tr('Besprechung, Pair Programming …')}" /></label>
+      <div class="project-create-error" data-testid="project-time-error" hidden></div>
+      <div class="confirm-btns"><button type="button" class="c-no">${tr('Abbrechen')}</button><button type="button" class="c-yes" data-testid="project-time-submit">${tr('Buchen')}</button></div>
+    </div>`;
+    document.body.appendChild(bd);
+    const close = () => bd.remove();
+    bd.querySelector('.c-no').onclick = close;
+    bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
+    bd.querySelector('[data-testid="project-time-submit"]').onclick = async () => {
+      const date = bd.querySelector('[data-testid="project-time-date"]').value;
+      const hours = Number(bd.querySelector('[data-testid="project-time-hours"]').value);
+      const title = bd.querySelector('[data-testid="project-time-title"]').value.trim() || tr('Projektzeit');
+      const error = bd.querySelector('[data-testid="project-time-error"]');
+      if (!date || !(hours > 0)) { error.textContent = tr('Datum und Dauer sind erforderlich.'); error.hidden = false; return; }
+      try {
+        await api.addExtra(date, { title, hours, projectId: project.id });
+        close();
+        await loadAllData();
+        render();
+      } catch (e) { error.textContent = e.message || tr('Projektzeit konnte nicht gebucht werden.'); error.hidden = false; }
+    };
+    bd.querySelector('[data-testid="project-time-date"]').focus();
+  }
+
   function sync(project) {
     const els = dom.els;
     const counts = projectCounts(project.id);
@@ -685,6 +748,10 @@ export function createProjectOverlay({
     if (els.membersHost) {
       els.membersHost.innerHTML = membersPanel(project);
       els.bindMembersPanel?.();
+    }
+    if (els.projectTimeHost) {
+      els.projectTimeHost.innerHTML = projectTimeCard(project);
+      els.bindProjectTime?.();
     }
     els.descPreview.textContent = plainText(project.description)
       ? plainText(project.description).slice(0, 150)
@@ -766,6 +833,7 @@ export function createProjectOverlay({
               </div>
             </div>
           </section>
+          <div class="project-time-host" data-el="projectTimeHost">${projectTimeCard(project)}</div>
           <div class="comments-block overlay-comments" data-el="comments"></div>
           <div class="comments-block overlay-history collapsed" data-el="history"></div>
         </div>
@@ -786,6 +854,7 @@ export function createProjectOverlay({
       tasksCard: q('[data-el="tasksCard"]'),
       tasksHead: q('[data-el="tasksHead"]'),
       membersHost: q('[data-el="membersHost"]'),
+      projectTimeHost: q('[data-el="projectTimeHost"]'),
       taskCommentsToggle: q('[data-el="taskCommentsToggle"]'),
       taskCommentsCount: q('[data-el="taskCommentsCount"]'),
       descCard: q('[data-el="descCard"]'),
@@ -879,6 +948,21 @@ export function createProjectOverlay({
       });
     };
     els.bindMembersPanel();
+    els.bindProjectTime = () => {
+      const p = projectById(openId);
+      for (const el of els.projectTimeHost?.querySelectorAll('[data-time-title]') || []) {
+        const entry = projectTimeEntries(p).find((x) => x.id === el.dataset.timeTitle);
+        el.textContent = entry ? entry.title : '';
+      }
+      els.projectTimeHost?.querySelector('[data-testid="project-time-add"]')?.addEventListener('click', () => openProjectTimeDialog(projectById(openId)));
+      for (const btn of els.projectTimeHost?.querySelectorAll('[data-time-delete]') || []) {
+        btn.onclick = async () => {
+          try { await api.deleteExtra(btn.dataset.timeDelete); await loadAllData(); render(); }
+          catch (e) { console.error('[deleteExtra]', e); }
+        };
+      }
+    };
+    els.bindProjectTime();
     q('[data-testid="project-delete"]').onclick = () => {
       const p = projectById(openId);
       if (!p) return;
