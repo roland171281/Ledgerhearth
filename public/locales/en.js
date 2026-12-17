@@ -476,6 +476,7 @@
     'Geteilt': 'Shared',
     'Mitglieder verwalten': 'Manage members',
     'Projektmitglieder': 'Project members',
+    'Mitglieder': 'Members',
     'Owner': 'Owner',
     'Geteilt mit': 'Shared with',
     'Nur du': 'Only you',

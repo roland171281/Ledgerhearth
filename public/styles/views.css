@@ -913,12 +913,19 @@ body.project-overlay-open #overlay-root { padding: 60px; }
 .project-member-avatar.more { background: var(--hover); color: var(--muted); font-weight: 600; }
 .project-member-stack:hover .project-member-avatar { border-color: var(--accent); }
 .project-task-owner {
-  width: 20px; height: 20px; border-radius: 50%; flex: none;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--accent) 12%, var(--card));
-  border: 1px solid var(--border); color: var(--muted);
-  font-size: calc(9px * var(--font-scale)); font-weight: 700;
+  display: inline-flex; align-items: center; gap: 3px; flex: none;
+  max-width: 110px; overflow: hidden; white-space: nowrap;
+  padding: 2px 7px; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--owner-color, var(--accent)) 12%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--owner-color, var(--border)) 50%, var(--border));
+  color: var(--text); font: inherit;
+  font-size: calc(10.5px * var(--font-scale)); font-weight: 600;
 }
+.project-task-owner .ui-icon { width: 12px; height: 12px; flex: none; color: var(--owner-color, var(--muted)); }
+.project-task-owner:hover { filter: brightness(.97); }
+.project-owner-menu { z-index: 1200; }
+.project-owner-menu .field-option:disabled { opacity: .45; cursor: not-allowed; }
+.project-task-owner-name { overflow: hidden; text-overflow: ellipsis; line-height: 1; position: relative; top: 1px; }
 .project-shared-badge {
   flex: none; font-size: calc(10px * var(--font-scale)); font-weight: 600;
   color: var(--muted); background: var(--hover); border-radius: 999px;
@@ -965,3 +972,44 @@ body.project-overlay-open #overlay-root { padding: 60px; }
   color: var(--muted); font-size: calc(11px * var(--font-scale));
 }
 .project-row-owner-icon { width: 13px; height: 13px; color: var(--muted); }
+
+/* Project rows carry checkbox/owner/priority, so the due label needs 1px more optical offset than HEUTE. */
+.project-mini-task .due-slot .due-label { top: 2px; }
+
+/* Permanent project members frame; chip color encodes the role. */
+.project-members-host { flex: none; margin: 0 0 10px; }
+.project-members-panel {
+  display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;
+  padding: 8px 10px; background: var(--card);
+  border: 1px solid var(--border); border-radius: 10px;
+}
+.project-members-panel[role="button"] { cursor: pointer; }
+.project-members-panel[role="button"]:hover { border-color: var(--muted); }
+.project-members-label {
+  flex: none; padding-top: 3px;
+  font-size: calc(9.5px * var(--font-scale)); font-weight: 700;
+  letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+}
+.project-member-chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.project-member-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border);
+  font-size: calc(11px * var(--font-scale)); color: var(--text);
+  background: var(--hover); white-space: nowrap;
+}
+.project-member-chip[data-role="owner"] {
+  background: var(--chip-amber-bg); border-color: color-mix(in srgb, var(--chip-amber-text) 30%, var(--border));
+  color: var(--chip-amber-text);
+}
+.project-member-chip[data-role="editor"] {
+  background: var(--chip-sky-bg); border-color: color-mix(in srgb, var(--chip-sky-text) 30%, var(--border));
+  color: var(--chip-sky-text);
+}
+.project-member-chip[data-role="viewer"] {
+  background: var(--hover); color: var(--muted);
+}
+.project-member-chip .project-member-icon { width: 13px; height: 13px; color: currentColor; flex: none; }
+.project-member-role {
+  font-size: calc(9px * var(--font-scale)); font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase; opacity: .7;
+}

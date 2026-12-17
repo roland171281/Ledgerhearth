@@ -158,22 +158,23 @@ export function createProjectOverlay({
     return String(name || '?').trim().split(/\s+/).map((x) => x[0] || '').slice(0, 2).join('').toUpperCase();
   }
 
-  function sharingBar(project) {
+  const OWNER_COLORS = ['#5b8cff', '#d97706', '#2a9d8f', '#a855f7', '#db2777', '#64748b'];
+  function ownerColor(name) {
+    let h = 0;
+    for (const ch of String(name || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return OWNER_COLORS[h % OWNER_COLORS.length];
+  }
+
+  function membersPanel(project) {
     const members = project.members || [];
     if (!members.length) return '';
-    const owners = members.filter((m) => m.role === 'owner');
-    const shared = members.filter((m) => m.role !== 'owner');
-    const ownerText = owners.map((m) => m.displayName || m.username).join(', ') || '—';
     const owner = project.role === 'owner';
-    const sharedHtml = shared.length
-      ? shared.map((m) => `<span class="project-sharing-person">${m.displayName || m.username}${owner ? `<button type="button" class="project-sharing-remove" data-share-remove="${m.id}" title="${tr('Mitglied entfernen')}">×</button>` : ''}</span>`).join('')
-      : `<span class="project-sharing-empty">${tr('Nur du')}</span>`;
-    const attrs = owner ? 'data-el="sharingBar" role="button" tabindex="0"' : 'data-el="sharingBar"';
-    return `<div ${attrs} class="project-sharing-bar" title="${owner ? tr('Mitglieder verwalten') : tr('Projektmitglieder')}">
-      <span class="project-sharing-label">${tr('Owner')}</span><span class="project-sharing-owner">${ownerText}</span>
-      <span class="project-sharing-divider"></span>
-      <span class="project-sharing-label">${tr('Geteilt mit')}</span>
-      <span class="project-sharing-names">${sharedHtml}</span>
+    const chips = members.map((m) => {
+      const role = m.role === 'owner' ? tr('Owner') : m.role === 'editor' ? tr('Editor') : tr('Viewer');
+      return `<span class="project-member-chip" data-role="${m.role}" title="${m.displayName || m.username} (${role})">${iconSvg('user-round', 'project-member-icon')}<span>${m.displayName || m.username}</span><span class="project-member-role">${role}</span></span>`;
+    }).join('');
+    return `<div class="project-members-panel" data-el="membersPanel"${owner ? ' role="button" tabindex="0" title="' + tr('Mitglieder verwalten') + '"' : ''}>
+      <span class="project-members-label">${tr('Mitglieder')}</span><span class="project-member-chips">${chips}</span>
     </div>`;
   }
 
@@ -288,7 +289,59 @@ export function createProjectOverlay({
     return panel;
   }
 
-  function makeProjectMiniRow(t, groupKey) {
+  function openOwnerMenu(trigger, task, canTransfer) {
+    document.querySelector('.project-owner-menu')?.remove();
+    const project = projectById(task.projectId);
+    if (!project) return;
+    const menu = document.createElement('div');
+    menu.className = 'field-menu project-owner-menu';
+    menu.setAttribute('role', 'listbox');
+    menu.setAttribute('aria-label', tr('Eigentümer'));
+    const members = project.members || [];
+    menu.innerHTML = members.map((m) => {
+      const selected = m.id === task.ownerId;
+      return `<button type="button" class="field-option${selected ? ' selected' : ''}" role="option" aria-selected="${selected}" data-owner="${m.id}"${!canTransfer ? ' disabled aria-disabled="true"' : ''}><span class="field-check">${selected ? '✓' : ''}</span><span class="field-option-label">${m.displayName || m.username}</span></button>`;
+    }).join('');
+    document.body.appendChild(menu);
+    const r = trigger.getBoundingClientRect();
+    menu.style.position = 'fixed';
+    menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 220))}px`;
+    menu.style.top = `${Math.min(window.innerHeight - 8, r.bottom + 4)}px`;
+    menu.style.minWidth = `${Math.max(170, r.width)}px`;
+    trigger.setAttribute('aria-expanded', 'true');
+    const close = () => {
+      menu.remove();
+      trigger.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('mousedown', outside, true);
+    };
+    const outside = (e) => { if (!menu.contains(e.target) && !trigger.contains(e.target)) close(); };
+    document.addEventListener('mousedown', outside, true);
+    menu.onkeydown = (e) => {
+      const buttons = [...menu.querySelectorAll('.field-option:not(:disabled)')];
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); trigger.focus(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const i = buttons.indexOf(document.activeElement);
+        const next = e.key === 'ArrowDown' ? Math.min(buttons.length - 1, i + 1) : Math.max(0, i - 1);
+        buttons[next]?.focus();
+      }
+    };
+    menu.querySelectorAll('.field-option').forEach((btn) => {
+      btn.onclick = () => {
+        if (!canTransfer || btn.disabled) return;
+        const member = members.find((m) => m.id === btn.dataset.owner);
+        if (!member) return;
+        task.ownerId = member.id;
+        task.ownerName = member.displayName || member.username;
+        patchTaskRemote(task.id, { ownerId: member.id });
+        close();
+        render();
+      };
+    });
+    menu.querySelector('.field-option[aria-selected="true"]:not(:disabled)')?.focus();
+  }
+
+  function makeProjectMiniRow(t, groupKey, canTransfer) {
     const row = document.createElement('div');
     row.className = 'mini-task today-task project-mini-task';
     row.classList.toggle('done', !!t.done);
@@ -301,9 +354,14 @@ export function createProjectOverlay({
     const subs = subBadge(t);
     const cCount = taskCommentCount(t);
     const ownerName = t.ownerName || t.ownerId || '';
-    row.innerHTML = `<div class="check" title="${tr('Erledigt')}"></div><span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span><span class="project-task-owner" title="${tr('Eigentümer')}: ${ownerName}">${iconSvg('user-round')}<span class="project-task-owner-name"></span></span><span class="t"></span>${stamp}${subs}${due.html}<button class="c-btn${cCount ? ' has-comments' : ''}" title="${tr('Kommentare')}" aria-label="${tr('Kommentare')}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
+    row.innerHTML = `<div class="check" title="${tr('Erledigt')}"></div><span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span><button type="button" class="project-task-owner" aria-haspopup="listbox" aria-expanded="false" style="--owner-color:${ownerColor(ownerName)}" title="${tr('Eigentümer')}: ${ownerName}">${iconSvg('user-round')}<span class="project-task-owner-name"></span></button><span class="t"></span>${stamp}${subs}${due.html}<button class="c-btn${cCount ? ' has-comments' : ''}" title="${tr('Kommentare')}" aria-label="${tr('Kommentare')}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
     row.querySelector('.t').textContent = t.title || tr('(ohne Titel)');
     row.querySelector('.project-task-owner-name').textContent = ownerName;
+    const ownerBtn = row.querySelector('.project-task-owner');
+    ownerBtn.onclick = (e) => {
+      e.stopPropagation();
+      openOwnerMenu(ownerBtn, t, canTransfer);
+    };
     row.querySelector('.check').onclick = (e) => {
       e.stopPropagation();
       if (t.done) reopenTask(t); else completeTask(t);
@@ -334,6 +392,7 @@ export function createProjectOverlay({
       { key: 'open', label: tr('Offen'), dot: 'accent', tasks: open.filter((t) => t.list !== 'working' && !isOverdue(t) && !isDueToday(t)) },
       { key: 'done', label: tr('ERLEDIGT'), dot: 'done', tasks: done },
     ];
+    const canTransfer = project.role === 'owner' || project.role === 'editor';
     for (const g of groups) {
       if (!g.tasks.length) continue;
       const group = document.createElement('div');
@@ -342,7 +401,7 @@ export function createProjectOverlay({
       group.innerHTML = `<div class="today-group-head"><span class="today-dot ${g.dot}"></span>${g.label}<span class="today-count">${g.tasks.length}</span></div>`;
       const sorted = sortTasks(g.tasks, g.key === 'done' ? 'done' : 'inbox');
       for (const t of sorted) {
-        const row = makeProjectMiniRow(t, g.key);
+        const row = makeProjectMiniRow(t, g.key, canTransfer);
         group.appendChild(row);
         if (showAllTaskComments && taskCommentCount(t) > 0) insertTaskCommentsPanel(row, t);
       }
@@ -621,9 +680,9 @@ export function createProjectOverlay({
     els.taskCommentsToggle.setAttribute('aria-pressed', String(showAllTaskComments));
     els.tasksCard.classList.toggle('collapsed', tasksCollapsed);
     els.tasksHead.setAttribute('aria-expanded', String(!tasksCollapsed));
-    if (els.sharingHost) {
-      els.sharingHost.innerHTML = sharingBar(project);
-      els.bindSharingBar?.();
+    if (els.membersHost) {
+      els.membersHost.innerHTML = membersPanel(project);
+      els.bindMembersPanel?.();
     }
     els.descPreview.textContent = plainText(project.description)
       ? plainText(project.description).slice(0, 150)
@@ -651,7 +710,6 @@ export function createProjectOverlay({
               <input class="project-title-input" data-testid="project-title" value="" aria-label="${tr('Projektname')}" />
             </div>
           </div>
-          <span class="project-sharing-host" data-el="sharingHost">${sharingBar(project)}</span>
           <span class="spacer"></span>
           <button type="button" class="btn project-complete-btn" data-testid="project-complete">${iconSvg('check', 'button-icon')} ${tr('Abschließen')}</button>
           <button type="button" class="btn" data-testid="project-reopen" hidden>${tr('Wieder öffnen')}</button>
@@ -665,6 +723,7 @@ export function createProjectOverlay({
           </details>
           <button type="button" class="back-btn" data-testid="project-close" title="${tr('Schließen (Esc)')}">✕ ${tr('Schließen')}</button>
         </div>
+        <div class="project-members-host" data-el="membersHost">${membersPanel(project)}</div>
         <div class="project-scroll">
           <section class="project-desc-card" data-el="descCard">
             <div class="project-desc-head">
@@ -724,7 +783,7 @@ export function createProjectOverlay({
       taskCount: q('[data-el="taskCount"]'),
       tasksCard: q('[data-el="tasksCard"]'),
       tasksHead: q('[data-el="tasksHead"]'),
-      sharingHost: q('[data-el="sharingHost"]'),
+      membersHost: q('[data-el="membersHost"]'),
       taskCommentsToggle: q('[data-el="taskCommentsToggle"]'),
       taskCommentsCount: q('[data-el="taskCommentsCount"]'),
       descCard: q('[data-el="descCard"]'),
@@ -805,32 +864,19 @@ export function createProjectOverlay({
       api.archiveProject(openId).then(refresh).catch((e) => console.error('[archiveProject]', e));
     });
     q('[data-testid="project-share"]')?.addEventListener('click', () => openShareDialog(projectById(openId)));
-    els.bindSharingBar = () => {
-      const sharingBarEl = els.sharingHost?.querySelector('[data-el="sharingBar"]');
-      sharingBarEl?.addEventListener('click', (e) => {
-        if (e.target.closest('[data-share-remove]')) return;
+    els.bindMembersPanel = () => {
+      const panel = els.membersHost?.querySelector('[data-el="membersPanel"]');
+      panel?.addEventListener('click', () => {
         if (projectById(openId)?.role === 'owner') openShareDialog(projectById(openId));
       });
-      sharingBarEl?.addEventListener('keydown', (e) => {
+      panel?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           if (projectById(openId)?.role === 'owner') openShareDialog(projectById(openId));
         }
       });
-      for (const btn of sharingBarEl?.querySelectorAll('[data-share-remove]') || []) {
-        btn.onclick = async (e) => {
-          e.stopPropagation();
-          try {
-            await api.removeProjectMember(openId, btn.dataset.shareRemove);
-            await loadAllData();
-            render();
-          } catch (err) {
-            console.error('[removeProjectMember]', err);
-          }
-        };
-      }
     };
-    els.bindSharingBar();
+    els.bindMembersPanel();
     q('[data-testid="project-delete"]').onclick = () => {
       const p = projectById(openId);
       if (!p) return;
