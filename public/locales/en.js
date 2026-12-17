@@ -477,6 +477,7 @@
     'Mitglieder verwalten': 'Manage members',
     'Projektmitglieder': 'Project members',
     'Mitglieder': 'Members',
+    'PROJEKTARBEIT': 'PROJECT WORK',
     'Owner': 'Owner',
     'Geteilt mit': 'Shared with',
     'Nur du': 'Only you',

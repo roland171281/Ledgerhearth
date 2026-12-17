@@ -139,7 +139,9 @@ function createTaskRoutes({ store }) {
     // Work Logs
     if (method === 'PUT' && (m = pathname.match(/^\/api\/tasks\/([^/]+)\/work\/([^/]+)$/))) {
       const task = await store.getTaskById(userId, decodeParam(m[1]));
-      if (!task || !['owner', 'editor'].includes(task.accessRole)) {
+      // Worklogs are personal time tracking, not task editing: every project
+      // member (including viewers) may book time on a project task.
+      if (!task || !task.accessRole) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Aufgabe nicht gefunden');
         return true;
       }
@@ -162,7 +164,7 @@ function createTaskRoutes({ store }) {
 
     if (method === 'DELETE' && (m = pathname.match(/^\/api\/tasks\/([^/]+)\/work\/([^/]+)$/))) {
       const task = await store.getTaskById(userId, decodeParam(m[1]));
-      if (!task || !['owner', 'editor'].includes(task.accessRole)) {
+      if (!task || !task.accessRole) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Aufgabe nicht gefunden');
         return true;
       }

@@ -254,7 +254,8 @@ function dayTasks(dateStr) {
   return {
     done: getData().tasks.filter((t) => isOwned(t) && t.completedAt && t.completedAt.startsWith(dateStr))
       .sort((a, b) => a.completedAt.localeCompare(b.completedAt)),
-    worked: getData().tasks.filter((t) => isOwned(t) && (t.workDays || []).includes(dateStr)),
+    // Time booked on a project task is an explicit exception to the personal list filter.
+    worked: getData().tasks.filter((t) => (t.workDays || []).includes(dateStr)),
   };
 }
 

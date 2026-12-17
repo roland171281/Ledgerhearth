@@ -314,9 +314,10 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     const viewerCreate = await carolClient('POST', '/api/tasks', { title: 'Nein', projectId: project.id });
     assert.equal(viewerCreate.status, 403);
 
-    // Worklogs require task access; a viewer cannot write them.
+    // Worklogs are personal time tracking; viewers may book time on project tasks.
     const viewerWork = await carolClient('PUT', `/api/tasks/${task.id}/work/2026-12-16`, { hours: 1 });
-    assert.equal(viewerWork.status, 404);
+    assert.equal(viewerWork.status, 200);
+    assert.equal((await carolClient('PATCH', `/api/tasks/${task.id}`, { title: 'Nein' })).status, 404);
 
     // Attachments can be scoped to a project and read by members, not outsiders.
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=', 'base64').toString('base64');

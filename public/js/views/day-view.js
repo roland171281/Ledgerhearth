@@ -301,6 +301,7 @@ function renderDay(main, dateStr) {
       { key: 'due', label: tr('HEUTE FÄLLIG'), dot: 'warn', tasks: todayGroups.dueToday },
       { key: 'working', label: tr('IN ARBEIT'), dot: 'working', tasks: todayGroups.working },
       { key: 'worked', label: tr('HEUTE BEARBEITET'), dot: 'worked', tasks: todayGroups.worked },
+      { key: 'project', label: tr('PROJEKTARBEIT'), dot: 'accent', tasks: worked.filter((t) => t.owned === false && t.projectId) },
       { key: 'done', label: tr('ERLEDIGT'), dot: 'done', tasks: done },
     ];
     for (const g of groups) {
@@ -317,6 +318,7 @@ function renderDay(main, dateStr) {
         if (g.key === 'due') row.classList.add('is-due-today');
         if (g.key === 'working') row.classList.add('is-working');
         if (g.key === 'worked') row.classList.add('is-worked');
+        if (g.key === 'project') row.classList.add('is-project-work');
         if (isDoneGroup) row.classList.add('is-done');
         group.appendChild(row);
       }
@@ -490,7 +492,7 @@ function renderDay(main, dateStr) {
     // that includes the planning groups (overdue/due/working/worked), not only
     // tasks with logged hours.
     const visible = isToday
-      ? [...todayGroups.overdue, ...todayGroups.dueToday, ...todayGroups.working, ...todayGroups.worked]
+      ? [...todayGroups.overdue, ...todayGroups.dueToday, ...todayGroups.working, ...todayGroups.worked, ...worked]
       : worked;
     const taken = new Set([...visible, ...done].map((t) => t.id));
     groupsEl.innerHTML = '';
@@ -539,6 +541,70 @@ function renderDay(main, dateStr) {
         groupsEl.appendChild(div);
       }
     });
+    // Project tasks are a second, explicit source for time booking. They are
+    // grouped by project and never enter the personal GTD lists.
+    const projects = (getData().projects || []);
+    const projectGroups = [];
+    for (const project of projects) {
+      const projectMatch = !ql || String(project.name || '').toLowerCase().includes(ql);
+      const tasks = getData().tasks
+        .filter((t) => t.projectId === project.id && !taken.has(t.id))
+        .filter((t) => projectMatch || (t.title || '').toLowerCase().includes(ql))
+        .sort(byPriority);
+      if (tasks.length) projectGroups.push({ project, tasks });
+    }
+    if (projectGroups.length) {
+      const divider = document.createElement('div');
+      divider.className = 'add-divider';
+      groupsEl.appendChild(divider);
+      const root = document.createElement('div');
+      const rootOpen = !!ql;
+      root.className = 'add-group add-project-root' + (rootOpen ? ' open' : '');
+      const rootHead = document.createElement('div');
+      rootHead.className = 'add-group-head add-project-root-head';
+      rootHead.innerHTML = `<span class="caret-mini">${rootOpen ? '▾' : '▸'}</span><span>${iconSvg('folder', 'icon-projects button-icon')} ${tr('PROJEKTE')}</span><span class="kcount">${projectGroups.length}</span>`;
+      const rootList = document.createElement('div');
+      rootList.className = 'add-group-list add-project-list';
+      rootList.style.display = rootOpen ? '' : 'none';
+      for (const { project, tasks } of projectGroups) {
+        const projectGroup = document.createElement('div');
+        const projectOpen = !!ql;
+        projectGroup.className = 'add-group add-project-group' + (projectOpen ? ' open' : '');
+        const projectHead = document.createElement('div');
+        projectHead.className = 'add-group-head add-project-head';
+        projectHead.innerHTML = `<span class="caret-mini">${projectOpen ? '▾' : '▸'}</span><span>${iconSvg('folder', 'icon-projects button-icon')} <span class="add-project-name"></span></span><span class="kcount">${tasks.length}</span>`;
+        projectHead.querySelector('.add-project-name').textContent = project.name;
+        const taskList = document.createElement('div');
+        taskList.className = 'add-group-list';
+        taskList.style.display = projectOpen ? '' : 'none';
+        for (const t of tasks) {
+          const item = document.createElement('div');
+          item.className = 'add-item';
+          item.innerHTML = `<span class="t"></span><span class="add-owner"></span><span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span>`;
+          item.querySelector('.t').textContent = t.title || tr('(ohne Titel)');
+          item.querySelector('.add-owner').textContent = t.ownerName || '';
+          item.onclick = () => {
+            toggleWorkDay(t, dateStr, true);
+            render();
+          };
+          taskList.appendChild(item);
+        }
+        projectHead.onclick = () => {
+          const isOpen = projectGroup.classList.toggle('open');
+          taskList.style.display = isOpen ? '' : 'none';
+          projectHead.querySelector('.caret-mini').textContent = isOpen ? '▾' : '▸';
+        };
+        projectGroup.append(projectHead, taskList);
+        rootList.appendChild(projectGroup);
+      }
+      rootHead.onclick = () => {
+        const isOpen = root.classList.toggle('open');
+        rootList.style.display = isOpen ? '' : 'none';
+        rootHead.querySelector('.caret-mini').textContent = isOpen ? '▾' : '▸';
+      };
+      root.append(rootHead, rootList);
+      groupsEl.appendChild(root);
+    }
     if (!groupsEl.children.length) groupsEl.innerHTML = '<div class="add-empty">keine Treffer</div>';
   };
 
