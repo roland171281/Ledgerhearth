@@ -759,7 +759,6 @@ export function createProjectOverlay({
                 <span class="project-desc-preview" data-el="descPreview"></span>
               </button>
               <button type="button" class="project-desc-max" data-el="descMax" title="${tr('Beschreibung maximieren')}" aria-label="${tr('Beschreibung maximieren')}">${iconSvg('maximize-2')}</button>
-              <button type="button" class="project-desc-add-page" data-el="descAddPage" data-testid="project-page-add" title="${tr('Beschreibung in Seiten aufteilen')}" hidden>＋ ${tr('Seite')}</button>
             </div>
             <div class="project-desc-body" data-testid="project-description"></div>
           </section>
@@ -817,7 +816,7 @@ export function createProjectOverlay({
       descToggle: q('[data-el="descToggle"]'),
       descMax: q('[data-el="descMax"]'),
       descPreview: q('[data-el="descPreview"]'),
-      descAddPage: q('[data-el="descAddPage"]'),
+      descAddPage: null,
       tasksBox: q('[data-el="tasksBox"]'),
       comments: q('[data-el="comments"]'),
       history: q('[data-el="history"]'),
@@ -932,19 +931,41 @@ export function createProjectOverlay({
     let descMode = null;
     let pagesEditor = null;
 
+    async function onDescAddPageClick(e) {
+      e.stopPropagation();
+      const btn = e.currentTarget;
+      const p = projectById(openId);
+      if (!p || p.role !== 'owner' || descMode !== 'single') return;
+      btn.disabled = true;
+      try {
+        const page = await api.createProjectPage(p.id, { title: tr('Neue Seite'), content: '' });
+        const cur = projectById(openId);
+        if (!cur) return;
+        cur.pages = [...(cur.pages || []), page];
+        mountDescription(cur);
+        sync(cur);
+        requestAnimationFrame(() => pagesEditor?.focusTitle());
+      } catch (err) {
+        console.error('[createProjectPage]', err);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     function mountDescription(project) {
       const host = q('[data-testid="project-description"]');
       const pages = project.pages || [];
       const mode = pages.length ? 'pages' : 'single';
       const canWrite = project.role === 'owner';
-      els.descAddPage.hidden = !(canWrite && mode === 'single');
       if (mode === descMode) {
+        if (els.descAddPage) els.descAddPage.hidden = !(canWrite && mode === 'single');
         if (mode === 'pages' && pagesEditor) pagesEditor.setPages(pages);
         return;
       }
       descMode = mode;
       flushDescription();
       host.innerHTML = '';
+      els.descAddPage = null;
       if (mode === 'single') {
         pagesEditor = null;
         buildEditor(
@@ -959,6 +980,19 @@ export function createProjectOverlay({
           },
           { getProjectId: () => openId, readOnly: !canWrite },
         );
+        if (canWrite) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'project-desc-add-page';
+          btn.dataset.testid = 'project-page-add';
+          btn.title = tr('Beschreibung in Seiten aufteilen');
+          btn.innerHTML = `${iconSvg('file-text', 'icon-accent button-icon')} ${tr('Seite')}`;
+          btn.hidden = false;
+          btn.onclick = onDescAddPageClick;
+          const toolbar = host.querySelector('.toolbar');
+          if (toolbar) toolbar.appendChild(btn);
+          els.descAddPage = btn;
+        }
       } else {
         descCollapsed = false;
         els.descCard.classList.remove('collapsed');
@@ -1013,26 +1047,6 @@ export function createProjectOverlay({
         });
       }
     }
-
-    els.descAddPage.onclick = async (e) => {
-      e.stopPropagation();
-      const p = projectById(openId);
-      if (!p || p.role !== 'owner' || descMode !== 'single') return;
-      els.descAddPage.disabled = true;
-      try {
-        const page = await api.createProjectPage(p.id, { title: tr('Neue Seite'), content: '' });
-        const cur = projectById(openId);
-        if (!cur) return;
-        cur.pages = [...(cur.pages || []), page];
-        mountDescription(cur);
-        sync(cur);
-        requestAnimationFrame(() => pagesEditor?.focusTitle());
-      } catch (err) {
-        console.error('[createProjectPage]', err);
-      } finally {
-        els.descAddPage.disabled = false;
-      }
-    };
 
     mountDescription(project);
 

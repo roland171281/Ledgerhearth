@@ -1679,12 +1679,38 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     await page.locator('[data-testid="project-description"] .editor').waitFor();
     assert.match(await page.locator('[data-testid="project-description"] .editor').innerText(), /Basis-Text/);
     assert.equal(await page.locator('[data-testid="project-page-add"]').isVisible(), true);
+    // The opt-in button sits inside the editor toolbar (right next to Screenshot).
+    assert.equal(await page.locator('[data-testid="project-description"] .toolbar [data-testid="project-page-add"]').count(), 1);
 
     // Opt in: the first page turns the card into page tabs; description stays.
     await page.locator('[data-testid="project-page-add"]').click();
     await page.locator('.pages-shell').waitFor();
     await page.locator('[data-testid="page-tab"]').waitFor();
     assert.equal(await page.locator('[data-testid="project-page-add"]').isVisible(), false);
+    // Add + collapse live in the rail header; title sits under the toolbar, above the text area.
+    assert.equal(await page.locator('.pages-rail-head [data-testid="page-add"]').count(), 1);
+    assert.equal(await page.locator('.pages-rail-head [data-el="railToggle"]').count(), 1);
+    const structure = await page.evaluate(() => {
+      const toolbar = document.querySelector('.pages-editor .toolbar');
+      const title = document.querySelector('.pages-title');
+      const editor = document.querySelector('.pages-editor .editor');
+      const tr = title.getBoundingClientRect();
+      const er = editor.getBoundingClientRect();
+      const tbr = toolbar.getBoundingClientRect();
+      const style = getComputedStyle(title);
+      return {
+        afterToolbar: !!(toolbar.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING),
+        beforeEditor: !!(title.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING),
+        orderOk: tbr.top <= tr.top && tr.bottom <= er.top + 1,
+        borderBottomWidth: style.borderBottomWidth,
+        borderBottomStyle: style.borderBottomStyle,
+      };
+    });
+    assert.equal(structure.afterToolbar, true);
+    assert.equal(structure.beforeEditor, true);
+    assert.equal(structure.orderOk, true);
+    assert.equal(structure.borderBottomWidth, '1px');
+    assert.equal(structure.borderBottomStyle, 'solid');
     let state = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
     assert.equal(state.pages.length, 1);
     assert.equal(state.description, '<p>Basis-Text</p>');
@@ -1735,6 +1761,65 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     state = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
     assert.equal(state.pages.length, 0);
     assert.equal(state.description, '<p>Basis-Text</p>');
+  });
+});
+
+test('UI E2E: Project pages sidebar stays bounded with many pages and marks the active row square', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const project = (await alice('POST', '/api/projects', { name: 'Viele Seiten', description: '<p>Basis</p>' })).data;
+  await alice('POST', `/api/projects/${project.id}/pages`, { title: 'Erste', content: '<p>Inhalt 1</p>' });
+  await alice('POST', `/api/projects/${project.id}/pages`, { title: 'Zweite', content: '<p>Inhalt 2</p>' });
+
+  async function openProject(page) {
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Viele Seiten' }).click();
+    await page.locator('.pages-shell').waitFor();
+    await page.locator('[data-testid="page-tab"]').first().waitFor();
+  }
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await openProject(page);
+    const baseline = await page.evaluate(() => document.querySelector('.pages-shell').getBoundingClientRect().height);
+
+    // Add many more pages through the API and reopen: the rail must scroll, not stretch the card.
+    for (let i = 3; i <= 20; i++) {
+      await alice('POST', `/api/projects/${project.id}/pages`, { title: `Seite ${i}`, content: `<p>Inhalt ${i}</p>` });
+    }
+    await page.reload();
+    await page.locator('[data-nav="inbox"]').waitFor();
+    await openProject(page);
+
+    const metrics = await page.evaluate(() => {
+      const shell = document.querySelector('.pages-shell');
+      const rail = document.querySelector('.pages-rail');
+      const list = document.querySelector('.pages-list');
+      const content = document.querySelector('.pages-content');
+      const row = document.querySelector('.page-tab-row.active');
+      const rr = rail.getBoundingClientRect();
+      const rowR = row ? row.getBoundingClientRect() : null;
+      return {
+        shellHeight: shell.getBoundingClientRect().height,
+        railHeight: rail.getBoundingClientRect().height,
+        contentHeight: content.getBoundingClientRect().height,
+        listScrollHeight: list.scrollHeight,
+        listClientHeight: list.clientHeight,
+        rowBg: row ? getComputedStyle(row).backgroundColor : '',
+        rowRadius: row ? getComputedStyle(row).borderRadius : '',
+        rowFlushLeft: rowR ? Math.abs(rowR.left - rr.left) : 99,
+        rowFlushRight: rowR ? Math.abs(rowR.right - rr.right) : 99,
+      };
+    });
+
+    assert.ok(metrics.listScrollHeight > metrics.listClientHeight, 'page list must scroll internally');
+    assert.ok(Math.abs(metrics.railHeight - metrics.contentHeight) <= 1, 'rail must match content height');
+    assert.ok(metrics.shellHeight <= baseline + 2, `many pages must not stretch card (${metrics.shellHeight} > ${baseline})`);
+    assert.ok(metrics.rowBg && metrics.rowBg !== 'rgba(0, 0, 0, 0)', 'active row must be highlighted');
+    assert.equal(metrics.rowRadius, '0px');
+    assert.ok(metrics.rowFlushLeft <= 1, `active row not flush left (${metrics.rowFlushLeft}px)`);
+    assert.ok(metrics.rowFlushRight <= 1, `active row not flush right (${metrics.rowFlushRight}px)`);
   });
 });
 

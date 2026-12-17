@@ -47,10 +47,10 @@ function createPagesEditor({
       <nav class="pages-rail" aria-label="${tr('Seiten')}">
         <div class="pages-rail-head">
           <span class="pages-rail-title">${tr('Seiten')}</span>
+          ${readOnly ? '' : `<button type="button" class="pages-add" data-el="add" data-testid="page-add" title="${tr('Neue Seite')}" aria-label="${tr('Neue Seite')}">+</button>`}
           <button type="button" class="pages-rail-toggle" data-el="railToggle" title="${tr('Seitenleiste einklappen')}" aria-label="${tr('Seitenleiste einklappen')}">«</button>
         </div>
         <div class="pages-list" data-el="list" role="tablist" aria-orientation="vertical"></div>
-        ${readOnly ? '' : `<button type="button" class="pages-add" data-el="add" data-testid="page-add">＋ ${tr('Neue Seite')}</button>`}
       </nav>
       <div class="pages-content" data-el="panel" role="tabpanel">
         <input class="pages-title" data-el="title" data-testid="page-title" aria-label="${tr('Seitentitel')}" autocomplete="off" spellcheck="false" ${readOnly ? 'readonly' : ''} />
@@ -117,7 +117,7 @@ function createPagesEditor({
     listEl.innerHTML = '';
     for (const p of list) {
       const row = document.createElement('div');
-      row.className = 'page-tab-row';
+      row.className = 'page-tab-row' + (p.id === currentId ? ' active' : '');
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.className = 'page-tab';
@@ -250,6 +250,7 @@ function createPagesEditor({
   railToggle.addEventListener('click', () => {
     railCollapsed = !railCollapsed;
     railEl.classList.toggle('collapsed', railCollapsed);
+    shell.classList.toggle('rail-collapsed', railCollapsed);
     railToggle.textContent = railCollapsed ? '»' : '«';
     const label = railCollapsed ? tr('Seitenleiste ausklappen') : tr('Seitenleiste einklappen');
     railToggle.title = label;
@@ -281,6 +282,9 @@ function createPagesEditor({
     },
     { getProjectId, readOnly },
   );
+  // Title sits below the formatting toolbar, above the text area.
+  const toolbarEl = editorHost.querySelector('.toolbar');
+  if (toolbarEl) toolbarEl.after(titleInput);
 
   renderList();
   if (currentId) applyActive({ force: true });
