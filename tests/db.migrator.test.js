@@ -34,9 +34,10 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
       '013_worklog_history',
       '014_project_time',
       '015_project_pages',
+      '016_project_attachments',
     ]);
     const meta1 = await db1.query("SELECT value FROM app_meta WHERE key = 'schema_version'");
-    assert.equal(meta1.rows[0].value, '015');
+    assert.equal(meta1.rows[0].value, '016');
 
     const store1 = createStore(db1);
     const user = await store1.createUser({ username: 'alice', password: 'geheim' });
@@ -50,7 +51,7 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
     const task2 = await db2.query('SELECT priority FROM tasks WHERE id = $1', [task.id]);
     assert.equal(Number(task2.rows[0].priority), 1);
     const count2 = await db2.query('SELECT COUNT(*)::int AS n FROM schema_migrations');
-    assert.equal(count2.rows[0].n, 15); // 001..015
+    assert.equal(count2.rows[0].n, 16); // 001..016
 
     // Legacy marker from pre-migrator databases: 002 is recorded, but not re-applied.
     await db2.query("DELETE FROM schema_migrations WHERE id = '002_priority_invert'");
@@ -93,6 +94,23 @@ test('006_user_admin: promotes the oldest active user on an existing installatio
   }
 });
 
+
+test('016_project_attachments: repairs a DB that recorded 012 before attachments.project_id existed', async () => {
+  const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
+  try {
+    await db.initSchema();
+    // Simulate the broken state: 012 is marked applied but the column is gone.
+    await db.query('ALTER TABLE attachments DROP COLUMN project_id');
+    await db.query("DELETE FROM schema_migrations WHERE id = '016_project_attachments'");
+    await runMigrations({ transaction: db.transaction, query: db.query });
+    const cols = await db.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_name = 'attachments' AND column_name = 'project_id'"
+    );
+    assert.equal(cols.rows.length, 1);
+  } finally {
+    await db.close();
+  }
+});
 
 test('DB-Migrator: refuses a database schema newer than the app', async () => {
   // Forward-only migrations: an old app must never touch a newer database.
