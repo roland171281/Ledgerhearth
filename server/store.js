@@ -8,6 +8,7 @@ const { createDiaryRepo } = require('./repositories/diary-repo');
 const { createTagRepo } = require('./repositories/tag-repo');
 const { createProjectRepo } = require('./repositories/project-repo');
 const { createProjectJournalRepo } = require('./repositories/project-journal-repo');
+const { createPagesRepo } = require('./repositories/pages-repo');
 const { createProjectAccess } = require('./services/project-access');
 const { createHistoryRepo } = require('./repositories/history-repo');
 const { createAttachmentRepo } = require('./repositories/attachment-repo');
@@ -45,7 +46,25 @@ function createStore(db) {
   const projectJournal = createProjectJournalRepo(db);
   const projectAccess = createProjectAccess(db);
   const projects = createProjectRepo(db, { journal: projectJournal, access: projectAccess });
-  const tasks = createTaskRepo(db, { history, tags, projects, access: projectAccess });
+  // Optional project description pages: owner writes, members read, untouched
+  // projects keep using projects.description.
+  const projectPages = createPagesRepo(db, {
+    table: 'project_pages',
+    ownerColumn: 'project_id',
+    notFoundMessage: 'Projekt nicht gefunden',
+    resolveAccess: async (q, userId, projectId) => {
+      const role = await projectAccess.roleFor(q, userId, projectId);
+      if (!role) return null;
+      return { read: true, write: role === 'owner' };
+    },
+    onChange: async (tx, { userId, ownerId, actor, before, after }) => {
+      await projectJournal.recordProjectHistoryTx(tx, {
+        userId, projectId: ownerId, actor, action: 'update',
+        oldSnap: { pages: before }, newSnap: { pages: after },
+      });
+    },
+  });
+  const tasks = createTaskRepo(db, { history, tags, projects, access: projectAccess, pages: projectPages });
   const subtasks = createSubtaskRepo(db, { history, access: projectAccess });
   const comments = createCommentRepo(db, { access: projectAccess });
   const diary = createDiaryRepo(db, { history });
@@ -64,6 +83,13 @@ function createStore(db) {
       deleteTag: tags.deleteTag,
     },
     projects,
+    {
+      listProjectPages: projectPages.listPages,
+      createProjectPage: projectPages.createPage,
+      updateProjectPage: projectPages.updatePage,
+      deleteProjectPage: projectPages.deletePage,
+      reorderProjectPages: projectPages.reorderPages,
+    },
     projectJournal,
     projectAccess,
     attachments,

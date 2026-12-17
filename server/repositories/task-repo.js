@@ -12,7 +12,7 @@ const {
 const { parseJsonCol } = require('../services/history-service');
 
 /** Tasks, full-state assembly and revision restore. */
-function createTaskRepo(db, { history, tags, projects, access }) {
+function createTaskRepo(db, { history, tags, projects, access, pages = null }) {
   // Project assignment guard (active + owned). Optional so direct repo
   // constructions in older call sites keep working.
   const assertAssignable = projects && projects.assertAssignable
@@ -149,6 +149,25 @@ function createTaskRepo(db, { history, tags, projects, access }) {
       if (!p.comments) p.comments = [];
       p.comments.push({ id: c.id, text: c.text, createdAt: c.created_at });
     }
+
+    // Optional description pages. Empty arrays keep old projects unchanged and
+    // make the "no pages" opt-out explicit for the client.
+    const pagesByProject = new Map();
+    if (pages && projectsList.length) {
+      const rows = await pages.listPagesForOwnerIds(db, projectsList.map((p) => p.id));
+      for (const row of rows) {
+        if (!pagesByProject.has(row.ownerId)) pagesByProject.set(row.ownerId, []);
+        pagesByProject.get(row.ownerId).push({
+          id: row.id,
+          title: row.title,
+          content: row.content,
+          position: row.position,
+          updatedAt: row.updatedAt,
+        });
+      }
+    }
+    for (const p of projectsList) p.pages = pagesByProject.get(p.id) || [];
+
     return { tasks, days, tags: tagNames, projects: projectsList };
   }
 

@@ -246,6 +246,7 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pf
       '009_projects', '010_project_description', '011_project_journal', '012_project_sharing',
       '013_worklog_history',
       '014_project_time',
+      '015_project_pages',
     ]);
 
     // Old-style writes (no project_id) still work; the column defaults to NULL.
@@ -413,6 +414,110 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     const demoteLast = await bobClient('PATCH', `/api/projects/${project.id}/members/${bob.id}`, { role: 'editor' });
     assert.equal(demoteLast.status, 409);
     assert.equal(demoteLast.data.code, 'PROJECT_LAST_OWNER');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Projects pages: optional, owner-managed and independent from description', async () => {
+  const srv = await startTestServer();
+  try {
+    const alice = createCookieClient(srv.baseUrl);
+    await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' });
+    await srv.store.createUser({ username: 'bob', password: 'geheim', displayName: 'Bob' });
+    await srv.store.createUser({ username: 'carol', password: 'geheim', displayName: 'Carol' });
+    await srv.store.createUser({ username: 'dave', password: 'geheim', displayName: 'Dave' });
+
+    const project = (await alice('POST', '/api/projects', { name: 'Mit Seiten', description: '<p>Basis</p>' })).data;
+    assert.equal((await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'editor' })).status, 201);
+    assert.equal((await alice('POST', `/api/projects/${project.id}/members`, { username: 'carol', role: 'viewer' })).status, 201);
+
+    const login = async (username) => {
+      const c = createCookieClient(srv.baseUrl);
+      await c('POST', '/api/auth/login', { username, password: 'geheim' });
+      return c;
+    };
+    const bob = await login('bob');
+    const carol = await login('carol');
+    const dave = await login('dave');
+
+    // Opt-in: no pages means [] and the single description stays untouched.
+    const empty = await alice('GET', `/api/projects/${project.id}/pages`);
+    assert.equal(empty.status, 200);
+    assert.deepEqual(empty.data.pages, []);
+    const initialState = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
+    assert.equal(initialState.description, '<p>Basis</p>');
+    assert.deepEqual(initialState.pages, []);
+
+    // Create two pages; description is never rewritten or copied.
+    const p1 = await alice('POST', `/api/projects/${project.id}/pages`, { title: 'Anforderungen', content: '<p>Seite 1</p>' });
+    assert.equal(p1.status, 201);
+    assert.equal(p1.data.title, 'Anforderungen');
+    assert.equal(p1.data.content, '<p>Seite 1</p>');
+    assert.equal(p1.data.position, 0);
+    const p2 = await alice('POST', `/api/projects/${project.id}/pages`, { title: 'Entscheidungen', content: '<p>Seite 2</p>' });
+    assert.equal(p2.status, 201);
+    assert.equal(p2.data.position, 1);
+
+    const stateWithPages = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
+    assert.equal(stateWithPages.description, '<p>Basis</p>');
+    assert.deepEqual(stateWithPages.pages.map((p) => p.title), ['Anforderungen', 'Entscheidungen']);
+    assert.equal(stateWithPages.pages[0].content, '<p>Seite 1</p>');
+
+    // Editing a page and editing the description never overwrite each other.
+    const edited = await alice('PATCH', `/api/project-pages/${p1.data.id}`, { content: '<p>Seite 1 neu</p>' });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.data.content, '<p>Seite 1 neu</p>');
+    const descEdited = await alice('PATCH', `/api/projects/${project.id}`, { description: '<p>Basis neu</p>' });
+    assert.equal(descEdited.status, 200);
+    const afterBoth = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
+    assert.equal(afterBoth.description, '<p>Basis neu</p>');
+    assert.equal(afterBoth.pages.find((p) => p.id === p1.data.id).content, '<p>Seite 1 neu</p>');
+
+    // Reorder keeps positions and ignores foreign ids.
+    const reordered = await alice('PATCH', `/api/projects/${project.id}/pages/order`, { ids: [p2.data.id, 'pg_foreign', p1.data.id] });
+    assert.equal(reordered.status, 200);
+    assert.deepEqual(reordered.data.pages.map((p) => p.title), ['Entscheidungen', 'Anforderungen']);
+    assert.deepEqual(reordered.data.pages.map((p) => p.position), [0, 1]);
+
+    // Members read; only owner writes. Non-members get 404 everywhere.
+    assert.equal((await bob('GET', `/api/projects/${project.id}/pages`)).status, 200);
+    assert.equal((await bob('POST', `/api/projects/${project.id}/pages`, { title: 'Nein' })).status, 403);
+    assert.equal((await bob('PATCH', `/api/project-pages/${p1.data.id}`, { title: 'Nein' })).status, 403);
+    assert.equal((await bob('DELETE', `/api/project-pages/${p1.data.id}`)).status, 403);
+    assert.equal((await bob('PATCH', `/api/projects/${project.id}/pages/order`, { ids: [p1.data.id, p2.data.id] })).status, 403);
+
+    assert.equal((await carol('GET', `/api/projects/${project.id}/pages`)).status, 200);
+    assert.equal((await carol('POST', `/api/projects/${project.id}/pages`, { title: 'Nein' })).status, 403);
+    assert.equal((await carol('PATCH', `/api/project-pages/${p1.data.id}`, { title: 'Nein' })).status, 403);
+    assert.equal((await carol('DELETE', `/api/project-pages/${p1.data.id}`)).status, 403);
+    const carolState = (await carol('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
+    assert.equal(carolState.pages.length, 2);
+
+    assert.equal((await dave('GET', `/api/projects/${project.id}/pages`)).status, 404);
+    assert.equal((await dave('POST', `/api/projects/${project.id}/pages`, { title: 'Nein' })).status, 404);
+    assert.equal((await dave('PATCH', `/api/project-pages/${p1.data.id}`, { title: 'Nein' })).status, 404);
+    assert.equal((await dave('DELETE', `/api/project-pages/${p1.data.id}`)).status, 404);
+    assert.equal((await dave('GET', '/api/state')).data.projects.some((p) => p.id === project.id), false);
+
+    // Page metadata shows up in project history; content-only edits do not add noise.
+    const hist = await alice('GET', `/api/projects/${project.id}/history`);
+    assert.equal(hist.status, 200);
+    assert.ok(hist.data.history.some((h) => h.changes.pages));
+
+    // Deleting all pages leaves the description untouched (back to single text).
+    assert.equal((await alice('DELETE', `/api/project-pages/${p1.data.id}`)).status, 200);
+    assert.equal((await alice('DELETE', `/api/project-pages/${p2.data.id}`)).status, 200);
+    const back = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
+    assert.deepEqual(back.pages, []);
+    assert.equal(back.description, '<p>Basis neu</p>');
+
+    // Project deletion cascades to pages.
+    const cascadeProject = (await alice('POST', '/api/projects', { name: 'Cascade' })).data;
+    await alice('POST', `/api/projects/${cascadeProject.id}/pages`, { title: 'Weg', content: '<p>x</p>' });
+    assert.equal((await alice('DELETE', `/api/projects/${cascadeProject.id}`)).status, 200);
+    const leftovers = await srv.db.query('SELECT COUNT(*)::int AS n FROM project_pages WHERE project_id = $1', [cascadeProject.id]);
+    assert.equal(leftovers.rows[0].n, 0);
   } finally {
     await srv.close();
   }

@@ -12,7 +12,7 @@ const PROJECT_SCALAR_KEYS = ['name', 'color', 'icon', 'description', 'status', '
 function createProjectJournalRepo(db) {
   function projectSnapshot(project) {
     if (!project) return null;
-    return {
+    const snap = {
       name: project.name || '',
       color: project.color || '',
       icon: project.icon || '',
@@ -22,6 +22,12 @@ function createProjectJournalRepo(db) {
       completedAt: project.completedAt || null,
       archivedAt: project.archivedAt || null,
     };
+    // Page metadata only (id + title); contents would bloat the history.
+    // Undefined keeps snapshots of projects without a pages query untouched.
+    if (project.pages !== undefined) {
+      snap.pages = (project.pages || []).map((p) => ({ id: p.id, title: p.title || '' }));
+    }
+    return snap;
   }
 
   function diffProjects(oldSnap, newSnap) {
@@ -31,6 +37,11 @@ function createProjectJournalRepo(db) {
       const a = oldSnap[key] ?? null;
       const b = newSnap[key] ?? null;
       if (a !== b) changes[key] = { old: a, new: b };
+    }
+    if (oldSnap.pages !== undefined || newSnap.pages !== undefined) {
+      const a = oldSnap.pages ?? null;
+      const b = newSnap.pages ?? null;
+      if (JSON.stringify(a) !== JSON.stringify(b)) changes.pages = { old: a, new: b };
     }
     return changes;
   }

@@ -5,6 +5,7 @@ import { iconSvg } from '../core/icons.js';
 import { tr, $, fmtTime, fmtDateShort, fmtHours, i18n, todayStr, prioClass } from '../core/format.js';
 import { askConfirm } from '../components/modals.js';
 import { buildEditor } from '../components/rich-editor.js';
+import { createPagesEditor } from '../components/pages-editor.js';
 import { sortTasks } from '../core/sort.js';
 import { startCommentEdit } from '../components/comment-edit.js';
 import { buildTextDiffEl } from '../core/history-diff.js';
@@ -207,13 +208,14 @@ export function createProjectOverlay({
   }
 
   function open(id) {
-    if (openId && openId !== id) flushDescription();
+    if (openId && openId !== id) { flushDescription(); dom?.flushPages?.(); }
     openId = id;
     render();
   }
 
   function close() {
     flushDescription();
+    dom?.flushPages?.();
     openId = null;
     document.body.classList.remove('project-overlay-open');
     render();
@@ -504,6 +506,7 @@ export function createProjectOverlay({
     color: 'Farbe',
     icon: 'Icon',
     description: 'Beschreibung',
+    pages: 'Seiten',
     status: 'Status',
     sortOrder: 'Reihenfolge',
     created: 'Erstellt',
@@ -557,6 +560,13 @@ export function createProjectOverlay({
             row.appendChild(label);
             if (key === 'description') {
               row.appendChild(buildTextDiffEl(delta.old, delta.new));
+            } else if (key === 'pages') {
+              const fmtPages = (value) => (Array.isArray(value) && value.length
+                ? value.map((p) => p.title || tr('Ohne Titel')).join(', ')
+                : '—');
+              const value = document.createElement('span');
+              value.textContent = `${fmtPages(delta.old)} → ${fmtPages(delta.new)}`;
+              row.appendChild(value);
             } else if (key === 'created' || key === 'deleted') {
               const value = document.createElement('span');
               value.textContent = String((key === 'created' ? delta.new : delta.old) || '');
@@ -670,6 +680,17 @@ export function createProjectOverlay({
   }
 
 
+  function descSummaryText(project, activePageId) {
+    const pages = project.pages || [];
+    if (pages.length) {
+      const active = pages.find((p) => p.id === activePageId) || pages[0];
+      return `${active?.title || tr('Ohne Titel')} · ${tr('{count} Seiten', { count: pages.length })}`;
+    }
+    return plainText(project.description)
+      ? plainText(project.description).slice(0, 150)
+      : tr('Keine Beschreibung');
+  }
+
   function sync(project) {
     const els = dom.els;
     const counts = projectCounts(project.id);
@@ -690,9 +711,8 @@ export function createProjectOverlay({
       els.membersHost.innerHTML = membersPanel(project);
       els.bindMembersPanel?.();
     }
-    els.descPreview.textContent = plainText(project.description)
-      ? plainText(project.description).slice(0, 150)
-      : tr('Keine Beschreibung');
+    dom?.syncDescription?.(project);
+    els.descPreview.textContent = descSummaryText(project, dom?.getActivePageId?.());
     els.descCard.classList.toggle('collapsed', descCollapsed);
     els.descToggle.setAttribute('aria-expanded', String(!descCollapsed));
     els.completeBtn.disabled = counts.open > 0 || project.status !== 'active';
@@ -739,6 +759,7 @@ export function createProjectOverlay({
                 <span class="project-desc-preview" data-el="descPreview"></span>
               </button>
               <button type="button" class="project-desc-max" data-el="descMax" title="${tr('Beschreibung maximieren')}" aria-label="${tr('Beschreibung maximieren')}">${iconSvg('maximize-2')}</button>
+              <button type="button" class="project-desc-add-page" data-el="descAddPage" data-testid="project-page-add" title="${tr('Beschreibung in Seiten aufteilen')}" hidden>＋ ${tr('Seite')}</button>
             </div>
             <div class="project-desc-body" data-testid="project-description"></div>
           </section>
@@ -796,12 +817,13 @@ export function createProjectOverlay({
       descToggle: q('[data-el="descToggle"]'),
       descMax: q('[data-el="descMax"]'),
       descPreview: q('[data-el="descPreview"]'),
+      descAddPage: q('[data-el="descAddPage"]'),
       tasksBox: q('[data-el="tasksBox"]'),
       comments: q('[data-el="comments"]'),
       history: q('[data-el="history"]'),
     };
     els.title.value = project.name;
-    descCollapsed = !plainText(project.description);
+    descCollapsed = !plainText(project.description) && !(project.pages || []).length;
 
     root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
     q('[data-testid="project-close"]').onclick = () => close();
@@ -904,19 +926,115 @@ export function createProjectOverlay({
       );
     };
 
-    // Rich-text description, exactly like a task note (images via paste/upload)
-    buildEditor(
-      q('[data-testid="project-description"]'),
-      () => (projectById(openId)?.description || ''),
-      (html) => {
-        const p = projectById(openId);
-        if (!p) return;
-        p.description = html;
-        els.descPreview.textContent = plainText(html).slice(0, 150) || tr('Keine Beschreibung');
-        scheduleDescription(p.id, html);
-      },
-      { getProjectId: () => openId },
-    );
+    // Optional description pages: without pages the editor is exactly the
+    // single rich-text field from before. With pages, a re-usable tab widget
+    // replaces it (owner writes; editors/viewers read).
+    let descMode = null;
+    let pagesEditor = null;
+
+    function mountDescription(project) {
+      const host = q('[data-testid="project-description"]');
+      const pages = project.pages || [];
+      const mode = pages.length ? 'pages' : 'single';
+      const canWrite = project.role === 'owner';
+      els.descAddPage.hidden = !(canWrite && mode === 'single');
+      if (mode === descMode) {
+        if (mode === 'pages' && pagesEditor) pagesEditor.setPages(pages);
+        return;
+      }
+      descMode = mode;
+      flushDescription();
+      host.innerHTML = '';
+      if (mode === 'single') {
+        pagesEditor = null;
+        buildEditor(
+          host,
+          () => projectById(openId)?.description || '',
+          (html) => {
+            const p = projectById(openId);
+            if (!p) return;
+            p.description = html;
+            els.descPreview.textContent = plainText(html).slice(0, 150) || tr('Keine Beschreibung');
+            scheduleDescription(p.id, html);
+          },
+          { getProjectId: () => openId, readOnly: !canWrite },
+        );
+      } else {
+        descCollapsed = false;
+        els.descCard.classList.remove('collapsed');
+        els.descToggle.setAttribute('aria-expanded', 'true');
+        pagesEditor = createPagesEditor({
+          host,
+          pages,
+          readOnly: !canWrite,
+          getProjectId: () => openId,
+          onCreate: async () => {
+            const page = await api.createProjectPage(openId, { title: tr('Neue Seite'), content: '' });
+            const p = projectById(openId);
+            if (p) p.pages = [...(p.pages || []), page];
+            return page;
+          },
+          onSave: (id, patch) => api.updateProjectPage(id, patch),
+          onDelete: async (page) => {
+            const p = projectById(openId);
+            if (!p) return false;
+            const remaining = (p.pages || []).filter((x) => x.id !== page.id);
+            const last = remaining.length === 0;
+            const name = page.title || tr('Ohne Titel');
+            const msg = last
+              ? tr('Seite „{name}“ löschen? Es ist die letzte Seite – danach erscheint wieder die Beschreibung als Einzeltext.', { name })
+              : tr('Seite „{name}“ löschen?', { name });
+            return new Promise((resolve) => {
+              askConfirm(msg, async () => {
+                try {
+                  await api.deleteProjectPage(page.id);
+                  const cur = projectById(openId);
+                  if (cur) cur.pages = remaining;
+                  if (!remaining.length) {
+                    const target = cur || p;
+                    mountDescription(target);
+                    sync(target);
+                  } else if (pagesEditor) {
+                    pagesEditor.setPages(remaining);
+                    if (cur) sync(cur);
+                  }
+                  resolve(true);
+                } catch (err) {
+                  console.error('[deleteProjectPage]', err);
+                  resolve(false);
+                }
+              }, tr('Löschen'));
+            });
+          },
+          onLocalChange: (pagesNow) => {
+            const p = projectById(openId);
+            if (p) p.pages = pagesNow;
+          },
+        });
+      }
+    }
+
+    els.descAddPage.onclick = async (e) => {
+      e.stopPropagation();
+      const p = projectById(openId);
+      if (!p || p.role !== 'owner' || descMode !== 'single') return;
+      els.descAddPage.disabled = true;
+      try {
+        const page = await api.createProjectPage(p.id, { title: tr('Neue Seite'), content: '' });
+        const cur = projectById(openId);
+        if (!cur) return;
+        cur.pages = [...(cur.pages || []), page];
+        mountDescription(cur);
+        sync(cur);
+        requestAnimationFrame(() => pagesEditor?.focusTitle());
+      } catch (err) {
+        console.error('[createProjectPage]', err);
+      } finally {
+        els.descAddPage.disabled = false;
+      }
+    };
+
+    mountDescription(project);
 
     // Quick-add into this project (lands in INBOX, project pre-assigned).
     // Clear + keep focus after Enter; the project remains the active context.
@@ -1003,7 +1121,14 @@ export function createProjectOverlay({
     buildProjectComments(els.comments, project.id);
     buildProjectHistory(els.history, project.id);
 
-    return { root, builtFor: project.id, els };
+    return {
+      root,
+      builtFor: project.id,
+      els,
+      flushPages: () => pagesEditor?.flush?.(),
+      syncDescription: (p) => mountDescription(p),
+      getActivePageId: () => pagesEditor?.getActiveId?.() || null,
+    };
   }
 
   function renderProjectOverlay() {

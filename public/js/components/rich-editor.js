@@ -11,7 +11,7 @@ let selHandler = null;
 /* Is a screenshot clipboard poll currently running? (prevents double starts) */
 let shotPoll = null;
 
-function buildEditor(wrap, getHtml, setHtml, { getProjectId = null } = {}) {
+function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = false } = {}) {
   wrap.innerHTML = `
     <div class="toolbar">
       <button data-cmd="bold" title="${tr('Fett')}"><b>B</b></button>
@@ -32,9 +32,19 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null } = {}) {
   ed.innerHTML = getHtml() || '';
   // Keep a width attribute as a fallback for browsers that drop inline styles
   // when an image is moved inside the contenteditable.
-  for (const img of ed.querySelectorAll('img')) {
-    const w = img.style.width;
-    if (/^\d+px$/.test(w)) img.setAttribute('width', String(parseInt(w, 10)));
+  const applyWidthFallback = () => {
+    for (const img of ed.querySelectorAll('img')) {
+      const w = img.style.width;
+      if (/^\d+px$/.test(w)) img.setAttribute('width', String(parseInt(w, 10)));
+    }
+  };
+  applyWidthFallback();
+  if (readOnly) {
+    ed.contentEditable = 'false';
+    const tb = wrap.querySelector('.toolbar');
+    if (tb) tb.hidden = true;
+    const file = wrap.querySelector('input[type=file]');
+    if (file) file.hidden = true;
   }
 
   // Image size: click an image -> selection frame + handle in the bottom right, drag dynamically;
@@ -500,6 +510,19 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null } = {}) {
       await insertImageFile(f, (html) => { restoreSel(); document.execCommand('insertHTML', false, html); setHtml(ed.innerHTML); }, getProjectId);
     }
   });
+
+  // Reusable handle for hosts that swap content in place (e.g. page tabs)
+  // without rebuilding the editor and losing selection/image overlays.
+  return {
+    element: ed,
+    getValue: () => ed.innerHTML,
+    setValue(html) {
+      hideImgHandle();
+      ed.innerHTML = html || '';
+      applyWidthFallback();
+    },
+    focus() { ed.focus(); },
+  };
 }
 
 async function insertImageFile(file, insert, getProjectId = null) {

@@ -2,10 +2,28 @@
 
 const { ERROR_CODES } = require('../errors');
 const { sendJson, sendError, readJsonBody, decodeParam } = require('../http');
+const { createPagesRoutes } = require('./pages-routes');
 
 /** Project CRUD plus guarded complete/reopen/archive transitions. */
 function createProjectRoutes({ store }) {
+  const pageRoutes = createPagesRoutes({
+    store,
+    ownerBase: '/api/projects',
+    pageBase: '/api/project-pages',
+    notifyPrefix: 'project',
+    methods: {
+      list: 'listProjectPages',
+      create: 'createProjectPage',
+      update: 'updateProjectPage',
+      remove: 'deleteProjectPage',
+      reorder: 'reorderProjectPages',
+    },
+  });
+
   async function handle({ req, res, method, pathname, userId, actor, notify }) {
+    // Optional project description pages (owner writes, members read).
+    if (await pageRoutes.handle({ req, res, method, pathname, userId, actor, notify })) return true;
+
     if (method === 'GET' && pathname === '/api/projects') {
       sendJson(res, 200, { projects: await store.listProjects(userId) });
       return true;

@@ -36,10 +36,10 @@ session cookies for the UI and bearer tokens for MCP/scripts.
   "recordedBuildTime": "2026-12-09T20:00:00.000Z",
   "commit": "abc1234",
   "buildTime": "2026-12-09T20:00:00.000Z",
-  "schemaVersion": "014",
-  "schemaVersionId": "014_project_time",
-  "latestSchemaVersion": "014",
-  "latestSchemaVersionId": "014_project_time",
+  "schemaVersion": "015",
+  "schemaVersionId": "015_project_pages",
+  "latestSchemaVersion": "015",
+  "latestSchemaVersionId": "015_project_pages",
   "minCompatibleSchema": "001",
   "database": "pglite",
   "compatible": true
@@ -215,6 +215,11 @@ curl -b cookies.txt \
 | `POST` | `/api/projects/:id/members` | Add member (`{username, role}`); owner only |
 | `PATCH` | `/api/projects/:id/members/:userId` | Change member role; owner only |
 | `DELETE` | `/api/projects/:id/members/:userId` | Remove member; owner only |
+| `GET` | `/api/projects/:id/pages` | Optional description pages (members read) |
+| `POST` | `/api/projects/:id/pages` | Create a description page (`{ title?, content? }`); owner only |
+| `PATCH` | `/api/project-pages/:id` | Update page title/content/position; owner only |
+| `DELETE` | `/api/project-pages/:id` | Delete page; owner only. Empty list returns to the single description |
+| `PATCH` | `/api/projects/:id/pages/order` | Reorder pages (`{ ids }`); owner only |
 
 Projects can have multiple owners, editors and viewers through
 `project_members`. `projects.user_id` remains the creator for compatibility;

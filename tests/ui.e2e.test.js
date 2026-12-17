@@ -1661,3 +1661,106 @@ test('UI E2E: project viewer cannot complete a task via the checkbox', async (t)
     assert.equal((await alice('GET', `/api/tasks/${task.id}`)).data.done, false);
   });
 });
+
+test('UI E2E: Project description pages — opt-in, autosave, switch flush and back to single text', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const project = (await alice('POST', '/api/projects', { name: 'Wiki', description: '<p>Basis-Text</p>' })).data;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Wiki' }).click();
+    await page.locator('[data-testid="project-overlay"]').waitFor();
+
+    // Without pages: exactly the single editor, no page widget.
+    assert.equal(await page.locator('.pages-shell').count(), 0);
+    await page.locator('[data-testid="project-description"] .editor').waitFor();
+    assert.match(await page.locator('[data-testid="project-description"] .editor').innerText(), /Basis-Text/);
+    assert.equal(await page.locator('[data-testid="project-page-add"]').isVisible(), true);
+
+    // Opt in: the first page turns the card into page tabs; description stays.
+    await page.locator('[data-testid="project-page-add"]').click();
+    await page.locator('.pages-shell').waitFor();
+    await page.locator('[data-testid="page-tab"]').waitFor();
+    assert.equal(await page.locator('[data-testid="project-page-add"]').isVisible(), false);
+    let state = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
+    assert.equal(state.pages.length, 1);
+    assert.equal(state.description, '<p>Basis-Text</p>');
+
+    // Rename + content autosave.
+    await page.locator('[data-testid="page-title"]').fill('Anforderungen');
+    await page.locator('.pages-editor .editor').click();
+    await page.keyboard.type('Erste Seite');
+    await page.waitForTimeout(800);
+    state = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
+    assert.equal(state.pages[0].title, 'Anforderungen');
+    assert.match(state.pages[0].content, /Erste Seite/);
+
+    // Second page; type and switch away before the debounce fires (flush).
+    await page.locator('[data-testid="page-add"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="page-tab"]').length === 2);
+    await page.locator('[data-testid="page-title"]').fill('Entscheidungen');
+    await page.locator('.pages-editor .editor').click();
+    await page.keyboard.type('Zweiter Inhalt');
+    await page.locator('[data-testid="page-tab"]', { hasText: 'Anforderungen' }).click();
+    await page.waitForFunction(() => /Erste Seite/.test(document.querySelector('.pages-editor .editor')?.innerText || ''));
+    await page.waitForTimeout(800);
+    state = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
+    const second = state.pages.find((p) => p.title === 'Entscheidungen');
+    assert.ok(second);
+    assert.match(second.content, /Zweiter Inhalt/);
+
+    // Reload: pages and content survive.
+    await page.locator('[data-testid="project-close"]').click();
+    await page.locator('[data-testid="project-overlay"]').waitFor({ state: 'detached' });
+    await page.reload();
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Wiki' }).click();
+    await page.locator('.pages-shell').waitFor();
+    await page.locator('[data-testid="page-tab"]', { hasText: 'Entscheidungen' }).click();
+    await page.waitForFunction(() => /Zweiter Inhalt/.test(document.querySelector('.pages-editor .editor')?.innerText || ''));
+
+    // Delete all pages -> back to the single text editor, description unchanged.
+    await page.locator('.page-tab-row', { hasText: 'Entscheidungen' }).locator('[data-testid="page-delete"]').click();
+    await page.locator('.confirm-dialog-backdrop .c-yes').click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="page-tab"]').length === 1);
+    await page.locator('.page-tab-row').first().locator('[data-testid="page-delete"]').click();
+    await page.locator('.confirm-dialog-backdrop .c-yes').click();
+    await page.locator('.pages-shell').waitFor({ state: 'detached' });
+    const single = page.locator('[data-testid="project-description"] .editor');
+    await single.waitFor();
+    assert.match(await single.innerText(), /Basis-Text/);
+    state = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
+    assert.equal(state.pages.length, 0);
+    assert.equal(state.description, '<p>Basis-Text</p>');
+  });
+});
+
+test('UI E2E: Project pages are read-only for viewers', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await srv.store.createUser({ username: 'carol', password: 'geheim', displayName: 'Carol' });
+  const project = (await alice('POST', '/api/projects', { name: 'Geteilt', description: '<p>Basis</p>' })).data;
+  await alice('POST', `/api/projects/${project.id}/members`, { username: 'carol', role: 'viewer' });
+  await alice('POST', `/api/projects/${project.id}/pages`, { title: 'Regeln', content: '<p>Nur lesen</p>' });
+  await alice('POST', `/api/projects/${project.id}/pages`, { title: 'Links', content: '<p>Zweite</p>' });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl, { username: 'carol', password: 'geheim' });
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Geteilt' }).click();
+    await page.locator('.pages-shell').waitFor();
+    assert.equal(await page.locator('[data-testid="page-tab"]').count(), 2);
+    assert.equal(await page.locator('[data-testid="page-add"]').count(), 0);
+    assert.equal(await page.locator('[data-testid="page-delete"]').count(), 0);
+    assert.equal(await page.locator('[data-testid="page-title"]').getAttribute('readonly'), '');
+    assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'false');
+    assert.equal(await page.locator('.pages-editor .toolbar').isVisible(), false);
+    assert.match(await page.locator('.pages-editor .editor').innerText(), /Nur lesen/);
+    await page.locator('[data-testid="page-tab"]', { hasText: 'Links' }).click();
+    await page.waitForFunction(() => /Zweite/.test(document.querySelector('.pages-editor .editor')?.innerText || ''));
+  });
+});
