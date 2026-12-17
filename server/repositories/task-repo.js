@@ -235,7 +235,7 @@ function createTaskRepo(db, { history, tags, projects, access }) {
   }
 
   async function updateTask(userId, taskId, patch = {}, actor = 'system') {
-    let responseUserId = userId;
+    let transferredOwner = null;
     return db.transaction(async (tx) => {
       if (!(await access.canEditTask(tx, userId, taskId))) return null;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
@@ -278,7 +278,7 @@ function createTaskRepo(db, { history, tags, projects, access }) {
           }
         }
         addSet('owner_id', nextOwner);
-        if (nextOwner) responseUserId = nextOwner;
+        if (nextOwner) transferredOwner = nextOwner;
       }
 
       if (sets.length > 1) {
@@ -307,8 +307,12 @@ function createTaskRepo(db, { history, tags, projects, access }) {
       const newSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
       await history.recordHistoryTx(tx, { userId, taskId, actor, action: 'update', oldSnap, newSnap });
 
-      return taskId;
-    }).then((id) => (id ? getTaskById(responseUserId, id) : null));
+      return transferredOwner ? { id: taskId, ownerId: transferredOwner, ok: true } : taskId;
+    }).then((result) => {
+      if (!result) return null;
+      if (typeof result === 'string') return getTaskById(userId, result);
+      return result;
+    });
   }
 
   async function deleteTask(userId, taskId, actor = 'system') {
