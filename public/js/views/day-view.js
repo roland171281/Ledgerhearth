@@ -86,6 +86,8 @@ function renderDay(main, dateStr) {
         <div id="sec-extras"></div>
         <div class="add-extra-row">
           <input id="extra-input" placeholder="${tr('Was war es? z.B. SCRUM RETRO, Meeting, Support … (Enter)')}" />
+          <select id="extra-project" aria-label="${tr('Projekt (optional)')}"><option value="">${tr('Projekt (optional)')}</option>${(getData().projects || []).map((p) => `<option value="${p.id}">${p.name}</option>`).join('')}</select>
+          <input id="extra-hours" type="number" min="0" max="24" step="0.25" value="0" aria-label="${tr('Dauer (Stunden)')}" />
           <button id="extra-add">${tr('+ Eintrag')}</button>
         </div>
       </div>
@@ -473,7 +475,9 @@ function renderDay(main, dateStr) {
     if (!v) return;
     getData().days[dateStr] = getData().days[dateStr] || {};
     getData().days[dateStr].extras = getData().days[dateStr].extras || [];
-    const ex = { id: uid(), title: v, hours: 0 };
+    const projectId = $('#extra-project')?.value || null;
+    const hours = Math.max(0, Math.min(24, Math.round((parseFloat($('#extra-hours')?.value) || 0) * 10) / 10));
+    const ex = { id: uid(), title: v, hours, projectId };
     getData().days[dateStr].extras.push(ex);
     api.addExtra(dateStr, ex).catch((e) => console.error('[addExtra]', e));
     render();

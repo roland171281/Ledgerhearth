@@ -1620,13 +1620,11 @@ test('UI E2E: project task picker and private project time', async (t) => {
     const workState = (await alice('GET', '/api/state')).data.tasks.find((x) => x.id === bobTask.id);
     assert.deepEqual(workState.workHours, { [today]: 1.5 });
 
-    await page.locator('[data-testid="nav-projects"]').click();
-    await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).click();
-    await page.locator('[data-testid="project-time-add"]').click();
-    await page.locator('[data-testid="project-time-hours"]').fill('2');
-    await page.locator('[data-testid="project-time-title"]').fill('Projekt-Meeting');
-    await page.locator('[data-testid="project-time-submit"]').click();
-    await page.locator('[data-testid="project-time"] .project-time-row', { hasText: 'Projekt-Meeting' }).waitFor();
+    await page.locator('#extra-input').fill('Projekt-Meeting');
+    await page.locator('#extra-project').selectOption(project.id);
+    await page.locator('#extra-hours').fill('2');
+    await page.locator('#extra-add').click();
+    await page.locator('#sec-extras .extra-row', { hasText: 'Projekt-Meeting' }).waitFor();
     const extra = (await alice('GET', '/api/state')).data.days[today].extras.find((x) => x.title === 'Projekt-Meeting');
     assert.equal(extra.projectId, project.id);
     assert.equal(extra.hours, 2);

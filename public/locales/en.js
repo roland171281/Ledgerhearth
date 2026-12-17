@@ -460,6 +460,7 @@
     // Projects
     'PROJEKTE': 'PROJECTS',
     'Projekt': 'Project',
+    'Projekt (optional)': 'Project (optional)',
     'Eigentümer': 'Owner',
     'Projekt teilen': 'Share project',
     'Editor': 'Editor',
