@@ -929,3 +929,39 @@ body.project-overlay-open #overlay-root { padding: 60px; }
   border-radius: 6px; padding: 7px 9px; cursor: pointer; font-size: calc(12px * var(--font-scale));
 }
 .project-more-menu .project-archive-btn:hover { background: var(--hover); }
+
+/* Project owner + shared-with line in the header; clipped until hover. */
+.project-sharing-bar {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  max-width: min(430px, 42vw); padding: 4px 7px;
+  border: 1px solid transparent; border-radius: 8px;
+  color: var(--muted); font-size: calc(12px * var(--font-scale));
+  white-space: nowrap; overflow: hidden; cursor: pointer;
+}
+.project-sharing-bar:hover,
+.project-sharing-bar:focus-within {
+  max-width: min(900px, 72vw); white-space: normal; flex-wrap: wrap;
+  overflow: visible; background: var(--card); border-color: var(--border);
+}
+.project-sharing-label {
+  font-size: calc(9.5px * var(--font-scale)); font-weight: 700;
+  letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+}
+.project-sharing-owner { color: var(--text); font-weight: 600; }
+.project-sharing-divider { width: 1px; height: 13px; background: var(--border); flex: none; }
+.project-sharing-names { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+.project-sharing-bar:hover .project-sharing-names { flex-wrap: wrap; overflow: visible; }
+.project-sharing-person { display: inline-flex; align-items: center; gap: 2px; color: var(--text); white-space: nowrap; }
+.project-sharing-remove {
+  border: none; background: transparent; color: var(--muted); cursor: pointer;
+  padding: 0 2px; font-size: calc(12px * var(--font-scale)); line-height: 1;
+}
+.project-sharing-remove:hover { color: var(--danger); }
+.project-sharing-empty { color: var(--muted); font-style: italic; }
+
+.project-row-owner {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); font-size: calc(11px * var(--font-scale));
+}
+.project-row-owner-icon { width: 13px; height: 13px; color: var(--muted); }

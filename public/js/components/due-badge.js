@@ -27,6 +27,6 @@ export function dueBadge(t, { compact = false } = {}) {
     state: info.state,
     label,
     title: info.title,
-    html: `<span class="due-slot due-${info.state}" title="${info.title}" aria-label="${info.title}">${iconSvg(icon, 'icon-due')}${label}</span>`,
+    html: `<span class="due-slot due-${info.state}" title="${info.title}" aria-label="${info.title}">${iconSvg(icon, 'icon-due')}<span class="due-label">${label}</span></span>`,
   };
 }

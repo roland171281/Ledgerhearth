@@ -457,3 +457,6 @@ body:not(.dark) .list-bar {
 .empty-state { color: var(--muted); text-align: center; padding: 60px 0; font-size: calc(14px * var(--font-scale)); }
 
 }
+
+/* Put the date label down to the bottom edge of the warning triangle. */
+.due-slot .due-label { position: relative; top: 1px; }

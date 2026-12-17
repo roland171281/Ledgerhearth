@@ -64,10 +64,14 @@ export function createProjectsView({ getData, render, loadAllData, projectCounts
         row.dataset.testid = 'project-row';
         row.dataset.projectId = p.id;
         row.title = p.name;
+        const owners = (p.members || []).filter((m) => m.role === 'owner');
+        const ownerNames = owners.map((m) => m.displayName || m.username);
+        const ownerLabel = ownerNames.length ? `${ownerNames[0]}${ownerNames.length > 1 ? ` +${ownerNames.length - 1}` : ''}` : '';
         row.innerHTML = `
           ${iconSvg('folder', 'project-list-icon')}
+          ${ownerLabel ? `<span class="project-row-owner" title="${ownerNames.join(', ')}">${iconSvg('user-round', 'project-row-owner-icon')}${ownerLabel}</span>` : ''}
           <span class="project-row-name"></span>
-          ${p.members && p.members.length > 1 ? `<span class="project-shared-badge">${tr('Geteilt')} · ${p.members.length}</span>` : ''}
+          ${p.members && p.members.length > 1 ? `<span class="project-shared-badge">${iconSvg('user-round', 'shared-badge-icon')}${tr('Geteilt')} · ${p.members.length}</span>` : ''}
           <span class="project-row-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span>
           <span class="project-row-meta">${tr('{done} von {total} erledigt', { done: counts.done, total: counts.total })}</span>`;
         row.querySelector('.project-row-name').textContent = p.name;
@@ -154,17 +158,23 @@ export function createProjectOverlay({
     return String(name || '?').trim().split(/\s+/).map((x) => x[0] || '').slice(0, 2).join('').toUpperCase();
   }
 
-  function memberStack(project) {
+  function sharingBar(project) {
     const members = project.members || [];
     if (!members.length) return '';
-    const shown = members.slice(0, 4).map((m) =>
-      `<span class="project-member-avatar" data-role="${m.role}" title="${m.displayName || m.username} (${m.role})">${initials(m.displayName || m.username)}</span>`
-    ).join('');
-    const more = members.length > 4 ? `<span class="project-member-avatar more">+${members.length - 4}</span>` : '';
+    const owners = members.filter((m) => m.role === 'owner');
+    const shared = members.filter((m) => m.role !== 'owner');
+    const ownerText = owners.map((m) => m.displayName || m.username).join(', ') || '—';
     const owner = project.role === 'owner';
-    const tag = owner ? 'button' : 'div';
-    const attrs = owner ? 'type="button" data-el="memberStack"' : '';
-    return `<${tag} ${attrs} class="project-member-stack" title="${owner ? tr('Mitglieder verwalten') : tr('Projektmitglieder')}">${shown}${more}</${tag}>`;
+    const sharedHtml = shared.length
+      ? shared.map((m) => `<span class="project-sharing-person">${m.displayName || m.username}${owner ? `<button type="button" class="project-sharing-remove" data-share-remove="${m.id}" title="${tr('Mitglied entfernen')}">×</button>` : ''}</span>`).join('')
+      : `<span class="project-sharing-empty">${tr('Nur du')}</span>`;
+    const attrs = owner ? 'data-el="sharingBar" role="button" tabindex="0"' : 'data-el="sharingBar"';
+    return `<div ${attrs} class="project-sharing-bar" title="${owner ? tr('Mitglieder verwalten') : tr('Projektmitglieder')}">
+      <span class="project-sharing-label">${tr('Owner')}</span><span class="project-sharing-owner">${ownerText}</span>
+      <span class="project-sharing-divider"></span>
+      <span class="project-sharing-label">${tr('Geteilt mit')}</span>
+      <span class="project-sharing-names">${sharedHtml}</span>
+    </div>`;
   }
 
   async function refresh() {
@@ -636,7 +646,7 @@ export function createProjectOverlay({
               <input class="project-title-input" data-testid="project-title" value="" aria-label="${tr('Projektname')}" />
             </div>
           </div>
-          ${memberStack(project)}
+          ${sharingBar(project)}
           <span class="spacer"></span>
           <button type="button" class="btn project-complete-btn" data-testid="project-complete">${iconSvg('check', 'button-icon')} ${tr('Abschließen')}</button>
           <button type="button" class="btn" data-testid="project-reopen" hidden>${tr('Wieder öffnen')}</button>
@@ -789,7 +799,29 @@ export function createProjectOverlay({
       api.archiveProject(openId).then(refresh).catch((e) => console.error('[archiveProject]', e));
     });
     q('[data-testid="project-share"]')?.addEventListener('click', () => openShareDialog(projectById(openId)));
-    q('[data-el="memberStack"]')?.addEventListener('click', () => openShareDialog(projectById(openId)));
+    const sharingBarEl = q('[data-el="sharingBar"]');
+    sharingBarEl?.addEventListener('click', (e) => {
+      if (e.target.closest('[data-share-remove]')) return;
+      if (projectById(openId)?.role === 'owner') openShareDialog(projectById(openId));
+    });
+    sharingBarEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (projectById(openId)?.role === 'owner') openShareDialog(projectById(openId));
+      }
+    });
+    for (const btn of sharingBarEl?.querySelectorAll('[data-share-remove]') || []) {
+      btn.onclick = async (e) => {
+        e.stopPropagation();
+        try {
+          await api.removeProjectMember(openId, btn.dataset.shareRemove);
+          await loadAllData();
+          render();
+        } catch (err) {
+          console.error('[removeProjectMember]', err);
+        }
+      };
+    }
     q('[data-testid="project-delete"]').onclick = () => {
       const p = projectById(openId);
       if (!p) return;
