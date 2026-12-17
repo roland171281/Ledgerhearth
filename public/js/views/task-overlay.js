@@ -411,6 +411,8 @@ function buildOverlay(t) {
   const setOwner = (value) => {
     if (!value) return;
     t.ownerId = value;
+    const member = ownerOptions().find((m) => m.value === value);
+    if (member) t.ownerName = member.label;
     patchTaskRemote(t.id, { ownerId: value });
     render();
   };

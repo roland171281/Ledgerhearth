@@ -300,9 +300,10 @@ export function createProjectOverlay({
     const stamp = `<span class="stamp">in ${listName}</span>`;
     const subs = subBadge(t);
     const cCount = taskCommentCount(t);
-    const ownerInitials = initials(t.ownerName || t.ownerId || '?');
-    row.innerHTML = `<div class="check" title="${tr('Erledigt')}"></div><span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span><span class="project-task-owner" title="${tr('Eigentümer')}: ${t.ownerName || t.ownerId || ''}">${ownerInitials}</span><span class="t"></span>${stamp}${subs}${due.html}<button class="c-btn${cCount ? ' has-comments' : ''}" title="${tr('Kommentare')}" aria-label="${tr('Kommentare')}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
+    const ownerName = t.ownerName || t.ownerId || '';
+    row.innerHTML = `<div class="check" title="${tr('Erledigt')}"></div><span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span><span class="project-task-owner" title="${tr('Eigentümer')}: ${ownerName}">${iconSvg('user-round')}<span class="project-task-owner-name"></span></span><span class="t"></span>${stamp}${subs}${due.html}<button class="c-btn${cCount ? ' has-comments' : ''}" title="${tr('Kommentare')}" aria-label="${tr('Kommentare')}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
     row.querySelector('.t').textContent = t.title || tr('(ohne Titel)');
+    row.querySelector('.project-task-owner-name').textContent = ownerName;
     row.querySelector('.check').onclick = (e) => {
       e.stopPropagation();
       if (t.done) reopenTask(t); else completeTask(t);
@@ -620,6 +621,10 @@ export function createProjectOverlay({
     els.taskCommentsToggle.setAttribute('aria-pressed', String(showAllTaskComments));
     els.tasksCard.classList.toggle('collapsed', tasksCollapsed);
     els.tasksHead.setAttribute('aria-expanded', String(!tasksCollapsed));
+    if (els.sharingHost) {
+      els.sharingHost.innerHTML = sharingBar(project);
+      els.bindSharingBar?.();
+    }
     els.descPreview.textContent = plainText(project.description)
       ? plainText(project.description).slice(0, 150)
       : tr('Keine Beschreibung');
@@ -646,7 +651,7 @@ export function createProjectOverlay({
               <input class="project-title-input" data-testid="project-title" value="" aria-label="${tr('Projektname')}" />
             </div>
           </div>
-          ${sharingBar(project)}
+          <span class="project-sharing-host" data-el="sharingHost">${sharingBar(project)}</span>
           <span class="spacer"></span>
           <button type="button" class="btn project-complete-btn" data-testid="project-complete">${iconSvg('check', 'button-icon')} ${tr('Abschließen')}</button>
           <button type="button" class="btn" data-testid="project-reopen" hidden>${tr('Wieder öffnen')}</button>
@@ -719,6 +724,7 @@ export function createProjectOverlay({
       taskCount: q('[data-el="taskCount"]'),
       tasksCard: q('[data-el="tasksCard"]'),
       tasksHead: q('[data-el="tasksHead"]'),
+      sharingHost: q('[data-el="sharingHost"]'),
       taskCommentsToggle: q('[data-el="taskCommentsToggle"]'),
       taskCommentsCount: q('[data-el="taskCommentsCount"]'),
       descCard: q('[data-el="descCard"]'),
@@ -799,29 +805,32 @@ export function createProjectOverlay({
       api.archiveProject(openId).then(refresh).catch((e) => console.error('[archiveProject]', e));
     });
     q('[data-testid="project-share"]')?.addEventListener('click', () => openShareDialog(projectById(openId)));
-    const sharingBarEl = q('[data-el="sharingBar"]');
-    sharingBarEl?.addEventListener('click', (e) => {
-      if (e.target.closest('[data-share-remove]')) return;
-      if (projectById(openId)?.role === 'owner') openShareDialog(projectById(openId));
-    });
-    sharingBarEl?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
+    els.bindSharingBar = () => {
+      const sharingBarEl = els.sharingHost?.querySelector('[data-el="sharingBar"]');
+      sharingBarEl?.addEventListener('click', (e) => {
+        if (e.target.closest('[data-share-remove]')) return;
         if (projectById(openId)?.role === 'owner') openShareDialog(projectById(openId));
-      }
-    });
-    for (const btn of sharingBarEl?.querySelectorAll('[data-share-remove]') || []) {
-      btn.onclick = async (e) => {
-        e.stopPropagation();
-        try {
-          await api.removeProjectMember(openId, btn.dataset.shareRemove);
-          await loadAllData();
-          render();
-        } catch (err) {
-          console.error('[removeProjectMember]', err);
+      });
+      sharingBarEl?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (projectById(openId)?.role === 'owner') openShareDialog(projectById(openId));
         }
-      };
-    }
+      });
+      for (const btn of sharingBarEl?.querySelectorAll('[data-share-remove]') || []) {
+        btn.onclick = async (e) => {
+          e.stopPropagation();
+          try {
+            await api.removeProjectMember(openId, btn.dataset.shareRemove);
+            await loadAllData();
+            render();
+          } catch (err) {
+            console.error('[removeProjectMember]', err);
+          }
+        };
+      }
+    };
+    els.bindSharingBar();
     q('[data-testid="project-delete"]').onclick = () => {
       const p = projectById(openId);
       if (!p) return;
