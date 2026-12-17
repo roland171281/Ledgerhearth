@@ -114,11 +114,14 @@ function addTask(title, list, draft = false) {
   return t;
 }
 function getTask(id) { return draftTask && draftTask.id === id ? draftTask : getData().tasks.find((t) => t.id === id); }
-function tasksIn(list) {
-  if (list === 'done') return getData().tasks.filter((t) => t.list === 'done');
-  return getData().tasks.filter((t) => t.list === list && !t.done);
+function isOwned(t) {
+  return t.owned !== false;
 }
-function doneCount(list) { return getData().tasks.filter((t) => t.list === list && t.done).length; }
+function tasksIn(list) {
+  if (list === 'done') return getData().tasks.filter((t) => isOwned(t) && t.list === 'done');
+  return getData().tasks.filter((t) => isOwned(t) && t.list === list && !t.done);
+}
+function doneCount(list) { return getData().tasks.filter((t) => isOwned(t) && t.list === list && t.done).length; }
 
 // Log work: workDays = days on which work was done on the task
 function toggleWorkDay(t, dateStr, on) {
@@ -249,9 +252,9 @@ function subBadge(t) {
 
 function dayTasks(dateStr) {
   return {
-    done: getData().tasks.filter((t) => t.completedAt && t.completedAt.startsWith(dateStr))
+    done: getData().tasks.filter((t) => isOwned(t) && t.completedAt && t.completedAt.startsWith(dateStr))
       .sort((a, b) => a.completedAt.localeCompare(b.completedAt)),
-    worked: getData().tasks.filter((t) => (t.workDays || []).includes(dateStr)),
+    worked: getData().tasks.filter((t) => isOwned(t) && (t.workDays || []).includes(dateStr)),
   };
 }
 

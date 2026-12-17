@@ -480,6 +480,7 @@
     'Owner': 'Owner',
     'Geteilt mit': 'Shared with',
     'Nur du': 'Only you',
+    'Historische Arbeit an einer nicht mehr sichtbaren Aufgabe': 'Historical work on a task that is no longer visible',
     'Projekte': 'Projects',
     'Kein Projekt': 'No project',
     'Neues Projekt': 'New project',

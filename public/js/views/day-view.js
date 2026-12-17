@@ -27,7 +27,7 @@ export function createDayView({
 
 function renderDay(main, dateStr) {
   const isToday = dateStr === todayStr();
-  const todayGroups = isToday ? selectToday(getData().tasks, dateStr) : null;
+  const todayGroups = isToday ? selectToday(getData().tasks.filter((t) => t.owned !== false), dateStr) : null;
   const { done, worked } = dayTasks(dateStr);
 
   function countCommentTasks() {
@@ -409,36 +409,41 @@ function renderDay(main, dateStr) {
     const extras = getExtras();
     if (!extras.length) el.innerHTML = '';
     for (const x of extras) {
+      const hist = !!x.historical;
       const row = document.createElement('div');
-      row.className = 'mini-task extra-row';
+      row.className = 'mini-task extra-row' + (hist ? ' historical' : '');
       row.innerHTML = `<span class="t"></span>
         <span class="hours-wrap" title="${tr('Stunden (Mausrad = ±0,5h)')}">
           <input class="hours-input extra-hours" type="text" inputmode="decimal" data-xid="${x.id}"
-                 value="${fmtHours(x.hours || 0).slice(0, -1)}" /> h</span>
-        <button class="mini-x" title="${tr('Eintrag löschen')}">✕</button>`;
+                 value="${fmtHours(x.hours || 0).slice(0, -1)}" ${hist ? 'readonly' : ''} /> h</span>
+        ${hist ? '' : '<button class="mini-x" title="' + tr('Eintrag löschen') + '">✕</button>'}`;
       const tEl = row.querySelector('.t');
       tEl.textContent = x.title;
-      tEl.contentEditable = 'true';
-      tEl.spellcheck = false;
-      tEl.oninput = () => {
-        x.title = tEl.textContent.trim();
-        queueMutation('extra-title:' + x.id, (opts) => api.patchExtra(x.id, { title: x.title }, opts));
-      };
-      tEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); tEl.blur(); } };
-      row.querySelector('.mini-x').onclick = () => {
-        const dd = getData().days[dateStr];
-        dd.extras = (dd.extras || []).filter((z) => z.id !== x.id);
-        if (!dd.extras.length) delete dd.extras;
-        cancelMutation('extra-title:' + x.id);
-        cancelMutation('extra-hours:' + x.id);
-        api.deleteExtra(x.id).catch((e) => console.error('[deleteExtra]', e));
-        render();
-      };
+      if (hist) {
+        tEl.title = tr('Historische Arbeit an einer nicht mehr sichtbaren Aufgabe');
+      } else {
+        tEl.contentEditable = 'true';
+        tEl.spellcheck = false;
+        tEl.oninput = () => {
+          x.title = tEl.textContent.trim();
+          queueMutation('extra-title:' + x.id, (opts) => api.patchExtra(x.id, { title: x.title }, opts));
+        };
+        tEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); tEl.blur(); } };
+        row.querySelector('.mini-x').onclick = () => {
+          const dd = getData().days[dateStr];
+          dd.extras = (dd.extras || []).filter((z) => z.id !== x.id);
+          if (!dd.extras.length) delete dd.extras;
+          cancelMutation('extra-title:' + x.id);
+          cancelMutation('extra-hours:' + x.id);
+          api.deleteExtra(x.id).catch((e) => console.error('[deleteExtra]', e));
+          render();
+        };
+      }
       el.appendChild(row);
     }
     for (const inp of el.querySelectorAll('.extra-hours')) {
       const x = getExtras().find((z) => z.id === inp.dataset.xid);
-      if (!x) continue;
+      if (!x || x.historical) continue;
       const setHours = (v) => {
         v = Math.max(0, Math.min(24, Math.round(v * 10) / 10));
         x.hours = v;

@@ -31,7 +31,7 @@ function createTaskRepo(db, { history, tags, projects, access }) {
         WHERE t.id IN (${ownedOrShared}) ORDER BY t.created_at DESC, t.id DESC`, [userId]),
       db.query(`SELECT * FROM subtasks WHERE task_id IN (${ownedOrShared}) ORDER BY position ASC, id ASC`, [userId]),
       db.query(`SELECT * FROM comments WHERE task_id IN (${ownedOrShared}) ORDER BY created_at ASC, id ASC`, [userId]),
-      db.query(`SELECT task_id, work_date, hours FROM work_logs WHERE task_id IN (${ownedOrShared}) ORDER BY work_date ASC`, [userId]),
+      db.query('SELECT task_id, work_date, hours, task_title FROM work_logs WHERE user_id = $1 ORDER BY work_date ASC', [userId]),
       db.query(`SELECT task_id, tag_name FROM task_tags WHERE task_id IN (${ownedOrShared}) ORDER BY tag_name ASC`, [userId]),
       db.query('SELECT work_date, notes FROM days WHERE user_id = $1', [userId]),
       db.query('SELECT id, work_date, title, hours FROM day_extras WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
@@ -64,7 +64,8 @@ function createTaskRepo(db, { history, tags, projects, access }) {
         tags: [],
         workDays: [],
       };
-      t.accessRole = t.ownerId === userId ? 'owner' : (projectRoleById.get(t.projectId) || null);
+      t.owned = t.ownerId === userId;
+      t.accessRole = t.owned ? 'owner' : (projectRoleById.get(t.projectId) || null);
       taskMap.set(t.id, t);
       tasks.push(t);
     }
@@ -120,6 +121,22 @@ function createTaskRepo(db, { history, tags, projects, access }) {
         id: ex.id,
         title: ex.title || '',
         hours: Number(ex.hours || 0),
+      });
+    }
+
+    // Work logs stay with the worker. If the task is no longer accessible,
+    // keep the date/hours as a read-only historical diary entry.
+    for (const w of workR.rows) {
+      if (taskMap.has(w.task_id)) continue;
+      const date = w.work_date;
+      if (!days[date]) days[date] = { notes: '' };
+      if (!days[date].extras) days[date].extras = [];
+      days[date].extras.push({
+        id: `hist-${w.task_id}-${date}`,
+        title: String(w.task_title || 'Aufgabe'),
+        hours: Number(w.hours || 0),
+        historical: true,
+        taskId: w.task_id,
       });
     }
 
@@ -198,9 +215,9 @@ function createTaskRepo(db, { history, tags, projects, access }) {
         for (const d of input.workDays) {
           if (!DATE_RE.test(String(d))) continue;
           await tx.query(
-            `INSERT INTO work_logs (user_id, task_id, work_date, hours)
-             VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
-            [userId, id, d, clampHours(hrsMap[d] || 0)]
+            `INSERT INTO work_logs (user_id, task_id, work_date, hours, task_title)
+             VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+            [userId, id, d, clampHours(hrsMap[d] || 0), title]
           );
         }
       }
@@ -218,6 +235,7 @@ function createTaskRepo(db, { history, tags, projects, access }) {
   }
 
   async function updateTask(userId, taskId, patch = {}, actor = 'system') {
+    let responseUserId = userId;
     return db.transaction(async (tx) => {
       if (!(await access.canEditTask(tx, userId, taskId))) return null;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
@@ -260,6 +278,7 @@ function createTaskRepo(db, { history, tags, projects, access }) {
           }
         }
         addSet('owner_id', nextOwner);
+        if (nextOwner) responseUserId = nextOwner;
       }
 
       if (sets.length > 1) {
@@ -289,7 +308,7 @@ function createTaskRepo(db, { history, tags, projects, access }) {
       await history.recordHistoryTx(tx, { userId, taskId, actor, action: 'update', oldSnap, newSnap });
 
       return taskId;
-    }).then((id) => (id ? getTaskById(userId, id) : null));
+    }).then((id) => (id ? getTaskById(responseUserId, id) : null));
   }
 
   async function deleteTask(userId, taskId, actor = 'system') {
@@ -400,8 +419,8 @@ function createTaskRepo(db, { history, tags, projects, access }) {
       for (const d of snap.workDays || []) {
         if (!DATE_RE.test(String(d))) continue;
         await tx.query(
-          'INSERT INTO work_logs (user_id, task_id, work_date, hours) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
-          [userId, taskId, d, clampHours(hrsMap[d] || 0)]
+          'INSERT INTO work_logs (user_id, task_id, work_date, hours, task_title) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING',
+          [userId, taskId, d, clampHours(hrsMap[d] || 0), String(snap.title || '')]
         );
       }
 

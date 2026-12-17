@@ -244,6 +244,7 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pf
       '001_init', '002_priority_invert', '003_user_locale', '004_user_prefs',
       '005_theme_unset', '006_user_admin', '007_user_font_size', '008_app_meta',
       '009_projects', '010_project_description', '011_project_journal', '012_project_sharing',
+      '013_worklog_history',
     ]);
 
     // Old-style writes (no project_id) still work; the column defaults to NULL.
@@ -348,6 +349,17 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     const blockedRemove = await alice('DELETE', `/api/projects/${project.id}/members/${carol.id}`);
     assert.equal(blockedRemove.status, 409);
     assert.equal(blockedRemove.data.code, 'PROJECT_MEMBER_HAS_TASKS');
+
+    // Work logs stay with the worker after a personal task changes owner.
+    const personal = (await bobClient('POST', '/api/tasks', { title: 'Persönliche Arbeit' })).data;
+    assert.equal((await bobClient('PUT', `/api/tasks/${personal.id}/work/2026-12-15`, { hours: 2 })).status, 200);
+    assert.equal((await bobClient('PATCH', `/api/tasks/${personal.id}`, { ownerId: carol.id })).status, 200);
+    const bobState = (await bobClient('GET', '/api/state')).data;
+    assert.equal(bobState.tasks.some((t) => t.id === personal.id), false);
+    const historical = (bobState.days['2026-12-15']?.extras || []).find((x) => x.historical && x.taskId === personal.id);
+    assert.ok(historical);
+    assert.equal(historical.title, 'Persönliche Arbeit');
+    assert.equal(historical.hours, 2);
 
     // Last owner protection: Bob demotes Alice, then cannot demote himself.
     const aliceId = (await srv.store.getUserByUsername('alice')).id;

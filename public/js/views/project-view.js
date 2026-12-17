@@ -171,10 +171,10 @@ export function createProjectOverlay({
     const owner = project.role === 'owner';
     const chips = members.map((m) => {
       const role = m.role === 'owner' ? tr('Owner') : m.role === 'editor' ? tr('Editor') : tr('Viewer');
-      return `<span class="project-member-chip" data-role="${m.role}" title="${m.displayName || m.username} (${role})">${iconSvg('user-round', 'project-member-icon')}<span>${m.displayName || m.username}</span><span class="project-member-role">${role}</span></span>`;
+      return `<span class="project-member-chip" data-role="${m.role}" title="${m.displayName || m.username} (${role})">${iconSvg('user-round', 'project-member-icon')}<span>${m.displayName || m.username}</span></span>`;
     }).join('');
-    return `<div class="project-members-panel" data-el="membersPanel"${owner ? ' role="button" tabindex="0" title="' + tr('Mitglieder verwalten') + '"' : ''}>
-      <span class="project-members-label">${tr('Mitglieder')}</span><span class="project-member-chips">${chips}</span>
+    return `<div class="project-members-panel" data-el="membersPanel" title="${owner ? tr('Mitglieder verwalten') : tr('Projektmitglieder')}"${owner ? ' role="button" tabindex="0"' : ''}>
+      <span class="project-members-icon">${iconSvg('users')}</span><span class="project-members-sep"></span><span class="project-member-chips">${chips}</span>
     </div>`;
   }
 
@@ -341,7 +341,7 @@ export function createProjectOverlay({
     menu.querySelector('.field-option[aria-selected="true"]:not(:disabled)')?.focus();
   }
 
-  function makeProjectMiniRow(t, groupKey, canTransfer) {
+  function makeProjectMiniRow(t, groupKey, canTransfer, project) {
     const row = document.createElement('div');
     row.className = 'mini-task today-task project-mini-task';
     row.classList.toggle('done', !!t.done);
@@ -354,7 +354,9 @@ export function createProjectOverlay({
     const subs = subBadge(t);
     const cCount = taskCommentCount(t);
     const ownerName = t.ownerName || t.ownerId || '';
-    row.innerHTML = `<div class="check" title="${tr('Erledigt')}"></div><span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span><button type="button" class="project-task-owner" aria-haspopup="listbox" aria-expanded="false" style="--owner-color:${ownerColor(ownerName)}" title="${tr('Eigentümer')}: ${ownerName}">${iconSvg('user-round')}<span class="project-task-owner-name"></span></button><span class="t"></span>${stamp}${subs}${due.html}<button class="c-btn${cCount ? ' has-comments' : ''}" title="${tr('Kommentare')}" aria-label="${tr('Kommentare')}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
+    const ownerMember = (project.members || []).find((m) => m.id === t.ownerId);
+    const ownerRole = ownerMember?.role || 'editor';
+    row.innerHTML = `<div class="check" title="${tr('Erledigt')}"></div><span class="prio ${prioClass(t.priority)}">P${t.priority || 5}</span><button type="button" class="project-task-owner" data-role="${ownerRole}" aria-haspopup="listbox" aria-expanded="false" title="${tr('Eigentümer')}: ${ownerName}">${iconSvg('user-round')}<span class="project-task-owner-name"></span></button><span class="t"></span>${stamp}${subs}${due.html}<button class="c-btn${cCount ? ' has-comments' : ''}" title="${tr('Kommentare')}" aria-label="${tr('Kommentare')}">${iconSvg('message-square', 'icon-comments button-icon')}<span class="c-count">${cCount || ''}</span></button>`;
     row.querySelector('.t').textContent = t.title || tr('(ohne Titel)');
     row.querySelector('.project-task-owner-name').textContent = ownerName;
     const ownerBtn = row.querySelector('.project-task-owner');
@@ -401,7 +403,7 @@ export function createProjectOverlay({
       group.innerHTML = `<div class="today-group-head"><span class="today-dot ${g.dot}"></span>${g.label}<span class="today-count">${g.tasks.length}</span></div>`;
       const sorted = sortTasks(g.tasks, g.key === 'done' ? 'done' : 'inbox');
       for (const t of sorted) {
-        const row = makeProjectMiniRow(t, g.key, canTransfer);
+        const row = makeProjectMiniRow(t, g.key, canTransfer, project);
         group.appendChild(row);
         if (showAllTaskComments && taskCommentCount(t) > 0) insertTaskCommentsPanel(row, t);
       }
@@ -711,6 +713,7 @@ export function createProjectOverlay({
             </div>
           </div>
           <span class="spacer"></span>
+          <div class="project-members-host" data-el="membersHost">${membersPanel(project)}</div>
           <button type="button" class="btn project-complete-btn" data-testid="project-complete">${iconSvg('check', 'button-icon')} ${tr('Abschließen')}</button>
           <button type="button" class="btn" data-testid="project-reopen" hidden>${tr('Wieder öffnen')}</button>
           <details class="project-more">
@@ -723,7 +726,6 @@ export function createProjectOverlay({
           </details>
           <button type="button" class="back-btn" data-testid="project-close" title="${tr('Schließen (Esc)')}">✕ ${tr('Schließen')}</button>
         </div>
-        <div class="project-members-host" data-el="membersHost">${membersPanel(project)}</div>
         <div class="project-scroll">
           <section class="project-desc-card" data-el="descCard">
             <div class="project-desc-head">

@@ -915,14 +915,13 @@ body.project-overlay-open #overlay-root { padding: 60px; }
 .project-task-owner {
   display: inline-flex; align-items: center; gap: 3px; flex: none;
   max-width: 110px; overflow: hidden; white-space: nowrap;
-  padding: 2px 7px; border-radius: 999px; cursor: pointer;
-  background: color-mix(in srgb, var(--owner-color, var(--accent)) 12%, var(--card));
-  border: 1px solid color-mix(in srgb, var(--owner-color, var(--border)) 50%, var(--border));
-  color: var(--text); font: inherit;
-  font-size: calc(10.5px * var(--font-scale)); font-weight: 600;
+  padding: 3px 8px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--hover);
+  -webkit-appearance: none; appearance: none;
+  font: inherit; font-size: calc(11px * var(--font-scale)); font-weight: 600;
 }
-.project-task-owner .ui-icon { width: 12px; height: 12px; flex: none; color: var(--owner-color, var(--muted)); }
-.project-task-owner:hover { filter: brightness(.97); }
+.project-task-owner .ui-icon { width: 12px; height: 12px; flex: none; }
+.project-task-owner:hover { filter: brightness(.98); }
 .project-owner-menu { z-index: 1200; }
 .project-owner-menu .field-option:disabled { opacity: .45; cursor: not-allowed; }
 .project-task-owner-name { overflow: hidden; text-overflow: ellipsis; line-height: 1; position: relative; top: 1px; }
@@ -977,19 +976,21 @@ body.project-overlay-open #overlay-root { padding: 60px; }
 .project-mini-task .due-slot .due-label { top: 2px; }
 
 /* Permanent project members frame; chip color encodes the role. */
-.project-members-host { flex: none; margin: 0 0 10px; }
+.project-members-host { flex: 0 1 auto; min-width: 0; margin: 0 0 0 auto; }
 .project-members-panel {
-  display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;
-  padding: 8px 10px; background: var(--card);
-  border: 1px solid var(--border); border-radius: 10px;
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end;
+  max-width: min(560px, 46vw);
+  padding: 5px 8px; background: var(--card);
+  border: 1px solid var(--border); border-radius: 9px;
 }
 .project-members-panel[role="button"] { cursor: pointer; }
 .project-members-panel[role="button"]:hover { border-color: var(--muted); }
-.project-members-label {
-  flex: none; padding-top: 3px;
-  font-size: calc(9.5px * var(--font-scale)); font-weight: 700;
-  letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+.project-members-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none; color: var(--muted);
 }
+.project-members-icon .ui-icon { width: 20px; height: 20px; }
+.project-members-sep { width: 1px; align-self: stretch; height: auto; flex: none; background: var(--border); }
 .project-member-chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
 .project-member-chip {
   display: inline-flex; align-items: center; gap: 4px;
@@ -997,19 +998,55 @@ body.project-overlay-open #overlay-root { padding: 60px; }
   font-size: calc(11px * var(--font-scale)); color: var(--text);
   background: var(--hover); white-space: nowrap;
 }
-.project-member-chip[data-role="owner"] {
-  background: var(--chip-amber-bg); border-color: color-mix(in srgb, var(--chip-amber-text) 30%, var(--border));
-  color: var(--chip-amber-text);
+.project-member-chip[data-role="owner"], .project-task-owner[data-role="owner"] { --role-color: var(--chip-amber-text); }
+.project-member-chip[data-role="editor"], .project-task-owner[data-role="editor"] { --role-color: var(--chip-sky-text); }
+.project-member-chip[data-role="viewer"], .project-task-owner[data-role="viewer"] { --role-color: var(--muted); }
+.project-member-chip,
+.project-member-chip[data-role],
+.project-task-owner,
+.project-task-owner[data-role] {
+  background: color-mix(in srgb, var(--role-color, var(--card)) 8%, var(--card));
+  border-color: color-mix(in srgb, var(--role-color, var(--border)) 18%, var(--border));
+  color: var(--text);
 }
-.project-member-chip[data-role="editor"] {
-  background: var(--chip-sky-bg); border-color: color-mix(in srgb, var(--chip-sky-text) 30%, var(--border));
-  color: var(--chip-sky-text);
-}
-.project-member-chip[data-role="viewer"] {
-  background: var(--hover); color: var(--muted);
-}
+.project-member-chip .project-member-icon,
+.project-task-owner .ui-icon { color: var(--role-color, var(--muted)); opacity: .8; }
 .project-member-chip .project-member-icon { width: 13px; height: 13px; color: currentColor; flex: none; }
-.project-member-role {
-  font-size: calc(9px * var(--font-scale)); font-weight: 700;
-  letter-spacing: .04em; text-transform: uppercase; opacity: .7;
+
+
+/* Member chips and task-owner badges share the same fixed pill height. */
+.project-member-chip,
+.project-task-owner { height: calc(23px * var(--font-scale)); box-sizing: border-box; align-items: center; }
+
+/* Uniform height for all project-header controls. */
+.project-head {
+  --project-head-h: calc(36px * var(--font-scale));
+  align-items: center;
 }
+.project-head .project-title-pill {
+  height: var(--project-head-h); box-sizing: border-box; padding: 0 10px;
+}
+.project-overlay-card .project-title-pill .project-title-input {
+  height: 100%; padding: 0; line-height: 1.1; font-size: calc(20px * var(--font-scale));
+}
+.project-head .project-members-panel {
+  height: var(--project-head-h); box-sizing: border-box;
+  padding: 0 8px; align-items: center; flex-wrap: nowrap;
+}
+.project-head .project-member-chips { flex-wrap: nowrap; overflow: hidden; }
+.project-head .btn,
+.project-head .back-btn {
+  height: var(--project-head-h); box-sizing: border-box;
+  display: inline-flex; align-items: center; padding-top: 0; padding-bottom: 0;
+}
+.project-head .project-more summary {
+  width: var(--project-head-h); height: var(--project-head-h); box-sizing: border-box;
+}
+
+/* Historical work retained after a task changed owner. */
+.extra-row.historical .t { color: var(--muted); font-style: italic; }
+.extra-row.historical .hours-input { opacity: .8; }
+
+/* Historical work retained after a task changed owner. */
+.extra-row.historical .t { color: var(--muted); font-style: italic; }
+.extra-row.historical .hours-input { opacity: .8; }

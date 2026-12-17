@@ -11,11 +11,14 @@ function createDiaryRepo(db, { history }) {
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
       if (!oldSnap) return null;
       const h = clampHours(hours);
+      const titleR = await tx.query('SELECT title FROM tasks WHERE id = $1', [taskId]);
+      const taskTitle = titleR.rows[0]?.title || '';
       await tx.query(
-        `INSERT INTO work_logs (user_id, task_id, work_date, hours)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (user_id, task_id, work_date) DO UPDATE SET hours = EXCLUDED.hours`,
-        [userId, taskId, workDate, h]
+        `INSERT INTO work_logs (user_id, task_id, work_date, hours, task_title)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (user_id, task_id, work_date)
+         DO UPDATE SET hours = EXCLUDED.hours, task_title = EXCLUDED.task_title`,
+        [userId, taskId, workDate, h, taskTitle]
       );
       const newSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
       await history.recordHistoryTx(tx, { userId, taskId, actor, action: 'update', oldSnap, newSnap });
