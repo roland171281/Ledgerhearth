@@ -479,6 +479,8 @@
     'Projektmitglieder': 'Project members',
     'Mitglieder': 'Members',
     'PROJEKTARBEIT': 'PROJECT WORK',
+    '+ Projekt zu diesem Tag hinzufügen …': '+ Add a project to this day …',
+    'Projekte suchen …': 'Search projects …',
     'Meine Projektzeit': 'My project time',
     '+ Zeit buchen': '+ Book time',
     'Nur für dich sichtbar': 'Visible only to you',

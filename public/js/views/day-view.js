@@ -86,9 +86,15 @@ function renderDay(main, dateStr) {
         <div id="sec-extras"></div>
         <div class="add-extra-row">
           <input id="extra-input" placeholder="${tr('Was war es? z.B. SCRUM RETRO, Meeting, Support … (Enter)')}" />
-          <select id="extra-project" aria-label="${tr('Projekt (optional)')}"><option value="">${tr('Projekt (optional)')}</option>${(getData().projects || []).map((p) => `<option value="${p.id}">${p.name}</option>`).join('')}</select>
           <input id="extra-hours" type="number" min="0" max="24" step="0.25" value="0" aria-label="${tr('Dauer (Stunden)')}" />
           <button id="extra-add">${tr('+ Eintrag')}</button>
+        </div>
+        <div class="add-picker project-time-picker">
+          <button type="button" class="add-toggle" id="project-time-toggle">${tr('+ Projekt zu diesem Tag hinzufügen …')}</button>
+          <div class="add-panel" id="project-time-panel" style="display:none">
+            <input id="project-time-search" placeholder="${tr('Projekte suchen …')}" autocomplete="off" spellcheck="false" />
+            <div id="project-time-list"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -475,9 +481,8 @@ function renderDay(main, dateStr) {
     if (!v) return;
     getData().days[dateStr] = getData().days[dateStr] || {};
     getData().days[dateStr].extras = getData().days[dateStr].extras || [];
-    const projectId = $('#extra-project')?.value || null;
     const hours = Math.max(0, Math.min(24, Math.round((parseFloat($('#extra-hours')?.value) || 0) * 10) / 10));
-    const ex = { id: uid(), title: v, hours, projectId };
+    const ex = { id: uid(), title: v, hours, projectId: null };
     getData().days[dateStr].extras.push(ex);
     api.addExtra(dateStr, ex).catch((e) => console.error('[addExtra]', e));
     render();
@@ -485,6 +490,43 @@ function renderDay(main, dateStr) {
   };
   $('#extra-add').onclick = addExtra;
   $('#extra-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addExtra(); } };
+
+  // Project time: add a project as a diary extra, then edit title/hours inline.
+  const projectTimeToggle = $('#project-time-toggle');
+  const projectTimePanel = $('#project-time-panel');
+  const projectTimeSearch = $('#project-time-search');
+  const projectTimeList = $('#project-time-list');
+  const renderProjectTimeList = (query = '') => {
+    const ql = String(query || '').trim().toLowerCase();
+    projectTimeList.innerHTML = '';
+    for (const project of (getData().projects || []).filter((p) => !ql || p.name.toLowerCase().includes(ql))) {
+      const item = document.createElement('div');
+      item.className = 'add-item';
+      item.innerHTML = `<span class="t"></span>`;
+      item.querySelector('.t').textContent = project.name;
+      item.onclick = () => {
+        const day = getData().days[dateStr] || (getData().days[dateStr] = { notes: '' });
+        day.extras = day.extras || [];
+        const ex = { id: uid(), title: project.name, hours: 0, projectId: project.id };
+        day.extras.push(ex);
+        api.addExtra(dateStr, ex).catch((e) => console.error('[addExtra]', e));
+        projectTimePanel.style.display = 'none';
+        render();
+      };
+      projectTimeList.appendChild(item);
+    }
+    if (!projectTimeList.children.length) projectTimeList.innerHTML = `<div class="add-empty">${tr('Keine Projekte gefunden.')}</div>`;
+  };
+  projectTimeToggle.onclick = () => {
+    const show = projectTimePanel.style.display === 'none';
+    projectTimePanel.style.display = show ? '' : 'none';
+    if (show) {
+      projectTimeSearch.value = '';
+      renderProjectTimeList('');
+      projectTimeSearch.focus();
+    }
+  };
+  projectTimeSearch.oninput = () => renderProjectTimeList(projectTimeSearch.value);
 
   // Picker: text search + expandable categories (WORKING ON first, then a divider)
   const GROUP_ORDER = ['working', 'inbox', 'backlog', 'waiting', 'done'];

@@ -360,6 +360,7 @@ body.dark .day-card-head:hover { filter: brightness(1.08); }
 }
 .add-extra-row input:focus, .add-extra-row select:focus { outline: none; border-color: var(--accent); }
 .add-extra-row select { border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); padding: 8px 10px; font-size: calc(12px * var(--font-scale)); max-width: 180px; }
+.project-time-picker { margin-top: 8px; max-width: 480px; }
 #extra-hours { max-width: 76px; }
 .add-extra-row button {
   border: 1px dashed var(--border); background: transparent;
