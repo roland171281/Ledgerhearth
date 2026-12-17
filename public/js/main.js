@@ -58,6 +58,7 @@ const LISTS = [
 const taskStore = createTaskStore({
   getData: () => data,
   getView: () => view,
+  getCurrentUser: () => currentUser,
   LISTS,
   setOverlay: (...args) => setOverlay(...args),
   render,

@@ -5,7 +5,7 @@ import { api } from './api.js';
 import { $, uid, todayStr, tr } from './format.js';
 import { iconSvg } from './icons.js';
 
-export function createTaskStore({ getData, getView, LISTS, setOverlay, render }) {
+export function createTaskStore({ getData, getView, getCurrentUser, LISTS, setOverlay, render }) {
   const pendingMutations = new Map(); // key -> { timer, fn }
   const pendingTaskCreates = new Map(); // taskId -> Promise
   let draftTask = null; // unbenannte Neuanlage: existiert nur lokal, bis ein Titel eingetippt wird
@@ -85,6 +85,8 @@ function deleteTaskRemote(taskId) {
 }
 
 function addTask(title, list, draft = false) {
+  const me = getCurrentUser ? getCurrentUser() : null;
+  const ownerName = me ? (me.display_name || me.displayName || me.username || '') : '';
   const t = {
     id: uid(),
     title,
@@ -99,6 +101,9 @@ function addTask(title, list, draft = false) {
     priority: 5,
     projectId: newTaskProjectId(),
     prevList: list === 'working' ? 'backlog' : list,
+    ownerId: me ? me.id : null,
+    ownerName,
+    owned: true,
   };
   if (draft) {
     // Draft: exists only locally and is created only once a title is entered
