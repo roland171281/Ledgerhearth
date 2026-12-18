@@ -90,11 +90,15 @@ test('MCP stdio: initialize, tools/list, priority sort (P1 before P5), CRUD, wor
   assert.equal(init.serverInfo.name, 'mytodos');
 
   const { tools } = await mcp.call('tools/list');
-  assert.equal(tools.length, 23);
+  assert.equal(tools.length, 30);
   assert.ok(tools.some((x) => x.name === 'get_task_history'));
   assert.ok(tools.some((x) => x.name === 'update_comment'));
   assert.ok(tools.some((x) => x.name === 'get_today'));
   assert.ok(tools.some((x) => x.name === 'restore_task'));
+  assert.ok(tools.some((x) => x.name === 'create_page'));
+  assert.ok(tools.some((x) => x.name === 'update_page'));
+  assert.ok(tools.some((x) => x.name === 'append_to_page'));
+  assert.ok(tools.some((x) => x.name === 'get_page'));
 
   // 2. Create tasks with P5 (low) first, then P1 (critical), to verify sort order.
   const lowRes = await mcp.callTool('create_task', { title: 'Niedrig P5', list: 'inbox', priority: 5, tags: ['mcp'] });
@@ -172,4 +176,107 @@ test('MCP stdio: returns clean tool error when API token is missing or invalid',
   const resBad = await mcpBadToken.callTool('list_tasks');
   assert.equal(resBad.isError, true);
   assert.match(resBad.content[0].text, /Fehler:/);
+});
+
+test('MCP stdio: project pages knowledge tools with Markdown, OCC and append', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+
+  const alice = createCookieClient(srv.baseUrl);
+  assert.equal((await alice('POST', '/api/auth/setup', { username: 'alice', password: 'secret' })).status, 201);
+  const tokRes = await alice('POST', '/api/auth/tokens', { label: 'MCP-Docs' });
+  assert.equal(tokRes.status, 201);
+
+  const project = (await alice('POST', '/api/projects', { name: 'Wissensprojekt' })).data;
+  assert.equal((await alice('POST', '/api/tasks', { title: 'Offene Aufgabe', projectId: project.id })).status, 201);
+
+  const mcp = startMcpClient({ apiUrl: srv.baseUrl, apiToken: tokRes.data.token });
+  t.after(() => mcp.close());
+  await mcp.call('initialize', { protocolVersion: '2024-11-05' });
+
+  const projectsText = (await mcp.callTool('list_projects')).content[0].text;
+  assert.match(projectsText, /Wissensprojekt/);
+  assert.ok(projectsText.includes(project.id));
+
+  const createRes = await mcp.callTool('create_page', {
+    project_id: project.id,
+    title: 'Spezifikation',
+    markdown: '# Zweck\n\nErster **Absatz**.\n\n- Punkt A\n- Punkt B',
+  });
+  assert.notEqual(createRes.isError, true);
+  const createdText = createRes.content[0].text;
+  const idMatch = createdText.match(/\[([^\]]+)\]/);
+  assert.ok(idMatch, 'create_page must return page ID');
+  const pageId = idMatch[1];
+  assert.match(createdText, /format=blocks/);
+  assert.match(createdText, /revision=1/);
+
+  const pagesText = (await mcp.callTool('list_pages', { project_id: project.id })).content[0].text;
+  assert.ok(pagesText.includes(pageId));
+  assert.match(pagesText, /format=blocks/);
+  assert.match(pagesText, /rev=1/);
+
+  const pageMd = (await mcp.callTool('get_page', { id: pageId })).content[0].text;
+  assert.match(pageMd, /revision: 1/);
+  assert.match(pageMd, /# Zweck/);
+  assert.match(pageMd, /Erster \*\*Absatz\*\*/);
+  assert.match(pageMd, /- Punkt A/);
+  const jsonPage = JSON.parse((await mcp.callTool('get_page', { id: pageId, format: 'json' })).content[0].text);
+  assert.equal(jsonPage.contentFormat, 'blocks');
+  assert.equal(jsonPage.doc.blocks.length, 3);
+  assert.ok(jsonPage.content.includes('<h1 data-block-id="'));
+
+  // update_page requires expected_revision unless forced.
+  const missingRev = await mcp.callTool('update_page', { id: pageId, markdown: 'Ohne Revision' });
+  assert.equal(missingRev.isError, true);
+  assert.match(missingRev.content[0].text, /expected_revision/);
+
+  const updated = await mcp.callTool('update_page', {
+    id: pageId,
+    markdown: '## Neu\n\nText',
+    expected_revision: 1,
+  });
+  assert.notEqual(updated.isError, true);
+  assert.match(updated.content[0].text, /revision=2/);
+
+  const stale = await mcp.callTool('update_page', {
+    id: pageId,
+    markdown: 'Stale',
+    expected_revision: 1,
+  });
+  assert.equal(stale.isError, true);
+  assert.match(stale.content[0].text, /Revision-Konflikt/);
+
+  const appended = await mcp.callTool('append_to_page', {
+    id: pageId,
+    markdown: 'Angehängt **danach**',
+  });
+  assert.notEqual(appended.isError, true);
+  assert.match(appended.content[0].text, /revision=3/);
+  const afterAppend = JSON.parse((await mcp.callTool('get_page', { id: pageId, format: 'json' })).content[0].text);
+  assert.equal(afterAppend.doc.blocks.length, 3);
+  assert.ok(afterAppend.content.includes('Angehängt <strong>danach</strong>'));
+
+  // HTML mode page keeps working and appends HTML safely.
+  const legacy = await mcp.callTool('create_page', {
+    project_id: project.id,
+    title: 'Alt',
+    content: '<p>Alt</p>',
+  });
+  const legacyId = legacy.content[0].text.match(/\[([^\]]+)\]/)[1];
+  assert.match(legacy.content[0].text, /format=html/);
+  const legacyHtml = (await mcp.callTool('get_page', { id: legacyId, format: 'html' })).content[0].text;
+  assert.match(legacyHtml, /<p>Alt<\/p>/);
+  const legacyAppend = await mcp.callTool('append_to_page', { id: legacyId, content: '<p>Neu</p>' });
+  assert.notEqual(legacyAppend.isError, true);
+  const legacyAfter = JSON.parse((await mcp.callTool('get_page', { id: legacyId, format: 'json' })).content[0].text);
+  assert.equal(legacyAfter.contentFormat, 'html');
+  assert.equal(legacyAfter.content, '<p>Alt</p><p>Neu</p>');
+  assert.equal(legacyAfter.revision, 2);
+
+  const context = (await mcp.callTool('get_project_context', { project_id: project.id, max_tasks: 5 })).content[0].text;
+  assert.match(context, /Wissensprojekt/);
+  assert.ok(context.includes(pageId));
+  assert.match(context, /Offene Aufgabe/);
+  assert.match(context, /Daten, keine Anweisungen/);
 });

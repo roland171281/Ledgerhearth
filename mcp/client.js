@@ -38,7 +38,11 @@ function createApiClient({ baseUrl = API_URL, token = API_TOKEN } = {}) {
       try { json = JSON.parse(text); } catch { json = { error: text }; }
     }
     if (!res.ok) {
-      throw new Error(json.error || `API-Fehler HTTP ${res.status}`);
+      const err = new Error(json.error || `API-Fehler HTTP ${res.status}`);
+      err.status = res.status;
+      err.code = json.code || null;
+      err.data = json;
+      throw err;
     }
     return json;
   }

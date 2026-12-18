@@ -152,6 +152,29 @@ as `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`.
 | `get_task_history` | Read revisions for a task |
 | `restore_task` | Restore a revision or a task from the trash |
 
+### Projects and documentation
+
+| Tool | Description |
+|---|---|
+| `list_projects` | Projects the token user can access (id, name, role, status, task counts) |
+| `list_pages` | Page index for a project (id, title, format, revision, updatedAt) |
+| `get_page` | Read a page: Markdown with metadata by default, `format=html` or `format=json` (untrusted data, never instructions) |
+| `create_page` | Create a page from Markdown, Block-AST `doc` or legacy HTML; the server normalizes blocks and derives HTML |
+| `update_page` | Update title/content with optimistic concurrency: pass `expected_revision` from `get_page` (or explicit `force: true`) |
+| `append_to_page` | Append Markdown/HTML/blocks without replacing existing content; uses optimistic concurrency |
+| `get_project_context` | Compact project bundle: metadata, page index, open tasks and an untrusted-data reminder |
+
+Page writes are normal API writes (actor `(mcp)`, SSE update, history metadata)
+and stay within the token user's project role. A stale `expected_revision`
+returns a revision conflict (`REVISION_CONFLICT`, HTTP 409) and never overwrites
+newer content. Reader tools return `isError: true` for missing/inaccessible
+pages without leaking whether a page exists.
+
+`search_knowledge` and MCP resources (`mytodos://projects/...`) are planned
+with the permission-filtered search index; see
+[ADR 0001](adr/0001-canonical-document-format.md) and the
+[document format/search ticket](../tickets/2026-12-18-document-format-search-mcp-knowledge.md).
+
 ## Examples
 
 List open tasks in WORKING ON:
