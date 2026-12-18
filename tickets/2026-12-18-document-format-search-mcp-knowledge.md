@@ -1,38 +1,49 @@
 # Kanonisches Dokumentformat, Suche & MCP-Knowledge-Tools
 
-Status: ENTWURF (2026-12-18) — noch nicht entschieden/umgesetzt.
-Beitrag zum Vertrauensvertrag: Dieses Ticket macht Versprechen 2 („Alles ist auffindbar, mit Quelle“) wahr; die Bausteine folgen der Reihenfolge, die dieser Nutzen braucht.
-Teil der Vision: [docs/vision.md](../docs/vision.md) (Guardrails 3, 7, 8).
+Status: IN UMSETZUNG (2026-12-18) — Block-AST v1, Dokument-Service,
+Migration `017_project_document_format`, Seiten-API/OCC und MCP-Lese-/
+Schreibtools umgesetzt (Tests grün, noch kein Commit); Suchindex/Phase A und
+MCP-Resources offen.
+Beitrag zum Vertrauensvertrag: Dieses Ticket macht Versprechen 2 („Alles ist
+auffindbar, mit Quelle“) wahr; die Bausteine folgen der Reihenfolge, die dieser
+Nutzen braucht.
+Teil der Vision: [docs/vision.md](../docs/vision.md) (H0/H1; technische
+Leitplanken 1 „Eine Wahrheit“, 2 „Rechte zentral“, 5 „Suche und KI sind
+berechtigungsgefiltert“).
+Architektur-Entscheidung:
+[ADR 0001: Canonical Block-AST document format](../docs/adr/0001-canonical-document-format.md).
 Abhängigkeit: [Workspace- & Policy-Grundlage](2026-12-18-workspace-policy-foundation.md)
 (Policy kann für Phase 1 über bestehende Projektrollen laufen; Suchindex-
 Felder für Workspace sind vorbereitet, aber nicht blockierend).
 
-## Umsetzungsreihenfolge (Vision 2026-12-18)
+## Umsetzungsreihenfolge (Vision 2026-12-18, angepasst)
 
-Zuerst der sichtbare Nutzen, dann die technische Tiefe:
+Der Wunsch, dass KI Dokumentationen **so früh wie möglich selbst schreiben
+kann**, zieht die Format- und MCP-Schreibbausteine vor die Volltextsuche:
 
-1. **Phase A – Wiederfinden:** Permission-aware Volltextsuche über die
-   bestehenden Inhalte (HTML/Plaintext), Suchindex/Backfill, `/api/search`,
-   Snippets, MCP-`search_knowledge`. Dafür ist kein neues Dokumentformat nötig.
-2. **Phase B – Kanonisches Format:** Block-AST, stabile Block-IDs, Konverter,
-   `content_doc` und Revisionsschutz für neue/konvertierte Seiten.
-3. **Phase C – MCP-Komfort & Kontext:** Projekt-Kontext-Bundle, MCP-Resources
-   und Schreib-Tools mit `expectedRevision`.
-
-Die Abschnitte unten beschreiben den vollen Umfang; die Phasen im Abschnitt
-„Phasen“ sind entsprechend dieser Reihenfolge zu lesen.
+1. **Phase A – Kanonisches Format & MCP-Write (umgesetzt):** Block-AST v1 mit
+   stabilen Block-IDs, `content_doc`/`content_format`/`revision` auf
+   `project_pages`, Dokument-Service inkl. `markdownToDoc`/`docToMarkdown`,
+   ein zentraler Write-Path, `expectedRevision`/OCC, MCP-Tools für Projekte,
+   Seiten, Projekt-Kontext und sicheres Schreiben/Anhängen.
+2. **Phase B – Wiederfinden (offen):** Permission-aware Volltextsuche über
+   bestehende Inhalte (HTML/Plaintext), `search_documents`-Index + Backfill,
+   `/api/search`, Snippets, MCP-`search_knowledge`.
+3. **Phase C – Komfort & Kontext-Ausbau (offen):** MCP-Resources
+   (`mytodos://projects/{id}/pages/{pageId}`), optionale Such-UI, weitere
+   Kontext-Bundles, später Block-Editor/Historie/Embeddings.
 
 ## Problem
 
-- Projektseiten (`project_pages`) speichern nur einen HTML-String. Es gibt
-  keine stabilen Block-IDs, kein kanonisches Format, keine deterministische
+- Projektseiten (`project_pages`) speicherten nur einen HTML-String: keine
+  stabilen Block-IDs, kein kanonisches Format, keine deterministische
   Markdown-/Plaintext-Ableitung. Das blockiert Suche, KI-Zitate, Export,
   blockgenaue Kommentare, spätere Kollaboration und einen Editorwechsel.
 - Es gibt keine projektübergreifende Suche: MCP filtert `list_tasks` nur mit
   `toLowerCase()` über Titel/Notiz; UI-Suche ist listenlokal. Projektseiten,
   Kommentare, Tagesnotizen und Projektbeschreibungen sind nicht durchsuchbar.
-- Der MCP-Server exponiert nur Tasks/Days/Tags. Projekte, Seiten, Suche und
-  ein Projekt-Kontext-Bundle fehlen; KI-Clients können die Dokumentation weder
+- Der MCP-Server exponierte nur Tasks/Days/Tags. Projekte, Seiten, Suche und
+  ein Projekt-Kontext-Bundle fehlten; KI-Clients konnten Dokumentation weder
   lesen noch gezielt schreiben.
 - Ohne permission-aware Retrieval und kanonischen Text bleibt KI ein
   Sicherheitsrisiko bzw. ein unwissender Chat-Aufsatz.
@@ -46,83 +57,103 @@ Drei Bausteine, in Phasen lieferbar:
    (Export/MCP) und Plaintext (Suche). Bestehende HTML-Seiten bleiben ohne
    Datenverlust lesbar (Legacy-Format + Adapter).
 2. **Permission-aware Volltextsuche** über Aufgaben, Kommentare, Tagesnotizen,
-   Projektbeschreibungen und Projektseiten (Postgres FTS, später hybrid mit
+   Projektbeschreibungen und Projektseiten (SQL-FTS, später hybrid mit
    Embeddings aufrüstbar), nutzbar über REST und MCP.
 3. **MCP-Knowledge-Tools** + Projekt-Kontext-Bundle: `search_knowledge`,
    `list_projects`, `get_project_context`, Seiten lesen (Markdown) und
-   schreiben (mit Review-/Revisionsschutz), plus optionale MCP-Resources.
+   schreiben (mit Revisionsschutz), plus optionale MCP-Resources.
 
-## Entscheidungen (Vorschlag, zu bestätigen)
+## Entscheidungen
 
 1. **Kein paralleles Dokument-System.** `project_pages` bleibt Tabelle für
-   Projektseiten; die kanonische Dokumentlogik lebt in einem Service-Modul
-   (`server/services/documents/` mit `normalizeDoc`, `renderHtml`,
-   `renderMarkdown`, `extractText`, Konvertern), das später von anderen
-   Scopes (Task-Notizen, Tagesnotizen, Workspace-Docs) wiederverwendet werden
-   kann. Kein Table-Rename in diesem Ticket.
+   Projektseiten; die kanonische Dokumentlogik lebt in
+   `server/services/documents/` (`schema.js`, `html.js`, `markdown.js`,
+   `index.js`) und ist später für andere Scopes wiederverwendbar. Kein
+   Table-Rename in diesem Ticket.
 2. **Zwei Formate während der Übergangszeit:** `content_format`
    (`'html'` | `'blocks'`). Bestandsseiten bleiben `'html'`; sobald eine Seite
    strukturiert gespeichert wird, ist `content_doc` (JSONB) kanonisch und
    `content` wird daraus als HTML gerendert (Kompatibilität für bestehende UI,
    SSE, `/api/state`). Bei `'html'` ist `content` die Wahrheit; `content_doc`
-   kann lazy abgeleitet werden. Invariante: `content` ist bei `'blocks'` nie
-   manuell editierbar/überschreibbar, sondern immer abgeleitet.
-3. **Block-Schema (Minimalumfang, erweiterbar):**
+   bleibt `NULL`. Invariante: `content` ist bei `'blocks'` nie direkt
+   editierbar/überschreibbar, sondern immer abgeleitet.
+3. **Block-Schema v1 (umgesetzt):**
    - Blöcke: `paragraph`, `heading` (level 1–3), `list` (unordered/ordered,
-     items mit Text/Inline-Marks und optional verschachtelten Listen),
-     `checklist_item` (checked), `code` (language), `quote`, `divider`,
-     `image` (attachmentId/src, alt, title), `table` später.
-   - Inline-Marks: `bold`, `italic`, `code`, `link`, `linebreak`; optional
-     `strike`.
-   - Jeder top-level Block hat eine stabile `id` (`blk_` + `uid`), die beim
-     Erstellen/Normalisieren vergeben und beim Bearbeiten/Verschieben erhalten
-     wird (keine Wiederverwendung). Validierung: eindeutig pro Dokument,
-     unbekannte Typen degradieren sicher statt Fehler.
-4. **Server ist die Normalisierungsinstanz.** Clients dürfen `doc` oder
-   Legacy-HTML senden; der Server validiert/normalisiert, ergänzt fehlende
-   Block-IDs und rendert abgeleitetes HTML/Markdown/Plaintext. HTML-Sanitizing
-   bleibt ein separates, spätestens hier zu schärfendes Thema (bestehendes
-   Risiko aus Ticket 015), da HTML weiter an die UI ausgeliefert wird.
-5. **Optimistic Concurrency:** `project_pages` bekommt `revision INTEGER NOT
-   NULL DEFAULT 1`. Updates/MCP-Writes senden optional `expectedRevision`;
-   Konflikt → 409 `REVISION_CONFLICT` mit aktueller Revision. Nötig, sobald
-   Menschen und Agenten parallel schreiben.
-6. **Suche als eigener Index, nicht als Ad-hoc-ILIKE.** Einheitliche
-   Suchtabelle (`search_documents`) mit FTS-`tsvector` + GIN, synchron in
-   derselben Transaktion gepflegt; Backfill-Skript für Bestandsdaten.
-   Embeddings/Vektoren sind explizit **nicht** Teil dieses Tickets, aber die
-   Tabelle ist so geschnitten, dass Chunk-/Embedding-Tabellen andocken können
-   (pgvector später).
+     items mit Inline-Content und optional verschachtelten Listen – **nested
+     lists sind in Schema, Konvertern und HTML/Markdown-Renderer unterstützt**,
+     bis Tiefe 10), `checklist_item` (checked), `code` (language), `quote`,
+     `divider`, `image` (attachmentId/src, alt, title, width), `unknown`
+     (Original-Payload erhalten); `table` bewusst noch nicht.
+   - Inline-Marks: `bold`, `italic`, `underline`, `code`, `strike`, `link`,
+     `linebreak` (Linebreak als eigenes Inline-Element).
+   - **Strukturierte Link-Referenzen** statt nur `href`:
+     `{ type: 'link', kind: 'url', href }`,
+     `{ type: 'link', kind: 'page', pageId }`,
+     `{ type: 'link', kind: 'asset', attachmentId?, src? }`.
+     Unsichere Schemes (`javascript:`, `data:`, `vbscript:`, `file:`) werden
+     verworfen. HTML rendert Page-Links als `#page-...`, Markdown als
+     `#page-...`; Attachments als `/api/attachments/...`.
+   - Jeder Block hat eine stabile `id` (`blk_` + `uid`), eindeutig pro
+     Dokument, beim Normalisieren vergeben, beim Bearbeiten/Verschieben
+     erhalten, nicht wiederverwendet. Unbekannte Blocktypen degradieren sicher
+     zu `unknown` statt Fehler.
+4. **Server ist die Normalisierungsinstanz.** Clients dürfen `doc`, `markdown`
+   oder Legacy-HTML senden; der Server validiert/normalisiert, ergänzt fehlende
+   Block-IDs und rendert abgeleitetes HTML/Markdown/Plaintext ohne DOM-
+   Abhängigkeit. HTML-Rendering escaped alle Texte/Attribute und verwirft
+   unsichere URLs.
+5. **Optimistic Concurrency (einzige `revision`-Definition):**
+   `project_pages.revision INTEGER NOT NULL DEFAULT 1` kommt aus Migration
+   `017_project_document_format`. Jeder Write erhöht sie; optionales
+   `expectedRevision` (HTTP) bzw. `expected_revision` (MCP) erzeugt bei
+   Abweichung `409 REVISION_CONFLICT` mit `currentRevision`. Die doppelte
+   `ALTER TABLE project_pages ADD COLUMN ... revision`-Zeile im Ticket
+   `docs-in-flow` ist entfernt; dort wird auf Migration 017 verwiesen.
+6. **Suche als eigener Index, nicht als Ad-hoc-ILIKE (Phase B, offen).**
+   Einheitliche Suchtabelle (`search_documents`, geplante Migration 018) mit
+   FTS-`tsvector` + GIN, synchron in derselben Transaktion gepflegt;
+   Backfill-Skript für Bestandsdaten. Embeddings/Vektoren sind explizit
+   **nicht** Teil dieses Tickets, aber die Tabelle ist so geschnitten, dass
+   Chunk-/Embedding-Tabellen andocken können.
 7. **Permission-aware by design.** Suchabfragen filtern in SQL nach
    Policy/Projektmitgliedschaft bzw. `user_id` für private Daten; nicht
    zugängliche Objekte erscheinen nicht (keine Treffer, kein Existenz-Leak).
    API und MCP nutzen denselben Suchservice.
-8. **MCP: Tools als Baseline, Resources additiv.** Die meisten Clients
-   unterstützen Tools zuverlässig; Resource-Templates
-   (`mytodos://projects/{id}/pages/{pageId}`) kommen als read-only Ergänzung.
-   Antworten standardmäßig token-effizient als Markdown/Text, JSON nur auf
-   Wunsch (`format=json`). Inhalte aus der Wissensbasis sind Daten, keine
-   Instruktionen (Prompt-Injection-Risiko dokumentieren).
-9. **Tool-Namen generisch halten:** `search_knowledge`, `list_projects`,
-   `get_project_context`, `list_pages`, `get_page`, `create_page`,
-   `update_page`; bestehende Task-Tools bleiben unverändert.
+8. **MCP: Tools als Baseline, Resources additiv.** Antworten standardmäßig
+   token-effizient als Markdown/Text, JSON auf Wunsch (`format=json`).
+   Inhalte aus der Wissensbasis sind Daten, keine Instruktionen
+   (Prompt-Injection-Hinweis in Tool-Beschreibungen/Doku).
+9. **Tool-Namen generisch halten:** `search_knowledge` (Phase B),
+   `list_projects`, `get_project_context`, `list_pages`, `get_page`,
+   `create_page`, `update_page`, `append_to_page`; bestehende Task-Tools
+   bleiben unverändert. Aktuell 30 MCP-Tools (23 bestehende + 7 Doku/Kontext).
 10. **Kein Deep-Link-/Routing-Umbau in diesem Ticket.** Treffer liefern
     Typ, ID, Projekt-ID, Block-ID, Titel, Snippet, `updatedAt`; menschenlesbare
     App-URLs folgen mit einem Routing-Ticket.
+11. **Konverter-Verluste warnen/loggen, nie still speichern.** Legacy-HTML-
+    Konvertierung ist Best-Effort und Opt-in pro Seite; Conversion-Logging
+    (`console.warn`) beim Umstellen einer Seite auf `blocks`. Unbekannte
+    Blöcke behalten ihre Original-Payload.
 
-## Datenmodell (Vorschlag: Migrationen 018 + 019)
+## Datenmodell (Stand)
 
-Nummern bei Umsetzung final vergeben; forward-only, PGlite + PostgreSQL 17.
+### Migration 017 (umgesetzt)
 
 ```sql
--- 018: Dokumentformat auf project_pages
-ALTER TABLE project_pages ADD COLUMN IF NOT EXISTS content_format TEXT NOT NULL DEFAULT 'html';
--- CHECK per separatem ALTER (PGlite-kompatibel), z. B.:
---   content_format IN ('html','blocks')
+ALTER TABLE project_pages ADD COLUMN IF NOT EXISTS content_format TEXT NOT NULL DEFAULT 'html'
+  CHECK (content_format IN ('html', 'blocks'));
 ALTER TABLE project_pages ADD COLUMN IF NOT EXISTS content_doc JSONB;
-ALTER TABLE project_pages ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE project_pages ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1
+  CHECK (revision >= 1);
+```
 
--- 019: einheitlicher Suchindex
+Hinweis: `content_format`, `content_doc` und `revision` sind nur einmal auf
+`project_pages` definiert. `project_page_revisions` (Ticket `docs-in-flow`)
+verweist für `revision`/`content_format`/`doc` auf diese Felder.
+
+### Migration 018 (geplant, Phase B)
+
+```sql
 CREATE TABLE IF NOT EXISTS search_documents (
   entity_type  TEXT NOT NULL,      -- task|task_comment|day|project|project_page|project_comment
   entity_id    TEXT NOT NULL,
@@ -131,7 +162,7 @@ CREATE TABLE IF NOT EXISTS search_documents (
   owner_user_id TEXT,              -- fuer private Quellen (tasks/days)
   title        TEXT NOT NULL DEFAULT '',
   body         TEXT NOT NULL DEFAULT '',
-  tsv          tsvector,           -- maintained by app or trigger
+  tsv          tsvector,
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (entity_type, entity_id)
 );
@@ -141,183 +172,160 @@ CREATE INDEX IF NOT EXISTS search_documents_owner_idx ON search_documents (owner
 ```
 
 Hinweise:
-- FTS-Konfiguration: Deutsch (`german`-Dictionary) ist auf PostgreSQL gut,
-  aber auf PGlite/Embedded nicht garantiert. **Spike:** Verfügbarkeit von
-  `german`-Config, `unaccent`, `pg_trgm` auf PGlite prüfen. Fallback:
-  `simple`-Konfiguration + App-seitige Normalisierung (Lowercase, Umlaute/
-  Akzente, Tokenisierung) und Ranking in SQL/JS. Keine Extension-Abhängigkeit
-  als harte Voraussetzung.
-- Suchtext-Erzeugung: HTML/Blöcke → Plaintext; Bilder/Code-Tags nicht als
-  Suchrauschen. Snippets via `ts_headline` oder App-Fallback (hervorheben des
-  Query-Begriffs, ~160 Zeichen).
+- FTS-Konfiguration: `simple` + App-seitige Normalisierung als PGlite-
+  kompatibler Fallback; deutsche Normalisierung/Akzente per Spike klären,
+  keine harte Extension-Abhängigkeit.
+- Suchtext-Erzeugung aus `extractText(doc)` bzw. `htmlToText(html)`; Bilder/
+  Code-Tags nicht als Suchrauschen.
 - Synchronisation: Repos schreiben Indexzeilen in derselben Transaktion wie
-  die Quelle (Insert/Update/Delete); Backfill-Migration/-Skript für
-  Bestandsdaten (Tasks, Kommentare, Days, Projektbeschreibung/Seiten/
-  Kommentare). Outbox/Async-Ingestion ist Folge-Ticket (Vision Guardrail 5).
-- Ranking initial: `ts_rank` + Recency + Typ-Gewichte (Titel > Body; Tasks/
-  Pages > Kommentare). Pagination über `limit`/`offset` (Cursor später).
-- `search_documents` ist abgeleitet und jederzeit aus den Quellen neu
-  aufbaubar.
+  die Quelle; Backfill für Bestandsdaten. `search_documents` ist jederzeit
+  aus den Quellen neu aufbaubar.
 
-## Dokument-Service & Konverter
+## Dokument-Service & Konverter (umgesetzt)
 
-Vorschlag `server/services/documents/`:
-- `schema.js`: Block-/Inline-Typen, Validierung, ID-Vergabe/Erhalt.
-- `render.js`: `renderHtml(doc)`, `renderMarkdown(doc)`, `extractText(doc)`.
-- `legacy-html.js`: `htmlToDoc(html)` (best effort) und `docToHtml(doc)`.
-- `markdown.js`: `markdownToDoc(md)` / `docToMarkdown(doc)` für MCP-Eingaben
-  und Export (dokumentierte Teilmenge; unbekannte Markdown-Konstrukte landen
-  als Paragraph/Code, kein Fehler).
-- Kein Browser-DOM serverseitig voraussetzen: entweder kleiner, gepflegter
-  HTML-Parser ohne schwere Abhängigkeit oder Client-Serialisierung mit
-  Server-Validierung (Spike-Entscheidung). Kein Frontend-Build-Schritt nötig.
-- Legacy `'html'` bleibt unangetastet; Konvertierung passiert nur bewusst
-  (z. B. beim ersten Speichern im neuen Format oder per Opt-in-Skript).
-  Konverter-Verluste werden geloggt/warnen, niemals still gespeichert.
+`server/services/documents/`:
+- `schema.js`: Block-/Inline-Typen, Validierung, ID-Vergabe/Erhalt,
+  strukturierte Links, Unknown-Degradation.
+- `html.js`: `htmlToDoc(html)` (toleranter, dependency-freier Legacy-Parser)
+  und `renderHtml(doc)`; immutable Escaping, sichere URLs, stabile
+  `data-block-id`-Attribute.
+- `markdown.js`: `markdownToDoc(md)` / `docToMarkdown(doc, { blockIds })` für
+  MCP-Eingaben/Export (Überschriften bis h3, Absätze, genestete Listen,
+  Checklists, Code-Fences, Blockquotes, Divider, Bilder, Inline-Marks,
+  Markdown-Hard-Breaks, `#page-...`/`/api/attachments/...`-Links; Anker als
+  `<!-- blk_... -->`). Unbekannte Markdown-Konstrukte landen als Paragraph/
+  Code, kein Fehler.
+- `index.js`: Fassade + `extractText(doc)`/`htmlToText(html)`.
 
-## API
+Kein Browser-DOM serverseitig nötig; kein Frontend-Build-Schritt.
+Legacy `'html'` bleibt unangetastet; Konvertierung passiert nur bewusst (beim
+ersten strukturierten Speichern, per `contentFormat: 'blocks'` oder per
+Opt-in-Skript).
+
+## API (umgesetzt)
 
 - **Seiten (erweitert, abwärtskompatibel):**
-  - `GET /api/projects/:id/pages`, `GET/PATCH /api/project-pages/:id`
-    liefern weiter `content` (HTML) plus neu `contentFormat`, `doc` (wenn
-    vorhanden), `revision`, `updatedAt`, `updatedBy`.
-  - Schreiben akzeptiert `content` (Legacy-HTML) **oder** `doc`/`markdown`
-    (`contentFormat` bestimmt Modus); Server normalisiert und antwortet mit
+  - `GET /api/projects/:id/pages`, `GET /api/project-pages/:id`,
+    `PATCH /api/project-pages/:id` liefern weiter `content` (HTML) plus
+    `contentFormat`, `doc` (bei `blocks`), `revision`, `position`,
+    `updatedAt`, `updatedBy`, `createdBy`.
+  - Schreiben akzeptiert `content` (Legacy-HTML) **oder**
+    `doc`/`markdown`; bei `blocks` ist `content` als direkter Write ungültig
+    (`400 VALIDATION_ERROR`). Der Server normalisiert und antwortet mit
     vollständigem Objekt. `expectedRevision` optional → 409
-    `REVISION_CONFLICT`.
-  - Schreibrecht: owner + editor (siehe Ticket Workspace/Policy).
-- **Suche:**
+    `REVISION_CONFLICT` inkl. `currentRevision`.
+  - `contentFormat: 'blocks'` auf einer HTML-Seite konvertiert opt-in.
+  - Schreiberecht aktuell: owner (editor/viewer read-only); Erweiterung auf
+    owner+editor gehört zum Workspace-/Policy-Ticket.
+  - `/api/state` nimmt pro Seite weiter `content` mit und ergänzt
+    `contentFormat`, `revision`, `updatedBy`.
+- **Suche (Phase B, offen):**
   - `GET /api/search?q=...&types=task,project_page,...&projectId=...&limit=...&offset=...`
     → `{ hits: [{ type, id, title, snippet, projectId, updatedAt, score }],
     limit, offset }`; leere Query → 400.
-  - Filter `types` validiert; unbekannte Typen ignorieren oder 400 (festlegen).
   - Sichtbarkeit: private Quellen nur eigener User; Projektquellen nur bei
     Projektmitgliedschaft.
 - **Projekt-Kontext:**
-  - `GET /api/projects/:id/context?maxTasks=&maxPages=` →
-    kompaktes Bundle: Projekt-Metadaten, Seitenindex (Titel, ID, `updatedAt`,
-    ggf. „Überblicksseite“), offene Aufgaben (ID, Titel, Liste, Fälligkeit),
-    letzte Projekt-Kommentare/History-Einträge, Limits. Serverseitig
-    berechtigungsgeprüft; von MCP `get_project_context` genutzt.
+  - `get_project_context` (MCP) liefert aktuell kompaktes Bundle aus
+    `/api/state`/Projektseiten: Metadaten, Seitenindex (Titel, ID, Format,
+    Revision, `updatedAt`), offene Aufgaben (Limit), Prompt-Injection-Hinweis;
+    optional später als eigener `/api/projects/:id/context`-Endpunkt.
 
 ## MCP-Tools & Resources
 
 Neue Tools in `mcp/tools.js` (REST-Loopback wie bestehend, Rollen/Rechte via
 API, Logging `[mcp] user: tool` bleibt):
 
-| Tool | Zweck | Phase |
+| Tool | Zweck | Status |
 |---|---|---|
-| `list_projects` | Projekte des Users (ID, Name, Status, offene/erledigte Counts) | 1 |
-| `list_pages` | Seitenmetadaten eines Projekts (ID, Titel, Reihenfolge, `updatedAt`, `revision`) | 1 |
-| `get_page` | Seite lesen, Default Markdown (mit Block-IDs/Ankern), optional HTML/JSON | 1 |
-| `search_knowledge` | Projektübergreifende Suche (Query, Typen, Projektfilter, Limit), Treffer mit Snippet + Quellen-IDs | 1 |
-| `get_project_context` | Kompaktes Projekt-Bundle für Agenten (Kontext, offene Tasks, Seitenindex, Aktivität) | 1 |
-| `create_page` / `update_page` | Seite anlegen/ändern (Markdown/HTML), `expectedRevision`, Audit/Actor `(mcp)`, Rechteprüfung | 2 |
-| `append_to_page` | Sicherer Append-Modus für Protokolle/Logs ohne Vollüberschreiben | 2 |
+| `list_projects` | Projekte des Users (ID, Name, Rolle, Status, offene/erledigte Counts) | umgesetzt |
+| `list_pages` | Seitenmetadaten eines Projekts (ID, Titel, Format, Revision, Position, `updatedAt`) | umgesetzt |
+| `get_page` | Seite lesen: Default Markdown inkl. Metadaten/Ankern, optional HTML/JSON | umgesetzt |
+| `create_page` | Seite anlegen aus Markdown/`doc`/HTML; Server normalisiert und leitet HTML ab | umgesetzt |
+| `update_page` | Seite ändern (Markdown/`doc`/HTML, Titel); `expected_revision` Pflicht außer `force=true` | umgesetzt |
+| `append_to_page` | Sicherer Append-Modus (Markdown/`doc`/HTML) ohne Vollüberschreiben; nutzt geholte Revision bzw. `expected_revision` | umgesetzt |
+| `get_project_context` | Kompaktes Projekt-Bundle (Metadaten, Seitenindex, offene Aufgaben, Hinweis auf untrusted Data) | umgesetzt |
+| `search_knowledge` | Projektübergreifende Suche (Query, Typen, Projektfilter, Limit), Treffer mit Snippet + Quellen-IDs | offen (Phase B) |
 
-- Antworten: Markdown/Text mit klaren Trennern, IDs in `[type:id]`-Form,
-  keine unnötigen HTML-Tags; JSON nur explizit. Längen begrenzen,
-  Pagination anbieten, Fehler mit stabilen Codes.
-- Resources (Phase 2, additiv): Template
+- Antworten: Markdown/Text mit klaren Trennern, IDs in `[id]`-Form, JSON nur
+  explizit. Seiteninhalte sind untrusted Data; Tool-Beschreibungen und
+  `get_project_context` weisen darauf hin.
+- Resources (Phase C, additiv): Template
   `mytodos://projects/{projectId}`, `mytodos://projects/{projectId}/pages/{pageId}`,
-  `mytodos://projects/{projectId}/context`; `resources/read` liefert Markdown
-  + Metadaten. Tools bleiben die Baseline.
-- Schreib-Tools nur mit Projektrolle owner/editor; keine KI-Sonderrechte.
-  `update_page` ohne `expectedRevision` nur mit explizitem Flag (Force) oder
-  als Konflikt behandeln — Vorschlag: Konflikt, um stilles Überschreiben zu
-  verhindern.
-- Prompt-Injection: Tool-Beschreibungen und Doku weisen darauf hin, dass
-  Seiteninhalte untrusted data sind; keine Ausführung von Anweisungen aus
-  Inhalten.
+  `mytodos://projects/{projectId}/context`; Tools bleiben Baseline.
+- Schreib-Tools nur mit Projektrolle owner (später owner/editor); keine
+  KI-Sonderrechte. Konflikte werden als stabile Fehler gemeldet.
 
-## UI (bewusst klein in diesem Ticket)
+## Tests (Stand)
 
-- Phase 1: keine neue UI-Pflicht; bestehende Projektseiten funktionieren
-  unverändert (Legacy-HTML). Optional kleine Anzeige von `updatedBy/updatedAt`.
-- Phase 2: globale Suche (Overlay/View mit Trefferliste, Typ-Badge, Sprung zum
-  Objekt), i18n DE/EN, Tastaturkürzel; Block-Editor-Migration ist ein eigenes
-  Ticket (bestehender Rich-Editor bleibt, solange er HTML liefert).
-
-## Tests
-
-- Unit `documents`: Roundtrip `doc → HTML → doc` (ID-Erhalt, Marks, Listen,
-  Checklisten, Bilder), `doc → Markdown → doc` (Teilmenge), `extractText`,
-  Legacy-HTML-Adapter (unbekannte Tags → sicherer Fallback), ungültige Docs.
-- API Seiten: Legacy-Update ohne `doc` bleibt kompatibel; `doc`-Update rendert
-  `content`; Block-IDs bleiben stabil; `expectedRevision`-Konflikt → 409;
-  Rechte (owner/editor schreiben, viewer 403, Nicht-Mitglied 404).
-- Suche: Migration/Backfill (Bestandsdaten indexiert), Treffer aus allen
-  Typen, Typ-/Projektfilter, Pagination, leere Query, Snippet; **Rechte-Tests:**
-  fremde private Tasks/Days und fremde Projekte liefern keine Treffer/Leaks;
-  deutsche Normalisierung (Umlaute) gemäß Spike-Ergebnis.
-- Migrationen: frisch + Upgrade von 017 (bzw. 016), PGlite + PostgreSQL 17,
-  `db.migrator.test.js`-Erwartung aktualisiert.
-- MCP: Tools gelistet, Aufrufe liefern Markdown/JSON, Rechtefehler konsistent,
-  `get_project_context` respektiert Limits und Projektzugriff; HTTP-MCP-Test
-  erweitert.
-- Optional E2E Phase 2 (Suche/Sprung), UI-static/i18n.
+- `tests/documents.unit.test.js`: Schema/Normalisierung/IDs/Unknown-Blöcke,
+  strukturierte Links, HTML→AST/HTML-Renderer (Escaping, stabile IDs über
+  abgeleitetes HTML), Markdown-Subset-Roundtrip inkl. Anker/verschachtelter
+  Listen/Checklisten/Links, `extractText`.
+- `tests/api.document-format.test.js`: Legacy-HTML-Kompatibilität,
+  Blocks-Anlage aus Markdown, abgeleiteter `content`, direkte `content`-Writes
+  abgelehnt, Block-ID-Erhalt, `expectedRevision`→409 `REVISION_CONFLICT` +
+  `currentRevision`, Opt-in-Konvertierung (explizit und via `doc`), Validierung,
+  `/api/state`-Kompatibilität, Rechte (owner schreibt, Mitglieder lesen,
+  Nicht-Mitglied 404).
+- `tests/mcp.test.js`: 30 Tools, `list_projects`/`list_pages`/`get_page`
+  (Markdown/JSON/HTML), `create_page`/`update_page`/`append_to_page` inkl.
+  OCC-Konflikt und Legacy-HTML-Append, `get_project_context`; HTTP-MCP zählt
+  30 Tools.
+- `tests/db.migrator.test.js`/`tests/api.version.test.js`/`tests/api.system.test.js`/
+  `tests/api.projects.test.js`: Schema-Version `017`, Migration
+  `017_project_document_format`.
+- Phase B ergänzt Suche-Tests (Migration/Backfill, Treffer, Filter,
+  Pagination, Snippets, Rechte-/Leak-Tests, deutsche Normalisierung).
 
 ## Akzeptanzkriterien
 
-- [ ] Kanonisches Block-Format + Konverter (HTML/Markdown/Plaintext) mit
+- [x] Kanonisches Block-Format + Konverter (HTML/Markdown/Plaintext) mit
       stabilen Block-IDs und Tests existieren; Altseiten bleiben unverändert
       lesbar.
-- [ ] `project_pages` speichert Format/Doc/Revision; API ist abwärtskompatibel
-      und schützt vor stillen Parallelüberschreibungen.
+- [x] `project_pages` speichert Format/Doc/Revision; API ist abwärtskompatibel
+      und schützt vor stillen Parallelüberschreibungen (OCC).
+- [x] MCP exponiert Projekte, Seiten und Projekt-Kontext sowie Schreib-Tools
+      mit Revisionsschutz, inkl. Tests und Doku in `docs/mcp.md`.
 - [ ] Einheitlicher Suchindex wird transaktional gepflegt und für Bestandsdaten
-      backfilled; Suche liefert Snippets und respektiert Rechte in SQL.
-- [ ] MCP exponiert Projekte, Seiten, Suche und Projekt-Kontext (Phase 1) sowie
-      Schreib-Tools mit Revisionsschutz (Phase 2), inkl. Tests und Doku in
-      `docs/mcp.md`.
-- [ ] Keine Workspace-/Realtime-/Embedding-Abhängigkeit in Phase 1; Felder
+      backfilled; Suche liefert Snippets und respektiert Rechte in SQL
+      (Phase B).
+- [ ] `search_knowledge` und MCP-Resources sind umgesetzt (Phase B/C).
+- [x] Keine Workspace-/Realtime-/Embedding-Abhängigkeit in Phase A; Felder
       und Schnittstellen sind für diese Erweiterungen vorbereitet.
-- [ ] Migrationen laufen auf PGlite und PostgreSQL 17.
+- [x] Migration `017` läuft auf PGlite (PostgreSQL-17-Kompatibilität
+      berücksichtigt).
 
 ## Offene Fragen
 
 1. **Block-Editor-Zeitpunkt:** Wann migriert die UI vom HTML-`rich-editor` auf
-   blockbasierte Serialisierung? (Vorschlag: eigener Spike nach Phase 1;
+   blockbasierte Serialisierung? (Vorschlag: eigener Spike nach Phase B;
    solange bleibt HTML Eingabe- und Rendering-Pfad.)
-2. **HTML-Parser serverseitig:** eigene kleine Parser-Logik vs. leichte
-   Dependency? (Ohne Build-Schritt; Sicherheit/Sanitizing mitdenken.)
-3. **Markdown-Umfang:** Welche Markdown-Teilmenge ist für MCP-Schreiben/
-   Export verbindlich (Tabellen, Codeblöcke, Checklists)?
-4. **Suche: Volltext vs. nur Titel/Snippets?** Standard: Volltext mit Relevanz-
+2. **Suche: Volltext vs. nur Titel/Snippets?** Standard: Volltext mit Relevanz-
    Ranking; soll zusätzlich `pg_trgm`-Tippfehlertoleranz aktiv sein?
-5. **Such-UI sofort oder erst mit Phase 2?** (Vorschlag: API/MCP zuerst.)
-6. **MCP-Schreibmodus:** Default `expectedRevision` verpflichtend oder
-   `append_to_page` als Standard für Agenten?
-7. **Pinned/Overview-Seite:** Soll `get_project_context` eine explizit
+3. **Such-UI sofort oder erst nach Phase B?** (Vorschlag: API/MCP zuerst.)
+4. **MCP-Schreibmodus:** `expected_revision` verpflichtend (außer `force=true`)
+   ist umgesetzt; soll `append_to_page` zusätzlich als bevorzugter Modus in der
+   Tool-Beschreibung/MCP-Doku hervorgehoben werden?
+5. **Pinned/Overview-Seite:** Soll `get_project_context` eine explizit
    gepinnte „Überblicksseite“ priorisieren (Feld `pinned`/`is_overview`)?
-8. **Snippet-Sprache:** Deutsch/Englisch gemischt — eine gemeinsame
+   (Gehört zum Struktur-/Home-Ticket.)
+6. **Snippet-Sprache:** Deutsch/Englisch gemischt — eine gemeinsame
    Normalisierung oder locale-abhängig?
+7. **Berechtigungen:** Wann wird der Schreibzugriff von owner auf
+   owner+editor erweitert (Workspace-Policy-Ticket) und wie werden
+   MCP-Tokens/Rollen dabei auditiert?
 
 ## Nicht-Ziele (dieses Ticket)
 
 - Vollständiger Block-Editor-Umbau, Realtime-Collab/CRDT.
-- Historisierung von Seiteninhalten (Ticket 015 speichert bewusst nur
-  Metadaten; Inhalts-Revisionen bleiben Folgearbeit).
+- Historisierung von Seiteninhalten (Ticket `docs-in-flow`; dieses Ticket
+  liefert nur `revision`/OCC).
 - Embeddings/pgvector/hybrides Reranking (nur Schema vorbereiten).
 - Workspace-weite Suche über mehrere Tenants, Chat-Nachrichten, E-Mail,
   Dateianhänge/PDF-Extraktion.
 - Deep-Link-Routing/URL-Schema, Berechtigungs-UI, Benachrichtigungen.
-- Automatische KI-Wartung/Lint/Ingest-Pipelines (LLM-Wiki-Muster) — baut
-  darauf auf, ist aber ein eigenes Ticket.
-
-## Phasen
-
-1. **Phase A (Suche, zuerst):** Suchindex/Backfill über den Bestand, ACL-
-   gefilterte `/api/search`-Schnittstelle mit Snippets, MCP
-   `search_knowledge`; das Format bleibt zunächst HTML/Plaintext.
-2. **Phase B (Kanonisches Format):** Migrationen 018/019, Dokument-Service/
-   Konverter, `content_doc`, stabile Block-IDs, `revision`-Schutz; bestehende
-   Seiten-API/UI bleibt kompatibel.
-3. **Phase C (Projekt-Kontext & Write-MCP):** `/api/projects/:id/context`,
-   `list_pages`, `get_page`, `get_project_context`, `create_page`/
-   `update_page`/`append_to_page` mit `expectedRevision`, MCP-Resources,
-   optionale Such-UI.
-4. **Später:** Block-Editor, Inhalts-Diff/Historie-Ausbau, Embeddings/Hybrid,
-   Outbox-Ingestion, KI-Ingest/Lint.
+- Automatische KI-Wartung/Lint/Ingest-Pipelines.
 
 ## Risiken
 
@@ -325,8 +333,9 @@ API, Logging `[mcp] user: tool` bleibt):
   Opt-in-Konvertierung und Warnungen statt automatischer Massenmigration.
 - Zwei Darstellungen (`doc` + abgeleitetes `content`) können driften, wenn
   Schreibpfade nicht zentral durch den Service laufen → nur ein Write-Path.
-- PGlite-Extension-Lücken bei FTS/Normalisierung früh per Spike klären.
+- PGlite-Extension-Lücken bei FTS/Normalisierung früh per Spike klären
+  (Phase B).
 - Suchindex-Backfill kann bei großen Beständen dauern; idempotent und in
   Batches auslegen.
 - MCP-Schreibzugriffe durch Agenten erhöhen Konflikt-/Audit-Risiken →
-  `revision` + Actor-Logging + Tests von Anfang an.
+  `revision` + Actor-Logging + Tests von Anfang an (umgesetzt).

@@ -53,6 +53,7 @@ This directory contains the canonical documentation. The top-level
 | [migration-json.md](migration-json.md) | Import the legacy local `data.json` |
 | [troubleshooting.md](troubleshooting.md) | Symptom → cause → fix |
 | [vision.md](vision.md) | Long-term platform vision, guardrails and horizons |
+| [adr/0001-canonical-document-format.md](adr/0001-canonical-document-format.md) | Canonical Block-AST document format, derived views and page OCC |
 
 ## Documentation rules
 

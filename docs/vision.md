@@ -206,6 +206,8 @@ nicht verschoben, aber ihre Umsetzung folgt dem Nutzen:
 ## Verwandte Dokumente
 
 - [Architecture](architecture.md) – aktuelle Systemstruktur.
+- [ADR 0001: Canonical Block-AST document format](adr/0001-canonical-document-format.md)
+  – kanonisches Format, abgeleitete Views und Seiten-Revisionen.
 - [MCP](mcp.md) – bestehende Agent-Schnittstelle.
 - [Workspace & Policy Foundation](../tickets/2026-12-18-workspace-policy-foundation.md)
 - [Kanonisches Dokumentformat, Suche & MCP-Wissen](../tickets/2026-12-18-document-format-search-mcp-knowledge.md)

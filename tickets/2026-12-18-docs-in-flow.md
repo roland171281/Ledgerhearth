@@ -100,7 +100,8 @@ ALTER TABLE project_pages ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ;
 ALTER TABLE project_pages ADD COLUMN IF NOT EXISTS pinned_by TEXT REFERENCES users(id) ON DELETE SET NULL;
 ALTER TABLE project_pages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 ALTER TABLE project_pages ADD COLUMN IF NOT EXISTS deleted_by TEXT REFERENCES users(id) ON DELETE SET NULL;
-ALTER TABLE project_pages ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
+-- revision, content_format und content_doc kommen aus Migration 017
+-- (document-format-search-mcp-knowledge); hier nicht erneut definieren.
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS home_page_id TEXT REFERENCES project_pages(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS project_page_revisions (
