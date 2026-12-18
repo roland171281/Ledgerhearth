@@ -877,7 +877,11 @@ body.project-overlay-open #overlay-root { padding: 60px; }
   flex: 1; min-height: 220px; max-height: 52vh;
   border: none; border-radius: 0;
   background: var(--card); border-color: var(--dc-notes-border);
+  padding: 18px 22px 26px;
+  font-size: calc(14.5px * var(--font-scale));
 }
+.pages-editor .editor > * { max-width: 860px; }
+.pages-editor .editor img:not([style*="width"]) { max-height: 520px; object-fit: cover; }
 .pages-editor .editor[contenteditable="false"] { opacity: .92; }
 .project-desc-card.maximized .pages-shell { flex: 1; min-height: 0; }
 .project-desc-card.maximized .pages-content { min-height: 0; height: 100%; }

@@ -7,6 +7,92 @@ import { tr } from '../core/format.js';
 // Active selectionchange listener of the currently mounted editor.
 let selHandler = null;
 
+/* ---------- Paste cleanup (external HTML) ----------
+   Keep formatting, inline styles, classes and colors; strip backgrounds and
+   unknown elements (unwrap their children so text is not lost). */
+const PASTE_ALLOWED_TAGS = new Set([
+  'p', 'div', 'span', 'br', 'hr',
+  'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins', 'sub', 'sup', 'mark',
+  'code', 'pre', 'blockquote',
+  'ul', 'ol', 'li',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'a', 'img',
+]);
+const PASTE_DROP_TAGS = new Set([
+  'script', 'style', 'noscript', 'template', 'iframe', 'frame', 'frameset',
+  'object', 'embed', 'applet', 'svg', 'math', 'canvas', 'video', 'audio',
+  'source', 'track', 'link', 'meta', 'title', 'head',
+  'form', 'input', 'button', 'select', 'option', 'textarea', 'datalist',
+  'output', 'dialog',
+]);
+const PASTE_ALLOWED_ATTRS = new Set([
+  'style', 'class', 'href', 'src', 'alt', 'title', 'width', 'height', 'target',
+]);
+
+function isSafePasteUrl(value, attr) {
+  const v = String(value || '').replace(/[\u0000-\u001f\s]+/g, '').toLowerCase();
+  if (!v) return false;
+  if (v.startsWith('javascript:') || v.startsWith('vbscript:')) return false;
+  if (attr === 'href') return !v.startsWith('data:');
+  if (attr === 'src') return !v.startsWith('data:') || v.startsWith('data:image/');
+  return true;
+}
+
+const PASTE_BG_PROPS = [
+  'background', 'background-color', 'background-image', 'background-position',
+  'background-position-x', 'background-position-y', 'background-size',
+  'background-repeat', 'background-attachment', 'background-origin',
+  'background-clip', 'background-blend-mode',
+];
+
+function stripPasteBackgrounds(el) {
+  for (const prop of [...el.style]) {
+    if (/^background($|-)/i.test(prop)) el.style.removeProperty(prop);
+  }
+  for (const prop of PASTE_BG_PROPS) el.style.removeProperty(prop);
+  if (el.getAttribute('style') !== null && !el.style.length) el.removeAttribute('style');
+  for (const attr of ['bgcolor', 'background']) {
+    if (el.hasAttribute(attr)) el.removeAttribute(attr);
+  }
+}
+
+function sanitizePastedHtml(html) {
+  // DOMParser does not load subresources or execute scripts/handlers.
+  const doc = new DOMParser().parseFromString(String(html), 'text/html');
+  const container = doc.body;
+  if (!container) return '';
+  const walk = (parent) => {
+    for (const node of [...parent.childNodes]) {
+      if (node.nodeType === 3) continue;
+      if (node.nodeType !== 1) { node.remove(); continue; }
+      const tag = node.tagName.toLowerCase();
+      if (PASTE_DROP_TAGS.has(tag)) { node.remove(); continue; }
+      if (!PASTE_ALLOWED_TAGS.has(tag)) {
+        // Unknown element: keep its (cleaned) children, drop the tag.
+        walk(node);
+        const frag = doc.createDocumentFragment();
+        while (node.firstChild) frag.appendChild(node.firstChild);
+        node.replaceWith(frag);
+        continue;
+      }
+      for (const attr of [...node.attributes]) {
+        const name = attr.name.toLowerCase();
+        if (!PASTE_ALLOWED_ATTRS.has(name) || name.startsWith('on')) {
+          node.removeAttribute(attr.name);
+          continue;
+        }
+        if ((name === 'href' || name === 'src') && !isSafePasteUrl(attr.value, name)) {
+          node.removeAttribute(attr.name);
+        }
+      }
+      stripPasteBackgrounds(node);
+      walk(node);
+    }
+  };
+  walk(container);
+  return container.innerHTML;
+}
+
 /* ---------- Editor (contenteditable) ---------- */
 /* Is a screenshot clipboard poll currently running? (prevents double starts) */
 let shotPoll = null;
@@ -469,6 +555,18 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
         saveSel();
         restoreSel();
         document.execCommand('insertHTML', false, `<a href="${text}" target="_blank">${text}</a>`);
+        setHtml(ed.innerHTML);
+        return;
+      }
+      // External HTML: strip backgrounds and unknown tags, keep formatting/styles/colors.
+      const html = e.clipboardData?.getData('text/html') || '';
+      if (html.trim()) {
+        e.preventDefault();
+        saveSel();
+        restoreSel();
+        const clean = sanitizePastedHtml(html);
+        if (clean.trim()) document.execCommand('insertHTML', false, clean);
+        else if (text) document.execCommand('insertText', false, text);
         setHtml(ed.innerHTML);
       }
       return;
