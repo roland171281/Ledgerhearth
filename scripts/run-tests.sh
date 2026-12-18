@@ -73,7 +73,9 @@ FAST_TESTS=(
   tests/api.tasks.test.js
   tests/api.version.test.js
   tests/auth.unit.test.js
+  tests/api.document-format.test.js
   tests/db.migrator.test.js
+  tests/documents.unit.test.js
   tests/due-date.unit.test.js
   tests/font-size.unit.test.js
   tests/i18n.test.js
@@ -99,6 +101,7 @@ E2E_TESTS=(
 
 UNIT_TESTS=(
   tests/auth.unit.test.js
+  tests/documents.unit.test.js
   tests/due-date.unit.test.js
   tests/font-size.unit.test.js
   tests/i18n.test.js
@@ -123,6 +126,7 @@ API_TESTS=(
   tests/api.system.test.js
   tests/api.tasks.test.js
   tests/api.version.test.js
+  tests/api.document-format.test.js
   tests/db.migrator.test.js
   tests/mcp.test.js
   tests/mcp.http.test.js

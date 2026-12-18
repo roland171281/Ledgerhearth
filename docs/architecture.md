@@ -41,8 +41,9 @@ server/
   domain.js               lists, validation, ID/date/tag/priority helpers
   store.js                facade that composes repositories
   repositories/           SQL access (user, task, subtask, comment, diary,
-                          tag, project, project journal, project access, history, attachment)
-  services/               pure domain logic (history diffs, SSE hub)
+                          tag, project, project journal, project access, history, attachment, pages)
+  services/               pure domain logic (history diffs, SSE hub,
+                          documents/ Block-AST schema + HTML/Markdown converters)
   routes/                 HTTP route modules
   auth/                   password, session, middleware, rate-limit
   db/                     pg/PGlite adapter, migrator, SQL migrations

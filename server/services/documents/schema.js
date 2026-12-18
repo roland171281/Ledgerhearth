@@ -1,0 +1,327 @@
+'use strict';
+
+const { ERROR_CODES, HttpError } = require('../../errors');
+const { uid } = require('../../domain');
+
+/**
+ * Canonical document format v1 (Block-AST).
+ *
+ * The AST is the single source of truth for document pages. HTML, Markdown and
+ * plain text are derived views; they are never stored as parallel truths.
+ */
+const DOC_VERSION = 1;
+const MAX_BLOCKS = 2000;
+const MAX_LIST_DEPTH = 10;
+const MAX_TEXT_LENGTH = 200000;
+
+const BLOCK_TYPES = new Set([
+  'paragraph', 'heading', 'list', 'checklist_item', 'code', 'quote', 'divider', 'image', 'unknown',
+]);
+const MARK_TYPES = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link']);
+const ID_RE = /^blk_[A-Za-z0-9_-]{1,80}$/;
+const LANG_RE = /^[A-Za-z0-9_+#.-]{0,32}$/;
+
+function validationError(message) {
+  return new HttpError(400, ERROR_CODES.VALIDATION_ERROR, message);
+}
+
+function cloneJson(value) {
+  try {
+    return value === undefined ? null : JSON.parse(JSON.stringify(value));
+  } catch {
+    return null;
+  }
+}
+
+function isSafeUrl(value, { allowRelative = true } = {}) {
+  if (typeof value !== 'string') return false;
+  const s = value.trim();
+  if (!s) return false;
+  if (/^(javascript|data|vbscript|file):/i.test(s)) return false;
+  if (/^https?:\/\//i.test(s)) return true;
+  if (/^mailto:/i.test(s)) return true;
+  if (/^appimg:\/\//i.test(s)) return true;
+  if (!allowRelative) return false;
+  if (s.startsWith('/') || s.startsWith('#') || s.startsWith('?')) return true;
+  // Relative path without a scheme (e.g. "docs/page").
+  if (!/^[A-Za-z][A-Za-z0-9+.-]*:/.test(s)) return true;
+  return false;
+}
+
+function cleanString(value, max = 10000) {
+  if (value === undefined || value === null) return '';
+  const s = String(value);
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+function newBlockId() {
+  return uid('blk_');
+}
+
+function validId(id) {
+  return typeof id === 'string' && ID_RE.test(id);
+}
+
+function normalizeLinkMark(mark) {
+  const target = mark && typeof mark.target === 'object' && mark.target ? mark.target : {};
+  const kindRaw = String(mark.kind || target.kind || 'url').toLowerCase();
+  if (kindRaw === 'page') {
+    const pageId = cleanString(mark.pageId ?? target.pageId ?? mark.id ?? target.id, 200).trim();
+    if (!pageId) return null;
+    return { type: 'link', kind: 'page', pageId };
+  }
+  if (kindRaw === 'asset') {
+    const attachmentId = cleanString(mark.attachmentId ?? target.attachmentId ?? mark.id ?? target.id, 200).trim();
+    const srcRaw = cleanString(mark.src ?? target.src ?? mark.href ?? target.href, 2000).trim();
+    const src = srcRaw && isSafeUrl(srcRaw) ? srcRaw : '';
+    if (!attachmentId && !src) return null;
+    const out = { type: 'link', kind: 'asset' };
+    if (attachmentId) out.attachmentId = attachmentId;
+    if (src) out.src = src;
+    return out;
+  }
+  if (kindRaw !== 'url') return null;
+  const hrefRaw = cleanString(mark.href ?? target.href ?? mark.url ?? target.url, 2000).trim();
+  if (!hrefRaw || !isSafeUrl(hrefRaw)) return null;
+  return { type: 'link', kind: 'url', href: hrefRaw };
+}
+
+function normalizeMarks(rawMarks) {
+  const list = Array.isArray(rawMarks) ? rawMarks : [];
+  const out = [];
+  const seen = new Set();
+  for (const raw of list) {
+    const type = typeof raw === 'string' ? raw : raw && raw.type;
+    if (!MARK_TYPES.has(type) || seen.has(type)) continue;
+    if (type === 'link') {
+      const link = normalizeLinkMark(raw && typeof raw === 'object' ? raw : {});
+      if (!link) continue;
+      out.push(link);
+      seen.add('link');
+      continue;
+    }
+    out.push({ type });
+    seen.add(type);
+  }
+  return out;
+}
+
+function marksKey(marks) {
+  return JSON.stringify(marks || []);
+}
+
+function normalizeInline(input) {
+  let items;
+  if (typeof input === 'string') items = [{ text: input }];
+  else if (Array.isArray(input)) items = input;
+  else items = [];
+
+  const out = [];
+  let total = 0;
+  const pushText = (text, marks) => {
+    if (!text) return;
+    const remaining = Math.max(0, MAX_TEXT_LENGTH - total);
+    if (!remaining) return;
+    const clipped = text.length > remaining ? text.slice(0, remaining) : text;
+    total += clipped.length;
+    const normMarks = normalizeMarks(marks);
+    const last = out[out.length - 1];
+    if (last && last.type !== 'linebreak' && marksKey(last.marks) === marksKey(normMarks)) {
+      last.text += clipped;
+    } else {
+      out.push({ text: clipped, marks: normMarks });
+    }
+  };
+  const pushLinebreak = () => {
+    const last = out[out.length - 1];
+    if (!last || last.type !== 'linebreak') out.push({ type: 'linebreak' });
+  };
+
+  for (const item of items) {
+    if (item === null || item === undefined) continue;
+    if (typeof item === 'string') {
+      pushText(item, []);
+      continue;
+    }
+    if (typeof item !== 'object') continue;
+    if (item.type === 'linebreak') {
+      pushLinebreak();
+      continue;
+    }
+    const marks = normalizeMarks(item.marks);
+    const text = cleanString(item.text, MAX_TEXT_LENGTH);
+    if (!text) continue;
+    const parts = text.replace(/\r\n?/g, '\n').split('\n');
+    for (let i = 0; i < parts.length; i++) {
+      if (i > 0) pushLinebreak();
+      pushText(parts[i], marks);
+    }
+  }
+
+  // Trim outer whitespace on a paragraph-like inline sequence.
+  while (out.length) {
+    const first = out[0];
+    if (first.type === 'linebreak') { out.shift(); continue; }
+    first.text = first.text.replace(/^[ \t]+/, '');
+    if (!first.text) { out.shift(); continue; }
+    break;
+  }
+  while (out.length) {
+    const last = out[out.length - 1];
+    if (last.type === 'linebreak') { out.pop(); continue; }
+    last.text = last.text.replace(/[ \t]+$/, '');
+    if (!last.text) { out.pop(); continue; }
+    break;
+  }
+  return out;
+}
+
+function normalizeImage(block) {
+  const attachmentId = cleanString(block.attachmentId ?? block.attachment_id, 200).trim();
+  const srcRaw = cleanString(block.src, 2000).trim();
+  let src = srcRaw && isSafeUrl(srcRaw) ? srcRaw : '';
+  if (!src && attachmentId) src = `/api/attachments/${encodeURIComponent(attachmentId)}`;
+  const out = {
+    type: 'image',
+    src,
+    alt: cleanString(block.alt, 2000),
+    title: cleanString(block.title, 2000),
+  };
+  if (attachmentId) out.attachmentId = attachmentId;
+  const width = Number(block.width);
+  if (Number.isFinite(width) && width >= 16 && width <= 4096) out.width = Math.round(width);
+  return out;
+}
+
+function normalizeListItem(raw, state, depth) {
+  const item = raw && typeof raw === 'object' ? raw : {};
+  const itemId = takeId(item.id, state);
+  const content = normalizeInline(item.content !== undefined ? item.content : item.text);
+  let children = [];
+  if (Array.isArray(item.children) && item.children.length) {
+    children = normalizeBlocks(item.children, state, depth + 1, { onlyLists: true });
+  } else if (Array.isArray(item.items) && item.items.length) {
+    // Accept a mildly different client shape: { items: [{ordered, items}] }.
+    if (item.items.every((x) => x && x.type === 'list')) {
+      children = normalizeBlocks(item.items, state, depth + 1, { onlyLists: true });
+    } else {
+      children = [normalizeListBlock({ type: 'list', ordered: false, items: item.items }, state, depth + 1)];
+    }
+  }
+  return { id: itemId, content, children };
+}
+
+function normalizeListBlock(raw, state, depth) {
+  if (depth > MAX_LIST_DEPTH) throw validationError('Liste ist zu tief verschachtelt');
+  const itemsRaw = Array.isArray(raw.items) ? raw.items : [];
+  const items = itemsRaw.map((it) => normalizeListItem(it, state, depth));
+  return { type: 'list', ordered: !!raw.ordered, items };
+}
+
+function normalizeBlocks(blocks, state, depth = 0, { onlyLists = false } = {}) {
+  if (!Array.isArray(blocks)) throw validationError('blocks muss eine Liste sein');
+  if (blocks.length > MAX_BLOCKS) throw validationError('Dokument enthält zu viele Blöcke');
+  if (depth > MAX_LIST_DEPTH + 2) throw validationError('Dokument ist zu tief verschachtelt');
+
+  const out = [];
+  for (const raw of blocks) {
+    if (!raw || typeof raw !== 'object') continue;
+    if (onlyLists) {
+      if (raw.type !== 'list') {
+        // Preserve unsupported nested child blocks as unknown instead of rejecting.
+        out.push({ id: takeId(raw.id, state), type: 'unknown', original: cloneJson(raw) });
+        continue;
+      }
+      out.push({ ...normalizeListBlock(raw, state, depth), id: takeId(raw.id, state) });
+      continue;
+    }
+
+    const id = takeId(raw.id, state);
+    const type = String(raw.type || '');
+    if (type === 'paragraph' || type === 'quote') {
+      const content = normalizeInline(raw.content !== undefined ? raw.content : raw.text);
+      out.push({ id, type, content });
+    } else if (type === 'heading') {
+      const lv = Number(raw.level);
+      const level = Number.isFinite(lv) ? Math.max(1, Math.min(3, Math.trunc(lv))) : 1;
+      const content = normalizeInline(raw.content !== undefined ? raw.content : raw.text);
+      out.push({ id, type, level, content });
+    } else if (type === 'list') {
+      out.push({ ...normalizeListBlock(raw, state, depth), id });
+    } else if (type === 'checklist_item') {
+      const content = normalizeInline(raw.content !== undefined ? raw.content : raw.text);
+      out.push({ id, type, checked: !!raw.checked, content });
+    } else if (type === 'code') {
+      const languageRaw = cleanString(raw.language, 32).trim();
+      const language = LANG_RE.test(languageRaw) ? languageRaw : '';
+      out.push({ id, type, language, text: cleanString(raw.text ?? raw.content, MAX_TEXT_LENGTH) });
+    } else if (type === 'divider') {
+      out.push({ id, type });
+    } else if (type === 'image') {
+      out.push({ id, ...normalizeImage(raw) });
+    } else if (type === 'unknown') {
+      out.push({ id, type: 'unknown', original: cloneJson(raw.original !== undefined ? raw.original : raw) });
+    } else {
+      // Unknown future block types degrade safely and keep their original payload.
+      out.push({ id, type: 'unknown', original: cloneJson(raw) });
+    }
+  }
+  return out;
+}
+
+function takeId(rawId, state) {
+  if (validId(rawId) && !state.ids.has(rawId)) {
+    state.ids.add(rawId);
+    return rawId;
+  }
+  let id = newBlockId();
+  while (state.ids.has(id)) id = newBlockId();
+  state.ids.add(id);
+  return id;
+}
+
+function normalizeDoc(input) {
+  if (typeof input === 'string') {
+    try {
+      input = JSON.parse(input);
+    } catch {
+      throw validationError('Dokument ist kein gültiges JSON');
+    }
+  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw validationError('Dokument muss ein Objekt sein');
+  }
+  const versionRaw = input.version === undefined ? DOC_VERSION : Number(input.version);
+  if (!Number.isInteger(versionRaw) || versionRaw < 1) {
+    throw validationError('Ungültige Dokumentversion');
+  }
+  if (versionRaw !== DOC_VERSION) {
+    throw validationError(`Nicht unterstützte Dokumentversion: ${versionRaw} (unterstützt: ${DOC_VERSION})`);
+  }
+  if (!Array.isArray(input.blocks)) throw validationError('Dokument braucht eine blocks-Liste');
+  const state = { ids: new Set() };
+  const blocks = normalizeBlocks(input.blocks, state, 0);
+  return { version: DOC_VERSION, blocks };
+}
+
+function emptyDoc() {
+  return { version: DOC_VERSION, blocks: [] };
+}
+
+module.exports = {
+  DOC_VERSION,
+  MAX_BLOCKS,
+  MAX_LIST_DEPTH,
+  MAX_TEXT_LENGTH,
+  BLOCK_TYPES,
+  MARK_TYPES,
+  isSafeUrl,
+  newBlockId,
+  normalizeDoc,
+  normalizeInline,
+  normalizeMarks,
+  emptyDoc,
+  cleanString,
+  validId,
+  cloneJson,
+};

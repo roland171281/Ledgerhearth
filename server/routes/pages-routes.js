@@ -49,6 +49,16 @@ function createPagesRoutes({
       return true;
     }
 
+    if (method === 'GET' && (m = pathname.match(pageRe))) {
+      const page = await store[methods.get](userId, decodeParam(m[1]));
+      if (!page) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Seite nicht gefunden');
+        return true;
+      }
+      sendJson(res, 200, page);
+      return true;
+    }
+
     if (method === 'PATCH' && (m = pathname.match(pageRe))) {
       const body = await readJsonBody(req);
       const page = await store[methods.update](userId, decodeParam(m[1]), body, actor);

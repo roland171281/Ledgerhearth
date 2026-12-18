@@ -12,6 +12,7 @@ function createProjectRoutes({ store }) {
     pageBase: '/api/project-pages',
     notifyPrefix: 'project',
     methods: {
+      get: 'getProjectPage',
       list: 'listProjectPages',
       create: 'createProjectPage',
       update: 'updateProjectPage',

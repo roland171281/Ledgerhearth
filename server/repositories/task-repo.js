@@ -161,8 +161,11 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null }) {
           id: row.id,
           title: row.title,
           content: row.content,
+          contentFormat: row.contentFormat,
+          revision: row.revision,
           position: row.position,
           updatedAt: row.updatedAt,
+          updatedBy: row.updatedBy,
         });
       }
     }

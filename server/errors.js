@@ -33,6 +33,7 @@ const ERROR_CODES = Object.freeze({
   PROJECT_MEMBER_EXISTS: 'PROJECT_MEMBER_EXISTS',
   PROJECT_LAST_OWNER: 'PROJECT_LAST_OWNER',
   PROJECT_MEMBER_HAS_TASKS: 'PROJECT_MEMBER_HAS_TASKS',
+  REVISION_CONFLICT: 'REVISION_CONFLICT',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 });
 
@@ -47,6 +48,7 @@ class HttpError extends Error {
     this.name = 'HttpError';
     this.status = status;
     this.code = code;
+    this.details = null;
   }
 }
 

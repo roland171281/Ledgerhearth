@@ -84,6 +84,7 @@ function createStore(db) {
     },
     projects,
     {
+      getProjectPage: projectPages.getPage,
       listProjectPages: projectPages.listPages,
       createProjectPage: projectPages.createPage,
       updateProjectPage: projectPages.updatePage,
