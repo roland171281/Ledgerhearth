@@ -33,6 +33,10 @@ This directory contains the canonical documentation. The top-level
 
 - [Desktop](desktop.md) — Electron client, connect dialog, Windows build.
 
+### I want to understand the long-term direction
+
+- [Vision](vision.md) — product thesis, target architecture, guardrails, horizons.
+
 ## Document map
 
 | File | Purpose |
@@ -48,6 +52,7 @@ This directory contains the canonical documentation. The top-level
 | [api.md](api.md) | REST API, error codes, SSE events |
 | [migration-json.md](migration-json.md) | Import the legacy local `data.json` |
 | [troubleshooting.md](troubleshooting.md) | Symptom → cause → fix |
+| [vision.md](vision.md) | Long-term platform vision, guardrails and horizons |
 
 ## Documentation rules
 
