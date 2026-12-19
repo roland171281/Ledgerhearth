@@ -1009,6 +1009,7 @@ export function createProjectOverlay({
             return page;
           },
           onSave: (id, patch) => api.updateProjectPage(id, patch),
+          onReload: (id) => api.getProjectPage(id),
           onDelete: async (page) => {
             const p = projectById(openId);
             if (!p) return false;

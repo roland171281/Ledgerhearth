@@ -66,9 +66,10 @@ const SVG = Buffer.from(
 
 async function uploadImage(page, editor, name = 'large.svg') {
   await page.locator(`${editor} .editor[contenteditable="true"]`).click();
+  await page.locator(`${editor} .tb-btn[data-menu="insert"]`).click();
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.locator(`${editor} [data-act="image"]`).click(),
+    page.locator(`${editor} .editor-menu [data-cmd="image"]`).click(),
   ]);
   await chooser.setFiles({ name, mimeType: 'image/svg+xml', buffer: SVG });
   const img = page.locator(`${editor} .editor img`).first();

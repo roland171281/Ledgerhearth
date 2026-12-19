@@ -22,6 +22,7 @@ const { markdownToDoc, docToMarkdown } = require('./markdown');
 function inlineText(runs) {
   return (Array.isArray(runs) ? runs : []).map((run) => {
     if (run.type === 'linebreak') return '\n';
+    if (run.type === 'math') return `$${run.tex || ''}$`;
     return run.text || '';
   }).join('');
 }
@@ -55,6 +56,8 @@ function blockText(block) {
       return '';
     case 'image':
       return [block.alt, block.title].filter(Boolean).join(' ');
+    case 'math':
+      return `$$${block.tex || ''}$$`;
     case 'unknown':
       return '';
     default:

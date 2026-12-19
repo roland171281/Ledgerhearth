@@ -19,7 +19,7 @@ const {
  */
 
 function escapeInline(value) {
-  return String(value || '').replace(/([\\`*_[\]])/g, '\\$1');
+  return String(value || '').replace(/([\\`*_[\]$])/g, '\\$1');
 }
 
 function markdownLink(mark) {
@@ -67,7 +67,7 @@ function withMark(marks, mark) {
 function pushText(out, text, marks) {
   if (!text) return;
   const last = out[out.length - 1];
-  if (last && last.type !== 'linebreak' && JSON.stringify(last.marks) === JSON.stringify(marks)) {
+  if (last && !last.type && Array.isArray(last.marks) && JSON.stringify(last.marks) === JSON.stringify(marks)) {
     last.text += text;
   } else {
     out.push({ text, marks });
@@ -95,6 +95,40 @@ function parseInlineRuns(src, baseMarks = []) {
   while (i < s.length) {
     const ch = s[i];
     const two = s.slice(i, i + 2);
+    if (two === '\\(') {
+      const end = s.indexOf('\\)', i + 2);
+      if (end > i + 2) {
+        const tex = s.slice(i + 2, end).trim();
+        if (tex) {
+          flush();
+          out.push({ type: 'math', tex });
+          i = end + 2;
+          continue;
+        }
+      }
+    }
+    if (ch === '$' && s[i + 1] !== '$') {
+      const nextCh = s[i + 1] || '';
+      if (nextCh && !/\s/.test(nextCh)) {
+        let j = i + 1;
+        let close = -1;
+        while (j < s.length) {
+          if (s[j] === '\\') { j += 2; continue; }
+          if (s[j] === '$') { close = j; break; }
+          j++;
+        }
+        if (close > i + 1) {
+          const inner = s.slice(i + 1, close);
+          const after = s[close + 1] || '';
+          if (inner && !/\s$/.test(inner) && !/[0-9]/.test(after)) {
+            flush();
+            out.push({ type: 'math', tex: inner.trim() });
+            i = close + 1;
+            continue;
+          }
+        }
+      }
+    }
     if (ch === '\\' && i + 1 < s.length) {
       buf += s[i + 1];
       i += 2;
@@ -207,6 +241,8 @@ function isBlockStart(lines, i) {
   const line = lines[i];
   if (/^\s*```/.test(line)) return true;
   if (/^\s*<!--\s*blk_[A-Za-z0-9_-]+\s*-->\s*$/.test(line)) return true;
+  if (/^\s*\$\$/.test(line)) return true;
+  if (/^\s*\\\[/.test(line)) return true;
   if (/^\s{0,3}#{1,6}\s+/.test(line)) return true;
   if (/^\s{0,3}>\s?/.test(line)) return true;
   if (/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)) return true;
@@ -315,6 +351,46 @@ function parseMarkdown(md) {
       continue;
     }
 
+    // Display math: $$ ... $$ or \[ ... \] (single- or multi-line).
+    {
+      const trimmed = line.trim();
+      const isDollar = trimmed.startsWith('$$');
+      const isBracket = trimmed.startsWith('\\[');
+      if (isDollar || isBracket) {
+        const openLen = isDollar ? 2 : 2;
+        const closeToken = isDollar ? '$$' : '\\]';
+        const rest = trimmed.slice(openLen);
+        let tex = '';
+        let next = i + 1;
+        let ok = false;
+        const sameLineClose = rest.indexOf(closeToken);
+        if (sameLineClose !== -1 && !rest.slice(sameLineClose + closeToken.length).trim()) {
+          tex = rest.slice(0, sameLineClose).trim();
+          ok = true;
+        } else if (sameLineClose === -1) {
+          const collected = [];
+          if (rest.trim()) collected.push(rest);
+          while (next < lines.length) {
+            const m = lines[next].match(new RegExp(`^(.*?)${closeToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`));
+            if (m) {
+              if (m[1].trim()) collected.push(m[1]);
+              next++;
+              ok = true;
+              break;
+            }
+            collected.push(lines[next]);
+            next++;
+          }
+          tex = collected.join('\n').trim();
+        }
+        if (ok && tex) {
+          addBlock({ type: 'math', display: true, tex });
+          i = next;
+          continue;
+        }
+      }
+    }
+
     const heading = line.match(/^\s{0,3}(#{1,6})\s+(.*)$/);
     if (heading) {
       addBlock({
@@ -391,6 +467,11 @@ function renderInlineMd(runs) {
   const items = inlineTextRuns(runs);
   return items.map((run) => {
     if (run.type === 'linebreak') return '  \n';
+    if (run.type === 'math') {
+      const tex = String(run.tex || '');
+      if (tex && !tex.includes('$') && !/^\s|\s$/.test(tex)) return `$${tex}$`;
+      return `\\(${tex}\\)`;
+    }
     const marks = Array.isArray(run.marks) ? run.marks : [];
     let inner = escapeInline(run.text || '');
     const has = (type) => marks.find((m) => m && m.type === type);
@@ -452,6 +533,8 @@ function blockToMarkdown(block, options) {
       const title = block.title ? ` "${block.title.replace(/"/g, '\\"')}"` : '';
       return prefix + `![${(block.alt || '').replace(/\]/g, '\\]')}](${src}${title})`;
     }
+    case 'math':
+      return prefix + `$$\n${block.tex || ''}\n$$`;
     case 'unknown': {
       const fence = '```';
       return prefix + `${fence}json\n${JSON.stringify(block.original || {}, null, 2)}\n${fence}`;

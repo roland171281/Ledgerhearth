@@ -181,3 +181,78 @@ test('Document format API: legacy HTML compatibility, canonical blocks, OCC and 
   assert.equal((await dave('GET', `/api/project-pages/${created.data.id}`)).status, 404);
   assert.equal((await dave('PATCH', `/api/project-pages/${created.data.id}`, { markdown: 'x' })).status, 404);
 });
+
+test('Document format API: formulas in Markdown, AST, HTML cache and invalid TeX source', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+
+  const alice = createCookieClient(srv.baseUrl);
+  assert.equal((await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' })).status, 201);
+  const project = (await alice('POST', '/api/projects', { name: 'Formeln' })).data;
+
+  const created = await alice('POST', `/api/projects/${project.id}/pages`, {
+    title: 'Formelwissen',
+    markdown: [
+      '# Formeln',
+      '',
+      'Inline $E = mc^2$ und Preis 5 $ bleiben Text.',
+      '',
+      '$$',
+      '\\frac{1}{2}',
+      '$$',
+    ].join('\n'),
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.contentFormat, 'blocks');
+  const blocks = created.data.doc.blocks;
+  assert.equal(blocks[0].type, 'heading');
+  assert.deepEqual(blocks[1].content.find((r) => r.type === 'math'), { type: 'math', tex: 'E = mc^2' });
+  assert.ok(blocks[1].content.some((r) => r.text && r.text.includes('Preis 5 $')));
+  assert.equal(blocks[2].type, 'math');
+  assert.equal(blocks[2].display, true);
+  assert.equal(blocks[2].tex, '\\frac{1}{2}');
+  assert.match(blocks[2].id, /^blk_/);
+  assert.match(created.data.content, /data-math="inline" data-tex="E = mc\^2"/);
+  assert.match(created.data.content, /data-math="block" data-tex="\\frac\{1\}\{2\}"/);
+  assert.doesNotMatch(created.data.content, /class="katex|katex-html|<math/);
+
+  // Alias input \(...\)/\[...\] is accepted and normalized to $/$$ in the AST.
+  const aliased = await alice('PATCH', `/api/project-pages/${created.data.id}`, {
+    markdown: 'Alias \\(a + b\\) Ende.\n\n\\[ y = \\sqrt{x} \\]',
+    expectedRevision: 1,
+  });
+  assert.equal(aliased.status, 200);
+  assert.equal(aliased.data.revision, 2);
+  assert.deepEqual(aliased.data.doc.blocks[0].content.find((r) => r.type === 'math'), { type: 'math', tex: 'a + b' });
+  assert.equal(aliased.data.doc.blocks[1].type, 'math');
+  assert.equal(aliased.data.doc.blocks[1].tex, 'y = \\sqrt{x}');
+  assert.match(aliased.data.content, /data-math="block" data-tex="y = \\sqrt\{x\}"/);
+
+  // Invalid TeX is accepted as source and stored/rendered as a canonical node.
+  const invalidDoc = {
+    version: 1,
+    blocks: [
+      { type: 'paragraph', content: [{ text: 'Kaputt: ' }, { type: 'math', tex: '\\frac{' }] },
+      { type: 'math', display: true, tex: '\\href{javascript:alert(1)}{x}' },
+    ],
+  };
+  const invalid = await alice('PATCH', `/api/project-pages/${created.data.id}`, {
+    doc: invalidDoc,
+    expectedRevision: 2,
+  });
+  assert.equal(invalid.status, 200);
+  assert.equal(invalid.data.revision, 3);
+  assert.equal(invalid.data.doc.blocks[0].content[1].tex, '\\frac{');
+  assert.equal(invalid.data.doc.blocks[1].tex, '\\href{javascript:alert(1)}{x}');
+  assert.match(invalid.data.content, /data-tex="\\frac\{"/);
+  assert.doesNotMatch(invalid.data.content, /class="katex|katex-html|<math|<script/);
+
+  // Legacy HTML pages keep canonical formula nodes untouched.
+  const legacy = await alice('POST', `/api/projects/${project.id}/pages`, {
+    title: 'Legacy',
+    content: '<p>Inline <span data-math="inline" data-tex="x^2">x^2</span> Ende.</p>',
+  });
+  assert.equal(legacy.status, 201);
+  assert.equal(legacy.data.contentFormat, 'html');
+  assert.match(legacy.data.content, /data-math="inline" data-tex="x\^2"/);
+});

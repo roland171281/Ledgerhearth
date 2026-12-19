@@ -150,6 +150,7 @@ export const api = (() => {
     getProjectHistory: (id) => request('GET', `/api/projects/${encodeURIComponent(id)}/history`),
     listProjectPages: (id) => request('GET', `/api/projects/${encodeURIComponent(id)}/pages`),
     createProjectPage: (id, page) => request('POST', `/api/projects/${encodeURIComponent(id)}/pages`, page),
+    getProjectPage: (id) => request('GET', `/api/project-pages/${encodeURIComponent(id)}`),
     updateProjectPage: (id, patch) => request('PATCH', `/api/project-pages/${encodeURIComponent(id)}`, patch),
     deleteProjectPage: (id) => request('DELETE', `/api/project-pages/${encodeURIComponent(id)}`),
     reorderProjectPages: (id, ids) => request('PATCH', `/api/projects/${encodeURIComponent(id)}/pages/order`, { ids }),

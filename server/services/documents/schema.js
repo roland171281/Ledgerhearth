@@ -15,11 +15,14 @@ const MAX_LIST_DEPTH = 10;
 const MAX_TEXT_LENGTH = 200000;
 
 const BLOCK_TYPES = new Set([
-  'paragraph', 'heading', 'list', 'checklist_item', 'code', 'quote', 'divider', 'image', 'unknown',
+  'paragraph', 'heading', 'list', 'checklist_item', 'code', 'quote', 'divider', 'image', 'math', 'unknown',
 ]);
 const MARK_TYPES = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link']);
+const MAX_MATH_TEX = 4096;
+const MAX_MATH_BLOCKS = 100;
 const ID_RE = /^blk_[A-Za-z0-9_-]{1,80}$/;
 const LANG_RE = /^[A-Za-z0-9_+#.-]{0,32}$/;
+const CONTROL_CHARS_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 
 function validationError(message) {
   return new HttpError(400, ERROR_CODES.VALIDATION_ERROR, message);
@@ -106,6 +109,10 @@ function normalizeMarks(rawMarks) {
   return out;
 }
 
+function cleanMathTex(value) {
+  return cleanString(value, MAX_MATH_TEX).replace(CONTROL_CHARS_RE, '').replace(/\r\n?/g, '\n').trim();
+}
+
 function marksKey(marks) {
   return JSON.stringify(marks || []);
 }
@@ -126,7 +133,7 @@ function normalizeInline(input) {
     total += clipped.length;
     const normMarks = normalizeMarks(marks);
     const last = out[out.length - 1];
-    if (last && last.type !== 'linebreak' && marksKey(last.marks) === marksKey(normMarks)) {
+    if (last && !last.type && marksKey(last.marks) === marksKey(normMarks)) {
       last.text += clipped;
     } else {
       out.push({ text: clipped, marks: normMarks });
@@ -148,6 +155,12 @@ function normalizeInline(input) {
       pushLinebreak();
       continue;
     }
+    if (item.type === 'math') {
+      const tex = cleanMathTex(item.tex !== undefined ? item.tex : item.text);
+      if (!tex) continue;
+      out.push({ type: 'math', tex });
+      continue;
+    }
     const marks = normalizeMarks(item.marks);
     const text = cleanString(item.text, MAX_TEXT_LENGTH);
     if (!text) continue;
@@ -162,6 +175,7 @@ function normalizeInline(input) {
   while (out.length) {
     const first = out[0];
     if (first.type === 'linebreak') { out.shift(); continue; }
+    if (first.type === 'math') break;
     first.text = first.text.replace(/^[ \t]+/, '');
     if (!first.text) { out.shift(); continue; }
     break;
@@ -169,6 +183,7 @@ function normalizeInline(input) {
   while (out.length) {
     const last = out[out.length - 1];
     if (last.type === 'linebreak') { out.pop(); continue; }
+    if (last.type === 'math') break;
     last.text = last.text.replace(/[ \t]+$/, '');
     if (!last.text) { out.pop(); continue; }
     break;
@@ -259,6 +274,12 @@ function normalizeBlocks(blocks, state, depth = 0, { onlyLists = false } = {}) {
       out.push({ id, type });
     } else if (type === 'image') {
       out.push({ id, ...normalizeImage(raw) });
+    } else if (type === 'math') {
+      const tex = cleanMathTex(raw.tex !== undefined ? raw.tex : (raw.text !== undefined ? raw.text : raw.content));
+      if (!tex) continue;
+      state.mathBlocks = (state.mathBlocks || 0) + 1;
+      if (state.mathBlocks > MAX_MATH_BLOCKS) throw validationError('Dokument enthält zu viele Formeln');
+      out.push({ id, type, display: raw.display !== false, tex });
     } else if (type === 'unknown') {
       out.push({ id, type: 'unknown', original: cloneJson(raw.original !== undefined ? raw.original : raw) });
     } else {
@@ -313,6 +334,8 @@ module.exports = {
   MAX_BLOCKS,
   MAX_LIST_DEPTH,
   MAX_TEXT_LENGTH,
+  MAX_MATH_TEX,
+  MAX_MATH_BLOCKS,
   BLOCK_TYPES,
   MARK_TYPES,
   isSafeUrl,

@@ -237,6 +237,11 @@ function inlineSegments(nodes, marks = []) {
       if (SKIP_TAGS.has(tag)) continue;
       if (tag === 'br') { pushRun({ type: 'linebreak' }); continue; }
       if (tag === 'img') { pushImage(node.attrs || {}); continue; }
+      if (tag === 'span' && attr(node, 'data-math') === 'inline') {
+        const tex = mathTexFromNode(node);
+        if (tex && tex.trim()) runs.push({ type: 'math', tex });
+        continue;
+      }
       if (tag === 'a') {
         const href = attr(node, 'href');
         const mark = linkMarkForHref(href);
@@ -277,6 +282,21 @@ function textContent(el) {
   }
   walk(el);
   return out;
+}
+
+function mathTexFromNode(node) {
+  const attrs = node && node.attrs ? node.attrs : {};
+  if (Object.prototype.hasOwnProperty.call(attrs, 'data-tex')) {
+    return String(attrs['data-tex'] || '');
+  }
+  // No canonical source attribute: never ingest rendered KaTeX/MathML markup.
+  const hasRendered = (node.children || []).some((c) => c.type === 'element' && (
+    c.tag === 'math' ||
+    /(^|\s)katex(\s|$)/.test(attr(c, 'class')) ||
+    (c.children || []).some((g) => g.type === 'element' && /(^|\s)katex(\s|$)/.test(attr(g, 'class')))
+  ));
+  if (hasRendered) return '';
+  return textContent(node);
 }
 
 function imageBlockFromAttrs(attrs, id) {
@@ -413,6 +433,16 @@ function blocksFromElement(el, out) {
   if (SKIP_TAGS.has(tag)) return;
   if (tag === 'hr') { out.push({ type: 'divider', id: dataBlockId(el) }); return; }
   if (tag === 'img') { out.push(imageBlockFromAttrs(el.attrs, dataBlockId(el))); return; }
+  if (tag === 'div' && attr(el, 'data-math') === 'block') {
+    const tex = mathTexFromNode(el);
+    if (tex && tex.trim()) {
+      const block = { type: 'math', display: true, tex };
+      const id = dataBlockId(el);
+      if (id) block.id = id;
+      out.push(block);
+    }
+    return;
+  }
   if (/^h[1-6]$/.test(tag)) {
     const level = Math.max(1, Math.min(3, Number(tag.slice(1)) || 1));
     const segs = inlineSegments(el.children || []);
@@ -514,6 +544,10 @@ const MARK_ORDER = ['link', 'bold', 'italic', 'underline', 'strike', 'code'];
 
 function renderRun(run) {
   if (run.type === 'linebreak') return '<br>';
+  if (run.type === 'math') {
+    const tex = escapeHtml(run.tex || '');
+    return `<span data-math="inline" data-tex="${tex}">${tex}</span>`;
+  }
   const text = escapeHtml(run.text || '');
   const marks = Array.isArray(run.marks) ? run.marks.filter((m) => m && m.type) : [];
   if (!marks.length) return text;
@@ -585,6 +619,10 @@ function renderBlock(block) {
       return `<hr${idAttr}>`;
     case 'image':
       return renderImage(block);
+    case 'math': {
+      const tex = escapeHtml(block.tex || '');
+      return `<div${idAttr} data-math="block" data-tex="${tex}">${tex}</div>`;
+    }
     case 'unknown':
       return `<pre${idAttr} class="unknown-block">${escapeHtml(JSON.stringify(block.original || {}))}</pre>`;
     default:

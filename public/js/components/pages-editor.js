@@ -20,6 +20,7 @@ import { tr } from '../core/format.js';
  * @param {() => string|null} [opts.getProjectId]
  * @param {() => Promise<object>} opts.onCreate
  * @param {(id: string, patch: object) => Promise<any>} opts.onSave
+ * @param {(id: string) => Promise<object>} [opts.onReload]  load latest page on conflict
  * @param {(page: object) => Promise<boolean>} [opts.onDelete]  false = keep
  * @param {(pages: Array) => void} [opts.onLocalChange]
  */
@@ -31,6 +32,7 @@ function createPagesEditor({
   getProjectId = null,
   onCreate = null,
   onSave = null,
+  onReload = null,
   onDelete = null,
   onLocalChange = null,
 } = {}) {
@@ -41,6 +43,7 @@ function createPagesEditor({
   let railCollapsed = false;
   const pending = new Map(); // pageId -> { patch, timer }
   const chains = new Map(); // pageId -> Promise (serialized saves per page)
+  const conflicts = new Set(); // pageIds with unresolved 409 REVISION_CONFLICT
 
   host.innerHTML = `
     <div class="pages-shell">
@@ -54,6 +57,11 @@ function createPagesEditor({
       </nav>
       <div class="pages-content" data-el="panel" role="tabpanel">
         <input class="pages-title" data-el="title" data-testid="page-title" aria-label="${tr('Seitentitel')}" autocomplete="off" spellcheck="false" ${readOnly ? 'readonly' : ''} />
+        <div class="pages-conflict" data-el="conflict" data-testid="page-conflict" hidden>
+          <span class="pages-conflict-msg">${tr('Diese Seite wurde zwischenzeitlich geändert.')}</span>
+          <button type="button" data-act="reload">${tr('Neu laden')}</button>
+          <button type="button" data-act="overwrite">${tr('Meine Version speichern')}</button>
+        </div>
         <div class="pages-editor" data-el="editor"></div>
       </div>
     </div>`;
@@ -65,6 +73,7 @@ function createPagesEditor({
   const editorHost = host.querySelector('[data-el="editor"]');
   const addBtn = host.querySelector('[data-el="add"]');
   const railToggle = host.querySelector('[data-el="railToggle"]');
+  const conflictEl = host.querySelector('[data-el="conflict"]');
   let editor = null;
 
   function current() {
@@ -75,23 +84,54 @@ function createPagesEditor({
     onLocalChange?.(list);
   }
 
+  function updateConflictBanner() {
+    if (!conflictEl) return;
+    conflictEl.hidden = !(currentId && conflicts.has(currentId));
+  }
+  function applySavedMeta(page, res) {
+    if (!page || !res) return;
+    if (res.revision !== undefined) page.revision = res.revision;
+    if (res.updatedAt !== undefined) page.updatedAt = res.updatedAt;
+    if (res.updatedBy !== undefined) page.updatedBy = res.updatedBy;
+  }
+
   function schedule(id, patch) {
     const cur = pending.get(id) || { patch: {} };
     cur.patch = { ...cur.patch, ...patch };
     if (cur.timer) clearTimeout(cur.timer);
     cur.timer = setTimeout(() => {
       pending.delete(id);
-      enqueue(id, cur.patch);
+      if (!conflicts.has(id)) enqueue(id, cur.patch);
     }, SAVE_DELAY);
     pending.set(id, cur);
   }
 
   function enqueue(id, patch) {
     if (!onSave) return Promise.resolve();
+    if (conflicts.has(id)) return Promise.resolve();
     const prev = chains.get(id) || Promise.resolve();
-    const next = prev.catch(() => {}).then(() => onSave(id, patch));
+    const next = prev.catch(() => {}).then(async () => {
+      if (conflicts.has(id)) return null;
+      const p = list.find((x) => x.id === id);
+      const payload = { ...patch };
+      if (p && p.revision !== undefined && p.revision !== null) payload.expectedRevision = p.revision;
+      try {
+        const res = await onSave(id, payload);
+        applySavedMeta(p, res);
+        return res;
+      } catch (err) {
+        if (err && err.code === 'REVISION_CONFLICT') {
+          conflicts.add(id);
+          const pend = pending.get(id);
+          if (pend) { clearTimeout(pend.timer); pending.delete(id); }
+          updateConflictBanner();
+        } else {
+          console.error('[pages-editor save]', err);
+        }
+        return null;
+      }
+    });
     chains.set(id, next.catch(() => {}));
-    next.catch((err) => console.error('[pages-editor save]', err));
     const cleanup = chains.get(id);
     cleanup.finally(() => { if (chains.get(id) === cleanup) chains.delete(id); });
     return next.catch(() => {});
@@ -103,9 +143,54 @@ function createPagesEditor({
     if (cur) {
       clearTimeout(cur.timer);
       pending.delete(id);
-      enqueue(id, cur.patch);
+      if (!conflicts.has(id)) enqueue(id, cur.patch);
     }
     return chains.get(id) || Promise.resolve();
+  }
+
+  async function reloadConflictedPage(id) {
+    if (!onReload) return;
+    const idx = list.findIndex((p) => p.id === id);
+    if (idx === -1) return;
+    const pend = pending.get(id);
+    if (pend) { clearTimeout(pend.timer); pending.delete(id); }
+    try {
+      const latest = await onReload(id);
+      if (!latest) return;
+      list[idx] = { ...latest };
+      conflicts.delete(id);
+      if (currentId === id) {
+        if (document.activeElement !== titleInput) titleInput.value = latest.title || '';
+        if (editor.getValue() !== (latest.content || '')) editor.setValue(latest.content || '');
+      }
+      renderList();
+      emitLocal();
+    } catch (err) {
+      console.error('[pages-editor reload]', err);
+    }
+  }
+
+  async function forceSavePage(id) {
+    const p = list.find((x) => x.id === id);
+    if (!p || !onSave) return;
+    const pend = pending.get(id);
+    if (pend) { clearTimeout(pend.timer); pending.delete(id); }
+    await (chains.get(id) || Promise.resolve());
+    conflicts.delete(id);
+    updateConflictBanner();
+    try {
+      const res = await onSave(id, { title: p.title, content: p.content });
+      applySavedMeta(p, res);
+      updateConflictBanner();
+      emitLocal();
+    } catch (err) {
+      if (err && err.code === 'REVISION_CONFLICT') {
+        conflicts.add(id);
+        updateConflictBanner();
+      } else {
+        console.error('[pages-editor overwrite]', err);
+      }
+    }
   }
 
   function flush() {
@@ -143,6 +228,7 @@ function createPagesEditor({
       }
       listEl.appendChild(row);
     }
+    updateConflictBanner();
   }
 
   function applyActive({ force = false } = {}) {
@@ -175,9 +261,15 @@ function createPagesEditor({
 
   function setPages(next) {
     const nextList = (next || []).map((p) => ({ ...p }));
+    const oldById = new Map(list.map((p) => [p.id, p]));
     list = nextList.map((p) => {
-      const pend = pending.get(p.id);
-      return pend ? { ...p, ...pend.patch } : p;
+      const old = oldById.get(p.id);
+      // Keep the local object (draft, revision base and in-flight save
+      // reference) whenever this page has unsaved or in-flight changes or an
+      // unresolved revision conflict. Otherwise another client's SSE update
+      // would advance our revision base and silently overwrite their change.
+      if (old && (pending.has(p.id) || chains.has(p.id) || conflicts.has(p.id))) return old;
+      return p;
     });
     if (!list.some((p) => p.id === currentId)) currentId = list[0]?.id || null;
     renderList();
@@ -225,6 +317,7 @@ function createPagesEditor({
     if (!ok) return;
     const cur = pending.get(page.id);
     if (cur) { clearTimeout(cur.timer); pending.delete(page.id); }
+    conflicts.delete(page.id);
     list = list.filter((p) => p.id !== page.id);
     if (currentId === page.id) currentId = list[0]?.id || null;
     renderList();
@@ -284,7 +377,16 @@ function createPagesEditor({
   );
   // Title sits below the formatting toolbar, above the text area.
   const toolbarEl = editorHost.querySelector('.toolbar');
-  if (toolbarEl) toolbarEl.after(titleInput);
+  if (toolbarEl) {
+    toolbarEl.after(titleInput);
+    editorHost.insertBefore(conflictEl, titleInput.nextSibling);
+  }
+  conflictEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn || !currentId) return;
+    if (btn.dataset.act === 'reload') reloadConflictedPage(currentId);
+    else if (btn.dataset.act === 'overwrite') forceSavePage(currentId);
+  });
 
   renderList();
   if (currentId) applyActive({ force: true });

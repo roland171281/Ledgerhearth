@@ -370,6 +370,124 @@ body.dark .done-pill { color: var(--done-text); }
 .link-bar button { border: none; border-radius: 7px; padding: 5px 12px; cursor: pointer; font-size: calc(12px * var(--font-scale)); }
 .link-bar .ok { background: var(--accent); color: var(--on-accent); }
 .link-bar .cancel { background: var(--hover); }
+
+.link-pop {
+  position: absolute; z-index: 670;
+  display: flex; align-items: center; gap: 6px;
+  width: min(360px, calc(100% - 16px));
+  padding: 7px 8px;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: var(--shadow-md);
+}
+.link-pop input {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--border); border-radius: 7px;
+  padding: 6px 9px; font-size: calc(13px * var(--font-scale));
+  background: var(--card); color: var(--text);
+}
+.link-pop input:focus { outline: none; border-color: var(--accent); }
+.link-pop button {
+  border: none; border-radius: 7px; padding: 6px 10px; cursor: pointer;
+  font-size: calc(12px * var(--font-scale));
+}
+.link-pop .ok { background: var(--accent); color: var(--on-accent); }
+.link-pop .cancel {
+  background: transparent; color: var(--muted); padding: 6px 8px; font-size: calc(16px * var(--font-scale)); line-height: 1;
+}
+.link-pop .cancel:hover { background: var(--hover); color: var(--text); }
+
+/* Math (KaTeX) atoms: LaTeX in data-tex, rendered view only. */
+.editor [data-math] {
+  cursor: pointer;
+  color: inherit;
+  max-width: 100%;
+}
+.editor [data-math="inline"] {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 0 1px;
+  border-radius: 4px;
+}
+.editor [data-math="block"] {
+  display: block;
+  margin: 8px 0;
+  padding: 4px 6px;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 6px;
+}
+.editor [data-math]:hover { background: var(--hover); }
+.editor [data-math] .katex { color: currentColor; }
+.editor [data-math] .katex-display { margin: 0; }
+.editor [data-math="block"] .katex-display { overflow-x: auto; overflow-y: hidden; }
+.editor [data-math].math-error {
+  color: var(--danger);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .92em;
+  white-space: pre-wrap;
+  background: var(--danger-hover-bg, var(--hover));
+  padding: 2px 5px;
+}
+.editor [data-math].math-empty {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.math-pop {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 9px 10px;
+}
+.math-pop-head { display: flex; align-items: center; gap: 6px; }
+.math-pop-head .math-toggle {
+  margin-right: auto;
+  background: var(--hover);
+  color: var(--text);
+}
+.math-pop-head .math-toggle:hover { background: var(--border); }
+.math-pop .math-input {
+  width: 100%;
+  min-height: 38px;
+  max-height: 180px;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: calc(12.5px * var(--font-scale));
+  line-height: 1.45;
+  background: var(--card);
+  color: var(--text);
+  box-sizing: border-box;
+}
+.math-pop .math-input:focus { outline: none; border-color: var(--accent); }
+.math-pop .math-preview {
+  min-height: 30px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.math-pop .math-preview .katex-display { margin: 0; }
+.math-pop .math-preview.math-preview-error {
+  color: var(--danger);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: calc(11.5px * var(--font-scale));
+  white-space: pre-wrap;
+}
+.math-pop .math-error-msg {
+  color: var(--danger);
+  font-size: calc(11.5px * var(--font-scale));
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.math-pop .math-error-msg[hidden] { display: none; }
 .back-btn {
   border: 1px solid var(--border); background: transparent; color: var(--muted);
   border-radius: 8px;
@@ -550,9 +668,10 @@ body.dark .done-pill { color: var(--done-text); }
 .due-quick .due-clear .ui-icon { width: 14px; height: 14px; margin: 0; }
 
 /* ---------- Editor ---------- */
+.rich-editor-root { position: relative; }
 .toolbar {
-  display: flex; gap: 4px; flex-wrap: wrap;
-  padding: 6px; border: 1px solid var(--border); border-bottom: none;
+  display: flex; gap: 4px; flex-wrap: wrap; align-items: center;
+  padding: 7px 10px; border: 1px solid var(--border); border-bottom: none;
   border-radius: 10px 10px 0 0; background: var(--toolbar-bg);
 }
 .toolbar button {
@@ -560,6 +679,120 @@ body.dark .done-pill { color: var(--done-text); }
   cursor: pointer; font-size: calc(13px * var(--font-scale)); color: var(--text);
 }
 .toolbar button:hover { background: var(--hover); }
+
+/* Grouped toolbar menus (Text / Lists / Code & Quote / More) */
+.toolbar .tb-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 9px;
+  font: inherit; font-size: calc(13px * var(--font-scale)); font-weight: 500;
+  color: var(--text); background: transparent;
+  border: 1px solid transparent; border-radius: 7px;
+  cursor: pointer; white-space: nowrap;
+}
+.toolbar .tb-btn.current { color: var(--accent); }
+.toolbar .tb-btn.current .tb-label { font-weight: 600; }
+.toolbar .tb-btn:hover, .toolbar .tb-btn.open {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.toolbar .tb-btn .ico { color: var(--muted); font-weight: 600; }
+.toolbar .tb-btn:hover .ico, .toolbar .tb-btn.open .ico { color: inherit; }
+.toolbar .tb-btn.only-icon { width: 30px; padding: 0; justify-content: center; }
+.toolbar .tb-btn .chev { margin-left: 1px; opacity: .55; }
+.tb-spacer { flex: 1; }
+
+.editor-menu {
+  position: absolute; z-index: 650;
+  width: 244px; max-width: calc(100% - 16px); padding: 6px;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 11px;
+  box-shadow: var(--shadow-md);
+}
+.editor-menu[hidden], .editor-bubble[hidden], .paste-bar[hidden] { display: none; }
+.editor-menu .menu-group {
+  padding: 6px 9px 3px;
+  font-size: calc(10.5px * var(--font-scale)); font-weight: 650;
+  letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+}
+.editor-menu .menu-sep { height: 1px; background: var(--border); margin: 5px 4px; }
+.editor-menu .menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 7px 9px; border: 0; border-radius: 7px; cursor: pointer;
+  background: transparent; color: inherit; font: inherit; text-align: left;
+  font-size: calc(13.5px * var(--font-scale)); line-height: 1.3;
+}
+.editor-menu .menu-item .mi-ico {
+  flex: none; width: 24px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: calc(12px * var(--font-scale)); font-weight: 600;
+  color: var(--muted); background: var(--bg); border-radius: 5px;
+}
+.editor-menu .menu-item .mi-label { flex: 1; }
+.editor-menu .menu-item .mi-hint { font-size: calc(11px * var(--font-scale)); color: var(--muted); }
+.editor-menu .menu-item:hover,
+.editor-menu .menu-item.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+}
+.editor-menu .menu-item.active .mi-ico { background: color-mix(in srgb, var(--accent) 18%, transparent); color: inherit; }
+.editor-menu .menu-empty { padding: 10px 9px; font-size: calc(13px * var(--font-scale)); color: var(--muted); }
+
+.editor-bubble {
+  position: absolute; z-index: 660;
+  display: flex; align-items: center; gap: 1px;
+  padding: 4px 5px;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 9px;
+  box-shadow: var(--shadow-md);
+}
+.editor-bubble button {
+  width: 28px; height: 28px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font: inherit; font-size: calc(13.5px * var(--font-scale)); color: inherit;
+  background: transparent; border: 0; border-radius: 6px; cursor: pointer;
+}
+.editor-bubble button:hover, .editor-bubble button.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.editor-bubble button.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: calc(11.5px * var(--font-scale));
+}
+.editor-bubble .sep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; }
+.editor-bubble button.linkbtn, .editor-bubble button.clearbtn { width: 32px; }
+.editor-bubble button svg { width: 14px; height: 14px; }
+
+.paste-bar {
+  position: absolute; z-index: 645;
+  display: flex; align-items: center; gap: 2px;
+  max-width: calc(100% - 16px); overflow-x: auto;
+  padding: 4px 5px;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: var(--shadow-md);
+  font-size: calc(12.5px * var(--font-scale)); white-space: nowrap;
+}
+.paste-bar .paste-label {
+  padding: 0 6px 0 7px; font-size: calc(11px * var(--font-scale)); font-weight: 600;
+  letter-spacing: .03em; text-transform: uppercase; color: var(--muted);
+}
+.paste-bar button {
+  height: 26px; padding: 0 8px;
+  font: inherit; font-size: calc(12.5px * var(--font-scale)); color: inherit;
+  background: transparent; border: 0; border-radius: 6px; cursor: pointer;
+  white-space: nowrap;
+}
+.paste-bar button:hover, .paste-bar button.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.paste-bar button.active { font-weight: 600; }
+.paste-bar button.paste-close {
+  width: 24px; padding: 0; font-size: calc(15px * var(--font-scale)); line-height: 1;
+  color: var(--muted);
+}
 .editor {
   min-height: 260px;
   border: 1px solid var(--border); border-radius: 0 0 10px 10px;

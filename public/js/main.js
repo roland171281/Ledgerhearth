@@ -570,6 +570,7 @@ function handleShortcutKeydown(e) {
 
   // Esc closes the overlay or the filter popover
   document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return;
     if (e.key !== 'Escape') return;
     if (palette.isOpen()) { palette.close(); return; }
     if (shortcutHelp.isOpen()) { shortcutHelp.close(); return; }
