@@ -83,7 +83,7 @@ test('MCP HTTP: handshake, tools, per-user isolation and comment editing', async
   const listed = await rpc(srv, alice.token, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
   assert.equal(listed.status, 200);
   const names = listed.json.result.tools.map((x) => x.name);
-  assert.equal(names.length, 30);
+  assert.equal(names.length, 48);
   assert.ok(names.includes('update_comment'));
   assert.ok(names.includes('get_today'));
   assert.ok(names.includes('get_page'));

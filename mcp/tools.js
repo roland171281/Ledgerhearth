@@ -274,7 +274,7 @@ const TOOLS = [
   },
   {
     name: 'create_page',
-    description: 'Create a project page. Send markdown, doc (Block-AST) or legacy HTML content. The server normalizes blocks and derives HTML.',
+    description: 'Create a project page. Send markdown (including $...$ inline and $$...$$ display LaTeX; invalid TeX is stored as source), doc (Block-AST) or legacy HTML content. The server normalizes blocks and derives HTML.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -290,7 +290,7 @@ const TOOLS = [
   },
   {
     name: 'update_page',
-    description: 'Update a project page with optimistic concurrency. Pass expected_revision from get_page; force=true skips the revision check.',
+    description: 'Update a project page with optimistic concurrency. Pass expected_revision from get_page; force=true skips the revision check. Markdown accepts $...$ inline and $$...$$ display LaTeX; invalid TeX stays stored as source.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -308,7 +308,7 @@ const TOOLS = [
   },
   {
     name: 'append_to_page',
-    description: 'Append Markdown/HTML/blocks to an existing page without replacing its content. Uses the fetched revision for optimistic concurrency.',
+    description: 'Append Markdown (including formulas)/HTML/blocks to an existing page without replacing its content. Uses the fetched revision for optimistic concurrency.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -333,6 +333,199 @@ const TOOLS = [
         max_pages: { type: 'number', description: 'Max. Seiten im Index (Standard 50)' },
       },
       required: ['project_id'],
+    },
+  },
+  {
+    name: 'create_project',
+    description: 'Create a new project. The token user becomes owner and receives full rights (members, pages, comments, tasks). Description accepts HTML.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Projektname (eindeutig unter aktiven Projekten)' },
+        description: { type: 'string', description: 'Beschreibung (HTML erlaubt)' },
+        color: { type: 'string', description: 'Hex-Farbe, z.B. #1e88e5' },
+        icon: { type: 'string', description: 'Icon-Emoji/Zeichen' },
+      },
+      required: ['name'],
+    },
+  },
+  {
+    name: 'get_project',
+    description: 'Read a single project with members, task counts and description.',
+    inputSchema: {
+      type: 'object',
+      properties: { project_id: { type: 'string', description: 'Projekt-ID' } },
+      required: ['project_id'],
+    },
+  },
+  {
+    name: 'update_project',
+    description: 'Update project metadata (owner only): name, description (HTML), color, icon.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        name: { type: 'string' },
+        description: { type: 'string', description: 'Beschreibung (HTML)' },
+        color: { type: 'string', description: 'Hex-Farbe, z.B. #1e88e5' },
+        icon: { type: 'string' },
+      },
+      required: ['project_id'],
+    },
+  },
+  {
+    name: 'delete_project',
+    description: 'Permanently delete a project (owner only, with journal entry).',
+    inputSchema: {
+      type: 'object',
+      properties: { project_id: { type: 'string' } },
+      required: ['project_id'],
+    },
+  },
+  {
+    name: 'complete_project',
+    description: 'Mark a project as completed (owner only; blocked while open tasks exist).',
+    inputSchema: {
+      type: 'object',
+      properties: { project_id: { type: 'string' } },
+      required: ['project_id'],
+    },
+  },
+  {
+    name: 'reopen_project',
+    description: 'Reopen a completed/archived project (owner only).',
+    inputSchema: {
+      type: 'object',
+      properties: { project_id: { type: 'string' } },
+      required: ['project_id'],
+    },
+  },
+  {
+    name: 'archive_project',
+    description: 'Archive a project (owner only).',
+    inputSchema: {
+      type: 'object',
+      properties: { project_id: { type: 'string' } },
+      required: ['project_id'],
+    },
+  },
+  {
+    name: 'get_project_history',
+    description: 'Change history of a project (revisions, diffs for name/color/icon/description/status, page index changes).',
+    inputSchema: {
+      type: 'object',
+      properties: { project_id: { type: 'string' } },
+      required: ['project_id'],
+    },
+  },
+  {
+    name: 'add_project_comment',
+    description: 'Add a comment to a project journal (owner/editor).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        text: { type: 'string' },
+      },
+      required: ['project_id', 'text'],
+    },
+  },
+  {
+    name: 'update_project_comment',
+    description: 'Edit a project comment (only own comments).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        comment_id: { type: 'string', description: 'Kommentar-ID (pc_...)' },
+        text: { type: 'string' },
+      },
+      required: ['comment_id', 'text'],
+    },
+  },
+  {
+    name: 'delete_project_comment',
+    description: 'Delete a project comment (only own comments).',
+    inputSchema: {
+      type: 'object',
+      properties: { comment_id: { type: 'string' } },
+      required: ['comment_id'],
+    },
+  },
+  {
+    name: 'list_project_members',
+    description: 'List project members with roles (owner/editor/viewer).',
+    inputSchema: {
+      type: 'object',
+      properties: { project_id: { type: 'string' } },
+      required: ['project_id'],
+    },
+  },
+  {
+    name: 'add_project_member',
+    description: 'Add a member by username (owner only). Roles: owner/editor/viewer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        username: { type: 'string', description: 'Benutzername des hinzuzufügenden Kontos' },
+        role: { type: 'string', enum: ['owner', 'editor', 'viewer'], description: 'Standard: editor' },
+      },
+      required: ['project_id', 'username'],
+    },
+  },
+  {
+    name: 'update_project_member',
+    description: 'Change a member role (owner only; last owner cannot be demoted).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        user_id: { type: 'string', description: 'User-ID aus list_project_members' },
+        role: { type: 'string', enum: ['owner', 'editor', 'viewer'] },
+      },
+      required: ['project_id', 'user_id', 'role'],
+    },
+  },
+  {
+    name: 'remove_project_member',
+    description: 'Remove a member (owner only; last owner and members owning tasks are protected).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        user_id: { type: 'string', description: 'User-ID aus list_project_members' },
+      },
+      required: ['project_id', 'user_id'],
+    },
+  },
+  {
+    name: 'list_share_candidates',
+    description: 'Active users not yet in the project, for sharing (owner only).',
+    inputSchema: {
+      type: 'object',
+      properties: { project_id: { type: 'string' } },
+      required: ['project_id'],
+    },
+  },
+  {
+    name: 'delete_page',
+    description: 'Delete a project page (owner only).',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Seiten-ID (pg_...)' } },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'reorder_pages',
+    description: 'Reorder project pages by page IDs in the desired order (owner only).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string' },
+        ids: { type: 'array', items: { type: 'string' }, description: 'Seiten-IDs in gewünschter Reihenfolge' },
+      },
+      required: ['project_id', 'ids'],
     },
   },
 ];
@@ -786,9 +979,196 @@ async function handleToolCall(name, args, apiClient = defaultApi) {
     }
 
     default:
-      throw new Error('Unbekanntes Tool: ' + name);
+      // Project-area tools live in handleProjectTool (see below).
+      break;
+  }
+  const projectResult = await handleProjectTool(name, args, api);
+  if (projectResult) return projectResult;
+  throw new Error('Unbekanntes Tool: ' + name);
+}
+
+/* ---------- Project helpers ---------- */
+function projectLine(p) {
+  const bits = [`[${p.id}] ${p.name || '(ohne Titel)'}`];
+  const meta = [`role=${p.role || '?'}`, `status=${p.status || 'active'}`];
+  if (p.color) meta.push('farbe=' + p.color);
+  if (p.icon) meta.push('icon=' + p.icon);
+  meta.push(`offen=${p.openCount ?? 0}`, `gesamt=${p.totalCount ?? 0}`);
+  if (p.completedAt) meta.push('abgeschlossen');
+  if (p.archivedAt) meta.push('archiviert');
+  return bits[0] + '  (' + meta.join(' | ') + ')';
+}
+
+function projectMetaLines(p) {
+  return [
+    `Projekt: [${p.id}] ${p.name || '(ohne Titel)'}`,
+    `Status: ${p.status || 'active'}${p.completedAt ? ' (abgeschlossen ' + p.completedAt + ')' : ''}${p.archivedAt ? ' (archiviert ' + p.archivedAt + ')' : ''}`,
+    `Rolle: ${p.role || '?'}`,
+    `Farbe: ${p.color || '—'}${p.icon ? ', Icon: ' + p.icon : ''}`,
+    `Aufgaben: ${p.openCount ?? 0} offen / ${p.totalCount ?? 0} gesamt`,
+    `Erstellt: ${p.createdAt || '?'} von ${p.createdBy || '?'}`,
+  ];
+}
+
+// Project-area tools (see TOOLS definitions above) are appended here so the
+// switch stays readable; each case maps 1:1 to a REST endpoint.
+async function handleProjectTool(name, args, api) {
+  const out = (s) => ({ content: [{ type: 'text', text: s }] });
+  const pid = () => {
+    if (!args.project_id) throw new Error('project_id fehlt');
+    return encodeURIComponent(String(args.project_id));
+  };
+
+  switch (name) {
+    case 'create_project': {
+      const body = { name: String(args.name || '').trim() };
+      if (!body.name) throw new Error('name fehlt');
+      if (args.description !== undefined) body.description = String(args.description);
+      if (args.color !== undefined) body.color = String(args.color);
+      if (args.icon !== undefined) body.icon = String(args.icon);
+      const p = await api('POST', '/api/projects', body);
+      const lines = ['Angelegt: ' + projectLine(p), '', ...projectMetaLines(p)];
+      if (p.description) {
+        const desc = String(p.description).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        lines.push('', 'Beschreibung: ' + (desc || '—'));
+      }
+      return out(lines.join('\n'));
+    }
+
+    case 'get_project': {
+      const p = await api('GET', `/api/projects/${pid()}`);
+      const lines = [...projectMetaLines(p)];
+      const desc = String(p.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      lines.push('', 'Beschreibung: ' + (desc || '—'));
+      if ((p.members || []).length) {
+        lines.push('', 'Mitglieder:');
+        for (const m of p.members) {
+          lines.push(`  - [${m.id}] ${m.displayName || m.username} (${m.role})`);
+        }
+      }
+      return out(lines.join('\n'));
+    }
+
+    case 'update_project': {
+      const body = {};
+      if (args.name !== undefined) body.name = String(args.name);
+      if (args.description !== undefined) body.description = String(args.description);
+      if (args.color !== undefined) body.color = String(args.color);
+      if (args.icon !== undefined) body.icon = String(args.icon);
+      if (!Object.keys(body).length) throw new Error('Mindestens ein Feld angeben (name, description, color, icon)');
+      const p = await api('PATCH', `/api/projects/${pid()}`, body);
+      const lines = ['Aktualisiert: ' + projectLine(p), '', ...projectMetaLines(p)];
+      if (p.description) {
+        const desc = String(p.description).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        lines.push('', 'Beschreibung: ' + (desc || '—'));
+      }
+      return out(lines.join('\n'));
+    }
+
+    case 'delete_project': {
+      const info = await api('DELETE', `/api/projects/${pid()}`);
+      return out(`Projekt gelöscht: ${args.project_id} (offen=${info.openCount ?? 0}, gesamt=${info.totalCount ?? 0})`);
+    }
+
+    case 'complete_project': {
+      const r = await api('POST', `/api/projects/${pid()}/complete`);
+      if (r && r.project) return out('Abgeschlossen: ' + projectLine(r.project));
+      return out('Abgeschlossen: ' + projectLine(r));
+    }
+
+    case 'reopen_project': {
+      const p = await api('POST', `/api/projects/${pid()}/reopen`);
+      return out('Wieder geöffnet: ' + projectLine(p));
+    }
+
+    case 'archive_project': {
+      const p = await api('POST', `/api/projects/${pid()}/archive`);
+      return out('Archiviert: ' + projectLine(p));
+    }
+
+    case 'get_project_history': {
+      const { history } = await api('GET', `/api/projects/${pid()}/history`);
+      if (!history.length) return out('Keine Historie vorhanden.');
+      const lines = history.map((h) => {
+        const fields = Object.keys(h.changes || {}).join(', ');
+        return `#${h.rev}  ${h.changedAt || ''}  [${h.actor || '?'}]  ${h.action} (${fields})`;
+      });
+      return out(`${history.length} Einträge:\n${lines.join('\n')}`);
+    }
+
+    case 'add_project_comment': {
+      const text = String(args.text || '').trim();
+      if (!text) throw new Error('Leerer Kommentar');
+      const c = await api('POST', `/api/projects/${pid()}/comments`, { text });
+      return out(`Kommentar angelegt: [${c.id}] ${c.text}`);
+    }
+
+    case 'update_project_comment': {
+      const text = String(args.text || '').trim();
+      if (!text) throw new Error('Leerer Kommentar');
+      const c = await api('PATCH', `/api/project-comments/${encodeURIComponent(String(args.comment_id))}`, { text });
+      return out(`Kommentar aktualisiert: [${c.id}] ${c.text}`);
+    }
+
+    case 'delete_project_comment': {
+      await api('DELETE', `/api/project-comments/${encodeURIComponent(String(args.comment_id))}`);
+      return out('Kommentar gelöscht.');
+    }
+
+    case 'list_project_members': {
+      const { members } = await api('GET', `/api/projects/${pid()}/members`);
+      if (!members.length) return out('Keine Mitglieder.');
+      const lines = members.map((m) => `[${m.id}] ${m.displayName || m.username}  (${m.role})${m.username ? '  @' + m.username : ''}`);
+      return out(`${members.length} Mitglied(er):\n${lines.join('\n')}`);
+    }
+
+    case 'add_project_member': {
+      const username = String(args.username || '').trim();
+      if (!username) throw new Error('username fehlt');
+      const m = await api('POST', `/api/projects/${pid()}/members`, {
+        username,
+        role: ['owner', 'editor', 'viewer'].includes(args.role) ? args.role : 'editor',
+      });
+      return out(`Mitglied hinzugefügt: [${m.id}] ${m.displayName || m.username} (${m.role})`);
+    }
+
+    case 'update_project_member': {
+      if (!args.user_id) throw new Error('user_id fehlt');
+      const m = await api('PATCH', `/api/projects/${pid()}/members/${encodeURIComponent(String(args.user_id))}`, {
+        role: args.role,
+      });
+      return out(`Rolle geändert: [${m.id}] ${m.displayName || m.username} → ${m.role}`);
+    }
+
+    case 'remove_project_member': {
+      if (!args.user_id) throw new Error('user_id fehlt');
+      await api('DELETE', `/api/projects/${pid()}/members/${encodeURIComponent(String(args.user_id))}`);
+      return out('Mitglied entfernt.');
+    }
+
+    case 'list_share_candidates': {
+      const { candidates } = await api('GET', `/api/projects/${pid()}/share-candidates`);
+      if (!candidates.length) return out('Keine weiteren Benutzer verfügbar.');
+      const lines = candidates.map((c) => `[${c.id}] ${c.displayName || c.username}${c.username ? '  @' + c.username : ''}`);
+      return out(`${candidates.length} Kandidat(en):\n${lines.join('\n')}`);
+    }
+
+    case 'delete_page': {
+      if (!args.id) throw new Error('id fehlt');
+      await api('DELETE', `/api/project-pages/${encodeURIComponent(String(args.id))}`);
+      return out('Seite gelöscht: ' + args.id);
+    }
+
+    case 'reorder_pages': {
+      if (!args.ids || !Array.isArray(args.ids)) throw new Error('ids (Array) fehlt');
+      const { pages } = await api('PATCH', `/api/projects/${pid()}/pages/order`, { ids: args.ids.map(String) });
+      const lines = pages.map((p, i) => `${i + 1}. [${p.id}] ${p.title || '(ohne Titel)'}`);
+      return out(`${pages.length} Seite(n) neu sortiert:\n${lines.join('\n')}`);
+    }
+
+    default:
+      return null;
   }
 }
 
-
-module.exports = { TOOLS, handleToolCall, taskLine };
+module.exports = { TOOLS, handleToolCall, taskLine, projectLine };
