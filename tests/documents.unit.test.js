@@ -27,7 +27,7 @@ test('documents schema: block IDs, marks, structured links, unknown blocks', () 
           { text: ' böse', marks: [{ type: 'link', kind: 'url', href: 'javascript:alert(1)' }] },
         ],
       },
-      { type: 'table', rows: [[{ type: 'paragraph', content: 'A' }]], caption: 'X' },
+      { type: 'table', rows: 'kaputt', caption: 'X' },
     ],
   });
   assert.equal(doc.version, 1);
@@ -43,7 +43,7 @@ test('documents schema: block IDs, marks, structured links, unknown blocks', () 
   assert.deepEqual(links[1].marks[0], { type: 'link', kind: 'asset', attachmentId: 'att_1' });
   assert.equal(links[2], undefined, 'unsafe href must not become a link mark');
   assert.equal(doc.blocks[3].type, 'unknown');
-  assert.deepEqual(doc.blocks[3].original, { type: 'table', rows: [[{ type: 'paragraph', content: 'A' }]], caption: 'X' });
+  assert.deepEqual(doc.blocks[3].original, { type: 'table', rows: 'kaputt', caption: 'X' });
   assert.equal(isSafeUrl('javascript:alert(1)'), false);
   assert.equal(isSafeUrl('/api/attachments/att_1'), true);
   assert.throws(() => normalizeDoc({ version: 2, blocks: [] }), /Nicht unterstützte Dokumentversion/);
@@ -195,6 +195,89 @@ test('documents markdown converter: subset round-trip, anchors, structured links
   assert.ok(pageMd.includes('(#page-pg_x)'));
   const pageBack = markdownToDoc(pageMd);
   assert.deepEqual(pageBack.blocks[0].content[0].marks[0], { type: 'link', kind: 'page', pageId: 'pg_x' });
+});
+
+test('documents tables: schema limits, HTML/Markdown roundtrip and extraction', () => {
+  assert.ok(BLOCK_TYPES.has('table'));
+  const doc = normalizeDoc({
+    version: 1,
+    blocks: [
+      {
+        type: 'table',
+        caption: '  Messwerte  ',
+        align: ['right', 'unsinn'],
+        rows: [
+          [{ content: 'x' }, { text: 'y' }],
+          [{ content: [{ text: '1', marks: [{ type: 'bold' }] }] }, { content: [{ type: 'math', tex: 'x|y' }] }],
+          [{ content: '3' }],
+        ],
+      },
+      { type: 'table', header: false, rows: [['a'], ['b']] },
+    ],
+  });
+  const table = doc.blocks[0];
+  assert.equal(table.type, 'table');
+  assert.match(table.id, /^blk_/);
+  assert.equal(table.caption, 'Messwerte');
+  assert.equal(table.header, true);
+  assert.equal(table.rows.length, 3);
+  assert.equal(table.rows[2].length, 2, 'short rows are padded to a rectangular grid');
+  assert.deepEqual(table.rows[2][1], { content: [] });
+  assert.deepEqual(table.align, ['right', '']);
+  assert.deepEqual(table.rows[1][0].content[0].marks, [{ type: 'bold' }]);
+  assert.equal(doc.blocks[1].header, false);
+  assert.equal(doc.blocks[1].caption, '');
+  assert.equal(doc.blocks[1].align, undefined, 'empty alignment is omitted');
+
+  // Limits throw clear German validation errors.
+  assert.throws(() => normalizeDoc({ version: 1, blocks: [{ type: 'table', rows: Array.from({ length: 201 }, () => ['a']) }] }), /zu viele Zeilen/);
+  assert.throws(() => normalizeDoc({ version: 1, blocks: [{ type: 'table', rows: [Array.from({ length: 51 }, () => 'a')] }] }), /zu viele Spalten/);
+  assert.throws(() => normalizeDoc({ version: 1, blocks: [{ type: 'table', rows: Array.from({ length: 200 }, () => Array.from({ length: 11 }, () => 'a')) }] }), /zu viele Zellen/);
+  assert.throws(() => normalizeDoc({ version: 1, blocks: [{ type: 'table', rows: [['a'.repeat(100001)]] }] }), /zu viel Text/);
+
+  // HTML rendering is canonical and round-trips header/caption/alignment/inline content.
+  const html = docToHtml(doc);
+  assert.ok(html.includes('data-block-id="' + table.id + '"'));
+  assert.ok(html.includes('<caption>Messwerte</caption>'));
+  assert.ok(html.includes('<thead><tr><th data-align="right">x</th><th>y</th></tr></thead>'));
+  assert.ok(html.includes('<td data-align="right"><strong>1</strong></td>'));
+  assert.ok(html.includes('data-math="inline" data-tex="x|y"'));
+  const fromHtml = htmlToDoc(html);
+  assert.equal(fromHtml.blocks[0].type, 'table');
+  assert.equal(fromHtml.blocks[0].header, true);
+  assert.equal(fromHtml.blocks[0].caption, 'Messwerte');
+  assert.deepEqual(fromHtml.blocks[0].align, ['right', '']);
+  assert.equal(fromHtml.blocks[0].rows[2].length, 2);
+  assert.deepEqual(fromHtml.blocks[0].rows[1][0].content[0].marks, [{ type: 'bold' }]);
+  assert.equal(fromHtml.blocks[0].rows[1][1].content[0].tex, 'x|y');
+  assert.equal(fromHtml.blocks[1].header, false);
+
+  // GFM pipe-table rendering/parsing keeps alignment, escaped pipes and caption.
+  const md = docToMarkdown(doc);
+  assert.ok(md.includes('| x | y |'));
+  assert.ok(md.includes('| ---: | --- |'));
+  assert.ok(md.includes('| **1** | $x\\|y$ |'));
+  assert.ok(md.includes(': Messwerte'));
+  const fromMd = markdownToDoc(md);
+  assert.equal(fromMd.blocks[0].type, 'table');
+  assert.equal(fromMd.blocks[0].caption, 'Messwerte');
+  assert.deepEqual(fromMd.blocks[0].align, ['right', '']);
+  assert.equal(fromMd.blocks[0].rows[2][1].content.length, 0);
+  assert.deepEqual(fromMd.blocks[0].rows[1][0].content[0].marks, [{ type: 'bold' }]);
+  assert.equal(fromMd.blocks[0].rows[1][1].content[0].tex, 'x|y');
+
+  // HTML line breaks inside cells become inline linebreaks, not broken rows.
+  const brDoc = htmlToDoc('<table><tr><th>A</th></tr><tr><td>a<br>b</td></tr></table>');
+  assert.equal(brDoc.blocks[0].type, 'table');
+  assert.ok(brDoc.blocks[0].rows[1][0].content.some((r) => r.type === 'linebreak'));
+  assert.ok(docToMarkdown(brDoc).includes('a<br>b'));
+
+  // Plain text extraction includes caption and readable rows.
+  const text = extractText(doc);
+  assert.ok(text.includes('Messwerte'));
+  assert.ok(text.includes('x | y'));
+  assert.ok(text.includes('1 | $x|y$'));
+  assert.ok(text.includes('3 |'));
 });
 
 test('documents extractText: plain text without HTML/Markdown syntax', () => {

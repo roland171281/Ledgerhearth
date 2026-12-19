@@ -256,3 +256,82 @@ test('Document format API: formulas in Markdown, AST, HTML cache and invalid TeX
   assert.equal(legacy.data.contentFormat, 'html');
   assert.match(legacy.data.content, /data-math="inline" data-tex="x\^2"/);
 });
+
+test('Document format API: tables through Markdown, HTML conversion, AST and canonical cache', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+
+  const alice = createCookieClient(srv.baseUrl);
+  assert.equal((await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' })).status, 201);
+  const project = (await alice('POST', '/api/projects', { name: 'Tabellen' })).data;
+
+  const created = await alice('POST', `/api/projects/${project.id}/pages`, {
+    title: 'Messwerte',
+    markdown: [
+      '| Größe | Wert |',
+      '| :--- | ---: |',
+      '| Länge | $l$ |',
+      '| Breite | 2 |',
+      '',
+      ': Messwerte',
+    ].join('\n'),
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.contentFormat, 'blocks');
+  const table = created.data.doc.blocks[0];
+  assert.equal(table.type, 'table');
+  assert.equal(table.header, true);
+  assert.equal(table.caption, 'Messwerte');
+  assert.deepEqual(table.align, ['left', 'right']);
+  assert.equal(table.rows.length, 3);
+  assert.equal(table.rows[1][1].content[0].tex, 'l');
+  assert.match(created.data.content, /<table data-block-id="blk_[a-z0-9]+">/);
+  assert.match(created.data.content, /<caption>Messwerte<\/caption>/);
+  assert.match(created.data.content, /<th data-align="left">Größe<\/th>/);
+  assert.match(created.data.content, /<th data-align="right">Wert<\/th>/);
+  assert.match(created.data.content, /<td data-align="right">2<\/td>/);
+  assert.match(created.data.content, /data-math="inline" data-tex="l"/);
+
+  // Legacy HTML table converts to the canonical table block on opt-in.
+  const legacy = await alice('POST', `/api/projects/${project.id}/pages`, {
+    title: 'HTML Tabelle',
+    content: '<table><caption>Alt</caption><tr><th align="right">A</th></tr><tr><td>1</td></tr></table>',
+  });
+  assert.equal(legacy.status, 201);
+  const converted = await alice('PATCH', `/api/project-pages/${legacy.data.id}`, {
+    contentFormat: 'blocks',
+    expectedRevision: 1,
+  });
+  assert.equal(converted.status, 200);
+  assert.equal(converted.data.contentFormat, 'blocks');
+  assert.equal(converted.data.doc.blocks[0].type, 'table');
+  assert.equal(converted.data.doc.blocks[0].caption, 'Alt');
+  assert.deepEqual(converted.data.doc.blocks[0].align, ['right']);
+  assert.match(converted.data.content, /<table data-block-id="blk_[a-z0-9]+">/);
+
+  // Direct AST update supports headerless tables and validates limits.
+  const headerless = await alice('PATCH', `/api/project-pages/${created.data.id}`, {
+    doc: {
+      version: 1,
+      blocks: [{
+        type: 'table',
+        header: false,
+        caption: 'Ohne Kopf',
+        rows: [['a', 'b'], ['1', '2']],
+      }],
+    },
+    expectedRevision: 1,
+  });
+  assert.equal(headerless.status, 200);
+  assert.equal(headerless.data.doc.blocks[0].type, 'table');
+  assert.equal(headerless.data.doc.blocks[0].header, false);
+  assert.ok(headerless.data.content.includes('<caption>Ohne Kopf</caption>'));
+  assert.ok(!headerless.data.content.includes('<thead>'));
+
+  const invalid = await alice('PATCH', `/api/project-pages/${created.data.id}`, {
+    doc: { version: 1, blocks: [{ type: 'table', rows: Array.from({ length: 201 }, () => ['a']) }] },
+    expectedRevision: 2,
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.data.code, 'VALIDATION_ERROR');
+});

@@ -195,7 +195,7 @@ Reusable pieces with injected dependencies:
 - `tooltip.js`, `account.js`
 
 `rich-editor.js` handles contenteditable formatting, checklists, links, images,
-clipboard paste, and screenshots.
+tables (insert/edit bar, HTML and Markdown paste), clipboard paste, and screenshots.
 
 ## Electron desktop
 

@@ -353,6 +353,65 @@ test('MCP stdio: pages carry formulas through Markdown, AST, get_page and append
   assert.equal(json3.doc.blocks[json3.doc.blocks.length - 1].tex, 'y = \\sqrt{x}');
 });
 
+test('MCP stdio: pages carry tables through create_page, get_page, update_page and append_to_page', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+
+  const alice = createCookieClient(srv.baseUrl);
+  assert.equal((await alice('POST', '/api/auth/setup', { username: 'alice', password: 'secret' })).status, 201);
+  const tokRes = await alice('POST', '/api/auth/tokens', { label: 'MCP-Tabellen' });
+  assert.equal(tokRes.status, 201);
+  const project = (await alice('POST', '/api/projects', { name: 'Tabellenprojekt' })).data;
+
+  const mcp = startMcpClient({ apiUrl: srv.baseUrl, apiToken: tokRes.data.token });
+  t.after(() => mcp.close());
+  await mcp.call('initialize', { protocolVersion: '2024-11-05' });
+
+  const created = await mcp.callTool('create_page', {
+    project_id: project.id,
+    title: 'Messwerte',
+    markdown: '| Größe | Wert |\n| :--- | ---: |\n| Länge | $l$ |\n| Breite | 2 |\n\n: Messwerte',
+  });
+  assert.notEqual(created.isError, true);
+  const pageId = created.content[0].text.match(/\[([^\]]+)\]/)[1];
+  assert.match(created.content[0].text, /format=blocks/);
+
+  const md = (await mcp.callTool('get_page', { id: pageId })).content[0].text;
+  assert.match(md, /\| Größe \| Wert \|/);
+  assert.match(md, /\| ---: \|/);
+  assert.match(md, /: Messwerte/);
+  const html = (await mcp.callTool('get_page', { id: pageId, format: 'html' })).content[0].text;
+  assert.match(html, /<table[\s>]/);
+  assert.match(html, /<caption>Messwerte<\/caption>/);
+  const json1 = JSON.parse((await mcp.callTool('get_page', { id: pageId, format: 'json' })).content[0].text);
+  assert.equal(json1.doc.blocks[0].type, 'table');
+  assert.equal(json1.doc.blocks[0].caption, 'Messwerte');
+  assert.deepEqual(json1.doc.blocks[0].align, ['left', 'right']);
+  assert.equal(json1.doc.blocks[0].rows[1][1].content[0].tex, 'l');
+
+  const updated = await mcp.callTool('update_page', {
+    id: pageId,
+    markdown: '| A | B |\n| --- | --- |\n| 1 | 2 |',
+    expected_revision: 1,
+  });
+  assert.notEqual(updated.isError, true);
+  assert.match(updated.content[0].text, /revision=2/);
+  const json2 = JSON.parse((await mcp.callTool('get_page', { id: pageId, format: 'json' })).content[0].text);
+  assert.equal(json2.doc.blocks[0].type, 'table');
+  assert.equal(json2.doc.blocks[0].rows.length, 2);
+
+  const appended = await mcp.callTool('append_to_page', {
+    id: pageId,
+    markdown: '| X | Y |\n| --- | --- |\n| 3 | 4 |\n\n: Anhang',
+  });
+  assert.notEqual(appended.isError, true);
+  assert.match(appended.content[0].text, /revision=3/);
+  const json3 = JSON.parse((await mcp.callTool('get_page', { id: pageId, format: 'json' })).content[0].text);
+  const last = json3.doc.blocks[json3.doc.blocks.length - 1];
+  assert.equal(last.type, 'table');
+  assert.equal(last.caption, 'Anhang');
+});
+
 test('MCP stdio: complete project area (CRUD, transitions, journal, members, pages)', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

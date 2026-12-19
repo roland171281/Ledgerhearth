@@ -407,25 +407,64 @@ function parseListElement(el, extras) {
   return [block];
 }
 
+function parseCellAlign(cellEl) {
+  const raw = String(attr(cellEl, 'align') || attr(cellEl, 'data-align') || '').toLowerCase().trim();
+  if (raw === 'left' || raw === 'center' || raw === 'right') return raw;
+  const style = String(attr(cellEl, 'style') || '');
+  const m = style.match(/(?:^|;)\s*text-align\s*:\s*(left|center|right)/i);
+  return m ? m[1].toLowerCase() : '';
+}
+
 function parseTable(el) {
-  const out = [];
-  const allRows = [];
-  function walkRows(node) {
-    if (!node || node.type !== 'element') return;
-    if (node.tag === 'tr') { allRows.push(node); return; }
-    for (const ch of node.children || []) walkRows(ch);
-  }
-  walkRows(el);
-  for (const tr of allRows) {
-    const rowCells = (tr.children || [])
-      .filter((c) => c.type === 'element' && (c.tag === 'td' || c.tag === 'th'))
-      .map((c) => cleanHtmlText(textContent(c)).trim())
-      .filter(Boolean);
-    if (rowCells.length) {
-      out.push({ type: 'paragraph', content: normalizeInline(rowCells.join(' | ')) });
+  const rowEls = [];
+  for (const ch of el.children || []) {
+    if (!ch || ch.type !== 'element') continue;
+    if (ch.tag === 'tr') rowEls.push({ el: ch, inHead: false });
+    else if (ch.tag === 'thead' || ch.tag === 'tbody' || ch.tag === 'tfoot') {
+      for (const tr of ch.children || []) {
+        if (tr && tr.type === 'element' && tr.tag === 'tr') {
+          rowEls.push({ el: tr, inHead: ch.tag === 'thead' });
+        }
+      }
     }
   }
-  return out;
+  if (!rowEls.length) return [];
+  const rows = [];
+  const align = [];
+  let header = false;
+  for (let r = 0; r < rowEls.length; r++) {
+    const trEntry = rowEls[r];
+    const tr = trEntry.el;
+    const cellEls = (tr.children || []).filter((c) => c.type === 'element' && (c.tag === 'td' || c.tag === 'th'));
+    if (!cellEls.length) continue;
+    if (rows.length === 0) {
+      header = trEntry.inHead || cellEls.some((c) => c.tag === 'th');
+    }
+    const cells = cellEls.map((cellEl, c) => {
+      const segs = inlineSegments(cellEl.children || []);
+      const runs = [];
+      for (const seg of segs) {
+        if (seg.type === 'runs') runs.push(...seg.runs);
+        else if (seg.type === 'image') {
+          const alt = String((seg.attrs && seg.attrs.alt) || '').trim();
+          if (alt) runs.push({ text: alt, marks: [] });
+        }
+      }
+      const a = parseCellAlign(cellEl);
+      if (a && !align[c]) align[c] = a;
+      return { content: normalizeInline(runs) };
+    });
+    rows.push(cells);
+  }
+  if (!rows.length) return [];
+  let caption = '';
+  const captionEl = (el.children || []).find((c) => c.type === 'element' && c.tag === 'caption');
+  if (captionEl) caption = cleanHtmlText(textContent(captionEl)).trim();
+  const block = { type: 'table', header, caption, rows };
+  if (align.some(Boolean)) block.align = align;
+  const id = dataBlockId(el);
+  if (id) block.id = id;
+  return [block];
 }
 
 function blocksFromElement(el, out) {
@@ -598,6 +637,37 @@ function renderImage(block) {
   return `<p data-block-id="${escapeHtml(block.id)}"><img ${attrs.join(' ')}></p>`;
 }
 
+function renderTable(block) {
+  const rows = Array.isArray(block.rows) ? block.rows : [];
+  const cols = rows.reduce((max, row) => Math.max(max, Array.isArray(row) ? row.length : 0), 0);
+  if (!cols) return '';
+  const idAttr = block.id ? ` data-block-id="${escapeHtml(block.id)}"` : '';
+  const align = Array.isArray(block.align) ? block.align : [];
+  const cellHtml = (cell, c, tag) => {
+    const a = align[c];
+    const content = renderInline(cell && cell.content);
+    return `<${tag}${a ? ` data-align="${a}"` : ''}>${content}</${tag}>`;
+  };
+  const rowHtml = (row, r, tag) => {
+    const cells = [];
+    for (let c = 0; c < cols; c++) {
+      cells.push(cellHtml(Array.isArray(row) ? row[c] : null, c, tag));
+    }
+    return `<tr>${cells.join('')}</tr>`;
+  };
+  const parts = [];
+  if (block.caption) parts.push(`<caption>${escapeHtml(block.caption)}</caption>`);
+  if (block.header && rows.length) {
+    parts.push(`<thead>${rowHtml(rows[0], 0, 'th')}</thead>`);
+    if (rows.length > 1) {
+      parts.push(`<tbody>${rows.slice(1).map((row, idx) => rowHtml(row, idx + 1, 'td')).join('')}</tbody>`);
+    }
+  } else {
+    parts.push(`<tbody>${rows.map((row, idx) => rowHtml(row, idx, 'td')).join('')}</tbody>`);
+  }
+  return `<table${idAttr}>${parts.join('')}</table>`;
+}
+
 function renderBlock(block) {
   const idAttr = block.id ? ` data-block-id="${escapeHtml(block.id)}"` : '';
   switch (block.type) {
@@ -623,6 +693,8 @@ function renderBlock(block) {
       const tex = escapeHtml(block.tex || '');
       return `<div${idAttr} data-math="block" data-tex="${tex}">${tex}</div>`;
     }
+    case 'table':
+      return renderTable(block);
     case 'unknown':
       return `<pre${idAttr} class="unknown-block">${escapeHtml(JSON.stringify(block.original || {}))}</pre>`;
     default:

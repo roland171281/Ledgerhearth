@@ -12,8 +12,8 @@ const {
  * Small, dependency-free Markdown subset for MCP reads/writes and export.
  *
  * Supported: headings (h1-h3), paragraphs, ordered/unordered/nested lists,
- * checklists, fenced code, blockquotes, horizontal rules, images, inline
- * bold/italic/strike/code/links/underline/linebreaks. Unknown Markdown is kept
+ * checklists, fenced code, blockquotes, horizontal rules, GFM pipe tables,
+ * images, inline bold/italic/strike/code/links/underline/linebreaks. Unknown Markdown is kept
  * as plain paragraph text, never rejected. Legacy block anchors are emitted as
  * `<!-- blk_xxx -->` comments and parsed back onto the following block.
  */
@@ -180,6 +180,13 @@ function parseInlineRuns(src, baseMarks = []) {
         }
       }
     }
+    if (ch === '<' && /^<br\s*\/?>/i.test(s.slice(i))) {
+      const br = s.slice(i).match(/^<br\s*\/?>/i)[0];
+      flush();
+      pushLinebreak(out);
+      i += br.length;
+      continue;
+    }
     if (two === '<u' && s.slice(i, i + 3) === '<u>') {
       const end = s.indexOf('</u>', i + 3);
       if (end > i + 3) {
@@ -237,8 +244,62 @@ function isChecklistText(text) {
   return /^\[( |x|X)\]\s+/.test(text);
 }
 
+function splitTableRow(line) {
+  const raw = String(line || '').trim();
+  if (!raw || !raw.includes('|')) return null;
+  let s = raw;
+  if (s.startsWith('|')) s = s.slice(1);
+  if (s.endsWith('|')) {
+    let backslashes = 0;
+    for (let k = s.length - 2; k >= 0 && s[k] === '\\'; k--) backslashes++;
+    if (backslashes % 2 === 0) s = s.slice(0, -1);
+  }
+  const cells = [];
+  let cur = '';
+  for (let k = 0; k < s.length; k++) {
+    const c = s[k];
+    if (c === '\\' && s[k + 1] === '|') {
+      cur += '|';
+      k++;
+      continue;
+    }
+    if (c === '|') {
+      cells.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += c;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+function parseTableDelimiter(line) {
+  const cells = splitTableRow(line);
+  if (!cells || !cells.length) return null;
+  const aligns = [];
+  for (const cell of cells) {
+    if (!/^:?-{3,}:?$/.test(cell)) return null;
+    if (cell.startsWith(':') && cell.endsWith(':')) aligns.push('center');
+    else if (cell.endsWith(':')) aligns.push('right');
+    else if (cell.startsWith(':')) aligns.push('left');
+    else aligns.push('');
+  }
+  return aligns;
+}
+
+function isTableStart(lines, i) {
+  const head = lines[i];
+  if (!head || !head.includes('|')) return false;
+  const header = splitTableRow(head);
+  if (!header || !header.length) return false;
+  const delim = parseTableDelimiter(lines[i + 1] || '');
+  return !!(delim && delim.length === header.length);
+}
+
 function isBlockStart(lines, i) {
   const line = lines[i];
+  if (isTableStart(lines, i)) return true;
   if (/^\s*```/.test(line)) return true;
   if (/^\s*<!--\s*blk_[A-Za-z0-9_-]+\s*-->\s*$/.test(line)) return true;
   if (/^\s*\$\$/.test(line)) return true;
@@ -408,6 +469,37 @@ function parseMarkdown(md) {
       continue;
     }
 
+    if (isTableStart(lines, i)) {
+      const headerCells = splitTableRow(line) || [];
+      const aligns = parseTableDelimiter(lines[i + 1] || '') || [];
+      i += 2;
+      const rows = [headerCells.map((cell) => ({ content: parseInline(cell) }))];
+      while (i < lines.length) {
+        const bodyLine = lines[i];
+        if (!bodyLine.trim() || !bodyLine.includes('|')) break;
+        if (isBlockStart(lines, i) && !isTableStart(lines, i)) break;
+        const cells = splitTableRow(bodyLine);
+        if (!cells) break;
+        rows.push(headerCells.map((_, idx) => ({ content: parseInline(cells[idx] !== undefined ? cells[idx] : '') })));
+        i++;
+      }
+      let caption = '';
+      let capIdx = i;
+      if (capIdx < lines.length && !lines[capIdx].trim() && capIdx + 1 < lines.length &&
+          /^\s*:\s+/.test(lines[capIdx + 1])) {
+        capIdx++;
+      }
+      const cap = capIdx < lines.length ? lines[capIdx].match(/^\s*:\s+(.*)$/) : null;
+      if (cap) {
+        caption = cap[1].trim();
+        i = capIdx + 1;
+      }
+      const block = { type: 'table', header: true, caption, rows };
+      if (aligns.some(Boolean)) block.align = aligns;
+      addBlock(block);
+      continue;
+    }
+
     if (/^\s{0,3}>\s?/.test(line)) {
       const quoteLines = [];
       while (i < lines.length && /^\s{0,3}>\s?/.test(lines[i])) {
@@ -508,6 +600,34 @@ function fenceFor(text) {
   return fence;
 }
 
+function renderTableCellMd(content) {
+  return renderInlineMd(content)
+    .replace(/ {2}\n/g, '<br>')
+    .replace(/\n/g, ' ')
+    .replace(/\|/g, '\\|');
+}
+
+function renderTableMd(block) {
+  const rows = Array.isArray(block.rows) ? block.rows : [];
+  const cols = rows.reduce((max, row) => Math.max(max, Array.isArray(row) ? row.length : 0), 0);
+  if (!cols) return '';
+  const align = Array.isArray(block.align) ? block.align : [];
+  const renderRow = (row) => '| ' + Array.from({ length: cols }, (_, c) => {
+    const cell = Array.isArray(row) ? row[c] : null;
+    return renderTableCellMd(cell && cell.content);
+  }).join(' | ') + ' |';
+  const delimiter = '| ' + Array.from({ length: cols }, (_, c) => {
+    if (align[c] === 'center') return ':---:';
+    if (align[c] === 'right') return '---:';
+    if (align[c] === 'left') return ':---';
+    return '---';
+  }).join(' | ') + ' |';
+  const lines = [renderRow(rows[0]), delimiter];
+  for (let r = 1; r < rows.length; r++) lines.push(renderRow(rows[r]));
+  if (block.caption) lines.push(`: ${block.caption}`);
+  return lines.join('\n');
+}
+
 function blockToMarkdown(block, options) {
   const prefix = options.blockIds && block.id ? `<!-- ${block.id} -->\n` : '';
   switch (block.type) {
@@ -535,6 +655,8 @@ function blockToMarkdown(block, options) {
     }
     case 'math':
       return prefix + `$$\n${block.tex || ''}\n$$`;
+    case 'table':
+      return prefix + renderTableMd(block);
     case 'unknown': {
       const fence = '```';
       return prefix + `${fence}json\n${JSON.stringify(block.original || {}, null, 2)}\n${fence}`;

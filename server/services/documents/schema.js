@@ -15,11 +15,16 @@ const MAX_LIST_DEPTH = 10;
 const MAX_TEXT_LENGTH = 200000;
 
 const BLOCK_TYPES = new Set([
-  'paragraph', 'heading', 'list', 'checklist_item', 'code', 'quote', 'divider', 'image', 'math', 'unknown',
+  'paragraph', 'heading', 'list', 'checklist_item', 'code', 'quote', 'divider', 'image', 'math', 'table', 'unknown',
 ]);
 const MARK_TYPES = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link']);
 const MAX_MATH_TEX = 4096;
 const MAX_MATH_BLOCKS = 100;
+const MAX_TABLE_ROWS = 200;
+const MAX_TABLE_COLS = 50;
+const MAX_TABLE_CELLS = 2000;
+const MAX_TABLE_TEXT = 100000;
+const TABLE_ALIGNS = new Set(['left', 'center', 'right']);
 const ID_RE = /^blk_[A-Za-z0-9_-]{1,80}$/;
 const LANG_RE = /^[A-Za-z0-9_+#.-]{0,32}$/;
 const CONTROL_CHARS_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
@@ -233,6 +238,55 @@ function normalizeListBlock(raw, state, depth) {
   return { type: 'list', ordered: !!raw.ordered, items };
 }
 
+function normalizeTable(raw) {
+  if (!Array.isArray(raw.rows)) return null;
+  if (raw.rows.length > MAX_TABLE_ROWS) throw validationError('Tabelle enthält zu viele Zeilen');
+  const rows = [];
+  let maxCols = 0;
+  let totalChars = 0;
+  for (const rawRow of raw.rows) {
+    const rawCells = Array.isArray(rawRow)
+      ? rawRow
+      : (rawRow && typeof rawRow === 'object' && Array.isArray(rawRow.cells) ? rawRow.cells : null);
+    if (!rawCells) continue;
+    if (rawCells.length > MAX_TABLE_COLS) throw validationError('Tabelle enthält zu viele Spalten');
+    if (!rawCells.length) continue;
+    const cells = rawCells.map((rawCell) => {
+      let contentRaw = rawCell;
+      if (rawCell && typeof rawCell === 'object' && !Array.isArray(rawCell)) {
+        contentRaw = rawCell.content !== undefined ? rawCell.content : (rawCell.text !== undefined ? rawCell.text : []);
+      }
+      const content = normalizeInline(contentRaw);
+      for (const part of content) {
+        if (part.text) totalChars += part.text.length;
+        else if (part.type === 'math') totalChars += part.tex.length;
+      }
+      return { content };
+    });
+    maxCols = Math.max(maxCols, cells.length);
+    rows.push(cells);
+  }
+  if (!rows.length || !maxCols) return null;
+  if (rows.length * maxCols > MAX_TABLE_CELLS) throw validationError('Tabelle enthält zu viele Zellen');
+  if (totalChars > MAX_TABLE_TEXT) throw validationError('Tabelle enthält zu viel Text');
+  for (const row of rows) {
+    while (row.length < maxCols) row.push({ content: [] });
+  }
+  const rawAlign = Array.isArray(raw.align) ? raw.align : (Array.isArray(raw.alignments) ? raw.alignments : []);
+  const align = Array.from({ length: maxCols }, (_, i) => {
+    const value = String(rawAlign[i] || '').toLowerCase();
+    return TABLE_ALIGNS.has(value) ? value : '';
+  });
+  const out = {
+    type: 'table',
+    header: raw.header !== false && raw.headerRow !== false,
+    caption: cleanString(raw.caption, 1000).replace(/\s+/g, ' ').trim(),
+    rows,
+  };
+  if (align.some(Boolean)) out.align = align;
+  return out;
+}
+
 function normalizeBlocks(blocks, state, depth = 0, { onlyLists = false } = {}) {
   if (!Array.isArray(blocks)) throw validationError('blocks muss eine Liste sein');
   if (blocks.length > MAX_BLOCKS) throw validationError('Dokument enthält zu viele Blöcke');
@@ -280,6 +334,13 @@ function normalizeBlocks(blocks, state, depth = 0, { onlyLists = false } = {}) {
       state.mathBlocks = (state.mathBlocks || 0) + 1;
       if (state.mathBlocks > MAX_MATH_BLOCKS) throw validationError('Dokument enthält zu viele Formeln');
       out.push({ id, type, display: raw.display !== false, tex });
+    } else if (type === 'table') {
+      const table = normalizeTable(raw);
+      if (!table) {
+        out.push({ id, type: 'unknown', original: cloneJson(raw) });
+      } else {
+        out.push({ id, ...table });
+      }
     } else if (type === 'unknown') {
       out.push({ id, type: 'unknown', original: cloneJson(raw.original !== undefined ? raw.original : raw) });
     } else {
@@ -336,6 +397,10 @@ module.exports = {
   MAX_TEXT_LENGTH,
   MAX_MATH_TEX,
   MAX_MATH_BLOCKS,
+  MAX_TABLE_ROWS,
+  MAX_TABLE_COLS,
+  MAX_TABLE_CELLS,
+  MAX_TABLE_TEXT,
   BLOCK_TYPES,
   MARK_TYPES,
   isSafeUrl,

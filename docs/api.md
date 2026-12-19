@@ -216,7 +216,7 @@ curl -b cookies.txt \
 | `PATCH` | `/api/projects/:id/members/:userId` | Change member role; owner only |
 | `DELETE` | `/api/projects/:id/members/:userId` | Remove member; owner only |
 | `GET` | `/api/projects/:id/pages` | Optional pages; members read. Each page includes `content`, `contentFormat` (`html`\|`blocks`), `doc` (when blocks), `revision`, `position`, `updatedAt`, `updatedBy` |
-| `POST` | `/api/projects/:id/pages` | Create a page (`{ title?, content? }` or `{ title?, markdown? \| doc? }`); owner only. Sending `markdown`/`doc` stores `blocks` |
+| `POST` | `/api/projects/:id/pages` | Create a page (`{ title?, content? }` or `{ title?, markdown? \| doc? }`); owner only. Sending `markdown`/`doc` stores `blocks` (Markdown supports LaTeX formulas and GFM pipe tables) |
 | `GET` | `/api/project-pages/:id` | Read one page (same shape as list items); members read, non-members 404 |
 | `PATCH` | `/api/project-pages/:id` | Update page (`title`, `position`, and either legacy `content` or `doc`/`markdown`; optional `expectedRevision`); owner only. Direct `content` writes on `blocks` pages are rejected (`400 VALIDATION_ERROR`); revision mismatch returns `409 REVISION_CONFLICT` with `currentRevision` |
 | `DELETE` | `/api/project-pages/:id` | Delete page; owner only. Empty list returns to the single description |
@@ -228,7 +228,9 @@ Switch a page to `contentFormat: "blocks"` or send `doc`/`markdown` to opt in:
 the server normalizes the Block-AST v1, assigns/preserves stable `blk_...` IDs
 and derives `content` (HTML) in the same write path. `/api/state` keeps page
 `content` for the existing editor and adds `contentFormat`, `revision` and
-`updatedBy`. See
+`updatedBy`. Block-AST v1 includes headings, lists, quotes, code, images,
+formulas and `table` blocks (rows of inline content, optional header/caption/
+column alignment). See
 [ADR 0001](adr/0001-canonical-document-format.md) for the format contract.
 
 Projects can have multiple owners, editors and viewers through

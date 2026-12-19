@@ -54,6 +54,10 @@ Top-level blocks (each has a stable `id`, `blk_` + random suffix):
 - `quote`: `content`
 - `divider`: no payload
 - `image`: `attachmentId?`, `src`, `alt`, `title`, `width?`
+- `table`: `header` (bool), `caption`, `rows: [{ content: [inline] }][]`,
+  optional `align: ('left'|'center'|'right'|'')[]`; rectangular grid with
+  limits 200 rows / 50 columns / 2000 cells / 100000 text chars (amended
+  2026-12-20, see [ticket](../../tickets/2026-12-20-tabellen.md))
 - `unknown`: `original` payload preserved verbatim
 
 Inline runs are either `{ text, marks: [...] }` or `{ type: "linebreak" }`.
@@ -66,6 +70,14 @@ Links are structured references, not bare `href` strings:
 { "type": "link", "kind": "page", "pageId": "..." }
 { "type": "link", "kind": "asset", "attachmentId": "...", "src": "..." }
 ```
+
+Tables are inline-only grids (no block children, no `colspan`/`rowspan` or
+nested tables): rows are normalized to the widest row by padding missing cells
+with empty inline content. HTML uses canonical `<table><caption>…</caption>
+<thead><tr><th data-align="…">…</th></tr></thead><tbody>…</tbody></table>`;
+Markdown uses GFM pipe tables, alignment via `:---`/`:---:`/`---:` and an
+optional `: Caption` line after the table. Plaintext extraction emits caption
+and `cell | cell` rows for search.
 
 IDs are assigned/normalized by the server, unique per document, preserved on
 updates and never reused. Unknown block types degrade to `unknown` with their

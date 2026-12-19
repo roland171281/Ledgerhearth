@@ -14,6 +14,7 @@ const PASTE_ALLOWED_TAGS = new Set([
   'ul', 'ol', 'li',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'a', 'img',
+  'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
 ]);
 const PASTE_DROP_TAGS = new Set([
   'script', 'style', 'noscript', 'template', 'iframe', 'frame', 'frameset',
@@ -25,6 +26,7 @@ const PASTE_DROP_TAGS = new Set([
 const PASTE_ALLOWED_ATTRS = new Set([
   'style', 'class', 'href', 'src', 'alt', 'title', 'width', 'height', 'target',
   'data-math', 'data-tex',
+  'colspan', 'rowspan', 'align', 'scope', 'data-align',
 ]);
 
 /** Source TeX for a pasted math node; rendered KaTeX/MathML is never treated as source. */
@@ -100,6 +102,11 @@ function sanitizePastedHtml(html) {
         }
         if ((name === 'href' || name === 'src') && !isSafePasteUrl(attr.value, name)) {
           node.removeAttribute(attr.name);
+          continue;
+        }
+        if ((name === 'align' || name === 'data-align') &&
+            !['left', 'center', 'right'].includes(String(attr.value).toLowerCase())) {
+          node.removeAttribute(attr.name);
         }
       }
       stripPasteBackgrounds(node);
@@ -115,7 +122,9 @@ const STRUCTURE_KEEP_TAGS = new Set([
   'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'code', 'a', 'br',
   'p', 'div', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'blockquote', 'pre', 'hr',
+  'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
 ]);
+const STRUCTURE_KEEP_ATTRS = new Set(['colspan', 'rowspan', 'align', 'scope', 'data-align']);
 
 function structureOnly(html) {
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
@@ -150,6 +159,11 @@ function structureOnly(html) {
         const name = attr.name.toLowerCase();
         if (tag === 'a' && (name === 'href' || name === 'target' || name === 'rel')) {
           if (name === 'href' && !isSafePasteUrl(attr.value, 'href')) node.removeAttribute(attr.name);
+        } else if (STRUCTURE_KEEP_TAGS.has(tag) && STRUCTURE_KEEP_ATTRS.has(name)) {
+          if ((name === 'align' || name === 'data-align') &&
+              !['left', 'center', 'right'].includes(String(attr.value).toLowerCase())) {
+            node.removeAttribute(attr.name);
+          }
         } else {
           node.removeAttribute(attr.name);
         }
@@ -171,10 +185,16 @@ function htmlToPlain(html) {
     const display = el.getAttribute('data-math') === 'block';
     el.textContent = display ? `$$${tex}$$` : `$${tex}$`;
   }
+  for (const el of [...root.querySelectorAll('th, td')]) el.append(' | ');
+  for (const el of [...root.querySelectorAll('tr, caption')]) el.append('\n');
   for (const el of [...root.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6, blockquote, pre')]) {
     el.append('\n');
   }
-  return (root.textContent || '').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();
+  return (root.textContent || '')
+    .replace(/[ \t]*\|[ \t]*\n/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
 }
 
 const INLINE_FORMAT_SELECTOR = 'b, strong, i, em, u, s, strike, del, ins, code, a, span, font, sub, sup, mark, small, big';
@@ -438,6 +458,14 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       <button type="button" data-paste="text" title="${tr('Nur der reine Text')}">${tr('Nur Text')}</button>
       <button type="button" class="paste-close" data-paste-close title="${tr('Schließen')}" aria-label="${tr('Schließen')}">×</button>
     </div>
+    <div class="table-bar" hidden>
+      <span class="table-label">${tr('Tabelle')}</span>
+      <button type="button" data-table-action="row-add" title="${tr('Zeile hinzufügen')}">${tr('Zeile hinzufügen')}</button>
+      <button type="button" data-table-action="col-add" title="${tr('Spalte hinzufügen')}">${tr('Spalte hinzufügen')}</button>
+      <button type="button" data-table-action="row-del" title="${tr('Zeile löschen')}">${tr('Zeile löschen')}</button>
+      <button type="button" data-table-action="col-del" title="${tr('Spalte löschen')}">${tr('Spalte löschen')}</button>
+      <button type="button" data-table-action="table-del" title="${tr('Tabelle löschen')}">${tr('Tabelle löschen')}</button>
+    </div>
     <input type="file" accept="image/*" style="display:none" />
   `;
   const ed = wrap.querySelector('.editor');
@@ -445,6 +473,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
   const menuEl = wrap.querySelector('.editor-menu');
   const bubbleEl = wrap.querySelector('.editor-bubble');
   const pasteBarEl = wrap.querySelector('.paste-bar');
+  const tableBarEl = wrap.querySelector('.table-bar');
   const ensurePositioned = () => {
     if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
   };
@@ -904,6 +933,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       closeAltPop();
       closeMathPop();
       dismissPaste();
+      hideTableBar();
       bubbleEl.hidden = true;
       ed.innerHTML = snap.html;
       hydrateMath(ed);
@@ -915,6 +945,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     }
     updateBubble();
     updateBlockLabel();
+    updateTableBar();
   }
   function undo() {
     flushHistory();
@@ -959,6 +990,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     image:      { id: 'image',      ico: '▣',   label: tr('Bild einfügen'),        aliases: ['foto', 'image', 'picture'] },
     math:       { id: 'math',       ico: '∑',   label: tr('Formel'),               hint: '$…$', aliases: ['formel', 'math', 'mathe', 'latex', 'gleichung'] },
     mathblock:  { id: 'mathblock',  ico: '∑',   label: tr('Formelblock'),          hint: '$$…$$', aliases: ['formelblock', 'formel', 'math', 'latex', 'gleichung'] },
+    table:      { id: 'table',      ico: '▦',   label: tr('Tabelle'),              hint: '3×3', aliases: ['tabelle', 'table', 'raster'] },
     screenshot: { id: 'screenshot', ico: '◉',   label: tr('Screenshot'),           aliases: ['shot', 'screenshot'] },
     clear:      { id: 'clear',      ico: 'Tx',  label: tr('Formatierung löschen'), hint: tr('Strg+Leertaste'), aliases: ['clear', 'reset', 'formatierung'] },
     pasteDemo:  { id: 'pasteDemo',  ico: '⧉',   label: tr('Einfügen testen'),      hint: tr('Beispiel'), aliases: ['paste', 'beispiel', 'einfügen'] },
@@ -969,12 +1001,12 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       { title: tr('Text & Überschriften'), ids: ['p', 'h1', 'h2', 'h3'] },
       { title: tr('Aufzählungen'),         ids: ['ul', 'ol', 'check'] },
       { title: tr('Code & Zitat'),         ids: ['code', 'quote'] },
-      { title: tr('Einfügen'),             ids: ['link', 'image', 'math', 'mathblock', 'hr', 'screenshot'] },
+      { title: tr('Einfügen'),             ids: ['link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] },
     ],
     text: [{ title: '', ids: ['p', 'h1', 'h2', 'h3'] }],
     list: [{ title: '', ids: ['ul', 'ol', 'check'] }],
     codeblock: [{ title: '', ids: ['code', 'quote'] }],
-    insert: [{ title: '', ids: ['link', 'image', 'math', 'mathblock', 'hr', 'screenshot'] }],
+    insert: [{ title: '', ids: ['link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] }],
     more: [
       { title: tr('Formatierung'), ids: ['clear'] },
       { title: tr('Ausprobieren'), ids: ['pasteDemo'] },
@@ -1243,6 +1275,473 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     restoreSel();
     ensureCaret();
     startPaste(SAMPLE_HTML);
+  }
+
+  /* ---------- Tables ---------- */
+  function closestTableCell(node) {
+    if (!node) return null;
+    if (node.nodeType === 3) node = node.parentElement;
+    if (!node || !node.closest) return null;
+    const cell = node.closest('td, th');
+    return cell && ed.contains(cell) ? cell : null;
+  }
+  function selectedTableCellFromSelection() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    if (!selValid(range)) return null;
+    return closestTableCell(range.startContainer);
+  }
+  function selectedTableCell() {
+    return selectedTableCellFromSelection() ||
+      (selValid(savedRange) ? closestTableCell(savedRange.startContainer) : null);
+  }
+  function directTableRows(table) {
+    const rows = [];
+    for (const ch of table ? table.children : []) {
+      if (ch.tagName === 'TR') rows.push(ch);
+      else if (ch.tagName === 'THEAD' || ch.tagName === 'TBODY' || ch.tagName === 'TFOOT') {
+        for (const tr of ch.children) if (tr.tagName === 'TR') rows.push(tr);
+      }
+    }
+    return rows;
+  }
+  function directRowCells(tr) {
+    return tr ? [...tr.children].filter((c) => c.tagName === 'TD' || c.tagName === 'TH') : [];
+  }
+  function isHeaderTableRow(tr) {
+    if (!tr) return false;
+    if (tr.parentElement && tr.parentElement.tagName === 'THEAD') return true;
+    const cells = directRowCells(tr);
+    return cells.length > 0 && cells.every((c) => c.tagName === 'TH');
+  }
+  function makeTableCell(tag) {
+    const cell = document.createElement(tag === 'th' ? 'th' : 'td');
+    cell.innerHTML = '<br>';
+    return cell;
+  }
+  function placeCaretInCell(cell) {
+    if (!cell || !cell.isConnected) return;
+    ed.focus();
+    if (!cell.firstChild) cell.appendChild(document.createElement('br'));
+    const r = document.createRange();
+    if (cell.childNodes.length === 1 && cell.firstChild.nodeName === 'BR') {
+      r.setStart(cell, 0);
+      r.collapse(true);
+    } else {
+      r.selectNodeContents(cell);
+      r.collapse(false);
+    }
+    const s = window.getSelection();
+    if (s) { s.removeAllRanges(); s.addRange(r); }
+    saveSel();
+  }
+  function tableContextFromSelection() {
+    const cell = selectedTableCell();
+    if (!cell) return null;
+    const table = cell.closest('table');
+    if (!table || !ed.contains(table)) return null;
+    return { cell, table, row: cell.parentElement };
+  }
+  function ensureTableBody(table) {
+    for (const ch of table.children) if (ch.tagName === 'TBODY') return ch;
+    const tbody = document.createElement('tbody');
+    table.appendChild(tbody);
+    return tbody;
+  }
+  function createTableRow(cellCount, header) {
+    const tr = document.createElement('tr');
+    for (let i = 0; i < cellCount; i++) tr.appendChild(makeTableCell(header ? 'th' : 'td'));
+    return tr;
+  }
+  function insertTable(rows = 3, cols = 3) {
+    if (readOnly) return;
+    ed.focus();
+    restoreSel(true);
+    ensureHistoryBase();
+    hideImgHandle();
+    closeMenu();
+    dismissPaste();
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    thead.appendChild(createTableRow(cols, true));
+    table.appendChild(thead);
+    const tbody = document.createElement('tbody');
+    for (let r = 1; r < rows; r++) tbody.appendChild(createTableRow(cols, false));
+    if (tbody.children.length) table.appendChild(tbody);
+
+    const sel = window.getSelection();
+    const range = sel && sel.rangeCount && selValid(sel.getRangeAt(0)) ? sel.getRangeAt(0) : null;
+    let top = null;
+    if (range) {
+      let n = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+      const tableAncestor = n && n.closest ? n.closest('table') : null;
+      if (tableAncestor && ed.contains(tableAncestor)) top = tableAncestor;
+      else {
+        while (n && n.parentElement && n.parentElement !== ed) n = n.parentElement;
+        if (n && n.parentElement === ed) top = n;
+      }
+    }
+    const isEmptyPara = top && top.tagName === 'P' && !top.textContent.trim() &&
+      !top.querySelector('img, hr, table, [data-math]');
+    if (isEmptyPara) top.replaceWith(table);
+    else if (top) top.parentNode.insertBefore(table, top.nextSibling);
+    else ed.appendChild(table);
+    const next = table.nextElementSibling;
+    if (!next || next.tagName === 'TABLE') {
+      const p = document.createElement('p');
+      p.innerHTML = '<br>';
+      table.parentNode.insertBefore(p, table.nextSibling);
+    }
+    const firstCell = table.querySelector('th, td');
+    if (firstCell) placeCaretInCell(firstCell);
+    hydrateMath(ed);
+    setHtml(currentHtml());
+    commitHistory();
+    updateBlockLabel();
+    updateTableBar();
+  }
+  function addTableRow(ctx) {
+    const { table, row } = ctx;
+    const refCells = directRowCells(row);
+    const colCount = Math.max(1, refCells.length);
+    const newRow = createTableRow(colCount, false);
+    if (row.parentElement && row.parentElement.tagName === 'THEAD') {
+      const tbody = ensureTableBody(table);
+      tbody.insertBefore(newRow, tbody.firstChild);
+    } else {
+      row.parentNode.insertBefore(newRow, row.nextSibling);
+    }
+    return directRowCells(newRow)[0] || null;
+  }
+  function addTableColumn(ctx) {
+    const { table, row, cell } = ctx;
+    const colIndex = directRowCells(row).indexOf(cell);
+    const index = colIndex < 0 ? directRowCells(row).length : colIndex;
+    for (const tr of directTableRows(table)) {
+      const cells = directRowCells(tr);
+      const newCell = makeTableCell(isHeaderTableRow(tr) ? 'th' : 'td');
+      if (index >= cells.length) tr.appendChild(newCell);
+      else cells[index].after(newCell);
+    }
+    const updated = directRowCells(row);
+    return updated[Math.min(index + 1, updated.length - 1)] || null;
+  }
+  function deleteTable(ctx) {
+    const { table } = ctx;
+    const p = document.createElement('p');
+    p.innerHTML = '<br>';
+    if (table.parentNode) table.replaceWith(p);
+    else ed.appendChild(p);
+    return p;
+  }
+  function deleteTableRow(ctx) {
+    const { table, row, cell } = ctx;
+    const rows = directTableRows(table);
+    if (rows.length <= 1) return deleteTable(ctx);
+    const colIndex = Math.max(0, directRowCells(row).indexOf(cell));
+    if (row.parentElement && row.parentElement.tagName === 'THEAD') {
+      const next = rows[1];
+      const tbody = next.parentElement;
+      for (const oldCell of directRowCells(next)) {
+        const th = document.createElement('th');
+        for (const attr of oldCell.attributes) th.setAttribute(attr.name, attr.value);
+        th.innerHTML = oldCell.innerHTML;
+        oldCell.replaceWith(th);
+      }
+      row.replaceWith(next);
+      if (tbody && tbody.tagName === 'TBODY' && !tbody.children.length) tbody.remove();
+      const nextCells = directRowCells(next);
+      return nextCells[Math.min(colIndex, nextCells.length - 1)] || null;
+    }
+    const rowIndex = rows.indexOf(row);
+    const parent = row.parentNode;
+    row.remove();
+    if (parent && parent.tagName === 'TBODY' && !parent.children.length) parent.remove();
+    const remaining = directTableRows(table);
+    if (!remaining.length) return deleteTable(ctx);
+    const targetRow = remaining[Math.min(rowIndex, remaining.length - 1)];
+    const targetCells = directRowCells(targetRow);
+    return targetCells[Math.min(colIndex, targetCells.length - 1)] || targetCells[0] || null;
+  }
+  function deleteTableColumn(ctx) {
+    const { table, row, cell } = ctx;
+    const rows = directTableRows(table);
+    const colIndex = directRowCells(row).indexOf(cell);
+    const maxCols = rows.reduce((max, tr) => Math.max(max, directRowCells(tr).length), 0);
+    if (maxCols <= 1) return deleteTable(ctx);
+    for (const tr of rows) {
+      const cells = directRowCells(tr);
+      if (cells.length <= 1) continue;
+      const victim = cells[colIndex] || cells[cells.length - 1];
+      if (victim) victim.remove();
+    }
+    const remainingRows = directTableRows(table);
+    const rowIndex = Math.max(0, rows.indexOf(row));
+    const targetRow = remainingRows[Math.min(rowIndex, remainingRows.length - 1)] || remainingRows[0];
+    const targetCells = directRowCells(targetRow);
+    return targetCells[Math.min(Math.max(colIndex, 0), targetCells.length - 1)] || targetCells[0] || null;
+  }
+  function moveTableCell(cell, backward) {
+    const table = cell.closest('table');
+    if (!table) return;
+    const rows = directTableRows(table);
+    const cells = rows.flatMap((tr) => directRowCells(tr));
+    const idx = cells.indexOf(cell);
+    if (idx < 0) return;
+    const targetIdx = idx + (backward ? -1 : 1);
+    if (targetIdx < 0) return;
+    let target = null;
+    if (targetIdx >= cells.length) {
+      if (backward) return;
+      ensureHistoryBase();
+      const lastRow = rows[rows.length - 1];
+      const colCount = Math.max(1, directRowCells(lastRow).length);
+      const newRow = createTableRow(colCount, false);
+      if (lastRow.parentElement && lastRow.parentElement.tagName === 'THEAD') {
+        ensureTableBody(table).appendChild(newRow);
+      } else {
+        lastRow.parentNode.insertBefore(newRow, lastRow.nextSibling);
+      }
+      target = directRowCells(newRow)[0] || null;
+      if (target) placeCaretInCell(target);
+      setHtml(currentHtml());
+      commitHistory();
+      updateTableBar();
+      return;
+    }
+    target = cells[targetIdx];
+    if (target) {
+      placeCaretInCell(target);
+      updateTableBar();
+      updateBlockLabel();
+    }
+  }
+  let tableContext = null;
+  function hideTableBar() {
+    tableContext = null;
+    if (tableBarEl) tableBarEl.hidden = true;
+  }
+  function positionTableBar() {
+    if (!tableContext || !tableContext.table || !tableContext.table.isConnected) {
+      hideTableBar();
+      return;
+    }
+    ensurePositioned();
+    const rect = tableContext.table.getBoundingClientRect();
+    const wr = wrap.getBoundingClientRect();
+    const bw = tableBarEl.offsetWidth || 420;
+    const bh = tableBarEl.offsetHeight || 34;
+    let left = rect.right - wr.left - bw;
+    if (left < 8) left = Math.max(8, rect.left - wr.left);
+    if (left + bw > wr.width - 8) left = Math.max(8, wr.width - bw - 8);
+    let top = rect.top - wr.top - bh - 6;
+    if (top < 8) top = rect.bottom - wr.top + 6;
+    tableBarEl.style.left = Math.max(8, left) + 'px';
+    tableBarEl.style.top = Math.max(8, top) + 'px';
+  }
+  function updateTableBar() {
+    if (readOnly || !tableBarEl) { hideTableBar(); return; }
+    const cell = selectedTableCellFromSelection();
+    if (!cell) { hideTableBar(); return; }
+    const table = cell.closest('table');
+    if (!table || !ed.contains(table)) { hideTableBar(); return; }
+    tableContext = { cell, table, row: cell.parentElement };
+    tableBarEl.hidden = false;
+    positionTableBar();
+  }
+  function runTableAction(action) {
+    if (readOnly) return;
+    const ctx = tableContextFromSelection();
+    if (!ctx) { hideTableBar(); return; }
+    ensureHistoryBase();
+    hideImgHandle();
+    closeMenu();
+    dismissPaste();
+    let focusEl = null;
+    if (action === 'row-add') focusEl = addTableRow(ctx);
+    else if (action === 'col-add') focusEl = addTableColumn(ctx);
+    else if (action === 'row-del') focusEl = deleteTableRow(ctx);
+    else if (action === 'col-del') focusEl = deleteTableColumn(ctx);
+    else if (action === 'table-del') focusEl = deleteTable(ctx);
+    else return;
+    hydrateMath(ed);
+    setHtml(currentHtml());
+    if (focusEl && focusEl.isConnected) {
+      if (focusEl.tagName === 'P') placeCaret(focusEl, true);
+      else placeCaretInCell(focusEl);
+    }
+    commitHistory();
+    updateBlockLabel();
+    if (action === 'table-del') hideTableBar();
+    else updateTableBar();
+  }
+
+  function splitMarkdownTableRow(line) {
+    const raw = String(line || '').trim();
+    if (!raw || !raw.includes('|')) return null;
+    let str = raw;
+    if (str.startsWith('|')) str = str.slice(1);
+    if (str.endsWith('|')) {
+      let backslashes = 0;
+      for (let k = str.length - 2; k >= 0 && str[k] === '\\'; k--) backslashes++;
+      if (backslashes % 2 === 0) str = str.slice(0, -1);
+    }
+    const cells = [];
+    let cur = '';
+    for (let k = 0; k < str.length; k++) {
+      const ch = str[k];
+      if (ch === '\\' && str[k + 1] === '|') {
+        cur += '|';
+        k++;
+        continue;
+      }
+      if (ch === '|') {
+        cells.push(cur.trim());
+        cur = '';
+        continue;
+      }
+      cur += ch;
+    }
+    cells.push(cur.trim());
+    return cells;
+  }
+  function markdownTableToHtml(text) {
+    const src = String(text || '').replace(/\r\n?/g, '\n');
+    const lines = src.split('\n');
+    let start = 0;
+    while (start < lines.length && !lines[start].trim()) start++;
+    let end = lines.length;
+    while (end > start && !lines[end - 1].trim()) end--;
+    if (end - start < 2) return '';
+    const header = splitMarkdownTableRow(lines[start]);
+    const delimiter = splitMarkdownTableRow(lines[start + 1]);
+    if (!header || !delimiter || delimiter.length !== header.length) return '';
+    const aligns = delimiter.map((cell) => {
+      if (!/^:?-{3,}:?$/.test(cell)) return null;
+      if (cell.startsWith(':') && cell.endsWith(':')) return 'center';
+      if (cell.endsWith(':')) return 'right';
+      if (cell.startsWith(':')) return 'left';
+      return '';
+    });
+    if (aligns.some((a) => a === null)) return '';
+    const bodyRows = [];
+    let caption = '';
+    for (let i = start + 2; i < end; i++) {
+      if (!lines[i].trim()) continue;
+      const cap = lines[i].match(/^\s*:\s+(.*)$/);
+      if (cap) { caption = cap[1].trim(); continue; }
+      const cells = splitMarkdownTableRow(lines[i]);
+      if (!cells) return '';
+      bodyRows.push(header.map((_, idx) => cells[idx] !== undefined ? cells[idx] : ''));
+    }
+    const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const inline = (raw) => esc(raw)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    const cellHtml = (raw, tag, idx) => {
+      const a = aligns[idx] ? ` data-align="${aligns[idx]}"` : '';
+      return `<${tag}${a}>${inline(raw)}</${tag}>`;
+    };
+    const parts = [];
+    if (caption) parts.push(`<caption>${esc(caption)}</caption>`);
+    parts.push(`<thead><tr>${header.map((cell, idx) => cellHtml(cell, 'th', idx)).join('')}</tr></thead>`);
+    if (bodyRows.length) {
+      parts.push(`<tbody>${bodyRows.map((row) => `<tr>${row.map((cell, idx) => cellHtml(cell, 'td', idx)).join('')}</tr>`).join('')}</tbody>`);
+    }
+    return `<table>${parts.join('')}</table>`;
+  }
+  function insertHtmlAsBlock(html) {
+    if (readOnly) return;
+    ensureHistoryBase();
+    hideImgHandle();
+    closeMenu();
+    dismissPaste();
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    if (!tpl.content.childNodes.length) return;
+    const blockTags = new Set(['TABLE', 'P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'PRE', 'BLOCKQUOTE', 'HR']);
+    const frag = document.createDocumentFragment();
+    let pending = [];
+    const flushPending = () => {
+      if (!pending.length) return;
+      const meaningful = pending.some((n) => n.nodeType === 3 ? n.textContent.trim() : true);
+      if (meaningful) {
+        const p = document.createElement('p');
+        pending.forEach((n) => p.appendChild(n));
+        if (!p.textContent.trim() && !p.querySelector('br, img')) p.innerHTML = '<br>';
+        frag.appendChild(p);
+      }
+      pending = [];
+    };
+    for (const node of [...tpl.content.childNodes]) {
+      if (node.nodeType === 1 && blockTags.has(node.tagName)) {
+        flushPending();
+        frag.appendChild(node);
+      } else {
+        pending.push(node);
+      }
+    }
+    flushPending();
+    for (const cell of frag.querySelectorAll('th, td')) {
+      const align = String(cell.getAttribute('data-align') || cell.getAttribute('align') || '').toLowerCase();
+      if (['left', 'center', 'right'].includes(align)) cell.setAttribute('data-align', align);
+      else cell.removeAttribute('data-align');
+      cell.removeAttribute('align');
+      if (!cell.childNodes.length) cell.innerHTML = '<br>';
+    }
+    const inserted = [...frag.childNodes];
+    if (!inserted.length) return;
+    const sel = window.getSelection();
+    const range = sel && sel.rangeCount && selValid(sel.getRangeAt(0)) ? sel.getRangeAt(0) : null;
+    let top = null;
+    if (range) {
+      let n = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+      const tableAncestor = n && n.closest ? n.closest('table') : null;
+      if (tableAncestor && ed.contains(tableAncestor)) top = tableAncestor;
+      else {
+        while (n && n.parentElement && n.parentElement !== ed) n = n.parentElement;
+        if (n && n.parentElement === ed) top = n;
+      }
+    }
+    const isEmptyPara = top && top.tagName === 'P' && !top.textContent.trim() &&
+      !top.querySelector('img, hr, table, [data-math]');
+    if (isEmptyPara) top.replaceWith(frag);
+    else if (top) top.parentNode.insertBefore(frag, top.nextSibling);
+    else ed.appendChild(frag);
+    const last = inserted[inserted.length - 1];
+    if (last && last.nodeType === 1 && last.tagName === 'TABLE') {
+      const next = last.nextElementSibling;
+      if (!next || next.tagName === 'TABLE') {
+        const p = document.createElement('p');
+        p.innerHTML = '<br>';
+        last.parentNode.insertBefore(p, last.nextSibling);
+      }
+    }
+    let caretEl = null;
+    if (last && last.isConnected) {
+      let n = last.nextSibling;
+      while (n) {
+        if (n.nodeType === 1 && n.tagName === 'P') { caretEl = n; break; }
+        n = n.nextSibling;
+      }
+      if (!caretEl && last.nodeType === 1 && last.tagName !== 'TABLE') caretEl = last;
+    }
+    if (!caretEl) {
+      const p = document.createElement('p');
+      p.innerHTML = '<br>';
+      if (last && last.parentNode) last.parentNode.insertBefore(p, last.nextSibling);
+      else ed.appendChild(p);
+      caretEl = p;
+    }
+    placeCaret(caretEl, true);
+    hydrateMath(ed);
+    setHtml(currentHtml());
+    commitHistory();
+    updateBlockLabel();
+    updateTableBar();
+    saveSel();
   }
 
   /* ---------- Block commands ---------- */
@@ -1611,13 +2110,22 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
 
   function applyBlock(id) {
     if (readOnly) return;
+    const inTableCell = !!selectedTableCellFromSelection();
+    if (id === 'table') {
+      ed.focus();
+      restoreSel();
+      insertTable();
+      return;
+    }
     if (id === 'math' || id === 'mathblock') {
+      if (id === 'mathblock' && inTableCell) return;
       ed.focus();
       restoreSel();
       ensureHistoryBase();
       insertMathNode(id === 'mathblock');
       return;
     }
+    if (inTableCell && ['p', 'h1', 'h2', 'h3', 'quote', 'code', 'ul', 'ol', 'check', 'hr'].includes(id)) return;
     ensureHistoryBase();
     try {
     ed.focus();
@@ -2902,6 +3410,13 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     }
   });
 
+  tableBarEl.addEventListener('mousedown', (e) => e.preventDefault());
+  tableBarEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-table-action]');
+    if (!btn) return;
+    runTableAction(btn.dataset.tableAction);
+  });
+
   ed.addEventListener('keydown', (e) => {
     if (readOnly) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -2961,6 +3476,13 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       return;
     }
     if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const cell = selectedTableCellFromSelection();
+      if (cell) {
+        e.preventDefault();
+        if (menuState) closeMenu();
+        moveTableCell(cell, e.shiftKey);
+        return;
+      }
       const block = currentBlock();
       const pre = block && (block.tagName === 'PRE' ? block : (block.closest ? block.closest('pre') : null));
       if (pre && ed.contains(pre)) {
@@ -2974,6 +3496,31 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
         e.preventDefault();
         if (menuState) closeMenu();
         handleListIndent(li, e.shiftKey);
+        return;
+      }
+    }
+    if (!menuState && e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const cell = selectedTableCellFromSelection();
+      if (cell) {
+        e.preventDefault();
+        ensureHistoryBase();
+        hideImgHandle();
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount && selValid(sel.getRangeAt(0))) {
+          const r = sel.getRangeAt(0);
+          r.deleteContents();
+          const br = document.createElement('br');
+          r.insertNode(br);
+          const after = document.createRange();
+          after.setStartAfter(br);
+          after.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(after);
+        }
+        setHtml(currentHtml());
+        commitHistory();
+        saveSel();
+        updateTableBar();
         return;
       }
     }
@@ -3026,6 +3573,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
   ed.addEventListener('input', () => {
     if (maybeConvertMathTyping()) { updateSlash(); updateBlockLabel(); return; }
     scheduleHistory(); updateSlash(); updateBlockLabel();
+    if (tableBarEl && !tableBarEl.hidden) positionTableBar();
   });
   ed.addEventListener('keyup', (e) => {
     if (e.key !== 'Escape' && (!menuState || menuState.mode !== 'slash')) updateSlash();
@@ -3039,10 +3587,12 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       savedRange = s.getRangeAt(0).cloneRange();
       updateBubble();
       updateBlockLabel();
+      updateTableBar();
       if (pasteState) positionPasteBar();
       if (menuState && menuState.mode === 'slash' && !ed.contains(s.getRangeAt(0).startContainer)) closeMenu();
     } else {
       bubbleEl.hidden = true;
+      hideTableBar();
       if (menuState && menuState.mode === 'slash') closeMenu();
     }
   });
@@ -3057,11 +3607,13 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     if (!ed.isConnected) return;
     if (!bubbleEl.hidden) updateBubble();
     if (pasteState) positionPasteBar();
+    if (tableBarEl && !tableBarEl.hidden) positionTableBar();
   }, true);
   window.addEventListener('resize', () => {
     if (!ed.isConnected) return;
     if (!bubbleEl.hidden) updateBubble();
     if (pasteState) positionPasteBar();
+    if (tableBarEl && !tableBarEl.hidden) positionTableBar();
   });
 
   const applyClipboardImageWidth = () => {
@@ -3141,6 +3693,26 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       }
       // External HTML: sanitize and show the paste bar with rich/structure/text variants.
       const html = e.clipboardData?.getData('text/html') || '';
+      if (html.trim()) {
+        const sanitizedForTable = sanitizePastedHtml(html);
+        if (/<table[\s>]/i.test(sanitizedForTable)) {
+          e.preventDefault();
+          saveSel();
+          restoreSel();
+          insertHtmlAsBlock(sanitizedForTable);
+          return;
+        }
+      }
+      if (text && (!html.trim() || htmlToPlain(html).trim() === text)) {
+        const tableHtml = markdownTableToHtml(rawText);
+        if (tableHtml) {
+          e.preventDefault();
+          saveSel();
+          restoreSel();
+          insertHtmlAsBlock(tableHtml);
+          return;
+        }
+      }
       if (html.trim() && /data-math\s*=/i.test(html)) {
         e.preventDefault();
         saveSel();
@@ -3217,6 +3789,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       closeAltPop();
       closeMathPop();
       dismissPaste();
+      hideTableBar();
       bubbleEl.hidden = true;
       ed.innerHTML = html || EMPTY_HTML;
       hydrateMath(ed);

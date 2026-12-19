@@ -40,6 +40,15 @@ function listText(list, indent = '') {
   return lines.join('\n');
 }
 
+function tableText(block) {
+  const lines = [];
+  if (block.caption) lines.push(block.caption);
+  for (const row of block.rows || []) {
+    lines.push((Array.isArray(row) ? row : []).map((cell) => inlineText(cell && cell.content)).join(' | '));
+  }
+  return lines.join('\n');
+}
+
 function blockText(block) {
   switch (block.type) {
     case 'paragraph':
@@ -58,6 +67,8 @@ function blockText(block) {
       return [block.alt, block.title].filter(Boolean).join(' ');
     case 'math':
       return `$$${block.tex || ''}$$`;
+    case 'table':
+      return tableText(block);
     case 'unknown':
       return '';
     default:

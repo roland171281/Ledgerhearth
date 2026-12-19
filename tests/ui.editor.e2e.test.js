@@ -148,7 +148,7 @@ test('editor: toolbar menus expose all block and insert commands', async (t) => 
     await page.locator('#editor-wrap .tb-btn[data-menu="codeblock"]').click();
 
     await page.locator('#editor-wrap .tb-btn[data-menu="insert"]').click();
-    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents(), ['Link', 'Bild einfügen', 'Formel', 'Formelblock', 'Trennlinie', 'Screenshot']);
+    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents(), ['Link', 'Bild einfügen', 'Tabelle', 'Formel', 'Formelblock', 'Trennlinie', 'Screenshot']);
     await page.locator('#editor-wrap .toolbar').click({ position: { x: 1, y: 1 } });
     assert.equal(await page.locator('#editor-wrap .editor-menu').isVisible(), false);
   });
@@ -454,6 +454,96 @@ test('editor: paste modes for HTML paste and demo paste', async (t) => {
     assert.match(await editor.innerText(), /Elafonisi-Strand/);
     await page.mouse.click(20, 780);
     assert.equal(await page.locator('#editor-wrap .paste-bar').isVisible(), false);
+  });
+});
+
+test('editor: tables insert, edit via table bar, paste HTML/Markdown and persist', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Tabellen', list: 'inbox', note: '' });
+  await alice('POST', '/api/tasks', { title: 'TabellenPaste', list: 'inbox', note: '<p>Start</p>' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    const editor = await openTask(page, 'Tabellen');
+    await editor.click();
+
+    // Toolbar insert creates a 3x3 table (header + two body rows) and focuses the first cell.
+    await page.locator('#editor-wrap .tb-btn[data-menu="insert"]').click();
+    await page.locator('#editor-wrap .editor-menu [data-cmd="table"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table thead th').length === 3);
+    assert.equal(await editor.locator('table tbody tr').count(), 2);
+    assert.equal(await editor.locator('table td').count(), 6);
+
+    // Typing and Tab move within the table cells.
+    await page.keyboard.type('A');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('B');
+    await page.waitForFunction(() => {
+      const ths = [...document.querySelectorAll('#editor-wrap .editor table thead th')];
+      return ths[0]?.textContent === 'A' && ths[1]?.textContent === 'B';
+    });
+    const bar = page.locator('#editor-wrap .table-bar');
+    await bar.waitFor();
+    assert.equal(await bar.locator('[data-table-action]').count(), 5);
+
+    // Add/remove rows and columns through the contextual table bar.
+    await bar.locator('[data-table-action="row-add"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table tbody tr').length === 3);
+    await bar.locator('[data-table-action="col-add"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table thead th').length === 4);
+    assert.equal(await editor.locator('table tr').count(), 4);
+    await bar.locator('[data-table-action="row-del"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table tbody tr').length === 2);
+    await bar.locator('[data-table-action="col-del"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table thead th').length === 3);
+    assert.equal(await editor.locator('table thead th').first().innerText(), 'A');
+    assert.equal(await editor.locator('table thead th').nth(1).innerText(), 'B');
+
+    // Undo/redo and persistence keep the table markup.
+    await closeTask(page);
+    await page.waitForTimeout(250);
+    const saved = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'Tabellen');
+    assert.match(saved.note, /<table[\s>]/);
+    assert.match(saved.note, /<th[^>]*>A<\/th>/);
+    assert.match(saved.note, /<th[^>]*>B<\/th>/);
+    const reopened = await openTask(page, 'Tabellen');
+    assert.equal(await reopened.locator('table thead th').count(), 3);
+    await closeTask(page);
+
+    // HTML paste becomes a real table block (no paste bar), keeping caption/alignment/marks.
+    const pasteEditor = await openTask(page, 'TabellenPaste');
+    await clickInText(page, EDITOR, 'Start');
+    await dispatchPaste(page, {
+      html: '<table><caption>Import</caption><thead><tr><th align="right">X</th><th>Y</th></tr></thead><tbody><tr><td>1</td><td><strong>2</strong></td></tr></tbody></table>',
+      text: 'X Y 1 2',
+    });
+    await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table').length === 1);
+    assert.equal(await pasteEditor.locator('table caption').innerText(), 'Import');
+    assert.equal(await pasteEditor.locator('table th').first().getAttribute('data-align'), 'right');
+    assert.equal(await pasteEditor.locator('table td strong').innerText(), '2');
+
+    // Plain-text GFM pipe table paste also becomes a table block.
+    await appendFreshParagraphAndFocus(page);
+    await dispatchPaste(page, { text: '| A | B |\n| :--- | ---: |\n| 1 | 2 |\n\n: Aus Text' });
+    await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table').length === 2);
+    const tables = pasteEditor.locator('table');
+    assert.equal(await tables.nth(1).locator('caption').innerText(), 'Aus Text');
+    assert.equal(await tables.nth(1).locator('th').first().getAttribute('data-align'), 'left');
+    assert.equal(await tables.nth(1).locator('th').nth(1).getAttribute('data-align'), 'right');
+    assert.equal(await tables.nth(1).locator('tbody td').count(), 2);
+
+    // Delete the first table via the table bar.
+    await clickInText(page, EDITOR, 'X');
+    await page.locator('#editor-wrap .table-bar').waitFor();
+    await page.locator('#editor-wrap .table-bar [data-table-action="table-del"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table').length === 1);
+    await closeTask(page);
+    await page.waitForTimeout(250);
+    const savedPaste = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'TabellenPaste');
+    assert.equal((savedPaste.note.match(/<table/g) || []).length, 1);
+    assert.match(savedPaste.note, /Aus Text/);
   });
 });
 

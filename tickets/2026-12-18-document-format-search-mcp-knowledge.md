@@ -83,7 +83,8 @@ Drei Bausteine, in Phasen lieferbar:
      lists sind in Schema, Konvertern und HTML/Markdown-Renderer unterstützt**,
      bis Tiefe 10), `checklist_item` (checked), `code` (language), `quote`,
      `divider`, `image` (attachmentId/src, alt, title, width), `unknown`
-     (Original-Payload erhalten); `table` bewusst noch nicht.
+     (Original-Payload erhalten); `table` inzwischen umgesetzt (siehe
+     [Tabellen](2026-12-20-tabellen.md)), `align`/`caption`/`header`-Erweiterung.
    - Inline-Marks: `bold`, `italic`, `underline`, `code`, `strike`, `link`,
      `linebreak` (Linebreak als eigenes Inline-Element).
    - **Strukturierte Link-Referenzen** statt nur `href`:
@@ -126,7 +127,7 @@ Drei Bausteine, in Phasen lieferbar:
 9. **Tool-Namen generisch halten:** `search_knowledge` (Phase B),
    `list_projects`, `get_project_context`, `list_pages`, `get_page`,
    `create_page`, `update_page`, `append_to_page`; bestehende Task-Tools
-   bleiben unverändert. Aktuell 30 MCP-Tools (23 bestehende + 7 Doku/Kontext).
+   bleiben unverändert. Aktuell 48 MCP-Tools (30 Basis/Doku + 18 Projektbereich).
 10. **Kein Deep-Link-/Routing-Umbau in diesem Ticket.** Treffer liefern
     Typ, ID, Projekt-ID, Block-ID, Titel, Snippet, `updatedAt`; menschenlesbare
     App-URLs folgen mit einem Routing-Ticket.
