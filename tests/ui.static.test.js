@@ -219,6 +219,36 @@ test('UI contract: editor tables, compact typography and table background palett
   assert.match(editor, /const PICKER_MAX = 10;/);
 });
 
+test('UI contract: code block language picker', () => {
+  const components = read('public/styles/components.css');
+  const editor = read('public/js/components/rich-editor.js');
+  const en = read('public/locales/en.js');
+
+  // The picker writes the canonical <pre><code class="language-xx"> form the
+  // document format already supports, with safe language values only.
+  assert.match(editor, /const CODE_LANGUAGE_VALUES = \[[\s\S]*?'javascript'[\s\S]*?'yaml'/);
+  assert.match(editor, /function codeLanguageOf\(pre\)/);
+  assert.match(editor, /function setCodeBlockLanguage\(pre, value\)/);
+  assert.match(editor, /\/\^\[A-Za-z0-9_\+#\.-\]\{1,32\}\$\//);
+  assert.match(editor, /class="code-bar" hidden/);
+  assert.match(editor, /data-code-lang="\$\{escAttr\(value\)\}"/);
+  assert.match(editor, /codeLanguageLabel\(codeLanguageOf\(pre\)\)/);
+  assert.match(editor, /if \(codeLangMenuEl && !codeLangMenuEl\.hidden && e\.key === 'Escape'\)/);
+  assert.match(editor, /\(tag === 'pre' \|\| tag === 'code'\) && name === 'class'/);
+
+  // Floating language menu is viewport-clamped/fixed and theme-aware.
+  assert.match(components, /\.code-bar \{[\s\S]*?position:absolute; z-index:646;/);
+  assert.match(components, /\.code-bar\[hidden\] \{ display:none !important; \}/);
+  assert.match(components, /\.code-lang-menu \{[\s\S]*?position:fixed; z-index:670;[\s\S]*?max-height:min\(320px, calc\(100vh - 16px\)\);[\s\S]*?overflow-y:auto;/);
+  assert.match(components, /\.code-bar \.code-lang-btn\[aria-expanded="true"\] \{[\s\S]*?var\(--accent\)/);
+  assert.match(components, /\.code-lang-menu\[hidden\] \{ display:none !important; \}/);
+  assert.match(components, /\.code-lang-opt\.active \.code-lang-check \{ visibility:visible; \}/);
+
+  assert.match(en, /'Sprache': 'Language'/);
+  assert.match(en, /'Klartext': 'Plain text'/);
+  assert.match(en, /'Sprache des Code-Blocks': 'Code block language'/);
+});
+
 test('UI contract: project layout, collapsible/maximizable cards and overlay picker', () => {
   const views = read('public/styles/views.css');
   const project = read('public/js/views/project-view.js');

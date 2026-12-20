@@ -354,6 +354,35 @@ test('documents tables: cell background palette, validation, legacy values and H
   assert.doesNotMatch(docToHtml(imported), /bogus-9/);
 });
 
+test('documents code block: language validation and HTML/Markdown roundtrip', () => {
+  const doc = normalizeDoc({
+    version: 1,
+    blocks: [
+      { type: 'code', language: '  c++  ', text: 'int main() {}' },
+      { type: 'code', language: 'C#', text: 'Console.WriteLine();' },
+      { type: 'code', language: '<script>', text: 'evil()' },
+      { type: 'code', language: 'foo bar', text: 'invalid space' },
+    ],
+  });
+  assert.equal(doc.blocks[0].language, 'c++');
+  assert.equal(doc.blocks[1].language, 'C#');
+  assert.equal(doc.blocks[2].language, '');
+  assert.equal(doc.blocks[3].language, '');
+
+  const html = docToHtml(doc);
+  assert.match(html, /<pre[^>]*><code class="language-c\+\+">int main\(\) \{\}<\/code><\/pre>/);
+  assert.match(html, /<pre[^>]*><code class="language-C#">Console\.WriteLine\(\);<\/code><\/pre>/);
+  assert.ok(!html.includes('<script>'));
+  assert.ok(!html.includes('language-<script>'));
+
+  const back = htmlToDoc(html);
+  assert.deepEqual(back.blocks.map((b) => b.language), ['c++', 'C#', '', '']);
+  const md = docToMarkdown(doc);
+  assert.match(md, /```c\+\+\nint main\(\) \{\}\n```/);
+  const fromMd = markdownToDoc(md);
+  assert.deepEqual(fromMd.blocks.slice(0, 4).map((b) => b.language), ['c++', 'C#', '', '']);
+});
+
 test('documents callout: schema, HTML/Markdown roundtrip, text extraction', () => {
   const md = ':::warning\nAchtung **wichtig**\n:::\n\n:::decision\nWir nehmen Option A\n:::\n';
   const doc = markdownToDoc(md);

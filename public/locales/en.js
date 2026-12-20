@@ -376,6 +376,8 @@
     'Akzentfarbe wählen': 'Choose accent color',
     'Akzentfarbe': 'Accent color',
     'Sprache': 'Language',
+    'Klartext': 'Plain text',
+    'Sprache des Code-Blocks': 'Code block language',
     'Ersteinrichtung': 'Initial setup',
     'Anmeldung': 'Sign in',
     'Ersten Benutzer für diese myTODOs-Instanz anlegen.': 'Create the first user for this myTODOs instance.',

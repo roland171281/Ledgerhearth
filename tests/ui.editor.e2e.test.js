@@ -199,6 +199,80 @@ test('editor: block conversions preserve content and caret position', async (t) 
   });
 });
 
+test('editor: code block language picker sets, persists, clears and undoes', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const note = '<p>Intro</p><pre><code class="language-python">print("hi")</code></pre>';
+  await alice('POST', '/api/tasks', { title: 'CodeLang', list: 'inbox', note });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    let editor = await openTask(page, 'CodeLang');
+    await clickInText(page, EDITOR, 'print');
+    const bar = page.locator('#editor-wrap .code-bar');
+    const btn = bar.locator('.code-lang-btn');
+    const menu = bar.locator('.code-lang-menu');
+    await bar.waitFor();
+    assert.equal(await bar.locator('.code-lang-value').textContent(), 'Python');
+    const barBox = await page.evaluate(() => {
+      const b = document.querySelector('#editor-wrap .code-bar').getBoundingClientRect();
+      const t = document.querySelector('#editor-wrap .toolbar').getBoundingClientRect();
+      return { barTop: b.top, barBottom: b.bottom, toolbarBottom: t.bottom };
+    });
+    assert.ok(barBox.barTop >= barBox.toolbarBottom, 'Sprachleiste darf die Toolbar nicht überlagern');
+
+    // Open as a fixed menu, mark the current value, close again with Escape.
+    await btn.click();
+    await menu.waitFor();
+    assert.equal(await menu.locator('.code-lang-opt.active').getAttribute('data-code-lang'), 'python');
+    assert.ok(await menu.locator('.code-lang-opt').count() >= 20, 'Sprachliste muss die gängigen Sprachen enthalten');
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.isVisible(), false);
+    assert.equal(await bar.isVisible(), true);
+
+    // Choose a language: the class moves onto <code> and is stored.
+    await btn.click();
+    await menu.locator('[data-code-lang="javascript"]').click();
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor pre code')?.className === 'language-javascript');
+    assert.equal(await bar.locator('.code-lang-value').textContent(), 'JavaScript');
+    const classes = await editor.evaluate((root) => ({
+      pre: root.querySelector('pre')?.getAttribute('class') || '',
+      code: root.querySelector('pre code')?.getAttribute('class') || '',
+    }));
+    assert.equal(classes.code, 'language-javascript');
+    assert.equal(classes.pre, '');
+
+    // History: undo/redo restores the previous language.
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor pre code')?.className === 'language-python');
+    await page.keyboard.press('Control+Shift+z');
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor pre code')?.className === 'language-javascript');
+
+    await closeTask(page);
+    await page.waitForTimeout(250);
+    let saved = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'CodeLang');
+    assert.match(saved.note, /<code class="language-javascript">print\("hi"\)<\/code>/);
+
+    // Re-open: the picker reflects the stored language; clearing removes the class.
+    editor = await openTask(page, 'CodeLang');
+    await clickInText(page, EDITOR, 'print');
+    await bar.waitFor();
+    assert.equal(await bar.locator('.code-lang-value').textContent(), 'JavaScript');
+    await btn.click();
+    await menu.waitFor();
+    await menu.locator('[data-code-lang=""]').click();
+    await page.waitForFunction(() => !/language-/.test(document.querySelector('#editor-wrap .editor pre code')?.className || ''));
+    assert.equal(await bar.locator('.code-lang-value').textContent(), 'Klartext');
+
+    await closeTask(page);
+    await page.waitForTimeout(250);
+    saved = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'CodeLang');
+    assert.doesNotMatch(saved.note, /language-/);
+    assert.match(saved.note, /<code>print\("hi"\)<\/code>/);
+  });
+});
+
 test('editor: divider insertion keeps text, handles empty lines and undo', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

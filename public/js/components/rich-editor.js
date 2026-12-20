@@ -185,6 +185,10 @@ function structureOnly(html) {
           if (name === 'href' && !isSafePasteUrl(attr.value, 'href')) node.removeAttribute(attr.name);
         } else if ((tag === 'div' || tag === 'aside') && name === 'data-callout') {
           if (!['info','warning','decision'].includes(String(attr.value).toLowerCase())) node.removeAttribute(attr.name);
+        } else if ((tag === 'pre' || tag === 'code') && name === 'class') {
+          const m = /(?:^|\s)language-([A-Za-z0-9_+#.-]{1,32})(?=\s|$)/.exec(attr.value || '');
+          if (m) node.setAttribute('class', 'language-' + m[1]);
+          else node.removeAttribute(attr.name);
         } else if (STRUCTURE_KEEP_TAGS.has(tag) && STRUCTURE_KEEP_ATTRS.has(name)) {
           if ((name === 'align' || name === 'data-align') &&
               !['left', 'center', 'right'].includes(String(attr.value).toLowerCase())) {
@@ -453,6 +457,49 @@ let shotPoll = null;
 
 const TABLE_BG_HUES = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
 const TABLE_BG_TONES = [1, 2, 3, 4];
+const CODE_LANGUAGE_VALUES = [
+  '', 'bash', 'c', 'cpp', 'csharp', 'css', 'diff', 'dockerfile', 'go', 'html',
+  'java', 'javascript', 'json', 'kotlin', 'markdown', 'php', 'powershell',
+  'python', 'ruby', 'rust', 'sql', 'toml', 'typescript', 'xml', 'yaml',
+];
+const CODE_LANGUAGE_NAMES = {
+  bash: 'Bash', c: 'C', cpp: 'C++', csharp: 'C#', css: 'CSS', diff: 'Diff',
+  dockerfile: 'Dockerfile', go: 'Go', html: 'HTML', java: 'Java',
+  javascript: 'JavaScript', json: 'JSON', kotlin: 'Kotlin', markdown: 'Markdown',
+  php: 'PHP', powershell: 'PowerShell', python: 'Python', ruby: 'Ruby',
+  rust: 'Rust', sql: 'SQL', toml: 'TOML', typescript: 'TypeScript',
+  xml: 'XML', yaml: 'YAML',
+};
+function codeLanguageLabel(value) {
+  if (!value) return tr('Klartext');
+  return CODE_LANGUAGE_NAMES[value] || value;
+}
+function codeLanguageClassValue(el) {
+  if (!el) return '';
+  const cls = el.getAttribute('class') || '';
+  const m = /(?:^|\s)language-([A-Za-z0-9_+#.-]{1,32})(?=\s|$)/.exec(cls);
+  return m ? m[1] : '';
+}
+function codeLanguageOf(pre) {
+  if (!pre) return '';
+  const codeEl = [...pre.children].find((el) => el.tagName === 'CODE') || pre.querySelector('code');
+  return codeLanguageClassValue(codeEl) || codeLanguageClassValue(pre);
+}
+function removeLanguageClass(el) {
+  if (!el) return;
+  const rest = [...el.classList].filter((c) => !c.startsWith('language-'));
+  if (rest.length) el.className = rest.join(' ');
+  else el.removeAttribute('class');
+}
+function setCodeBlockLanguage(pre, value) {
+  if (!pre) return;
+  const lang = String(value || '').trim();
+  const safe = /^[A-Za-z0-9_+#.-]{1,32}$/.test(lang) ? lang : '';
+  const codeEl = [...pre.children].find((el) => el.tagName === 'CODE') || pre.querySelector('code');
+  removeLanguageClass(pre);
+  if (codeEl) removeLanguageClass(codeEl);
+  if (safe) (codeEl || pre).classList.add('language-' + safe);
+}
 function tableBgPaletteHtml() {
   return TABLE_BG_HUES.map((hue) => TABLE_BG_TONES.map((tone) => {
     const key = `${hue}-${tone}`;
@@ -510,6 +557,13 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       <span class="table-bar-sep"></span>
       <button type="button" data-table-action="table-del" title="${tr('Tabelle löschen')}" class="danger">${tr('Tabelle löschen')}</button>
     </div>
+    <div class="code-bar" hidden>
+      <span class="code-label">${tr('Sprache')}</span>
+      <button type="button" class="code-lang-btn" aria-haspopup="menu" aria-expanded="false" title="${tr('Sprache des Code-Blocks')}">
+        <span class="code-lang-value">${tr('Klartext')}</span>${chevron}
+      </button>
+      <div class="code-lang-menu" role="menu" hidden></div>
+    </div>
     <div class="table-picker" hidden>
       <div class="table-picker-label">0 × 0</div>
       <div class="table-picker-grid"></div>
@@ -522,6 +576,8 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
   const bubbleEl = wrap.querySelector('.editor-bubble');
   const pasteBarEl = wrap.querySelector('.paste-bar');
   const tableBarEl = wrap.querySelector('.table-bar');
+  const codeBarEl = wrap.querySelector('.code-bar');
+  const codeLangMenuEl = wrap.querySelector('.code-lang-menu');
   const tablePickerEl = wrap.querySelector('.table-picker');
   const ensurePositioned = () => {
     if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
@@ -984,6 +1040,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       closeMathPop();
       dismissPaste();
       hideTableBar();
+      hideCodeBar();
       bubbleEl.hidden = true;
       ed.innerHTML = snap.html;
       hydrateMath(ed);
@@ -996,6 +1053,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     updateBubble();
     updateBlockLabel();
     updateTableBar();
+    updateCodeBar();
   }
   function undo() {
     flushHistory();
@@ -1883,6 +1941,115 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     tableBarEl.hidden = false;
     positionTableBar();
   }
+  /* ---------- Code block language bar ---------- */
+  let codeContext = null;
+  function hideCodeLangMenu() {
+    if (!codeLangMenuEl) return;
+    codeLangMenuEl.hidden = true;
+    const btn = codeBarEl && codeBarEl.querySelector('.code-lang-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+  function hideCodeBar() {
+    codeContext = null;
+    hideCodeLangMenu();
+    if (codeBarEl) codeBarEl.hidden = true;
+  }
+  function selectedCodeBlock() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    if (!selValid(range)) return null;
+    let node = range.startContainer;
+    if (node.nodeType === 3) node = node.parentElement;
+    const pre = node && node.closest ? node.closest('pre') : null;
+    return pre && ed.contains(pre) ? pre : null;
+  }
+  function positionCodeLangMenu() {
+    if (!codeLangMenuEl || codeLangMenuEl.hidden || !codeBarEl) return;
+    const btn = codeBarEl.querySelector('.code-lang-btn');
+    if (!btn) return;
+    const r = btn.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const mw = codeLangMenuEl.offsetWidth || 200;
+    const mh = codeLangMenuEl.offsetHeight || 240;
+    const left = Math.max(8, Math.min(r.left, vw - mw - 8));
+    let top = r.bottom + 4;
+    if (top + mh > vh - 8) top = r.top - mh - 4;
+    top = Math.max(8, Math.min(top, Math.max(8, vh - mh - 8)));
+    codeLangMenuEl.style.left = left + 'px';
+    codeLangMenuEl.style.top = top + 'px';
+  }
+  function renderCodeLangMenu(pre) {
+    if (!codeLangMenuEl) return;
+    const current = codeLanguageOf(pre);
+    const values = CODE_LANGUAGE_VALUES.slice();
+    if (current && !values.includes(current)) values.splice(1, 0, current);
+    codeLangMenuEl.innerHTML = values.map((value) => {
+      const active = value === current;
+      return `<button type="button" class="code-lang-opt${active ? ' active' : ''}" role="menuitemradio" aria-checked="${active}" data-code-lang="${escAttr(value)}"><span>${escAttr(codeLanguageLabel(value))}</span><span class="code-lang-check" aria-hidden="true">✓</span></button>`;
+    }).join('');
+  }
+  function openCodeLangMenu() {
+    if (!codeContext || !codeContext.pre || !codeLangMenuEl) return;
+    renderCodeLangMenu(codeContext.pre);
+    codeLangMenuEl.hidden = false;
+    const btn = codeBarEl && codeBarEl.querySelector('.code-lang-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+    positionCodeLangMenu();
+  }
+  function positionCodeBar() {
+    if (!codeContext || !codeContext.pre || !codeContext.pre.isConnected || !codeBarEl) {
+      hideCodeBar();
+      return;
+    }
+    ensurePositioned();
+    const rect = codeContext.pre.getBoundingClientRect();
+    const wr = wrap.getBoundingClientRect();
+    const bw = codeBarEl.offsetWidth || 190;
+    const bh = codeBarEl.offsetHeight || 34;
+    let left = rect.right - wr.left - bw;
+    if (left < 8) left = Math.max(8, rect.left - wr.left);
+    if (left + bw > wr.width - 8) left = Math.max(8, wr.width - bw - 8);
+    const er = ed.getBoundingClientRect();
+    const minTop = Math.max(8, er.top - wr.top + 8);
+    const maxTop = Math.max(minTop, Math.min(er.bottom, window.innerHeight) - wr.top - bh - 8);
+    let top = rect.top - wr.top - bh - 6;
+    if (top < minTop) top = Math.max(minTop, rect.top - wr.top + 8);
+    top = Math.max(minTop, Math.min(top, maxTop));
+    codeBarEl.style.left = Math.max(8, left) + 'px';
+    codeBarEl.style.top = top + 'px';
+    positionCodeLangMenu();
+  }
+  function updateCodeBar() {
+    if (readOnly || !codeBarEl) { hideCodeBar(); return; }
+    const pre = selectedCodeBlock();
+    if (!pre) { hideCodeBar(); return; }
+    const same = !!(codeContext && codeContext.pre === pre);
+    codeContext = { pre };
+    if (!same) hideCodeLangMenu();
+    const valueEl = codeBarEl.querySelector('.code-lang-value');
+    if (valueEl) valueEl.textContent = codeLanguageLabel(codeLanguageOf(pre));
+    codeBarEl.hidden = false;
+    positionCodeBar();
+  }
+  function chooseCodeLanguage(value) {
+    if (readOnly || !codeContext || !codeContext.pre || !codeContext.pre.isConnected) return;
+    const pre = codeContext.pre;
+    ensureHistoryBase();
+    hideImgHandle();
+    closeMenu();
+    dismissPaste();
+    hideCodeLangMenu();
+    setCodeBlockLanguage(pre, value);
+    setHtml(currentHtml());
+    commitHistory();
+    updateBlockLabel();
+    updateCodeBar();
+    ed.focus();
+    restoreSel(true);
+  }
+
   function runTableAction(action) {
     if (readOnly) return;
     const ctx = tableContextFromSelection();
@@ -2503,6 +2670,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
         }
         setHtml(currentHtml());
         updateBlockLabel();
+        updateCodeBar();
         return;
       }
     }
@@ -2516,6 +2684,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       cleanupEmptyHeadings();
       setHtml(currentHtml());
       updateBlockLabel();
+      updateCodeBar();
       return;
     }
 
@@ -3801,8 +3970,34 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     runTableAction(action);
   });
 
+  if (codeBarEl) {
+    codeBarEl.addEventListener('mousedown', (e) => e.preventDefault());
+    codeBarEl.addEventListener('click', (e) => {
+      if (readOnly) return;
+      const opt = e.target.closest('.code-lang-opt');
+      if (opt) { chooseCodeLanguage(opt.dataset.codeLang || ''); return; }
+      const btn = e.target.closest('.code-lang-btn');
+      if (!btn) return;
+      if (codeLangMenuEl && !codeLangMenuEl.hidden) hideCodeLangMenu();
+      else openCodeLangMenu();
+    });
+    codeBarEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && codeLangMenuEl && !codeLangMenuEl.hidden) {
+        e.preventDefault();
+        hideCodeLangMenu();
+        ed.focus();
+        restoreSel(true);
+      }
+    });
+  }
+
   ed.addEventListener('keydown', (e) => {
     if (readOnly) return;
+    if (codeLangMenuEl && !codeLangMenuEl.hidden && e.key === 'Escape') {
+      e.preventDefault();
+      hideCodeLangMenu();
+      return;
+    }
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
       e.preventDefault();
@@ -4011,6 +4206,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     if (maybeConvertMathTyping()) { updateSlash(); updateBlockLabel(); return; }
     scheduleHistory(); updateSlash(); updateBlockLabel();
     if (tableBarEl && !tableBarEl.hidden) positionTableBar();
+    if (codeBarEl && !codeBarEl.hidden) positionCodeBar();
   });
   ed.addEventListener('keyup', (e) => {
     if (e.key !== 'Escape' && (!menuState || menuState.mode !== 'slash')) updateSlash();
@@ -4025,11 +4221,13 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       updateBubble();
       updateBlockLabel();
       updateTableBar();
+      updateCodeBar();
       if (pasteState) positionPasteBar();
       if (menuState && menuState.mode === 'slash' && !ed.contains(s.getRangeAt(0).startContainer)) closeMenu();
     } else {
       bubbleEl.hidden = true;
       hideTableBar();
+      hideCodeBar();
       if (menuState && menuState.mode === 'slash') closeMenu();
     }
   });
@@ -4038,6 +4236,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     if (!ed.isConnected) return;
     if (menuState && !menuEl.contains(e.target) && !e.target.closest('.toolbar .tb-btn[data-menu]')) closeMenu();
     if (pasteState && !pasteBarEl.contains(e.target)) dismissPaste();
+    if (codeLangMenuEl && !codeLangMenuEl.hidden && !codeBarEl.contains(e.target)) hideCodeLangMenu();
   });
 
   window.addEventListener('scroll', () => {
@@ -4045,12 +4244,14 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     if (!bubbleEl.hidden) updateBubble();
     if (pasteState) positionPasteBar();
     if (tableBarEl && !tableBarEl.hidden) positionTableBar();
+    if (codeBarEl && !codeBarEl.hidden) positionCodeBar();
   }, true);
   window.addEventListener('resize', () => {
     if (!ed.isConnected) return;
     if (!bubbleEl.hidden) updateBubble();
     if (pasteState) positionPasteBar();
     if (tableBarEl && !tableBarEl.hidden) positionTableBar();
+    if (codeBarEl && !codeBarEl.hidden) positionCodeBar();
   });
 
   const applyClipboardImageWidth = () => {
@@ -4227,6 +4428,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       closeMathPop();
       dismissPaste();
       hideTableBar();
+      hideCodeBar();
       bubbleEl.hidden = true;
       ed.innerHTML = html || EMPTY_HTML;
       hydrateMath(ed);
