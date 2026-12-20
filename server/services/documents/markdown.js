@@ -308,6 +308,7 @@ function isBlockStart(lines, i) {
   if (/^\s{0,3}>\s?/.test(line)) return true;
   if (/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)) return true;
   if (splitListLine(line)) return true;
+  if (/^\s*:::(info|warning|decision)\b/.test(line)) return true;
   return false;
 }
 
@@ -510,6 +511,20 @@ function parseMarkdown(md) {
       continue;
     }
 
+    const callout = line.match(/^\s*:::(info|warning|decision)\s*$/i);
+    if (callout) {
+      const kind = callout[1].toLowerCase();
+      const inner = [];
+      i++;
+      while (i < lines.length && !/^\s*:::\s*$/.test(lines[i])) {
+        inner.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++; // closing :::
+      addBlock({ type: 'callout', kind, content: parseInline(inner.join('\n').trim()) });
+      continue;
+    }
+
     if (splitListLine(line)) {
       const { blocks: listBlocks, next } = parseListMarkdown(lines, i);
       for (const b of listBlocks) addBlock(b);
@@ -657,6 +672,10 @@ function blockToMarkdown(block, options) {
       return prefix + `$$\n${block.tex || ''}\n$$`;
     case 'table':
       return prefix + renderTableMd(block);
+    case 'callout': {
+      const kind = ['info','warning','decision'].includes(block.kind) ? block.kind : 'info';
+      return prefix + `:::${kind}\n${renderInlineMd(block.content)}\n:::`;
+    }
     case 'unknown': {
       const fence = '```';
       return prefix + `${fence}json\n${JSON.stringify(block.original || {}, null, 2)}\n${fence}`;

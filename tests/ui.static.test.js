@@ -174,6 +174,92 @@ test('UI contract: layered stylesheet entry imports all partials', () => {
   }
 });
 
+test('UI contract: editor tables, compact typography and table background palette', () => {
+  const components = read('public/styles/components.css');
+  const editor = read('public/js/components/rich-editor.js');
+  const schema = read('server/services/documents/schema.js');
+
+  // Compact paragraph spacing from Enter and neutral header row.
+  assert.match(components, /\.editor p \{ margin: 0 0 \.3em; \}/);
+  assert.match(components, /\.editor th \{ background: transparent; font-weight: 650; \}/);
+
+  // Palette: 10 hues x 4 tones + legacy values, all theme-aware via color-mix.
+  const hues = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
+  for (const hue of hues) {
+    assert.ok(components.includes(`--tbh-${hue}:`), `Palette-Farbe --tbh-${hue} fehlt`);
+    assert.ok(editor.includes(`'${hue}'`), `Editor-Palette muss ${hue} enthalten`);
+  }
+  for (const tone of [1, 2, 3, 4]) {
+    assert.ok(components.includes(`--tbm-${tone}:`), `Palette-Ton --tbm-${tone} fehlt`);
+    for (const hue of hues) {
+      const key = `${hue}-${tone}`;
+      assert.ok(
+        components.includes(`td[data-bg="${key}"]`)
+          && components.includes(`th[data-bg="${key}"]`)
+          && components.includes(`.table-bg-swatch[data-swatch="${key}"]`),
+        `CSS-Selektor für Tabellenzelle ${key} fehlt`
+      );
+      assert.ok(schema.includes(`'${hue}'`), `Schema-Palette muss ${hue} enthalten`);
+    }
+  }
+  for (const legacy of ['gray', 'yellow', 'green', 'red', 'blue']) {
+    assert.ok(components.includes(`td[data-bg="${legacy}"]`), `Legacy-Zellfarbe ${legacy} muss weiter gestylt sein`);
+    assert.ok(schema.includes(`'${legacy}'`), `Legacy-Zellfarbe ${legacy} muss im Schema gültig bleiben`);
+  }
+  assert.match(components, /color-mix\(in srgb, var\(--tbh, transparent\) var\(--tbm, 0%\), var\(--card\)\)/);
+  assert.match(components, /body\.dark \.rich-editor-root \{[\s\S]*?--tbm-1:/);
+
+  // Swatch grid (Teams-style, no visible names) and no alignment actions left.
+  assert.match(components, /\.table-bg-grid \{[\s\S]*?grid-template-columns:repeat\(10, 20px\);[\s\S]*?grid-template-rows:repeat\(4, 20px\);/);
+  assert.match(editor, /const TABLE_BG_HUES = \[/);
+  assert.match(editor, /const TABLE_BG_TONES = \[1, 2, 3, 4\]/);
+  assert.match(editor, /data-table-bg="\$\{key\}"/);
+  assert.match(editor, /class="table-bg-opt table-bg-none" data-table-bg=""/);
+  assert.doesNotMatch(editor, /data-table-align|table-align-(left|center|right)|align-left|align-center|align-right/);
+  assert.match(editor, /const PICKER_MAX = 10;/);
+});
+
+test('UI contract: project layout, collapsible/maximizable cards and overlay picker', () => {
+  const views = read('public/styles/views.css');
+  const project = read('public/js/views/project-view.js');
+  const en = read('public/locales/en.js');
+
+  // Pages rail header aligns with the formatting toolbar; divider spans the rail.
+  assert.match(views, /\.pages-rail-head \{[\s\S]*?height: 45px; box-sizing: border-box;[\s\S]*?border-bottom: 1px solid var\(--dc-notes-border\);/);
+  assert.match(views, /\.pages-editor \.toolbar \{[\s\S]*?border-bottom: 1px solid var\(--dc-notes-border\);/);
+
+  // Description + tasks split the height for long descriptions; both scroll internally.
+  assert.match(views, /\.project-scroll \{[\s\S]*?overflow-y: auto;[\s\S]*?display: flex; flex-direction: column;/);
+  assert.match(views, /\.project-desc-card:not\(\.collapsed\):not\(\.maximized\)\.is-long \{ flex: 1 1 0;/);
+  assert.match(views, /\.project-desc-card:not\(\.collapsed\):not\(\.maximized\)\.is-long ~ \.project-tasks:not\(\.collapsed\) \{ flex: 1 1 0; \}/);
+  assert.match(views, /\.project-scroll > \.project-tasks\.collapsed \{ flex: 0 0 auto; min-height: 0; \}/);
+  assert.match(views, /\.project-tasks \.day-card-body > \[data-el="tasksBox"\] \{[\s\S]*?overflow-y: auto;/);
+  assert.doesNotMatch(views, /scrollbar-width:\s*none/, 'Scrollbars dürfen nicht versteckt werden');
+
+  // Tasks card is collapsible AND maximizable like the description card.
+  assert.match(views, /\.project-tasks\.collapsed \.day-card-body \{ display: none; \}/);
+  assert.match(views, /\.project-tasks\.maximized \{[\s\S]*?position: fixed; inset: 40px; z-index: 600;/);
+  assert.match(project, /data-el="tasksMax"/);
+  assert.match(project, /const maximized = els\.tasksCard\.classList\.toggle\('maximized'\);/);
+  assert.match(project, /'Aufgaben maximieren'/);
+  assert.match(en, /'Aufgaben maximieren': 'Maximize tasks'/);
+  assert.match(en, /'Aufgaben verkleinern': 'Minimize tasks'/);
+
+  // Quick-add input and existing-task toggle sit side by side; picker overlays
+  // fixed, repositions on group/search changes and closes on outside/Escape.
+  assert.match(views, /\.project-tasks \.project-add-row \{[\s\S]*?display: flex; align-items: flex-start; gap: 8px;/);
+  assert.match(views, /\.project-existing-picker \.add-panel \{[\s\S]*?position: fixed;[\s\S]*?max-height: calc\(100vh - 20px\);[\s\S]*?overflow-y: auto;/);
+  assert.match(project, /if \(existingPanel\.style\.display === 'none'\) return;/);
+  assert.match(project, /getBoundingClientRect\(\)\.height/);
+  assert.match(project, /const maxViewportHeight = vh - margin \* 2;/);
+  assert.match(project, /positionExistingPanel\(\);/);
+  assert.match(project, /e\.key === 'Escape'/);
+
+  // Comments are collapsed by default (project + task overlay).
+  assert.match(project, /class="comments-block overlay-comments collapsed"/);
+  assert.match(project, /class="comments-block overlay-history collapsed"/);
+});
+
 
 test('UI contract: maintenance page is self-contained and bilingual', () => {
   const html = read('public/maintenance.html');

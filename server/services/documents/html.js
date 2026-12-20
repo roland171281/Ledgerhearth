@@ -4,6 +4,7 @@ const {
   normalizeDoc,
   normalizeInline,
   isSafeUrl,
+  isValidTableCellBg,
   cleanString,
 } = require('./schema');
 
@@ -415,6 +416,11 @@ function parseCellAlign(cellEl) {
   return m ? m[1].toLowerCase() : '';
 }
 
+function parsePx(value) {
+  const n = Number(String(value || '').replace(/px$/i, '').trim());
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
 function parseTable(el) {
   const rowEls = [];
   for (const ch of el.children || []) {
@@ -431,6 +437,7 @@ function parseTable(el) {
   if (!rowEls.length) return [];
   const rows = [];
   const align = [];
+  const rowHeights = [];
   let header = false;
   for (let r = 0; r < rowEls.length; r++) {
     const trEntry = rowEls[r];
@@ -452,16 +459,34 @@ function parseTable(el) {
       }
       const a = parseCellAlign(cellEl);
       if (a && !align[c]) align[c] = a;
-      return { content: normalizeInline(runs) };
+      const bgRaw = String(attr(cellEl, 'data-bg') || '').toLowerCase().trim();
+      const cell = { content: normalizeInline(runs) };
+      if (isValidTableCellBg(bgRaw)) cell.bg = bgRaw;
+      const cellAlign = parseCellAlign(cellEl);
+      if (cellAlign) cell.align = cellAlign;
+      return cell;
     });
     rows.push(cells);
+    rowHeights.push(parsePx(attr(tr, 'data-row-height')) || parsePx((String(attr(tr, 'style') || '').match(/height\s*:\s*(\d+)px/i) || [])[1]));
   }
   if (!rows.length) return [];
   let caption = '';
   const captionEl = (el.children || []).find((c) => c.type === 'element' && c.tag === 'caption');
   if (captionEl) caption = cleanHtmlText(textContent(captionEl)).trim();
+  // col widths
+  const colWidths = [];
+  const colgroup = (el.children || []).find((c) => c.type === 'element' && c.tag === 'colgroup');
+  if (colgroup) {
+    for (const col of (colgroup.children || [])) {
+      if (col.type === 'element' && col.tag === 'col') {
+        colWidths.push(parsePx(attr(col, 'data-width')) || parsePx((String(attr(col, 'style') || '').match(/width\s*:\s*(\d+)px/i) || [])[1]));
+      }
+    }
+  }
   const block = { type: 'table', header, caption, rows };
   if (align.some(Boolean)) block.align = align;
+  if (colWidths.some(Boolean)) block.colWidths = colWidths;
+  if (rowHeights.some(Boolean)) block.rowHeights = rowHeights;
   const id = dataBlockId(el);
   if (id) block.id = id;
   return [block];
@@ -496,6 +521,23 @@ function blocksFromElement(el, out) {
   if (tag === 'blockquote') {
     const segs = inlineSegments(el.children || []);
     out.push(...blocksFromInlineSegments(segs, { type: 'quote', id: dataBlockId(el) }));
+    return;
+  }
+  if ((tag === 'div' || tag === 'aside') && attr(el, 'data-callout')) {
+    const kindRaw = String(attr(el, 'data-callout')).toLowerCase().trim();
+    const kind = ['info','warning','decision'].includes(kindRaw) ? kindRaw : 'info';
+    const segs = inlineSegments(el.children || []);
+    const blocks = blocksFromInlineSegments(segs, { type: 'paragraph' });
+    // callout holds inline content; take runs from first paragraph-like segment
+    let runs = [];
+    for (const seg of segs) {
+      if (seg.type === 'runs') runs = runs.concat(seg.runs);
+    }
+    const block = { type: 'callout', kind, content: normalizeInline(runs) };
+    const id = dataBlockId(el); if (id) block.id = id;
+    out.push(block);
+    // any extra image segments become separate blocks
+    for (const seg of segs) { if (seg.type === 'image') out.push(imageBlockFromAttrs(seg.attrs)); }
     return;
   }
   if (tag === 'pre') {
@@ -643,19 +685,33 @@ function renderTable(block) {
   if (!cols) return '';
   const idAttr = block.id ? ` data-block-id="${escapeHtml(block.id)}"` : '';
   const align = Array.isArray(block.align) ? block.align : [];
+  const colWidths = Array.isArray(block.colWidths) ? block.colWidths : [];
+  const rowHeights = Array.isArray(block.rowHeights) ? block.rowHeights : [];
   const cellHtml = (cell, c, tag) => {
-    const a = align[c];
+    const a = (cell && cell.align) || align[c] || '';
+    const bg = cell && cell.bg ? String(cell.bg) : '';
+    const attrs = [];
+    if (a) attrs.push(` data-align="${escapeHtml(a)}"`);
+    if (bg) attrs.push(` data-bg="${escapeHtml(bg)}"`);
     const content = renderInline(cell && cell.content);
-    return `<${tag}${a ? ` data-align="${a}"` : ''}>${content}</${tag}>`;
+    return `<${tag}${attrs.join('')}>${content}</${tag}>`;
   };
   const rowHtml = (row, r, tag) => {
     const cells = [];
     for (let c = 0; c < cols; c++) {
       cells.push(cellHtml(Array.isArray(row) ? row[c] : null, c, tag));
     }
-    return `<tr>${cells.join('')}</tr>`;
+    const rh = Number(rowHeights[r]) || 0;
+    return `<tr${rh ? ` data-row-height="${rh}"` : ''}>${cells.join('')}</tr>`;
   };
   const parts = [];
+  if (colWidths.some((w) => Number(w) > 0)) {
+    const colsHtml = Array.from({ length: cols }, (_, c) => {
+      const w = Number(colWidths[c]) || 0;
+      return w ? `<col data-width="${w}">` : '<col>';
+    }).join('');
+    parts.push(`<colgroup>${colsHtml}</colgroup>`);
+  }
   if (block.caption) parts.push(`<caption>${escapeHtml(block.caption)}</caption>`);
   if (block.header && rows.length) {
     parts.push(`<thead>${rowHtml(rows[0], 0, 'th')}</thead>`);
@@ -695,6 +751,10 @@ function renderBlock(block) {
     }
     case 'table':
       return renderTable(block);
+    case 'callout': {
+      const kind = ['info','warning','decision'].includes(block.kind) ? block.kind : 'info';
+      return `<div${idAttr} data-callout="${kind}">${renderInline(block.content)}</div>`;
+    }
     case 'unknown':
       return `<pre${idAttr} class="unknown-block">${escapeHtml(JSON.stringify(block.original || {}))}</pre>`;
     default:

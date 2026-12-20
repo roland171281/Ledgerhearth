@@ -69,6 +69,8 @@ function blockText(block) {
       return `$$${block.tex || ''}$$`;
     case 'table':
       return tableText(block);
+    case 'callout':
+      return inlineText(block.content);
     case 'unknown':
       return '';
     default:

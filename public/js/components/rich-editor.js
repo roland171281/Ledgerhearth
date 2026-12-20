@@ -14,7 +14,8 @@ const PASTE_ALLOWED_TAGS = new Set([
   'ul', 'ol', 'li',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'a', 'img',
-  'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+  'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'colgroup', 'col',
+  'aside',
 ]);
 const PASTE_DROP_TAGS = new Set([
   'script', 'style', 'noscript', 'template', 'iframe', 'frame', 'frameset',
@@ -25,8 +26,8 @@ const PASTE_DROP_TAGS = new Set([
 ]);
 const PASTE_ALLOWED_ATTRS = new Set([
   'style', 'class', 'href', 'src', 'alt', 'title', 'width', 'height', 'target',
-  'data-math', 'data-tex',
-  'colspan', 'rowspan', 'align', 'scope', 'data-align',
+  'data-math', 'data-tex', 'data-callout',
+  'colspan', 'rowspan', 'align', 'scope', 'data-align', 'data-bg', 'data-width', 'data-row-height',
 ]);
 
 /** Source TeX for a pasted math node; rendered KaTeX/MathML is never treated as source. */
@@ -124,7 +125,7 @@ const STRUCTURE_KEEP_TAGS = new Set([
   'blockquote', 'pre', 'hr',
   'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
 ]);
-const STRUCTURE_KEEP_ATTRS = new Set(['colspan', 'rowspan', 'align', 'scope', 'data-align']);
+const STRUCTURE_KEEP_ATTRS = new Set(['colspan', 'rowspan', 'align', 'scope', 'data-align', 'data-bg', 'data-width', 'data-row-height']);
 
 function structureOnly(html) {
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
@@ -148,7 +149,30 @@ function structureOnly(html) {
       }
       const tag = node.tagName.toLowerCase();
       if (/(^|\s)katex(-|\s|$)/.test(node.getAttribute('class') || '')) { node.remove(); continue; }
+      if (tag === 'colgroup' || tag === 'col') {
+        for (const attr of [...node.attributes]) {
+          const name = attr.name.toLowerCase();
+          if (name !== 'data-width' && name !== 'style') node.removeAttribute(attr.name);
+          if (name === 'style') {
+            // keep only width
+            const m = String(attr.value||'').match(/width\s*:\s*(\d+)px/i);
+            if (m) node.setAttribute('style', `width:${m[1]}px`); else node.removeAttribute('style');
+          }
+        }
+        walk(node);
+        continue;
+      }
       if (!STRUCTURE_KEEP_TAGS.has(tag)) {
+        // Preserve semantic callout wrappers.
+        if ((tag === 'div' || tag === 'aside') && node.hasAttribute('data-callout')) {
+          const kind = String(node.getAttribute('data-callout')||'').toLowerCase();
+          if (!['info','warning','decision'].includes(kind)) { node.removeAttribute('data-callout'); }
+          for (const a of [...node.attributes]) {
+            if (a.name.toLowerCase() !== 'data-callout') node.removeAttribute(a.name);
+          }
+          walk(node);
+          continue;
+        }
         walk(node);
         const frag = doc.createDocumentFragment();
         while (node.firstChild) frag.appendChild(node.firstChild);
@@ -159,6 +183,8 @@ function structureOnly(html) {
         const name = attr.name.toLowerCase();
         if (tag === 'a' && (name === 'href' || name === 'target' || name === 'rel')) {
           if (name === 'href' && !isSafePasteUrl(attr.value, 'href')) node.removeAttribute(attr.name);
+        } else if ((tag === 'div' || tag === 'aside') && name === 'data-callout') {
+          if (!['info','warning','decision'].includes(String(attr.value).toLowerCase())) node.removeAttribute(attr.name);
         } else if (STRUCTURE_KEEP_TAGS.has(tag) && STRUCTURE_KEEP_ATTRS.has(name)) {
           if ((name === 'align' || name === 'data-align') &&
               !['left', 'center', 'right'].includes(String(attr.value).toLowerCase())) {
@@ -425,6 +451,15 @@ function domPointAtOffset(root, target, preferEnd = false) {
 /* Is a screenshot clipboard poll currently running? (prevents double starts) */
 let shotPoll = null;
 
+const TABLE_BG_HUES = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
+const TABLE_BG_TONES = [1, 2, 3, 4];
+function tableBgPaletteHtml() {
+  return TABLE_BG_HUES.map((hue) => TABLE_BG_TONES.map((tone) => {
+    const key = `${hue}-${tone}`;
+    return `<button type="button" class="table-bg-opt" data-table-bg="${key}" aria-label="${tr('Hintergrundfarbe')} ${key}"><span class="table-bg-swatch" data-swatch="${key}"></span></button>`;
+  }).join('')).join('');
+}
+
 function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = false } = {}) {
   wrap.classList.add('rich-editor-root');
   const chevron = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -464,7 +499,20 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       <button type="button" data-table-action="col-add" title="${tr('Spalte hinzufügen')}">${tr('Spalte hinzufügen')}</button>
       <button type="button" data-table-action="row-del" title="${tr('Zeile löschen')}">${tr('Zeile löschen')}</button>
       <button type="button" data-table-action="col-del" title="${tr('Spalte löschen')}">${tr('Spalte löschen')}</button>
-      <button type="button" data-table-action="table-del" title="${tr('Tabelle löschen')}">${tr('Tabelle löschen')}</button>
+      <span class="table-bar-sep"></span>
+      <span class="table-bg-wrap">
+        <button type="button" class="table-bg-btn" data-table-action="bg-menu" aria-haspopup="true" aria-expanded="false" title="${tr('Hintergrundfarbe')}">${tr('Hintergrund')} ▾</button>
+        <div class="table-bg-menu" hidden>
+          <button type="button" class="table-bg-opt table-bg-none" data-table-bg="" aria-label="${tr('Keine')}"><span class="table-bg-swatch none"></span></button>
+          <div class="table-bg-grid">${tableBgPaletteHtml()}</div>
+        </div>
+      </span>
+      <span class="table-bar-sep"></span>
+      <button type="button" data-table-action="table-del" title="${tr('Tabelle löschen')}" class="danger">${tr('Tabelle löschen')}</button>
+    </div>
+    <div class="table-picker" hidden>
+      <div class="table-picker-label">0 × 0</div>
+      <div class="table-picker-grid"></div>
     </div>
     <input type="file" accept="image/*" style="display:none" />
   `;
@@ -474,6 +522,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
   const bubbleEl = wrap.querySelector('.editor-bubble');
   const pasteBarEl = wrap.querySelector('.paste-bar');
   const tableBarEl = wrap.querySelector('.table-bar');
+  const tablePickerEl = wrap.querySelector('.table-picker');
   const ensurePositioned = () => {
     if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
   };
@@ -489,6 +538,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
   };
   ed.innerHTML = getHtml() || EMPTY_HTML;
   hydrateMath(ed);
+  applyAllTableSizing();
   try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch {}
   // Keep a width attribute as a fallback for browsers that drop inline styles
   // when an image is moved inside the contenteditable.
@@ -957,6 +1007,78 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
   }
   resetHistory();
 
+  // ---- Table resize (col width / row height) ----
+  let tableResize = null;
+  function clearTableResize() { tableResize = null; wrap.classList.remove('table-resizing'); }
+  function hitResizeHandle(e) {
+    const cell = e.target.closest ? e.target.closest('td,th') : null;
+    if (!cell || !ed.contains(cell)) return null;
+    const rect = cell.getBoundingClientRect();
+    const x = e.clientX, y = e.clientY;
+    const edge = 5;
+    const nearRight = Math.abs(x - rect.right) <= edge && y >= rect.top && y <= rect.bottom;
+    const nearBottom = Math.abs(y - rect.bottom) <= edge && x >= rect.left && x <= rect.right;
+    if (!nearRight && !nearBottom) return null;
+    const table = cell.closest('table');
+    if (!table) return null;
+    const row = cell.parentElement;
+    const colIndex = directRowCells(row).indexOf(cell);
+    if (nearRight && colIndex >= 0) {
+      return { type:'col', table, colIndex, startX:x, startW: rect.width };
+    }
+    if (nearBottom) {
+      return { type:'row', row, startY:y, startH: rect.height };
+    }
+    return null;
+  }
+  ed.addEventListener('mousemove', (e) => {
+    if (tableResize) {
+      if (tableResize.type === 'col') {
+        const dx = e.clientX - tableResize.startX;
+        setColWidth(tableResize.table, tableResize.colIndex, tableResize.startW + dx, tableResize.startWidths);
+      } else if (tableResize.type === 'row') {
+        const dy = e.clientY - tableResize.startY;
+        setRowHeight(tableResize.row, tableResize.startH + dy);
+      }
+      return;
+    }
+    const hit = hitResizeHandle(e);
+    if (hit && hit.type === 'col') ed.style.cursor = 'col-resize';
+    else if (hit && hit.type === 'row') ed.style.cursor = 'row-resize';
+    else if (ed.style.cursor === 'col-resize' || ed.style.cursor === 'row-resize') ed.style.cursor = '';
+  });
+  ed.addEventListener('mousedown', (e) => {
+    if (readOnly) return;
+    const hit = hitResizeHandle(e);
+    if (!hit) return;
+    e.preventDefault();
+    e.stopPropagation();
+    ensureHistoryBase();
+    if (hit.type === 'col') {
+      hit.startWidths = snapshotColWidths(hit.table);
+      hit.startW = hit.startWidths[hit.colIndex] || hit.startW;
+    }
+    tableResize = hit;
+    wrap.classList.add('table-resizing');
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!tableResize) return;
+    if (tableResize.type === 'col') {
+      const dx = e.clientX - tableResize.startX;
+      setColWidth(tableResize.table, tableResize.colIndex, tableResize.startW + dx, tableResize.startWidths);
+    } else if (tableResize.type === 'row') {
+      const dy = e.clientY - tableResize.startY;
+      setRowHeight(tableResize.row, tableResize.startH + dy);
+    }
+  });
+  window.addEventListener('mouseup', () => {
+    if (!tableResize) return;
+    clearTableResize();
+    setHtml(currentHtml());
+    commitHistory();
+    updateTableBar();
+  });
+
   ed.oninput = () => { setHtml(currentHtml()); };
   ed.onkeyup = saveSel;
   ed.onmouseup = saveSel;
@@ -981,6 +1103,9 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     h2:         { id: 'h2',         ico: 'H2',  label: tr('Überschrift 2'),        hint: '##',          aliases: ['heading', 'titel', 'überschrift'] },
     h3:         { id: 'h3',         ico: 'H3',  label: tr('Überschrift 3'),        hint: '###',         aliases: ['heading', 'titel', 'überschrift'] },
     quote:      { id: 'quote',      ico: '„',   label: tr('Zitat'),                hint: '>',           aliases: ['blockquote', 'quote'] },
+    calloutInfo:     { id: 'calloutInfo',     ico: 'i', label: tr('Hinweis'),      hint: ':::', aliases: ['callout', 'hinweis', 'info'] },
+    calloutWarn:     { id: 'calloutWarn',     ico: '!', label: tr('Warnung'),      hint: ':::', aliases: ['callout', 'warnung', 'warning', 'achtung'] },
+    calloutDecision: { id: 'calloutDecision', ico: '◈', label: tr('Entscheidung'), hint: ':::', aliases: ['callout', 'entscheidung', 'decision', 'adr'] },
     ul:         { id: 'ul',         ico: '•',   label: tr('Aufzählung'),           hint: '-',           aliases: ['liste', 'bullets', 'list'] },
     ol:         { id: 'ol',         ico: '1.',  label: tr('Nummerierte Liste'),    hint: '1.',          aliases: ['liste', 'numbered', 'list'] },
     check:      { id: 'check',      ico: '☑',   label: tr('Checkliste'),           hint: '[]',          aliases: ['todo', 'aufgaben', 'checklist'] },
@@ -1000,12 +1125,12 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     slash: [
       { title: tr('Text & Überschriften'), ids: ['p', 'h1', 'h2', 'h3'] },
       { title: tr('Aufzählungen'),         ids: ['ul', 'ol', 'check'] },
-      { title: tr('Code & Zitat'),         ids: ['code', 'quote'] },
+      { title: tr('Code & Zitat'),         ids: ['code', 'quote', 'calloutInfo', 'calloutWarn', 'calloutDecision'] },
       { title: tr('Einfügen'),             ids: ['link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] },
     ],
     text: [{ title: '', ids: ['p', 'h1', 'h2', 'h3'] }],
     list: [{ title: '', ids: ['ul', 'ol', 'check'] }],
-    codeblock: [{ title: '', ids: ['code', 'quote'] }],
+    codeblock: [{ title: '', ids: ['code', 'quote', 'calloutInfo', 'calloutWarn', 'calloutDecision'] }],
     insert: [{ title: '', ids: ['link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] }],
     more: [
       { title: tr('Formatierung'), ids: ['clear'] },
@@ -1038,6 +1163,38 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     for (const h of ed.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
       if (!h.textContent.trim() && !h.querySelector('img')) h.remove();
     }
+  }
+
+  function insertCallout(kind) {
+    const safe = ['info','warning','decision'].includes(kind) ? kind : 'info';
+    const block = currentBlock();
+    // If inside a callout already, just change its kind.
+    let node = window.getSelection()?.anchorNode;
+    if (node && node.nodeType === 3) node = node.parentElement;
+    const existing = node && node.closest ? node.closest('[data-callout]') : null;
+    if (existing && ed.contains(existing)) {
+      existing.setAttribute('data-callout', safe);
+      setHtml(currentHtml());
+      commitHistory();
+      updateBlockLabel();
+      return;
+    }
+    const div = document.createElement('div');
+    div.setAttribute('data-callout', safe);
+    const inner = block && !['UL','OL','TABLE','PRE'].includes(block.tagName) ? block : null;
+    if (inner && inner !== ed) {
+      // move block content into callout
+      while (inner.firstChild) div.appendChild(inner.firstChild);
+      if (!div.textContent.trim() && !div.querySelector('img,[data-math]')) div.innerHTML = '<br>';
+      inner.replaceWith(div);
+    } else {
+      div.innerHTML = '<br>';
+      insertBlockAtSelection(div);
+    }
+    placeCaret(div, false);
+    setHtml(currentHtml());
+    commitHistory();
+    updateBlockLabel();
   }
   const ensureCaret = () => {
     const sel = window.getSelection();
@@ -1241,6 +1398,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       if (sel) { sel.removeAllRanges(); sel.addRange(caret); }
     }
     hydrateMath(ed);
+    applyAllTableSizing();
     setHtml(currentHtml());
     commitHistory();
     positionPasteBar();
@@ -1315,6 +1473,20 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     const cells = directRowCells(tr);
     return cells.length > 0 && cells.every((c) => c.tagName === 'TH');
   }
+  function selectedTableCells() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return [];
+    const r = sel.getRangeAt(0);
+    if (r.collapsed) {
+      const c = selectedTableCellFromSelection();
+      return c ? [c] : [];
+    }
+    const cells = [];
+    for (const cell of ed.querySelectorAll('td,th')) {
+      try { if (r.intersectsNode(cell)) cells.push(cell); } catch {}
+    }
+    return cells;
+  }
   function makeTableCell(tag) {
     const cell = document.createElement(tag === 'th' ? 'th' : 'td');
     cell.innerHTML = '<br>';
@@ -1363,6 +1535,17 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     closeMenu();
     dismissPaste();
     const table = document.createElement('table');
+    const colgroup = document.createElement('colgroup');
+    const defaultW = 160;
+    for (let c = 0; c < cols; c++) {
+      const col = document.createElement('col');
+      col.setAttribute('data-width', String(defaultW));
+      col.style.width = defaultW + 'px';
+      colgroup.appendChild(col);
+    }
+    table.appendChild(colgroup);
+    table.style.tableLayout = 'fixed';
+    table.style.width = (defaultW * cols) + 'px';
     const thead = document.createElement('thead');
     thead.appendChild(createTableRow(cols, true));
     table.appendChild(thead);
@@ -1396,6 +1579,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     const firstCell = table.querySelector('th, td');
     if (firstCell) placeCaretInCell(firstCell);
     hydrateMath(ed);
+    applyAllTableSizing();
     setHtml(currentHtml());
     commitHistory();
     updateBlockLabel();
@@ -1414,6 +1598,96 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     }
     return directRowCells(newRow)[0] || null;
   }
+  function ensureColGroup(table) {
+    let cg = null;
+    for (const ch of table.children) if (ch.tagName === 'COLGROUP') { cg = ch; break; }
+    const colCount = Math.max(...directTableRows(table).map((tr) => directRowCells(tr).length), 0);
+    if (!cg) {
+      cg = document.createElement('colgroup');
+      for (let i = 0; i < colCount; i++) cg.appendChild(document.createElement('col'));
+      table.insertBefore(cg, table.firstChild);
+      return cg;
+    }
+    const cols = [...cg.children].filter((c) => c.tagName === 'COL');
+    while (cols.length < colCount) { const c = document.createElement('col'); cg.appendChild(c); cols.push(c); }
+    while (cols.length > colCount) { cols.pop().remove(); }
+    return cg;
+  }
+  function snapshotColWidths(table) {
+    const cg = ensureColGroup(table);
+    const cols = [...cg.children].filter((c) => c.tagName === 'COL');
+    const firstRow = directTableRows(table)[0];
+    const cells = firstRow ? directRowCells(firstRow) : [];
+    const widths = cols.map((col, i) => {
+      const w = Number(col.getAttribute('data-width')) || 0;
+      if (w > 0) return w;
+      const cell = cells[i];
+      return cell ? Math.max(40, Math.round(cell.getBoundingClientRect().width)) : 120;
+    });
+    cols.forEach((col, i) => {
+      const w = widths[i] || 120;
+      col.setAttribute('data-width', String(w));
+      col.style.width = w + 'px';
+    });
+    table.style.tableLayout = 'fixed';
+    table.style.width = widths.reduce((a,b)=>a+b,0) + 'px';
+    return widths;
+  }
+  function setColWidth(table, colIndex, width, startWidths) {
+    const cg = ensureColGroup(table);
+    const cols = [...cg.children].filter((c) => c.tagName === 'COL');
+    const col = cols[colIndex];
+    if (!col) return;
+    const w = Math.max(40, Math.min(2000, Math.round(width)));
+    col.setAttribute('data-width', String(w));
+    col.style.width = w + 'px';
+    // keep other columns at their snapshotted widths
+    if (startWidths) {
+      cols.forEach((c, i) => {
+        if (i === colIndex) return;
+        const sw = startWidths[i];
+        if (sw) { c.setAttribute('data-width', String(sw)); c.style.width = sw + 'px'; }
+      });
+    }
+    table.style.tableLayout = 'fixed';
+    const total = cols.reduce((sum, c) => sum + (Number(c.getAttribute('data-width')) || Number(c.style.width) || 0), 0);
+    if (total > 0) table.style.width = total + 'px';
+  }
+  function setRowHeight(row, height) {
+    const h = Math.max(24, Math.min(2000, Math.round(height)));
+    row.setAttribute('data-row-height', String(h));
+    row.style.height = h + 'px';
+    for (const cell of directRowCells(row)) cell.style.height = h + 'px';
+  }
+  function applyTableSizing(table) {
+    if (!table) return;
+    const cg = [...table.children].find((c) => c.tagName === 'COLGROUP');
+    if (cg) {
+      let has = false;
+      let total = 0;
+      const cols = [...cg.children].filter((c)=>c.tagName==='COL');
+      for (const col of cols) {
+        const w = Number(col.getAttribute('data-width')) || 0;
+        if (w > 0) { col.style.width = w + 'px'; has = true; total += w; }
+        else col.style.width = '';
+      }
+      if (has) {
+        table.style.tableLayout = 'fixed';
+        if (total > 0) table.style.width = total + 'px';
+      }
+    }
+    for (const tr of directTableRows(table)) {
+      const h = Number(tr.getAttribute('data-row-height')) || 0;
+      if (h > 0) {
+        tr.style.height = h + 'px';
+        for (const cell of directRowCells(tr)) cell.style.height = h + 'px';
+      }
+    }
+  }
+  function applyAllTableSizing() {
+    for (const t of ed.querySelectorAll('table')) applyTableSizing(t);
+  }
+
   function addTableColumn(ctx) {
     const { table, row, cell } = ctx;
     const colIndex = directRowCells(row).indexOf(cell);
@@ -1423,6 +1697,12 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       const newCell = makeTableCell(isHeaderTableRow(tr) ? 'th' : 'td');
       if (index >= cells.length) tr.appendChild(newCell);
       else cells[index].after(newCell);
+    }
+    const cg = [...table.children].find((c)=>c.tagName==='COLGROUP');
+    if (cg) {
+      const cols=[...cg.children].filter((c)=>c.tagName==='COL');
+      const col=document.createElement('col');
+      if (index >= cols.length) cg.appendChild(col); else cols[index].after(col);
     }
     const updated = directRowCells(row);
     return updated[Math.min(index + 1, updated.length - 1)] || null;
@@ -1476,6 +1756,8 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       const victim = cells[colIndex] || cells[cells.length - 1];
       if (victim) victim.remove();
     }
+    const cg = [...table.children].find((c)=>c.tagName==='COLGROUP');
+    if (cg) { const cols=[...cg.children].filter((c)=>c.tagName==='COL'); const victim=cols[colIndex]||cols[cols.length-1]; if(victim) victim.remove(); if(!cg.children.length) cg.remove(); }
     const remainingRows = directTableRows(table);
     const rowIndex = Math.max(0, rows.indexOf(row));
     const targetRow = remainingRows[Math.min(rowIndex, remainingRows.length - 1)] || remainingRows[0];
@@ -1517,10 +1799,61 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       updateBlockLabel();
     }
   }
+  // ---- Table picker (NxM) ----
+  const PICKER_MAX = 10;
+  function buildTablePicker() {
+    if (!tablePickerEl) return;
+    const grid = tablePickerEl.querySelector('.table-picker-grid');
+    const label = tablePickerEl.querySelector('.table-picker-label');
+    grid.innerHTML = '';
+    grid.style.gridTemplateColumns = `repeat(${PICKER_MAX}, 18px)`;
+    for (let r = 1; r <= PICKER_MAX; r++) {
+      for (let c = 1; c <= PICKER_MAX; c++) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'table-picker-cell';
+        cell.dataset.row = String(r);
+        cell.dataset.col = String(c);
+        grid.appendChild(cell);
+      }
+    }
+    const paint = (rr, cc) => {
+      for (const el of grid.querySelectorAll('.table-picker-cell')) {
+        const on = Number(el.dataset.row) <= rr && Number(el.dataset.col) <= cc;
+        el.classList.toggle('on', on);
+      }
+      label.textContent = rr && cc ? `${rr} × ${cc}` : tr('Tabelle');
+    };
+    grid.onmouseover = (e) => { const b=e.target.closest('.table-picker-cell'); if(b) paint(+b.dataset.row,+b.dataset.col); };
+    grid.onmousedown = (e) => { const b=e.target.closest('.table-picker-cell'); if(!b) return; e.preventDefault(); hideTablePicker(); ed.focus(); restoreSel(true); insertTable(+b.dataset.row,+b.dataset.col); };
+    grid.onmouseleave = () => paint(0,0);
+    paint(0,0);
+  }
+  function showTablePicker() {
+    if (!tablePickerEl) { insertTable(3,3); return; }
+    buildTablePicker();
+    ensurePositioned();
+    const wr = wrap.getBoundingClientRect();
+    let left = 16, top = 60;
+    try { const sel = window.getSelection(); if (sel && sel.rangeCount) { const r = sel.getRangeAt(0).getBoundingClientRect(); if (r && (r.width||r.height)) { left=r.left-wr.left; top=r.bottom-wr.top+8; } } } catch {}
+    tablePickerEl.style.left = Math.max(8, Math.min(left, wr.width - 220)) + 'px';
+    tablePickerEl.style.top = Math.max(8, top) + 'px';
+    tablePickerEl.hidden = false;
+  }
+  function hideTablePicker() { if (tablePickerEl) tablePickerEl.hidden = true; }
+  if (tablePickerEl) tablePickerEl.addEventListener('mousedown', (e) => { if (e.target.closest('.table-picker-cell')) return; e.preventDefault(); });
+
   let tableContext = null;
   function hideTableBar() {
     tableContext = null;
-    if (tableBarEl) tableBarEl.hidden = true;
+    if (tableBarEl) {
+      tableBarEl.hidden = true;
+      const menu = tableBarEl.querySelector('.table-bg-menu');
+      const btn = tableBarEl.querySelector('.table-bg-btn');
+      if (menu) menu.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      tableBarEl.style.overflow = '';
+    }
   }
   function positionTableBar() {
     if (!tableContext || !tableContext.table || !tableContext.table.isConnected) {
@@ -1566,6 +1899,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     else if (action === 'table-del') focusEl = deleteTable(ctx);
     else return;
     hydrateMath(ed);
+    applyAllTableSizing();
     setHtml(currentHtml());
     if (focusEl && focusEl.isConnected) {
       if (focusEl.tagName === 'P') placeCaret(focusEl, true);
@@ -1737,6 +2071,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     }
     placeCaret(caretEl, true);
     hydrateMath(ed);
+    applyAllTableSizing();
     setHtml(currentHtml());
     commitHistory();
     updateBlockLabel();
@@ -2114,7 +2449,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     if (id === 'table') {
       ed.focus();
       restoreSel();
-      insertTable();
+      showTablePicker();
       return;
     }
     if (id === 'math' || id === 'mathblock') {
@@ -2123,6 +2458,14 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       restoreSel();
       ensureHistoryBase();
       insertMathNode(id === 'mathblock');
+      return;
+    }
+    if (id === 'calloutInfo' || id === 'calloutWarn' || id === 'calloutDecision') {
+      if (inTableCell) return;
+      ed.focus();
+      restoreSel();
+      ensureHistoryBase();
+      insertCallout(id === 'calloutWarn' ? 'warning' : id === 'calloutDecision' ? 'decision' : 'info');
       return;
     }
     if (inTableCell && ['p', 'h1', 'h2', 'h3', 'quote', 'code', 'ul', 'ol', 'check', 'hr'].includes(id)) return;
@@ -3139,6 +3482,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
     positionMenu(anchorRect);
   }
   function closeMenu() {
+    hideTablePicker();
     if (!menuState && menuEl.hidden) return;
     menuState = null;
     menuEl.hidden = true;
@@ -3411,10 +3755,50 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
   });
 
   tableBarEl.addEventListener('mousedown', (e) => e.preventDefault());
+  const closeBgMenu = () => {
+    const menu = tableBarEl.querySelector('.table-bg-menu');
+    const btn = tableBarEl.querySelector('.table-bg-btn');
+    if (menu) menu.hidden = true;
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    tableBarEl.style.overflow = '';
+  };
   tableBarEl.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-table-action]');
-    if (!btn) return;
-    runTableAction(btn.dataset.tableAction);
+    const bgBtn = e.target.closest('button[data-table-bg]');
+    if (bgBtn) {
+      const ctx = tableContextFromSelection();
+      if (!ctx || !ctx.cell || !ctx.cell.isConnected) { hideTableBar(); return; }
+      ensureHistoryBase();
+      const bg = bgBtn.dataset.tableBg || '';
+      const selCells = selectedTableCells();
+      const targets = selCells.length > 1 ? selCells : [ctx.cell];
+      for (const cell of targets) {
+        if (!bg) cell.removeAttribute('data-bg'); else cell.setAttribute('data-bg', bg);
+      }
+      closeBgMenu();
+      setHtml(currentHtml());
+      commitHistory();
+      updateTableBar();
+      return;
+    }
+    const actionBtn = e.target.closest('button[data-table-action]');
+    if (!actionBtn) return;
+    const action = actionBtn.dataset.tableAction;
+    if (action === 'bg-menu') {
+      const menu = tableBarEl.querySelector('.table-bg-menu');
+      const expanded = actionBtn.getAttribute('aria-expanded') === 'true';
+      if (menu && !expanded) {
+        const cur = (tableContext && tableContext.cell && tableContext.cell.getAttribute('data-bg')) || '';
+        menu.querySelectorAll('button[data-table-bg]').forEach((b) => {
+          b.classList.toggle('active', (b.dataset.tableBg || '') === cur);
+        });
+      }
+      if (menu) menu.hidden = expanded;
+      actionBtn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+      tableBarEl.style.overflow = expanded ? '' : 'visible';
+      return;
+    }
+    closeBgMenu();
+    runTableAction(action);
   });
 
   ed.addEventListener('keydown', (e) => {
@@ -3439,6 +3823,59 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
           hideImgHandle();
           removeMathNodeAt(math);
           return;
+        }
+        // Avoid browser "select whole table" when deleting an empty line next to a table.
+        const block = currentBlock();
+        const blockText = block ? (block.textContent || '').replace(/[\u200B\u00A0\s]/g, '') : '';
+        const isEmptyBlock = block && !block.closest('table') && !blockText &&
+          !block.querySelector('img, hr, [data-math], table, ul, ol, pre, blockquote');
+        if (isEmptyBlock) {
+          const next = block.nextElementSibling;
+          const prev = block.previousElementSibling;
+          if (e.key === 'Delete' && next && next.tagName === 'TABLE') {
+            e.preventDefault();
+            ensureHistoryBase();
+            const target = next.querySelector('th, td');
+            block.remove();
+            if (target) placeCaretInCell(target); else placeCaretAtEnd(ed);
+            setHtml(currentHtml());
+            commitHistory();
+            updateTableBar();
+            return;
+          }
+          if (e.key === 'Backspace' && prev && prev.tagName === 'TABLE') {
+            e.preventDefault();
+            ensureHistoryBase();
+            const cells = prev.querySelectorAll('td, th');
+            const target = cells[cells.length - 1];
+            block.remove();
+            if (target) placeCaretInCell(target); else placeCaretAtEnd(ed);
+            setHtml(currentHtml());
+            commitHistory();
+            updateTableBar();
+            return;
+          }
+        }
+        // Also catch non-empty? no. But catch empty block where currentBlock() is the editor-root-ish case is not needed.
+        // Handle case: caret at end of block (empty or not) and next is table: browser may select table on Delete.
+        if (e.key === 'Delete' && block && !block.closest('table')) {
+          const next = block.nextElementSibling;
+          if (next && next.tagName === 'TABLE') {
+            // If caret is at end of this block, browser would select table. Remove empty block or move caret into table.
+            const r = sel.getRangeAt(0);
+            const atEnd = (() => { try { const tail=document.createRange(); tail.selectNodeContents(block); tail.setStart(r.endContainer,r.endOffset); return tail.toString().replace(/[\u200B\u00A0\s]/g,'')===''; } catch { return false; } })();
+            if (atEnd && isEmptyBlock) {
+              e.preventDefault();
+              ensureHistoryBase();
+              const target = next.querySelector('th, td');
+              block.remove();
+              if (target) placeCaretInCell(target);
+              setHtml(currentHtml());
+              commitHistory();
+              updateTableBar();
+              return;
+            }
+          }
         }
       }
     }

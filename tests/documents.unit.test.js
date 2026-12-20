@@ -280,6 +280,98 @@ test('documents tables: schema limits, HTML/Markdown roundtrip and extraction', 
   assert.ok(text.includes('3 |'));
 });
 
+test('documents tables: cell background palette, validation, legacy values and HTML roundtrip', () => {
+  const { isValidTableCellBg } = require('../server/services/documents/schema');
+  const hues = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
+  const tones = [1, 2, 3, 4];
+  for (const hue of hues) {
+    for (const tone of tones) {
+      const key = `${hue}-${tone}`;
+      assert.equal(isValidTableCellBg(key), true, `${key} must be a valid cell background`);
+    }
+  }
+  for (const legacy of ['gray', 'yellow', 'green', 'red', 'blue']) {
+    assert.equal(isValidTableCellBg(legacy), true, `legacy background ${legacy} must stay valid`);
+  }
+  for (const bad of ['', '  ', 'magenta-1', 'red-0', 'red-5', 'red-10', 'black', 'red-blue', 'blue-1-2', '<script>']) {
+    assert.equal(isValidTableCellBg(bad), false, `${JSON.stringify(bad)} must be rejected`);
+  }
+
+  // Normalization accepts all palette values (case-insensitive) on both th/td
+  // and legacy cell shapes, and drops unknown/invalid backgrounds.
+  const doc = normalizeDoc({
+    version: 1,
+    blocks: [{
+      type: 'table',
+      rows: [
+        [
+          { content: [{ text: 'A' }], bg: ' Red-3 ' },
+          { content: [{ text: 'B' }], background: 'blue-4' },
+          { content: [{ text: 'C' }], bg: 'yellow' },
+          { content: [{ text: 'D' }], bg: 'magenta-1' },
+        ],
+        [
+          { content: [{ text: 'a' }], bg: 'teal-1' },
+          { content: [{ text: 'b' }], bg: 'pink-4' },
+          { content: [{ text: 'c' }], bg: 'red-0' },
+          { content: [{ text: 'd' }] },
+        ],
+      ],
+    }],
+  });
+  const table = doc.blocks[0];
+  assert.equal(table.rows[0][0].bg, 'red-3');
+  assert.equal(table.rows[0][1].bg, 'blue-4');
+  assert.equal(table.rows[0][2].bg, 'yellow');
+  assert.equal(table.rows[0][3].bg, undefined);
+  assert.equal(table.rows[1][0].bg, 'teal-1');
+  assert.equal(table.rows[1][1].bg, 'pink-4');
+  assert.equal(table.rows[1][2].bg, undefined);
+  assert.equal(table.rows[1][3].bg, undefined);
+
+  const html = docToHtml(doc);
+  assert.match(html, /<th data-bg="red-3">A<\/th>/);
+  assert.match(html, /<th data-bg="blue-4">B<\/th>/);
+  assert.match(html, /<th data-bg="yellow">C<\/th>/);
+  assert.match(html, /<td data-bg="teal-1">a<\/td>/);
+  assert.match(html, /<td data-bg="pink-4">b<\/td>/);
+  assert.doesNotMatch(html, /magenta|red-0/);
+
+  const roundtrip = htmlToDoc(html);
+  assert.equal(roundtrip.blocks[0].rows[0][0].bg, 'red-3');
+  assert.equal(roundtrip.blocks[0].rows[0][1].bg, 'blue-4');
+  assert.equal(roundtrip.blocks[0].rows[0][2].bg, 'yellow');
+  assert.equal(roundtrip.blocks[0].rows[1][0].bg, 'teal-1');
+  assert.equal(roundtrip.blocks[0].rows[1][1].bg, 'pink-4');
+
+  // Imported HTML: valid palette + legacy backgrounds survive; invalid ones are ignored.
+  const imported = htmlToDoc('<table><tr><th data-bg="GREEN-2">H</th><td data-bg="blue">L</td></tr><tr><td data-bg="purple-4">P</td><td data-bg="bogus-9">X</td></tr></table>');
+  const impRows = imported.blocks[0].rows;
+  assert.equal(impRows[0][0].bg, 'green-2');
+  assert.equal(impRows[0][1].bg, 'blue');
+  assert.equal(impRows[1][0].bg, 'purple-4');
+  assert.equal(impRows[1][1].bg, undefined);
+  assert.doesNotMatch(docToHtml(imported), /bogus-9/);
+});
+
+test('documents callout: schema, HTML/Markdown roundtrip, text extraction', () => {
+  const md = ':::warning\nAchtung **wichtig**\n:::\n\n:::decision\nWir nehmen Option A\n:::\n';
+  const doc = markdownToDoc(md);
+  assert.equal(doc.blocks[0].type, 'callout');
+  assert.equal(doc.blocks[0].kind, 'warning');
+  assert.equal(doc.blocks[1].kind, 'decision');
+  const html = docToHtml(doc);
+  assert.ok(html.includes('data-callout="warning"'));
+  assert.ok(html.includes('<strong>wichtig</strong>'));
+  const back = htmlToDoc(html);
+  assert.equal(back.blocks[0].type, 'callout');
+  assert.equal(back.blocks[0].kind, 'warning');
+  assert.equal(extractText(doc).includes('Achtung wichtig'), true);
+  const md2 = docToMarkdown(doc);
+  assert.ok(md2.includes(':::warning'));
+  assert.ok(md2.includes(':::decision'));
+});
+
 test('documents extractText: plain text without HTML/Markdown syntax', () => {
   const doc = htmlToDoc('<h1>Titel</h1><p>Hallo <strong>Welt</strong></p><ul><li>A</li><li>B</li></ul>');
   const text = extractText(doc);

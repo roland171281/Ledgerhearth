@@ -97,6 +97,7 @@ FAST_TESTS=(
 E2E_TESTS=(
   tests/ui.e2e.test.js
   tests/ui.editor.e2e.test.js
+  tests/ui.project-layout.e2e.test.js
   tests/regressions.e2e.test.js
 )
 

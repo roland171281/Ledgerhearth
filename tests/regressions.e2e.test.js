@@ -640,6 +640,8 @@ test('regression: comments can be edited inline and in the task overlay', async 
     // Edit the same comment from the task overlay.
     await page.locator('[data-group="working"] .mini-task .t', { hasText: 'Editable comment' }).click();
     await page.locator('[data-testid="task-overlay"]').waitFor();
+    // Task comments start collapsed; open the journal before editing.
+    await page.locator('#c-toggle').click();
     const overlayItem = page.locator('#ov-comments .c-item').first();
     await overlayItem.hover();
     await overlayItem.locator('.comment-edit-btn').click();

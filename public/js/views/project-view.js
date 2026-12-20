@@ -425,7 +425,7 @@ export function createProjectOverlay({
 
   function buildProjectComments(c, projectId) {
     c.innerHTML = `
-      <h3 id="project-comments-toggle" title="${tr('Ein-/Ausklappen')}">${iconSvg('message-square', 'icon-comments section-icon')}${tr('Kommentare')} <span class="kcount" id="project-comments-count"></span><span class="c-caret">▾</span></h3>
+      <h3 id="project-comments-toggle" title="${tr('Ein-/Ausklappen')}">${iconSvg('message-square', 'icon-comments section-icon')}${tr('Kommentare')} <span class="kcount" id="project-comments-count">(0)</span><span class="c-caret">▾</span></h3>
       <div class="c-body">
         <div class="c-list" id="project-comments-list"></div>
         <div class="c-input-row">
@@ -439,7 +439,7 @@ export function createProjectOverlay({
       const project = projectById(projectId);
       const comments = (project && project.comments) || [];
       const count = c.querySelector('#project-comments-count');
-      if (count) count.textContent = comments.length ? String(comments.length) : '';
+      if (count) count.textContent = `(${comments.length})`;
       list.innerHTML = '';
       if (!comments.length) {
         list.innerHTML = `<div class="c-empty">${tr('Noch keine Kommentare')}</div>`;
@@ -521,7 +521,7 @@ export function createProjectOverlay({
 
   function buildProjectHistory(c, projectId) {
     c.innerHTML = `
-      <h3 id="project-history-toggle" title="${tr('Änderungshistorie ein-/ausklappen')}">${iconSvg('history', 'icon-history section-icon')}${tr('Verlauf')} <span class="kcount" id="project-history-count"></span><span class="c-caret">▾</span></h3>
+      <h3 id="project-history-toggle" title="${tr('Änderungshistorie ein-/ausklappen')}">${iconSvg('history', 'icon-history section-icon')}${tr('Verlauf')} <span class="kcount" id="project-history-count">(0)</span><span class="c-caret">▾</span></h3>
       <div class="c-body">
         <div class="h-list" id="project-history-list"><div class="c-empty">${tr('Zum Laden aufklappen …')}</div></div>
       </div>`;
@@ -534,7 +534,7 @@ export function createProjectOverlay({
         const { history } = await api.getProjectHistory(projectId);
         loaded = true;
         const count = c.querySelector('#project-history-count');
-        if (count) count.textContent = history.length ? String(history.length) : '';
+        if (count) count.textContent = `(${history.length})`;
         list.innerHTML = '';
         if (!history.length) {
           list.innerHTML = `<div class="c-empty">${tr('Noch keine Änderungen protokolliert')}</div>`;
@@ -736,7 +736,6 @@ export function createProjectOverlay({
               <input class="project-title-input" data-testid="project-title" value="" aria-label="${tr('Projektname')}" />
             </div>
           </div>
-          <span class="spacer"></span>
           <div class="project-members-host" data-el="membersHost">${membersPanel(project)}</div>
           <button type="button" class="btn project-complete-btn" data-testid="project-complete">${iconSvg('check', 'button-icon')} ${tr('Abschließen')}</button>
           <button type="button" class="btn" data-testid="project-reopen" hidden>${tr('Wieder öffnen')}</button>
@@ -775,22 +774,23 @@ export function createProjectOverlay({
               <span class="dc-spacer"></span>
               <button type="button" class="pill comments-toggle" data-el="taskCommentsToggle" aria-pressed="false" title="${tr('Alle Kommentare ein-/ausblenden')}">${iconSvg('message-square', 'icon-comments button-icon')} ${tr('Kommentare')}<span class="comments-toggle-count" data-el="taskCommentsCount"></span></button>
               <span class="dc-count" data-el="taskCount"></span>
+              <button type="button" class="project-desc-max project-tasks-max" data-el="tasksMax" title="${tr('Aufgaben maximieren')}" aria-label="${tr('Aufgaben maximieren')}">${iconSvg('maximize-2')}</button>
             </div>
             <div class="day-card-body">
               <div class="project-add-row">
                 <input data-testid="project-quick-add" placeholder="${tr('Neue Aufgabe in diesem Projekt … (Enter)')}" autocomplete="off" spellcheck="false" />
-              </div>
-              <div data-el="tasksBox"></div>
-              <div class="add-picker project-existing-picker" data-el="existingPicker">
-                <button type="button" class="add-toggle" data-el="existingToggle">${tr('+ Bestehende Aufgabe hinzufügen …')}</button>
-                <div class="add-panel" data-el="existingPanel" style="display:none">
-                  <input data-el="existingSearch" placeholder="${tr('Suchen …')}" autocomplete="off" spellcheck="false" />
-                  <div data-el="existingGroups"></div>
+                <div class="add-picker project-existing-picker" data-el="existingPicker">
+                  <button type="button" class="add-toggle" data-el="existingToggle">${tr('+ Bestehende Aufgabe hinzufügen …')}</button>
+                  <div class="add-panel" data-el="existingPanel" style="display:none">
+                    <input data-el="existingSearch" placeholder="${tr('Suchen …')}" autocomplete="off" spellcheck="false" />
+                    <div data-el="existingGroups"></div>
+                  </div>
                 </div>
               </div>
+              <div data-el="tasksBox"></div>
             </div>
           </section>
-          <div class="comments-block overlay-comments" data-el="comments"></div>
+          <div class="comments-block overlay-comments collapsed" data-el="comments"></div>
           <div class="comments-block overlay-history collapsed" data-el="history"></div>
         </div>
       </div>`;
@@ -809,6 +809,7 @@ export function createProjectOverlay({
       taskCount: q('[data-el="taskCount"]'),
       tasksCard: q('[data-el="tasksCard"]'),
       tasksHead: q('[data-el="tasksHead"]'),
+      tasksMax: q('[data-el="tasksMax"]'),
       membersHost: q('[data-el="membersHost"]'),
       taskCommentsToggle: q('[data-el="taskCommentsToggle"]'),
       taskCommentsCount: q('[data-el="taskCommentsCount"]'),
@@ -832,6 +833,7 @@ export function createProjectOverlay({
       descCollapsed = !descCollapsed;
       els.descCard.classList.toggle('collapsed', descCollapsed);
       els.descToggle.setAttribute('aria-expanded', String(!descCollapsed));
+      updateDescSizeClass();
       if (!descCollapsed) els.descCard.querySelector('.editor')?.focus();
       else els.descToggle.focus();
     };
@@ -855,7 +857,21 @@ export function createProjectOverlay({
     };
     els.tasksHead.onclick = toggleTasks;
     els.tasksHead.onkeydown = (e) => {
+      if (e.target !== els.tasksHead) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTasks(); }
+    };
+    els.tasksMax.onclick = (e) => {
+      e.stopPropagation();
+      if (tasksCollapsed) {
+        tasksCollapsed = false;
+        els.tasksCard.classList.remove('collapsed');
+        els.tasksHead.setAttribute('aria-expanded', 'true');
+      }
+      const maximized = els.tasksCard.classList.toggle('maximized');
+      const label = maximized ? tr('Aufgaben verkleinern') : tr('Aufgaben maximieren');
+      els.tasksMax.innerHTML = iconSvg(maximized ? 'minimize-2' : 'maximize-2');
+      els.tasksMax.title = label;
+      els.tasksMax.setAttribute('aria-label', label);
     };
     els.taskCommentsToggle.onclick = (e) => {
       e.stopPropagation();
@@ -931,6 +947,23 @@ export function createProjectOverlay({
     let descMode = null;
     let pagesEditor = null;
 
+    function updateDescSizeClass() {
+      if (!els.descCard || els.descCard.classList.contains('collapsed')) {
+        els.descCard?.classList.remove('is-long');
+        return;
+      }
+      const sc = q('.project-scroll');
+      const host = q('[data-testid="project-description"]');
+      if (!sc || !host) return;
+      const editorEl = host.querySelector('.pages-editor .editor') || host.querySelector('.editor');
+      if (!editorEl) return;
+      const headH = els.descCard.querySelector('.project-desc-head')?.offsetHeight || 0;
+      const titleEl = host.querySelector('.pages-title');
+      const toolbarEl = host.querySelector('.pages-editor .toolbar') || host.querySelector('.toolbar');
+      const natural = headH + (titleEl?.offsetHeight || 0) + (toolbarEl?.offsetHeight || 0) + editorEl.scrollHeight + 2;
+      els.descCard.classList.toggle('is-long', natural > sc.clientHeight * 0.5);
+    }
+
     async function onDescAddPageClick(e) {
       e.stopPropagation();
       const btn = e.currentTarget;
@@ -968,7 +1001,7 @@ export function createProjectOverlay({
       els.descAddPage = null;
       if (mode === 'single') {
         pagesEditor = null;
-        buildEditor(
+        const editor = buildEditor(
           host,
           () => projectById(openId)?.description || '',
           (html) => {
@@ -976,10 +1009,21 @@ export function createProjectOverlay({
             if (!p) return;
             p.description = html;
             els.descPreview.textContent = plainText(html).slice(0, 150) || tr('Keine Beschreibung');
+            updateDescSizeClass();
             scheduleDescription(p.id, html);
           },
           { getProjectId: () => openId, readOnly: !canWrite },
         );
+        editor.element.addEventListener('blur', () => {
+          const p = projectById(openId);
+          if (!p || descMode !== 'single' || els.descCard.classList.contains('maximized')) return;
+          if (!plainText(p.description || '') && !(p.pages || []).length) {
+            descCollapsed = true;
+            els.descCard.classList.add('collapsed');
+            els.descCard.classList.remove('is-long');
+            els.descToggle.setAttribute('aria-expanded', 'false');
+          }
+        });
         if (canWrite) {
           const btn = document.createElement('button');
           btn.type = 'button';
@@ -1044,10 +1088,20 @@ export function createProjectOverlay({
           onLocalChange: (pagesNow) => {
             const p = projectById(openId);
             if (p) p.pages = pagesNow;
+            updateDescSizeClass();
           },
         });
       }
+      updateDescSizeClass();
     }
+
+    const descResizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => {
+          if (!root.isConnected) { descResizeObserver.disconnect(); return; }
+          updateDescSizeClass();
+        })
+      : null;
+    descResizeObserver?.observe(q('.project-scroll'));
 
     mountDescription(project);
 
@@ -1103,7 +1157,7 @@ export function createProjectOverlay({
           item.onclick = () => {
             t.projectId = openId;
             patchTaskRemote(t.id, { projectId: openId });
-            existingPanel.style.display = 'none';
+            hideExistingPanel();
             existingSearch.value = '';
             render();
           };
@@ -1113,6 +1167,7 @@ export function createProjectOverlay({
           const isOpen = group.classList.toggle('open');
           list.style.display = isOpen ? '' : 'none';
           head.querySelector('.caret-mini').textContent = isOpen ? '▾' : '▸';
+          positionExistingPanel();
         };
         group.append(head, list);
         existingGroups.appendChild(group);
@@ -1121,17 +1176,92 @@ export function createProjectOverlay({
         existingGroups.innerHTML = `<div class="add-empty">${tr('Keine Treffer')}</div>`;
       }
     };
-    existingToggle.onclick = () => {
-      const show = existingPanel.style.display === 'none';
-      existingPanel.style.display = show ? '' : 'none';
-      if (show) {
-        existingSearch.value = '';
-        renderExistingGroups('');
-        existingSearch.focus();
-        requestAnimationFrame(() => existingPanel.scrollIntoView({ block: 'nearest' }));
+    let pickerListeners = null;
+    const detachPickerListeners = () => {
+      if (pickerListeners) {
+        pickerListeners.abort();
+        pickerListeners = null;
       }
     };
-    existingSearch.oninput = () => renderExistingGroups(existingSearch.value);
+    const positionExistingPanel = () => {
+      if (existingPanel.style.display === 'none') return;
+      const rect = existingToggle.getBoundingClientRect();
+      const margin = 10;
+      const gap = 6;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(360, Math.max(0, vw - margin * 2));
+      existingPanel.style.width = `${width}px`;
+      existingPanel.style.left = `${Math.min(Math.max(margin, rect.right - width), vw - margin - width)}px`;
+      existingPanel.style.maxHeight = 'none';
+      const naturalHeight = Math.ceil(existingPanel.getBoundingClientRect().height);
+      const spaceBelow = vh - rect.bottom - gap - margin;
+      const spaceAbove = rect.top - gap - margin;
+      const maxViewportHeight = vh - margin * 2;
+      const fitsViewport = naturalHeight <= maxViewportHeight;
+      let openAbove = false;
+      if (naturalHeight <= spaceBelow) openAbove = false;
+      else if (naturalHeight <= spaceAbove) openAbove = true;
+      else openAbove = spaceAbove > spaceBelow;
+      if (fitsViewport) {
+        const preferredTop = openAbove ? rect.top - gap - naturalHeight : rect.bottom + gap;
+        const top = Math.min(Math.max(margin, preferredTop), vh - margin - naturalHeight);
+        existingPanel.style.top = `${top}px`;
+        existingPanel.style.bottom = 'auto';
+        existingPanel.style.maxHeight = `${naturalHeight}px`;
+      } else {
+        const available = Math.max(80, openAbove ? spaceAbove : spaceBelow);
+        existingPanel.style.maxHeight = `${Math.min(naturalHeight, available, maxViewportHeight)}px`;
+        if (openAbove) {
+          existingPanel.style.top = 'auto';
+          existingPanel.style.bottom = `${vh - rect.top + gap}px`;
+        } else {
+          existingPanel.style.top = `${rect.bottom + gap}px`;
+          existingPanel.style.bottom = 'auto';
+        }
+      }
+      existingPanel.dataset.openAbove = openAbove ? '1' : '0';
+    };
+    const hideExistingPanel = () => {
+      existingPanel.style.display = 'none';
+      detachPickerListeners();
+    };
+    const showExistingPanel = () => {
+      existingPanel.style.display = '';
+      existingSearch.value = '';
+      renderExistingGroups('');
+      positionExistingPanel();
+      existingSearch.focus({ preventScroll: true });
+      requestAnimationFrame(positionExistingPanel);
+      detachPickerListeners();
+      const ac = new AbortController();
+      pickerListeners = ac;
+      window.addEventListener('resize', positionExistingPanel, { signal: ac.signal });
+      document.addEventListener('scroll', (e) => {
+        if (e.target !== existingPanel && !(e.target instanceof Node && existingPanel.contains(e.target))) {
+          positionExistingPanel();
+        }
+      }, { capture: true, passive: true, signal: ac.signal });
+      document.addEventListener('pointerdown', (e) => {
+        if (!existingPanel.contains(e.target) && !existingToggle.contains(e.target)) hideExistingPanel();
+      }, { capture: true, signal: ac.signal });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          hideExistingPanel();
+          existingToggle.focus();
+        }
+      }, { capture: true, signal: ac.signal });
+    };
+    existingToggle.onclick = () => {
+      if (existingPanel.style.display === 'none') showExistingPanel();
+      else hideExistingPanel();
+    };
+    existingSearch.oninput = () => {
+      renderExistingGroups(existingSearch.value);
+      positionExistingPanel();
+    };
 
     buildProjectComments(els.comments, project.id);
     buildProjectHistory(els.history, project.id);

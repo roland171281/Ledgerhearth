@@ -15,7 +15,7 @@ const MAX_LIST_DEPTH = 10;
 const MAX_TEXT_LENGTH = 200000;
 
 const BLOCK_TYPES = new Set([
-  'paragraph', 'heading', 'list', 'checklist_item', 'code', 'quote', 'divider', 'image', 'math', 'table', 'unknown',
+  'paragraph', 'heading', 'list', 'checklist_item', 'code', 'quote', 'divider', 'image', 'math', 'table', 'callout', 'unknown',
 ]);
 const MARK_TYPES = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link']);
 const MAX_MATH_TEX = 4096;
@@ -25,6 +25,7 @@ const MAX_TABLE_COLS = 50;
 const MAX_TABLE_CELLS = 2000;
 const MAX_TABLE_TEXT = 100000;
 const TABLE_ALIGNS = new Set(['left', 'center', 'right']);
+const CALLOUT_KINDS = new Set(['info', 'warning', 'decision']);
 const ID_RE = /^blk_[A-Za-z0-9_-]{1,80}$/;
 const LANG_RE = /^[A-Za-z0-9_+#.-]{0,32}$/;
 const CONTROL_CHARS_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
@@ -238,6 +239,28 @@ function normalizeListBlock(raw, state, depth) {
   return { type: 'list', ordered: !!raw.ordered, items };
 }
 
+const TABLE_CELL_BG_HUES = new Set(['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink']);
+const TABLE_CELL_BG_LEGACY = new Set(['gray', 'yellow', 'green', 'red', 'blue']);
+function isValidTableCellBg(value) {
+  const v = String(value || '').toLowerCase().trim();
+  if (!v) return false;
+  if (TABLE_CELL_BG_LEGACY.has(v)) return true;
+  const m = /^([a-z]+)-([1-4])$/.exec(v);
+  return !!m && TABLE_CELL_BG_HUES.has(m[1]);
+}
+const MIN_COL_WIDTH = 40;
+const MAX_COL_WIDTH = 2000;
+const MIN_ROW_HEIGHT = 24;
+const MAX_ROW_HEIGHT = 2000;
+
+function normalizePx(value, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  const v = Math.round(n);
+  if (v < min || v > max) return 0;
+  return v;
+}
+
 function normalizeTable(raw) {
   if (!Array.isArray(raw.rows)) return null;
   if (raw.rows.length > MAX_TABLE_ROWS) throw validationError('Tabelle enthält zu viele Zeilen');
@@ -253,15 +276,22 @@ function normalizeTable(raw) {
     if (!rawCells.length) continue;
     const cells = rawCells.map((rawCell) => {
       let contentRaw = rawCell;
+      let bg = '';
+      let align = '';
       if (rawCell && typeof rawCell === 'object' && !Array.isArray(rawCell)) {
         contentRaw = rawCell.content !== undefined ? rawCell.content : (rawCell.text !== undefined ? rawCell.text : []);
+        bg = String(rawCell.bg || rawCell.background || '').toLowerCase().trim();
+        align = String(rawCell.align || '').toLowerCase().trim();
       }
       const content = normalizeInline(contentRaw);
       for (const part of content) {
         if (part.text) totalChars += part.text.length;
         else if (part.type === 'math') totalChars += part.tex.length;
       }
-      return { content };
+      const cell = { content };
+      if (isValidTableCellBg(bg)) cell.bg = bg;
+      if (TABLE_ALIGNS.has(align)) cell.align = align;
+      return cell;
     });
     maxCols = Math.max(maxCols, cells.length);
     rows.push(cells);
@@ -277,6 +307,10 @@ function normalizeTable(raw) {
     const value = String(rawAlign[i] || '').toLowerCase();
     return TABLE_ALIGNS.has(value) ? value : '';
   });
+  const rawColWidths = Array.isArray(raw.colWidths) ? raw.colWidths : (Array.isArray(raw.col_widths) ? raw.col_widths : []);
+  const colWidths = Array.from({ length: maxCols }, (_, i) => normalizePx(rawColWidths[i], MIN_COL_WIDTH, MAX_COL_WIDTH));
+  const rawRowHeights = Array.isArray(raw.rowHeights) ? raw.rowHeights : (Array.isArray(raw.row_heights) ? raw.row_heights : []);
+  const rowHeights = Array.from({ length: rows.length }, (_, i) => normalizePx(rawRowHeights[i], MIN_ROW_HEIGHT, MAX_ROW_HEIGHT));
   const out = {
     type: 'table',
     header: raw.header !== false && raw.headerRow !== false,
@@ -284,6 +318,8 @@ function normalizeTable(raw) {
     rows,
   };
   if (align.some(Boolean)) out.align = align;
+  if (colWidths.some(Boolean)) out.colWidths = colWidths;
+  if (rowHeights.some(Boolean)) out.rowHeights = rowHeights;
   return out;
 }
 
@@ -341,6 +377,11 @@ function normalizeBlocks(blocks, state, depth = 0, { onlyLists = false } = {}) {
       } else {
         out.push({ id, ...table });
       }
+    } else if (type === 'callout') {
+      const kindRaw = cleanString(raw.kind ?? raw.variant, 32).trim().toLowerCase();
+      const kind = CALLOUT_KINDS.has(kindRaw) ? kindRaw : 'info';
+      const content = normalizeInline(raw.content !== undefined ? raw.content : raw.text);
+      out.push({ id, type, kind, content });
     } else if (type === 'unknown') {
       out.push({ id, type: 'unknown', original: cloneJson(raw.original !== undefined ? raw.original : raw) });
     } else {
@@ -403,7 +444,9 @@ module.exports = {
   MAX_TABLE_TEXT,
   BLOCK_TYPES,
   MARK_TYPES,
+  CALLOUT_KINDS,
   isSafeUrl,
+  isValidTableCellBg,
   newBlockId,
   normalizeDoc,
   normalizeInline,

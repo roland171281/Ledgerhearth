@@ -846,7 +846,8 @@ test('UI E2E: Subtasks, overlay comments, and Esc staircase persist cleanly', as
     await page.waitForTimeout(450);
     await page.locator('#ov-rail .rail-item[data-sub] .cb').first().click();
 
-    // Add a journal comment in overlay.
+    // Add a journal comment in overlay (comments are collapsed by default).
+    await page.locator('#c-toggle').click();
     await page.locator('#c-input').fill('Overlay-Kommentar');
     await page.locator('#c-add').click();
     await page.locator('#c-list .c-item').waitFor();
@@ -1856,6 +1857,7 @@ test('UI E2E: Projects — HEUTE tasks box, checkbox, existing picker, comments,
     // Task comments toggle in the HEUTE box and the project journal.
     await page.locator('[data-el="taskCommentsToggle"]').click();
     await page.locator('.mini-comments', { hasText: 'Kommentar der bestehenden Aufgabe' }).waitFor();
+    await page.locator('#project-comments-toggle').click();
     await page.locator('#project-comments-input').fill('Mit dem Vermieter klären');
     await page.locator('#project-comments-input').press('Enter');
     await page.locator('#project-comments-list .c-item', { hasText: 'Mit dem Vermieter klären' }).waitFor();
@@ -1993,16 +1995,32 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
       const toolbar = document.querySelector('.pages-editor .toolbar');
       const title = document.querySelector('.pages-title');
       const editor = document.querySelector('.pages-editor .editor');
+      const rail = document.querySelector('.pages-rail');
+      const railHead = document.querySelector('.pages-rail-head');
       const tr = title.getBoundingClientRect();
       const er = editor.getBoundingClientRect();
       const tbr = toolbar.getBoundingClientRect();
+      const rar = rail.getBoundingClientRect();
+      const rhr = railHead.getBoundingClientRect();
       const style = getComputedStyle(title);
+      const toolbarStyle = getComputedStyle(toolbar);
+      const railHeadStyle = getComputedStyle(railHead);
       return {
         afterToolbar: !!(toolbar.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING),
         beforeEditor: !!(title.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING),
         orderOk: tbr.top <= tr.top && tr.bottom <= er.top + 1,
         borderBottomWidth: style.borderBottomWidth,
         borderBottomStyle: style.borderBottomStyle,
+        // Pages rail header and editor toolbar share the same top edge + height.
+        railHeadHeight: rhr.height,
+        toolbarHeight: tbr.height,
+        railHeadTop: rhr.top,
+        toolbarTop: tbr.top,
+        // Divider under "Seiten" spans the full rail width.
+        railHeadWidth: rhr.width,
+        railWidth: rar.width,
+        railHeadBottomBorder: railHeadStyle.borderBottomWidth + ' ' + railHeadStyle.borderBottomStyle,
+        toolbarBottomBorder: toolbarStyle.borderBottomWidth + ' ' + toolbarStyle.borderBottomStyle,
       };
     });
     assert.equal(structure.afterToolbar, true);
@@ -2010,6 +2028,11 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     assert.equal(structure.orderOk, true);
     assert.equal(structure.borderBottomWidth, '1px');
     assert.equal(structure.borderBottomStyle, 'solid');
+    assert.ok(Math.abs(structure.railHeadTop - structure.toolbarTop) <= 1, 'rail header and toolbar must align vertically');
+    assert.ok(Math.abs(structure.railHeadHeight - structure.toolbarHeight) <= 1, 'rail header and toolbar must have equal height');
+    assert.ok(Math.abs(structure.railHeadWidth - structure.railWidth) <= 1, 'divider under Seiten must span the full rail width');
+    assert.equal(structure.railHeadBottomBorder, '1px solid');
+    assert.equal(structure.toolbarBottomBorder, '1px solid');
     let state = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
     assert.equal(state.pages.length, 1);
     assert.equal(state.description, '<p>Basis-Text</p>');

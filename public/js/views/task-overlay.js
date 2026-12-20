@@ -137,7 +137,7 @@ function buildOverlay(t) {
         <div class="sub-rail" id="ov-rail" style="display:none"></div>
         <div class="overlay-content" id="ov-content"></div>
       </div>
-      <div class="comments-block overlay-comments" id="ov-comments"></div>
+      <div class="comments-block overlay-comments collapsed" id="ov-comments"></div>
       <div class="comments-block overlay-history collapsed" id="ov-history"></div>
     </div>
   `;
@@ -789,7 +789,7 @@ function buildContent(t, s) {
 // Comments: separate area below the content - independent of the selection
 function buildComments(c, t) {
   c.innerHTML = `
-    <h3 id="c-toggle" title="${tr('Ein-/Ausklappen')}">${iconSvg('message-square', 'icon-comments section-icon')}${tr('Kommentare')} <span class="kcount" id="c-count"></span><span class="c-caret">▾</span></h3>
+    <h3 id="c-toggle" title="${tr('Ein-/Ausklappen')}">${iconSvg('message-square', 'icon-comments section-icon')}${tr('Kommentare')} <span class="kcount" id="c-count">(0)</span><span class="c-caret">▾</span></h3>
     <div class="c-body" id="c-body">
       <div class="c-list" id="c-list"></div>
       <div class="c-input-row">
@@ -803,7 +803,7 @@ function buildComments(c, t) {
     if (!list) return;
     list.innerHTML = '';
     const cs = t.comments || [];
-    c.querySelector('#c-count').textContent = cs.length ? String(cs.length) : '';
+    c.querySelector('#c-count').textContent = `(${cs.length})`;
     if (!cs.length) {
       list.innerHTML = `<div class="c-empty">${tr('Noch keine Kommentare')}</div>`;
       return;
@@ -883,7 +883,7 @@ function fmtFieldVal(k, v) {
 
 function buildHistory(c, t) {
   c.innerHTML = `
-    <h3 id="h-toggle" title="${tr('Änderungshistorie ein-/ausklappen')}">${iconSvg('history', 'icon-history section-icon')}${tr('Verlauf')} <span class="kcount" id="h-count"></span><span class="c-caret">▾</span></h3>
+    <h3 id="h-toggle" title="${tr('Änderungshistorie ein-/ausklappen')}">${iconSvg('history', 'icon-history section-icon')}${tr('Verlauf')} <span class="kcount" id="h-count">(0)</span><span class="c-caret">▾</span></h3>
     <div class="c-body" id="h-body">
       <div class="h-list" id="h-list"><div class="c-empty">${tr('Zum Laden aufklappen …')}</div></div>
     </div>
@@ -897,7 +897,7 @@ function buildHistory(c, t) {
       const { history } = await api.getTaskHistory(t.id);
       loaded = true;
       const cntEl = c.querySelector('#h-count');
-      if (cntEl) cntEl.textContent = history.length ? String(history.length) : '';
+      if (cntEl) cntEl.textContent = `(${history.length})`;
       listEl.innerHTML = '';
       if (!history.length) {
         listEl.innerHTML = `<div class="c-empty">${tr('Noch keine Änderungen protokolliert')}</div>`;

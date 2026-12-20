@@ -144,7 +144,7 @@ test('editor: toolbar menus expose all block and insert commands', async (t) => 
     await page.locator('#editor-wrap .tb-btn[data-menu="list"]').click();
 
     await page.locator('#editor-wrap .tb-btn[data-menu="codeblock"]').click();
-    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents(), ['Code-Block', 'Zitat']);
+    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents(), ['Code-Block', 'Zitat', 'Hinweis', 'Warnung', 'Entscheidung']);
     await page.locator('#editor-wrap .tb-btn[data-menu="codeblock"]').click();
 
     await page.locator('#editor-wrap .tb-btn[data-menu="insert"]').click();
@@ -469,10 +469,21 @@ test('editor: tables insert, edit via table bar, paste HTML/Markdown and persist
     const editor = await openTask(page, 'Tabellen');
     await editor.click();
 
-    // Toolbar insert creates a 3x3 table (header + two body rows) and focuses the first cell.
+    // Toolbar insert opens the 10x10 grid picker; hover previews and picking 3x3
+    // creates a 3-column table (header + two body rows) and focuses the first cell.
     await page.locator('#editor-wrap .tb-btn[data-menu="insert"]').click();
     await page.locator('#editor-wrap .editor-menu [data-cmd="table"]').click();
+    const picker = page.locator('#editor-wrap .table-picker');
+    await picker.waitFor();
+    assert.equal(await picker.locator('.table-picker-cell').count(), 100);
+    await picker.locator('.table-picker-cell[data-row="2"][data-col="4"]').hover();
+    assert.equal(await picker.locator('.table-picker-label').innerText(), '2 × 4');
+    assert.equal(await picker.locator('.table-picker-cell.on').count(), 8);
+    await picker.locator('.table-picker-cell[data-row="3"][data-col="3"]').hover();
+    assert.equal(await picker.locator('.table-picker-label').innerText(), '3 × 3');
+    await picker.locator('.table-picker-cell[data-row="3"][data-col="3"]').click();
     await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table thead th').length === 3);
+    assert.equal(await picker.isVisible(), false);
     assert.equal(await editor.locator('table tbody tr').count(), 2);
     assert.equal(await editor.locator('table td').count(), 6);
 
@@ -486,7 +497,12 @@ test('editor: tables insert, edit via table bar, paste HTML/Markdown and persist
     });
     const bar = page.locator('#editor-wrap .table-bar');
     await bar.waitFor();
-    assert.equal(await bar.locator('[data-table-action]').count(), 5);
+    assert.equal(await bar.locator('[data-table-action]').count(), 6);
+    assert.deepEqual(
+      await bar.locator('[data-table-action]').evaluateAll((els) => els.map((el) => el.dataset.tableAction)),
+      ['row-add', 'col-add', 'row-del', 'col-del', 'bg-menu', 'table-del'],
+      'Table bar must expose editing + background actions, without alignment arrows',
+    );
 
     // Add/remove rows and columns through the contextual table bar.
     await bar.locator('[data-table-action="row-add"]').click();
@@ -544,6 +560,146 @@ test('editor: tables insert, edit via table bar, paste HTML/Markdown and persist
     const savedPaste = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'TabellenPaste');
     assert.equal((savedPaste.note.match(/<table/g) || []).length, 1);
     assert.match(savedPaste.note, /Aus Text/);
+  });
+});
+
+test('editor: table background swatch grid, theme awareness, clearing and persistence', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', {
+    title: 'Farben',
+    list: 'inbox',
+    note: '<table><thead><tr><th>Kopf</th><th>Zwei</th></tr></thead><tbody><tr><td>Eins</td><td>Zwei</td></tr></tbody></table>',
+  });
+  await alice('POST', '/api/tasks', {
+    title: 'FarbenAlt',
+    list: 'inbox',
+    note: '<table><tr><th data-bg="yellow">Alt</th><td data-bg="blue-4">Neu</td></tr></table>',
+  });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    const editor = await openTask(page, 'Farben');
+    await clickInText(page, EDITOR, 'Eins');
+    const bar = page.locator('#editor-wrap .table-bar');
+    await bar.waitFor();
+
+    // Header cells keep the neutral default background (no leftover tint).
+    const headerBg = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('#editor-wrap .editor table th')).backgroundColor);
+    assert.equal(headerBg, 'rgba(0, 0, 0, 0)');
+
+    // Background submenu: 40 unlabeled swatches in a 10x4 grid + clear option.
+    const bgBtn = bar.locator('[data-table-action="bg-menu"]');
+    const menu = bar.locator('.table-bg-menu');
+    await bgBtn.click();
+    await menu.waitFor();
+    assert.equal(await menu.isVisible(), true);
+    assert.equal(await bgBtn.getAttribute('aria-expanded'), 'true');
+    const palette = await page.evaluate(() => {
+      const m = document.querySelector('#editor-wrap .table-bg-menu');
+      const grid = m.querySelector('.table-bg-grid');
+      const opts = [...m.querySelectorAll('.table-bg-opt')];
+      const swatches = [...grid.querySelectorAll('.table-bg-swatch')];
+      const gridStyle = getComputedStyle(grid);
+      return {
+        optCount: opts.length,
+        visibleTexts: opts.map((o) => o.innerText.trim()).filter(Boolean),
+        swatchCount: swatches.length,
+        keys: swatches.map((s) => s.dataset.swatch),
+        colors: swatches.map((s) => getComputedStyle(s).backgroundColor),
+        gridCols: gridStyle.gridTemplateColumns.split(' ').length,
+        gridRows: gridStyle.gridTemplateRows.split(' ').length,
+      };
+    });
+    assert.equal(palette.optCount, 41, '40 palette swatches + none option');
+    assert.deepEqual(palette.visibleTexts, [], 'swatches must not show color names/labels');
+    assert.equal(palette.swatchCount, 40);
+    assert.equal(palette.gridCols, 10);
+    assert.equal(palette.gridRows, 4);
+    assert.equal(new Set(palette.keys).size, 40);
+    assert.equal(new Set(palette.colors).size, 40, 'all hue/tone swatches must render distinct colors');
+    for (const key of ['gray-1', 'red-3', 'orange-2', 'yellow-4', 'green-1', 'teal-3', 'blue-4', 'indigo-2', 'purple-1', 'pink-4']) {
+      assert.ok(palette.keys.includes(key), `swatch ${key} missing`);
+    }
+
+    // Theme-aware: the same swatch resolves to a different color in dark mode.
+    const lightRed3 = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('#editor-wrap [data-swatch="red-3"]')).backgroundColor);
+    await page.evaluate(() => document.body.classList.add('dark'));
+    const darkRed3 = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('#editor-wrap [data-swatch="red-3"]')).backgroundColor);
+    await page.evaluate(() => document.body.classList.remove('dark'));
+    assert.notEqual(lightRed3, darkRed3, 'table backgrounds must adapt to dark mode');
+
+    // Apply red-3 to a body cell: menu closes, data-bg is set and visible.
+    await menu.locator('[data-table-bg="red-3"]').click();
+    await menu.waitFor({ state: 'hidden' });
+    assert.equal(await bgBtn.getAttribute('aria-expanded'), 'false');
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor td')?.getAttribute('data-bg') === 'red-3');
+    const tdColor = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('#editor-wrap .editor td[data-bg="red-3"]')).backgroundColor);
+    assert.notEqual(tdColor, 'rgba(0, 0, 0, 0)');
+
+    // Reopening marks the current background as active.
+    await bgBtn.click();
+    await menu.waitFor();
+    assert.equal(await menu.locator('[data-table-bg="red-3"]').evaluate((el) => el.classList.contains('active')), true);
+    assert.equal(await menu.locator('[data-table-bg="red-4"]').evaluate((el) => el.classList.contains('active')), false);
+    await bgBtn.click();
+    await menu.waitFor({ state: 'hidden' });
+
+    // Header cells (th) accept backgrounds too.
+    await clickInText(page, EDITOR, 'Kopf');
+    await bar.waitFor();
+    await bgBtn.click();
+    await menu.waitFor();
+    await menu.locator('[data-table-bg="blue-1"]').click();
+    await menu.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor th')?.getAttribute('data-bg') === 'blue-1');
+
+    // Clearing via the none swatch removes data-bg again; none shows as active.
+    await clickInText(page, EDITOR, 'Eins');
+    await bar.waitFor();
+    await bgBtn.click();
+    await menu.waitFor();
+    await menu.locator('[data-table-bg=""]').click();
+    await menu.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => !document.querySelector('#editor-wrap .editor td')?.hasAttribute('data-bg'));
+    await bgBtn.click();
+    await menu.waitFor();
+    assert.equal(await menu.locator('[data-table-bg=""]').evaluate((el) => el.classList.contains('active')), true);
+    // Re-apply red-3 for the persistence roundtrip.
+    await menu.locator('[data-table-bg="red-3"]').click();
+    await menu.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor td')?.getAttribute('data-bg') === 'red-3');
+
+    await closeTask(page);
+    await page.waitForTimeout(250);
+    const saved = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'Farben');
+    assert.match(saved.note, /<th[^>]*data-bg="blue-1"[^>]*>Kopf<\/th>/);
+    assert.match(saved.note, /<td[^>]*data-bg="red-3"[^>]*>Eins<\/td>/);
+
+    // Reopen: both backgrounds survive and still render.
+    const reopened = await openTask(page, 'Farben');
+    assert.equal(await reopened.locator('table th').first().getAttribute('data-bg'), 'blue-1');
+    assert.equal(await reopened.locator('table td').first().getAttribute('data-bg'), 'red-3');
+    assert.notEqual(
+      await page.evaluate(() => getComputedStyle(document.querySelector('#editor-wrap .editor th')).backgroundColor),
+      'rgba(0, 0, 0, 0)'
+    );
+    await closeTask(page);
+
+    // Legacy data-bg values (yellow, blue-4) are rendered and preserved.
+    const legacy = await openTask(page, 'FarbenAlt');
+    assert.equal(await legacy.locator('table th').first().getAttribute('data-bg'), 'yellow');
+    assert.equal(await legacy.locator('table td').first().getAttribute('data-bg'), 'blue-4');
+    await closeTask(page);
+    await page.waitForTimeout(250);
+    const savedLegacy = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'FarbenAlt');
+    assert.match(savedLegacy.note, /data-bg="yellow"/);
+    assert.match(savedLegacy.note, /data-bg="blue-4"/);
   });
 });
 
