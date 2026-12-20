@@ -1,6 +1,6 @@
 # Refactoring: Monolithe aufteilen und Kommentare/JSDoc nachziehen
 
-Status: GEPLANT / REVIEW EINGEARBEITET (2026-12-20) — Analyse und Plan, noch keine Umsetzung.
+Status: TEILWEISE UMGESETZT (Guardrails angelegt, 2026-12-20) / REFACTORING GEPLANT — Analyse und Plan stehen; Code-Refactoring noch nicht begonnen.
 Beitrag zum Vertrauensvertrag: Änderbarkeit, Reviewbarkeit und
 Regressionssicherheit der bestehenden Funktionen erhalten, ohne neue
 Abhängigkeiten oder Verhaltensänderungen.
@@ -33,6 +33,7 @@ CSS-Layer sind an zwei Stellen nicht mehr vollständig geschlossen.
 | Repositories | `server/repositories/task-repo.js` / `project-repo.js` | 465 / 420 | 12 / 8 | Große Closure-Repositories mit Mischung aus SQL, Mapping, Restore und Zugriffsregeln |
 | CSS Components | `public/styles/components.css` | 1230 | 34 (2,9 %) | `@layer components` endet bei Z. 1001; ca. 229 Z. (Table Picker, Callouts, Editor-Tabellenfarben, Code-Bar) sind unlayered |
 | CSS Views | `public/styles/views.css` | 1281 | 53 (4,5 %) | `@layer views` endet bei Z. 580; ca. 701 Z. Projekt-CSS sind unlayered und umgehen damit die Layer-Präzedenz |
+| CSS Layout | `public/styles/layout.css` | 462 | 20 (4,3 %) | `@layer layout` endet bei Z. 458; 4 Z. (`due-slot`) sind unlayered |
 | E2E-Tests | `tests/ui.e2e.test.js` / `ui.editor.e2e.test.js` / `regressions.e2e.test.js` | 2333 / 1373 / 907 | 157 / 83 / 30 | 35 / 17 / 19 Tests plus duplizierte Helfer (`withPage`, `setupAlice`, `login`, Editor-Helfer) pro Datei |
 
 Weitere Beobachtungen:
@@ -44,6 +45,8 @@ Weitere Beobachtungen:
   erklärt.
 - **Keine Größen-Guardrail:** Neue Features wurden ohne Datei-/Funktionsbudget
   ergänzt; ein weiterer Editor-Commit würde den Monolithen erneut vergrößern.
+  Inzwischen liegt `tests/architecture.test.js` mit Baseline-Ratchet als
+  Schutznetz bereit; die Altlasten dürfen nur noch schrumpfen.
 - **Tests koppeln an Monolithen:** `tests/ui.static.test.js` liest einzelne
   Dateien als String und prüft Inhalte von `rich-editor.js`,
   `project-view.js`, `components.css` usw. Ein Split muss diese
@@ -126,23 +129,33 @@ Weitere Beobachtungen:
 
 ### Phase 0 — Baseline, Guardrails und Test-Vorbereitung
 
+- **Guardrails angelegt (2026-12-20):** `tests/architecture.test.js` +
+  `tests/architecture.baseline.json`, registriert in `FAST_TESTS` und
+  `STATIC_TESTS` (`scripts/run-tests.sh`). Enthalten:
+  - Größen-Ratchet mit harten Grenzen: pure JS 300 Z., UI-Views 350 Z.,
+    CSS/Tests 400 Z. (Daten-Dictionaries wie Locales ausgenommen), 30 bestehende
+    Monolithen als Baseline, die nur schrumpfen darf; jede Schrumpfung muss die
+    Baseline senken, unter dem Limit wird der Eintrag entfernt.
+  - Modulkopf-Pflicht und JSDoc vor exportierten Funktionen für neue Dateien;
+    bestehende Dateien stehen in `existingFiles`, damit Altlasten nicht
+    nachträglich blockieren.
+  - ESM-Importgraph ab `public/js/main.js` plus Script-Einstiegen: Auflösung,
+    DFS-Zyklusprüfung, Erreichbarkeit aller Frontend-Module und statische
+    Auslieferung (HTTP 200, JavaScript/CSS-Content-Type).
+  - CSS-Layer-Vertrag: jede Regel im `@layer`, kein Wiederöffnen nach dem
+    Schließen, keine Regeln nach Layer-Ende; `main.css` muss alle Partials
+    importieren. Die drei bekannten Altlasten (`components.css`, `views.css`,
+    `layout.css`) sind temporär exempt und müssen beim Phase-1-Split entfernt
+    werden.
 - Baseline festhalten: bestehende Unit-/API-/Static-/E2E-Suiten vor dem ersten
   Schnitt ausführen (Fast-Suite für schnelle Runden, E2E separat) plus
   Desktop-Smoke (`npm run test:desktop`) als Referenz für die Electron-Pfade.
-- Größen-Guardrail ergänzen: `tests/module-size.test.js` (oder Erweiterung der
-  Static-Tests) mit einer kleinen, explizit gepflegten Legacy-Allowlist der
-  aktuellen Monolithen. Neue Dateien > 250 Zeilen oder Wachstum eines
-  allowlisteten Monolithen schlagen fehl; beim Split wird der Eintrag entfernt.
-  Ausnahmen nur für reine Datendateien (z. B. Locale-Dictionary) mit Begründung.
 - Gemeinsame E2E-Helfer nach `tests/helpers/e2e-ui.js` extrahieren
   (`withPage`, `setupAlice`, `login`, `openTask`, Editor-Selektor,
   Clipboard-/Bild-Helfer). Noch keine Testdateien fachlich aufteilen, nur
   Duplikate entfernen und Fehlerhygiene vereinheitlichen. Die Helfer sind vor
   Phase 1 fertig, damit der CSS-Commit bereits mit ihnen und der vollen Suite
   läuft.
-- Import-Graph-Guardrail vorbereiten: Static-Test löst alle relativen ESM-Imports
-  ab `public/js/main.js` auf, prüft per DFS Zyklusfreiheit und dass jede Datei
-  statisch ausgeliefert wird (HTTP 200, `Content-Type: text/javascript`).
 - Static-Contract-Helfer vorbereiten: Modulgruppen statt Einzeldatei lesen
   (z. B. alle `public/js/components/rich-editor/**` + Fassade, alle importierten
   CSS-Dateien einer Layergruppe), damit spätere Splits die Contracts nicht
@@ -338,9 +351,10 @@ Delete), `pages/autosave.js` (Schedule/Flush/Konflikt/Reload) und
   Lesehilfsfunktion für alle Dateien einer Gruppe), CSS-Layer-Contract und
   Import-Auflösung für neue Module ergänzen; keine Contract-Prüfung ersatzlos
   streichen.
-- `tests/module-size.test.js` als Guardrail gegen neue Monolithen; Unit-Tests
-  für extrahierte pure Logik (z. B. `paste-sanitizer`, Tabellen-Helfer,
-  Mathe-Offsets) ergänzen, wo der Aufwand klein und der Nutzen hoch ist.
+- `tests/architecture.test.js` beim Split aktuell halten (Baseline senken,
+  CSS-Exempts entfernen); Unit-Tests für extrahierte pure Logik
+  (z. B. `paste-sanitizer`, Tabellen-Helfer, Mathe-Offsets) ergänzen, wo der
+  Aufwand klein und der Nutzen hoch ist.
 - Import-Graph-Test: DFS-Zyklusprüfung und statische Erreichbarkeit jeder
   Frontend-Datei (200 + `text/javascript`); nach jedem Browser-ESM-Split auch
   `npm run test:desktop` (Electron-Smoke) ausführen.
@@ -392,8 +406,10 @@ Delete), `pages/autosave.js` (Schedule/Flush/Konflikt/Reload) und
 - [ ] E2E-Helfer sind zentralisiert; große E2E-Dateien sind fachlich
       geschnitten und in `scripts/run-tests.sh` registriert; kein Testfall
       geht verloren.
-- [ ] `tests/module-size.test.js` verhindert neue Monolithen >250 Z. (mit
-      begründeter, schrumpfender Legacy-Allowlist).
+- [x] Guardrails aus Phase 0 angelegt: `tests/architecture.test.js` +
+      `tests/architecture.baseline.json` verhindern neue Monolithen (300/350/400
+      Z. je Dateityp), Importzyklen, unerreichbare Module und neue
+      Layer-Verstöße; Altlasten-Baseline nur schrumpfend.
 - [ ] Exporte haben JSDoc; die genannten heiklen Bereiche haben nachvollziehbare
       „Why“-Kommentare; `docs/architecture.md` ist aktualisiert.
 - [ ] Import-Graph ist azyklisch (DFS-Test); alle Frontend-Module werden

@@ -62,6 +62,7 @@ fi
 # --- Test suites (file lists) -----------------------------------------------
 # "fast" = everything except browser E2E: stable, fast, ideal for refactors.
 FAST_TESTS=(
+  tests/architecture.test.js
   tests/api.admin.test.js
   tests/api.attachments.test.js
   tests/api.auth.test.js
@@ -136,6 +137,7 @@ API_TESTS=(
 )
 
 STATIC_TESTS=(
+  tests/architecture.test.js
   tests/ui.static.test.js
 )
 
