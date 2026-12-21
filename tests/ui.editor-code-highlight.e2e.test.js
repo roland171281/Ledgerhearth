@@ -118,3 +118,22 @@ test('editor: existing Python code blocks are highlighted on open', async (t) =>
     assert.ok(hl.function.includes('greet'));
   });
 });
+
+test('editor: multiline code blocks with <br> and language aliases highlight correctly', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const note = '<pre><code class="language-c++">int main() {<br>  return 0;<br>}</code></pre>';
+  await alice('POST', '/api/tasks', { title: 'CodeMultiline', list: 'inbox', note });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await openTask(page, 'CodeMultiline');
+    await page.waitForFunction(() => [...(CSS.highlights.get('mytodos-code-keyword') || [])].some((r) => r.toString() === 'return'));
+    const hl = await highlightTexts(page, ['keyword', 'number', 'function']);
+    assert.ok(hl.keyword.includes('int'));
+    assert.ok(hl.keyword.includes('return'));
+    assert.ok(hl.number.includes('0'));
+    assert.ok(hl.function.includes('main'));
+  });
+});

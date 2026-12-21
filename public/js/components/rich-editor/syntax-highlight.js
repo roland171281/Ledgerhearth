@@ -51,6 +51,16 @@ const TYPES = {
   ruby: 'Array Boolean Float Hash Integer NilClass Object String Symbol',
 };
 
+const LANG_ALIASES = {
+  'c++': 'cpp', 'c#': 'csharp', js: 'javascript', jsx: 'javascript',
+  ts: 'typescript', tsx: 'typescript', py: 'python', sh: 'bash',
+  shell: 'bash', yml: 'yaml', md: 'markdown', htm: 'html',
+  ps1: 'powershell', rb: 'ruby', rs: 'rust', docker: 'dockerfile',
+};
+function normalizeLanguage(lang) {
+  return LANG_ALIASES[lang] || lang;
+}
+
 const configCache = new Map();
 function configFor(lang) {
   if (configCache.has(lang)) return configCache.get(lang);
@@ -172,23 +182,32 @@ function tokenizeMarkup(text) {
   return tokens;
 }
 
-function tokenRanges(root, lang, text) {
+function codeTextAndNodes(root) {
+  const nodes = [];
+  let text = '';
+  (function walk(node) {
+    if (node.nodeType === 3) {
+      const start = text.length;
+      text += node.nodeValue;
+      nodes.push({ node, start, end: text.length });
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    if (node.tagName === 'BR') { text += '\n'; return; }
+    for (const child of node.childNodes) walk(child);
+  })(root);
+  return { text, nodes };
+}
+
+function tokenRanges(nodes, lang, text) {
   const out = new Map();
-  if (!text || !lang || lang === 'markdown' || lang === 'diff') return out;
-  const tokens = MARKUP.has(lang)
+  const normalized = normalizeLanguage(lang);
+  if (!text || !normalized || normalized === 'markdown' || normalized === 'diff') return out;
+  const tokens = MARKUP.has(normalized)
     ? tokenizeMarkup(text)
-    : tokenizeCode(text, configFor(lang));
+    : tokenizeCode(text, configFor(normalized));
   if (!tokens.length) return out;
 
-  const nodes = [];
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let total = 0;
-  let node;
-  while ((node = walker.nextNode())) {
-    const len = node.nodeValue.length;
-    nodes.push({ node, start: total, end: total + len });
-    total += len;
-  }
   for (const tok of tokens) {
     let idx = 0;
     while (idx < nodes.length && nodes[idx].end <= tok.start) idx++;
@@ -241,12 +260,12 @@ export function highlightCodeBlocks(root) {
   for (const pre of preSet) {
     const codeEl = [...pre.children].find((el) => el.tagName === 'CODE') || pre.querySelector('code');
     const target = codeEl || pre;
-    const text = target.textContent || '';
+    const { text, nodes } = codeTextAndNodes(target);
     const lang = codeLanguageOf(pre).toLowerCase();
     const sig = lang + '\0' + text;
     let cached = state.get(pre);
     if (!cached || cached.sig !== sig) {
-      cached = { sig, ranges: tokenRanges(target, lang, text) };
+      cached = { sig, ranges: tokenRanges(nodes, lang, text) };
       state.set(pre, cached);
     }
     collect(cached);
