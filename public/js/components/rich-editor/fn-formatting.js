@@ -38,6 +38,32 @@ export function installFormatting(__ctx) {
   
   
   
+    // Insert a block-level element when the selection is not inside a block
+    // (for example after opening a task and clicking the toolbar directly).
+    function insertBlockAtSelection(node) {
+      const sel = window.getSelection();
+      const range = sel && sel.rangeCount && __ctx.selValid(sel.getRangeAt(0))
+        ? sel.getRangeAt(0)
+        : null;
+      if (range && range.startContainer === __ctx.ed) {
+        const ref = __ctx.ed.childNodes[range.startOffset] || null;
+        __ctx.ed.insertBefore(node, ref);
+        return node;
+      }
+      let top = null;
+      if (range) {
+        let n = range.startContainer.nodeType === 3
+          ? range.startContainer.parentElement
+          : range.startContainer;
+        while (n && n.parentElement && n.parentElement !== __ctx.ed) n = n.parentElement;
+        if (n && n.parentElement === __ctx.ed) top = n;
+      }
+      if (top) top.parentNode.insertBefore(node, top.nextSibling);
+      else __ctx.ed.appendChild(node);
+      return node;
+    }
+  
+  
     function insertCallout(kind) {
       const safe = ['info','warning','decision'].includes(kind) ? kind : 'info';
       const block = __ctx.currentBlock();

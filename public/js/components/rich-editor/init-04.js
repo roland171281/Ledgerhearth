@@ -57,7 +57,17 @@ export function runInit04(__ctx) {
   
     __ctx.ensureCaret = () => {
       const sel = window.getSelection();
-      if (!sel || !sel.rangeCount || !__ctx.selValid(sel.getRangeAt(0))) __ctx.placeCaretAtEnd(__ctx.ed);
+      if (sel && sel.rangeCount && __ctx.selValid(sel.getRangeAt(0))) return;
+      // Put the caret inside the last editable block instead of at the editor
+      // root, so toolbar commands (quote/callout) act on that block.
+      let target = __ctx.ed.lastElementChild;
+      if (target && (target.tagName === 'UL' || target.tagName === 'OL')) target = target.lastElementChild;
+      if (target && target.tagName === 'TABLE') {
+        const cells = target.querySelectorAll('td, th');
+        target = cells[cells.length - 1] || null;
+      }
+      if (target && target !== __ctx.ed && !['HR', 'IMG'].includes(target.tagName)) __ctx.placeCaretAtEnd(target);
+      else __ctx.placeCaretAtEnd(__ctx.ed);
     };
   
   
