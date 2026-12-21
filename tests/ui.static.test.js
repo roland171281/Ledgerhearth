@@ -280,6 +280,10 @@ test('UI contract: code block language picker', () => {
   assert.match(editor, /codeLanguageLabel\(__ctx\.codeLanguageOf\(pre\)\)/);
   assert.match(editor, /if \(__ctx\.codeLangMenuEl && !__ctx\.codeLangMenuEl\.hidden && e\.key === 'Escape'\)/);
   assert.match(editor, /\(tag === 'pre' \|\| tag === 'code'\) && name === 'class'/);
+  assert.match(editor, /function ensureCodeElement\(pre\)/);
+  assert.match(editor, /function highlightCodeBlocks\(root\)/);
+  assert.match(components, /::highlight\(mytodos-code-keyword\)/);
+  assert.match(components, /body\.dark ::highlight\(mytodos-code-keyword\)/);
 
   // Floating language menu is viewport-clamped/fixed and theme-aware.
   assert.match(components, /\.code-bar \{[\s\S]*?position:absolute; z-index:646;/);

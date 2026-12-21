@@ -145,6 +145,7 @@ export function runInit01(__ctx) {
   
   
     __ctx.applyWidthFallback();
+    __ctx.highlightCodeBlocks(__ctx.ed);
   
   
     if (__ctx.readOnly) {

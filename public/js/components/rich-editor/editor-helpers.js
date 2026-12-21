@@ -43,11 +43,25 @@ function removeLanguageClass(el) {
   if (rest.length) el.className = rest.join(' ');
   else el.removeAttribute('class');
 }
+function ensureCodeElement(pre) {
+  if (!pre || pre.tagName !== 'PRE') return null;
+  let codeEl = [...pre.children].find((el) => el.tagName === 'CODE') || pre.querySelector('code');
+  if (!codeEl) {
+    codeEl = document.createElement('code');
+    while (pre.firstChild) codeEl.appendChild(pre.firstChild);
+    pre.appendChild(codeEl);
+  } else if (codeEl.parentElement === pre) {
+    for (const child of [...pre.childNodes]) {
+      if (child !== codeEl) codeEl.appendChild(child);
+    }
+  }
+  return codeEl;
+}
 function setCodeBlockLanguage(pre, value) {
   if (!pre) return;
   const lang = String(value || '').trim();
   const safe = /^[A-Za-z0-9_+#.-]{1,32}$/.test(lang) ? lang : '';
-  const codeEl = [...pre.children].find((el) => el.tagName === 'CODE') || pre.querySelector('code');
+  const codeEl = ensureCodeElement(pre);
   removeLanguageClass(pre);
   if (codeEl) removeLanguageClass(codeEl);
   if (safe) (codeEl || pre).classList.add('language-' + safe);
@@ -62,5 +76,5 @@ function tableBgPaletteHtml() {
 export {
   TABLE_BG_HUES, TABLE_BG_TONES, CODE_LANGUAGE_VALUES, CODE_LANGUAGE_NAMES,
   codeLanguageLabel, codeLanguageClassValue, codeLanguageOf,
-  removeLanguageClass, setCodeBlockLanguage, tableBgPaletteHtml,
+  removeLanguageClass, ensureCodeElement, setCodeBlockLanguage, tableBgPaletteHtml,
 };

@@ -99,6 +99,7 @@ export function installCodeBar(__ctx) {
   
   
     function updateCodeBar() {
+      __ctx.highlightCodeBlocks(__ctx.ed);
       if (__ctx.readOnly || !__ctx.codeBarEl) { __ctx.hideCodeBar(); return; }
       const pre = __ctx.selectedCodeBlock();
       if (!pre) { __ctx.hideCodeBar(); return; }

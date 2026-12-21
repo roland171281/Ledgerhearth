@@ -1,0 +1,19 @@
+/* Syntax highlighting for code blocks via CSS Custom Highlight API */
+@layer components {
+::highlight(mytodos-code-comment) { color: #7b8794; font-style: italic; }
+::highlight(mytodos-code-string) { color: #2f9e63; }
+::highlight(mytodos-code-number) { color: #c76a15; }
+::highlight(mytodos-code-keyword) { color: #b05cc7; font-weight: 600; }
+::highlight(mytodos-code-type) { color: #3f8fd6; }
+::highlight(mytodos-code-function) { color: #4a7dff; }
+::highlight(mytodos-code-tag) { color: #d9534f; }
+::highlight(mytodos-code-attr) { color: #9a59b5; }
+body.dark ::highlight(mytodos-code-comment) { color: #9aa7b4; }
+body.dark ::highlight(mytodos-code-string) { color: #7fd39b; }
+body.dark ::highlight(mytodos-code-number) { color: #f0a35e; }
+body.dark ::highlight(mytodos-code-keyword) { color: #d29bf0; }
+body.dark ::highlight(mytodos-code-type) { color: #7cc4f5; }
+body.dark ::highlight(mytodos-code-function) { color: #8ab0ff; }
+body.dark ::highlight(mytodos-code-tag) { color: #ff8c85; }
+body.dark ::highlight(mytodos-code-attr) { color: #c4a2f5; }
+}

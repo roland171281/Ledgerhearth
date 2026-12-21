@@ -24,18 +24,22 @@ test('editor: toolbar menus expose all block and insert commands', async (t) => 
     await page.locator('#editor-wrap .tb-btn[data-menu="text"]').click();
     const textItems = await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents();
     assert.deepEqual(textItems, ['Absatz', 'Überschrift 1', 'Überschrift 2', 'Überschrift 3']);
+    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-ico').allTextContents(), ['¶', 'H1', 'H2', 'H3']);
     await page.locator('#editor-wrap .tb-btn[data-menu="text"]').click();
 
     await page.locator('#editor-wrap .tb-btn[data-menu="list"]').click();
     assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents(), ['Aufzählung', 'Nummerierte Liste', 'Checkliste']);
+    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-ico').allTextContents(), ['•', '1.', '☑']);
     await page.locator('#editor-wrap .tb-btn[data-menu="list"]').click();
 
     await page.locator('#editor-wrap .tb-btn[data-menu="codeblock"]').click();
     assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents(), ['Code-Block', 'Zitat', 'Hinweis', 'Warnung', 'Entscheidung']);
+    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-ico').allTextContents(), ['</>', '„', 'i', '!', '◈']);
     await page.locator('#editor-wrap .tb-btn[data-menu="codeblock"]').click();
 
     await page.locator('#editor-wrap .tb-btn[data-menu="insert"]').click();
     assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents(), ['Link', 'Bild einfügen', 'Tabelle', 'Formel', 'Formelblock', 'Trennlinie', 'Screenshot']);
+    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-ico').allTextContents(), ['↗', '▣', '▦', '∑', '∑', '―', '◉']);
     await page.locator('#editor-wrap .toolbar').click({ position: { x: 1, y: 1 } });
     assert.equal(await page.locator('#editor-wrap .editor-menu').isVisible(), false);
   });

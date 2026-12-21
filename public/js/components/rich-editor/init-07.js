@@ -14,6 +14,7 @@ export function runInit07(__ctx) {
   
   
     __ctx.ed.addEventListener('input', () => {
+      __ctx.highlightCodeBlocks(__ctx.ed);
       if (__ctx.maybeConvertMathTyping()) { __ctx.updateSlash(); __ctx.updateBlockLabel(); return; }
       __ctx.scheduleHistory(); __ctx.updateSlash(); __ctx.updateBlockLabel();
       if (__ctx.tableBarEl && !__ctx.tableBarEl.hidden) __ctx.positionTableBar();

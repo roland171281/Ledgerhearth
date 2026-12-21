@@ -7,6 +7,7 @@ import * as pasteHelpers from './rich-editor/paste-sanitizer.js';
 import * as mathDom from './rich-editor/math-dom.js';
 import * as editorHelpers from './rich-editor/editor-helpers.js';
 import * as screenshot from './rich-editor/screenshot.js';
+import { highlightCodeBlocks } from './rich-editor/syntax-highlight.js';
 import { installCoreHistory } from './rich-editor/fn-core-history.js';
 import { installFormatting } from './rich-editor/fn-formatting.js';
 import { installPasteBar } from './rich-editor/fn-paste-bar.js';
@@ -42,7 +43,7 @@ import { runInit07 } from './rich-editor/init-07.js';
 function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = false } = {}) {
   const __ctx = {
     wrap, getHtml, setHtml, getProjectId, readOnly,
-    api, iconSvg, tr,
+    api, iconSvg, tr, highlightCodeBlocks,
     ...pasteHelpers, ...mathDom, ...editorHelpers, ...screenshot,
   };
   Object.defineProperty(__ctx, 'shotPoll', {
@@ -76,6 +77,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       __ctx.ed.innerHTML = html || __ctx.EMPTY_HTML;
       __ctx.hydrateMath(__ctx.ed);
       __ctx.applyWidthFallback();
+      __ctx.highlightCodeBlocks(__ctx.ed);
       __ctx.resetHistory();
     },
     focus() { __ctx.ed.focus(); },

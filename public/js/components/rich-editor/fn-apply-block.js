@@ -61,8 +61,15 @@ export function installApplyBlock(__ctx) {
             const list = document.createElement(id === 'ul' ? 'ul' : 'ol');
             const li = document.createElement('li'); li.innerHTML = '<br>'; list.appendChild(li); __ctx.ed.appendChild(list);
             __ctx.placeCaret(li, true);
+          } else if (id === 'code') {
+            const pre = document.createElement('pre');
+            const code = document.createElement('code');
+            code.innerHTML = '<br>';
+            pre.appendChild(code);
+            __ctx.ed.appendChild(pre);
+            __ctx.placeCaret(code, true);
           } else {
-            const tag = id === 'quote' ? 'blockquote' : id === 'code' ? 'pre' : id;
+            const tag = id === 'quote' ? 'blockquote' : id;
             const el = document.createElement(tag); el.innerHTML = '<br>'; __ctx.ed.appendChild(el); __ctx.placeCaret(el, true);
           }
           __ctx.setHtml(__ctx.currentHtml());
@@ -73,11 +80,27 @@ export function installApplyBlock(__ctx) {
       }
   
       if (id === 'p' || id === 'h1' || id === 'h2' || id === 'h3' || id === 'quote' || id === 'code') {
+        // Leaving a code block must not keep an inline <code> wrapper inside
+        // the new paragraph/heading/quote.
+        if (id !== 'code' && block) {
+          const pre = block.tagName === 'PRE' ? block : (block.closest ? block.closest('pre') : null);
+          if (pre) {
+            const preCode = [...pre.children].find((el) => el.tagName === 'CODE');
+            if (preCode) __ctx.unwrapElement(preCode);
+          }
+        }
         const tag = id === 'quote' ? 'blockquote' : id === 'code' ? 'pre' : id;
         // Bare text directly inside the contenteditable root (Chrome does this
         // when the editor starts empty) is wrapped by formatBlock itself.
         const targetTag = block && (id === 'h1' || id === 'h2' || id === 'h3') && block.tagName === tag.toUpperCase() ? 'p' : tag;
         document.execCommand('formatBlock', false, targetTag);
+        if (id === 'code') {
+          const sel = window.getSelection();
+          let node = sel && sel.rangeCount ? sel.anchorNode : null;
+          if (node && node.nodeType === 3) node = node.parentElement;
+          const pre = node && node.closest ? node.closest('pre') : null;
+          if (pre && __ctx.ed.contains(pre)) __ctx.ensureCodeElement(pre);
+        }
         __ctx.cleanupEmptyHeadings();
         __ctx.setHtml(__ctx.currentHtml());
         __ctx.updateBlockLabel();

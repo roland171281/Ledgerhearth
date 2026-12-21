@@ -57,10 +57,13 @@ export function installMenuBubble(__ctx) {
           row.className = 'menu-item' + (idx === st.active ? ' active' : '');
           row.dataset.cmd = cmd.id;
           row.setAttribute('role', 'menuitem');
+          const ico = document.createElement('span');
+          ico.className = 'mi-ico';
+          ico.textContent = cmd.ico || '';
           const label = document.createElement('span');
           label.className = 'mi-label';
           label.textContent = cmd.label;
-          row.appendChild(label);
+          row.append(ico, label);
           if (cmd.hint && cmd.id !== 'quote') {
             const hint = document.createElement('span');
             hint.className = 'mi-hint';
