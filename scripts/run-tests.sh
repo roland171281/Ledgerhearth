@@ -109,6 +109,7 @@ E2E_TESTS=(
   tests/ui.pages.e2e.test.js
   tests/ui.editor.e2e.test.js
   tests/ui.editor-formatting.e2e.test.js
+  tests/ui.editor-inline-code.e2e.test.js
   tests/ui.editor-tables.e2e.test.js
   tests/ui.editor-callouts.e2e.test.js
   tests/ui.editor-math.e2e.test.js
