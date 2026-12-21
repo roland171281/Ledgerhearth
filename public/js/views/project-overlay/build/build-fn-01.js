@@ -77,7 +77,7 @@ export function installBuildFn01(__ctx, __lc) {
                 __lc.updateDescSizeClass();
                 __ctx.scheduleDescription(p.id, html);
               },
-              { getProjectId: () => __ctx.openId, readOnly: !canWrite },
+              { getProjectId: () => __ctx.openId, readOnly: !canWrite, showMore: false },
             );
             editor.element.addEventListener('blur', () => {
               const p = __ctx.projectById(__ctx.openId);
@@ -110,6 +110,7 @@ export function installBuildFn01(__ctx, __lc) {
               host,
               pages,
               readOnly: !canWrite,
+              showMore: false,
               getProjectId: () => __ctx.openId,
               onCreate: async () => {
                 const page = await __ctx.api.createProjectPage(__ctx.openId, { title: __ctx.tr('Neue Seite'), content: '' });

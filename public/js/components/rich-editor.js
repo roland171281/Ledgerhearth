@@ -40,9 +40,9 @@ import { runInit07 } from './rich-editor/init-07.js';
  * Feature modules receive a shared context object with DOM refs, state and actions;
  * wiring runs only after all feature installers have registered their methods.
  */
-function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = false } = {}) {
+function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = false, showMore = true } = {}) {
   const __ctx = {
-    wrap, getHtml, setHtml, getProjectId, readOnly,
+    wrap, getHtml, setHtml, getProjectId, readOnly, showMore,
     api, iconSvg, tr, highlightCodeBlocks,
     ...pasteHelpers, ...mathDom, ...editorHelpers, ...screenshot,
   };

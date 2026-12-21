@@ -181,8 +181,9 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     await page.locator('[data-testid="project-description"] .editor').waitFor();
     assert.match(await page.locator('[data-testid="project-description"] .editor').innerText(), /Basis-Text/);
     assert.equal(await page.locator('[data-testid="project-page-add"]').isVisible(), true);
-    // The opt-in button sits inside the editor toolbar (right next to Screenshot).
+    // The opt-in button sits inside the editor toolbar; the three-dot menu is hidden in descriptions.
     assert.equal(await page.locator('[data-testid="project-description"] .toolbar [data-testid="project-page-add"]').count(), 1);
+    assert.equal(await page.locator('[data-testid="project-description"] .toolbar [data-menu="more"]').count(), 0);
 
     // Opt in: the first page turns the card into page tabs; description stays.
     await page.locator('[data-testid="project-page-add"]').click();
@@ -192,6 +193,7 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     // Add + collapse live in the rail header; title sits under the toolbar, above the text area.
     assert.equal(await page.locator('.pages-rail-head [data-testid="page-add"]').count(), 1);
     assert.equal(await page.locator('.pages-rail-head [data-el="railToggle"]').count(), 1);
+    assert.equal(await page.locator('.pages-editor .toolbar [data-menu="more"]').count(), 0);
     const structure = await page.evaluate(() => {
       const toolbar = document.querySelector('.pages-editor .toolbar');
       const title = document.querySelector('.pages-title');
