@@ -1,0 +1,197 @@
+'use strict';
+
+/**
+ * Factory module createTaskRepo: functions (task-repo-fn-02).
+ */
+
+function installTaskRepoFn02(__ctx) {
+  
+  
+    async function createTask(userId, input = {}, actor = 'system') {
+      const id = input.id ? String(input.id) : __ctx.uid('t');
+      const list = __ctx.LISTS.has(input.list) ? input.list : 'inbox';
+      const done = !!input.done || list === 'done';
+      const createdAt = input.createdAt || new Date().toISOString();
+      const completedAt = done ? (input.completedAt || new Date().toISOString()) : null;
+      const prevList = input.prevList !== undefined
+        ? (input.prevList ? String(input.prevList) : null)
+        : (list === 'working' ? 'backlog' : list);
+      const title = String(input.title || '');
+      const waitingFor = String(input.waitingFor || '');
+      const due = String(input.due || '');
+      const note = String(input.note || '');
+      const priority = __ctx.clampPriority(input.priority);
+      const tagList = __ctx.normTags(input.tags);
+  
+      await __ctx.db.transaction(async (tx) => {
+        // Only active, owned projects may receive a task (no-op without projectId;
+        // legacy clients that never send projectId keep working unchanged).
+        const projectId = await __ctx.assertAssignable(tx, userId, input.projectId);
+        await tx.query(
+          `INSERT INTO tasks (id, user_id, owner_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list, project_id)
+           VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          [id, userId, title, list, done, createdAt, completedAt, waitingFor, due, note, priority, prevList, projectId]
+        );
+  
+        for (const raw of tagList) {
+          const canon = await __ctx.tags.ensureTag(tx, userId, raw);
+          if (canon) {
+            await tx.query(
+              'INSERT INTO task_tags (user_id, task_id, tag_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+              [userId, id, canon]
+            );
+          }
+        }
+  
+        if (Array.isArray(input.subtasks)) {
+          for (let i = 0; i < input.subtasks.length; i++) {
+            const s = input.subtasks[i];
+            await tx.query(
+              `INSERT INTO subtasks (id, task_id, user_id, title, done, note, position)
+               VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+              [s.id ? String(s.id) : __ctx.uid('s'), id, userId, String(s.title || ''), !!s.done, String(s.note || ''), i]
+            );
+          }
+        }
+  
+        if (Array.isArray(input.comments)) {
+          for (const c of input.comments) {
+            const text = String(c.text || '').trim();
+            if (!text) continue;
+            await tx.query(
+              `INSERT INTO comments (id, task_id, user_id, text, created_at)
+               VALUES ($1, $2, $3, $4, $5)`,
+              [c.id ? String(c.id) : __ctx.uid('c'), id, userId, text, c.createdAt || new Date().toISOString()]
+            );
+          }
+        }
+  
+        if (Array.isArray(input.workDays)) {
+          const hrsMap = input.workHours || {};
+          for (const d of input.workDays) {
+            if (!__ctx.DATE_RE.test(String(d))) continue;
+            await tx.query(
+              `INSERT INTO work_logs (user_id, task_id, work_date, hours, task_title)
+               VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+              [userId, id, d, __ctx.clampHours(hrsMap[d] || 0), title]
+            );
+          }
+        }
+  
+        const newSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, id);
+        await __ctx.history.recordHistoryTx(tx, { userId, taskId: id, actor, action: 'create', oldSnap: null, newSnap });
+      });
+  
+      return __ctx.getTaskById(userId, id);
+    }
+  
+  
+  
+    async function getTaskById(userId, taskId) {
+      const state = await __ctx.getState(userId);
+      return state.tasks.find((t) => t.id === taskId) || null;
+    }
+  
+  
+  
+    async function updateTask(userId, taskId, patch = {}, actor = 'system') {
+      let transferredOwner = null;
+      return __ctx.db.transaction(async (tx) => {
+        if (!(await __ctx.access.canEditTask(tx, userId, taskId))) return null;
+        const oldSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
+        if (!oldSnap) return null;
+  
+        const sets = ['updated_at = NOW()'];
+        const vals = [];
+        const addSet = (col, val) => {
+          vals.push(val);
+          sets.push(`${col} = $${vals.length}`);
+        };
+  
+        if (patch.title !== undefined) addSet('title', String(patch.title));
+        if (patch.list !== undefined) {
+          if (!__ctx.LISTS.has(patch.list)) throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Unbekannte Liste: ' + patch.list);
+          addSet('list', patch.list);
+        }
+        if (patch.done !== undefined) addSet('done', !!patch.done);
+        if (patch.completedAt !== undefined) addSet('completed_at', patch.completedAt || null);
+        if (patch.waitingFor !== undefined) addSet('waiting_for', String(patch.waitingFor));
+        if (patch.due !== undefined) addSet('due', String(patch.due));
+        if (patch.note !== undefined) addSet('note', String(patch.note));
+        if (patch.priority !== undefined) addSet('priority', __ctx.clampPriority(patch.priority));
+        if (patch.prevList !== undefined) addSet('prev_list', patch.prevList ? String(patch.prevList) : null);
+        if (patch.projectId !== undefined) {
+          // null clears the assignment; a value must be an active editable project.
+          addSet('project_id', await __ctx.assertAssignable(tx, userId, patch.projectId));
+        }
+        if (patch.ownerId !== undefined) {
+          if (!(await __ctx.access.canTransferTask(tx, userId, taskId))) {
+            throw new __ctx.HttpError(403, __ctx.ERROR_CODES.PROJECT_FORBIDDEN, 'Keine Berechtigung zum Übertragen dieser Aufgabe');
+          }
+          const task = await __ctx.access.taskRow(tx, taskId);
+          const nextOwner = patch.ownerId ? String(patch.ownerId) : null;
+          if (task.project_id) {
+            if (!nextOwner) throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Projektaufgaben brauchen einen Owner');
+            const role = await __ctx.access.roleFor(tx, nextOwner, task.project_id);
+            if (role !== 'owner' && role !== 'editor') {
+              throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Neuer Owner muss Owner oder Editor im Projekt sein');
+            }
+          }
+          addSet('owner_id', nextOwner);
+          if (nextOwner) transferredOwner = nextOwner;
+        }
+  
+        if (sets.length > 1) {
+          vals.push(taskId);
+          await tx.query(
+            `UPDATE tasks SET ${sets.join(', ')} WHERE id = $${vals.length}`,
+            vals
+          );
+        }
+  
+        if (patch.tags !== undefined) {
+          const task = await __ctx.access.taskRow(tx, taskId);
+          const dataOwner = task.owner_id || task.user_id;
+          await tx.query('DELETE FROM task_tags WHERE user_id = $1 AND task_id = $2', [dataOwner, taskId]);
+          for (const raw of __ctx.normTags(patch.tags)) {
+            const canon = await __ctx.tags.ensureTag(tx, dataOwner, raw);
+            if (canon) {
+              await tx.query(
+                'INSERT INTO task_tags (user_id, task_id, tag_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+                [dataOwner, taskId, canon]
+              );
+            }
+          }
+        }
+  
+        const newSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
+        await __ctx.history.recordHistoryTx(tx, { userId, taskId, actor, action: 'update', oldSnap, newSnap });
+  
+        return transferredOwner ? { id: taskId, ownerId: transferredOwner, ok: true } : taskId;
+      }).then((result) => {
+        if (!result) return null;
+        if (typeof result === 'string') return __ctx.getTaskById(userId, result);
+        return result;
+      });
+    }
+  
+  
+  
+    async function deleteTask(userId, taskId, actor = 'system') {
+      return __ctx.db.transaction(async (tx) => {
+        if (!(await __ctx.access.canDeleteTask(tx, userId, taskId))) return false;
+        const oldSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
+        if (!oldSnap) return false;
+        const r = await tx.query('DELETE FROM tasks WHERE id = $1', [taskId]);
+        if (r.rowCount > 0) {
+          await __ctx.history.recordHistoryTx(tx, { userId, taskId, actor, action: 'delete', oldSnap, newSnap: null });
+          return true;
+        }
+        return false;
+      });
+    }
+
+  return { createTask, getTaskById, updateTask, deleteTask };
+}
+
+module.exports = { installTaskRepoFn02 };

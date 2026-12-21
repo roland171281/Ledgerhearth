@@ -1,20 +1,5 @@
 {
-  "maxLines": {
-    "mcp/tools.js": 1174,
-    "public/js/main.js": 652,
-    "server/repositories/pages-repo.js": 404,
-    "server/repositories/project-repo.js": 420,
-    "server/repositories/task-repo.js": 465,
-    "server/repositories/user-repo.js": 392,
-    "server/routes/admin-routes.js": 329,
-    "tests/api.projects.test.js": 526,
-    "tests/documents.unit.test.js": 526,
-    "tests/mcp.test.js": 532,
-    "tests/regressions.e2e.test.js": 907,
-    "tests/ui.e2e.test.js": 2332,
-    "tests/ui.editor.e2e.test.js": 1373,
-    "tests/ui.project-layout.e2e.test.js": 481
-  },
+  "maxLines": {},
   "cssLayerExempt": [],
   "existingFiles": [
     "desktop/config.js",

@@ -69,6 +69,7 @@ FAST_TESTS=(
   tests/api.history.test.js
   tests/api.misc.test.js
   tests/api.projects.test.js
+  tests/api.project-sharing.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
   tests/api.tasks.test.js
@@ -77,10 +78,12 @@ FAST_TESTS=(
   tests/api.document-format.test.js
   tests/db.migrator.test.js
   tests/documents.unit.test.js
+  tests/documents.blocks.unit.test.js
   tests/due-date.unit.test.js
   tests/font-size.unit.test.js
   tests/i18n.test.js
   tests/mcp.test.js
+  tests/mcp.projects.test.js
   tests/mcp.http.test.js
   tests/migration.test.js
   tests/settings.unit.test.js
@@ -97,14 +100,29 @@ FAST_TESTS=(
 # Browser E2E (Playwright + real headless Chrome + real server).
 E2E_TESTS=(
   tests/ui.e2e.test.js
+  tests/ui.week.e2e.test.js
+  tests/ui.views.e2e.test.js
+  tests/ui.editor-integration.e2e.test.js
+  tests/ui.interactions.e2e.test.js
+  tests/ui.heute-projects.e2e.test.js
+  tests/ui.projects.e2e.test.js
+  tests/ui.pages.e2e.test.js
   tests/ui.editor.e2e.test.js
+  tests/ui.editor-formatting.e2e.test.js
+  tests/ui.editor-tables.e2e.test.js
+  tests/ui.editor-math.e2e.test.js
+  tests/ui.editor-math-pages.e2e.test.js
   tests/ui.project-layout.e2e.test.js
+  tests/ui.project-picker.e2e.test.js
   tests/regressions.e2e.test.js
+  tests/regressions.keyboard-due.e2e.test.js
+  tests/regressions.hours-media.e2e.test.js
 )
 
 UNIT_TESTS=(
   tests/auth.unit.test.js
   tests/documents.unit.test.js
+  tests/documents.blocks.unit.test.js
   tests/due-date.unit.test.js
   tests/font-size.unit.test.js
   tests/i18n.test.js
@@ -125,6 +143,7 @@ API_TESTS=(
   tests/api.history.test.js
   tests/api.misc.test.js
   tests/api.projects.test.js
+  tests/api.project-sharing.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
   tests/api.tasks.test.js
@@ -132,6 +151,7 @@ API_TESTS=(
   tests/api.document-format.test.js
   tests/db.migrator.test.js
   tests/mcp.test.js
+  tests/mcp.projects.test.js
   tests/mcp.http.test.js
   tests/migration.test.js
 )

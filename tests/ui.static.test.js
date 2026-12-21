@@ -131,6 +131,7 @@ test('UI contract: UI modules contain the central render/interaction functions',
   walk('public/js/components');
   walk('public/js/views');
   walk('public/js/core');
+  walk('public/js/app');
   const app = files.join('\n');
 
   const requiredFns = [
@@ -177,6 +178,7 @@ test('UI-Contract: main.js verdrahtet die wichtigsten UI-IDs/Events', () => {
   };
   walk('public/js/components');
   walk('public/js/views');
+  walk('public/js/app');
   const app = files.join('\n');
   const ids = [
     '#new-task-btn',

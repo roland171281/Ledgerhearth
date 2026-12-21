@@ -1,0 +1,184 @@
+'use strict';
+
+/**
+ * Factory module createPagesRepo: functions (pages-repo-fn-01).
+ */
+
+function installPagesRepoFn01(__ctx) {
+  
+  
+    function mapPage(row) {
+      if (!row) return null;
+      const contentFormat = row.content_format === 'blocks' ? 'blocks' : 'html';
+      return {
+        id: row.id,
+        ownerId: row.owner_id || null,
+        title: row.title || '',
+        content: row.content || '',
+        contentFormat,
+        doc: contentFormat === 'blocks' ? __ctx.parseStoredDoc(row.content_doc) : null,
+        revision: Number(row.revision) || 1,
+        position: Number(row.position) || 0,
+        createdBy: row.created_by || null,
+        updatedBy: row.updated_by || null,
+        createdAt: row.created_at || null,
+        updatedAt: row.updated_at || null,
+      };
+    }
+  
+  
+  
+    function cleanTitle(title) {
+      return String(title === undefined || title === null ? '' : title).trim();
+    }
+  
+  
+  
+    function cleanContent(content) {
+      return String(content === undefined || content === null ? '' : content);
+    }
+  
+  
+  
+    function notFound() {
+      return new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, __ctx.notFoundMessage);
+    }
+  
+  
+    function forbidden() {
+      return new __ctx.HttpError(403, __ctx.ERROR_CODES.PROJECT_FORBIDDEN, 'Keine Berechtigung für diese Seiten');
+    }
+  
+  
+  
+    function columns() {
+      return `id, ${__ctx.oc} AS owner_id, title, content, content_format, content_doc, revision, position, created_by, updated_by, created_at, updated_at`;
+    }
+  
+  
+  
+    async function findPage(q, pageId) {
+      const r = await q.query(`SELECT ${__ctx.columns()} FROM ${__ctx.t} WHERE id = $1`, [pageId]);
+      return r.rows[0] || null;
+    }
+  
+  
+  
+    async function listRows(q, ownerId) {
+      const r = await q.query(
+        `SELECT ${__ctx.columns()} FROM ${__ctx.t} WHERE ${__ctx.oc} = $1 ORDER BY position ASC, id ASC`,
+        [ownerId]
+      );
+      return r.rows.map(__ctx.mapPage);
+    }
+  
+  
+  
+    async function metaRows(q, ownerId) {
+      const r = await q.query(
+        `SELECT id, title FROM ${__ctx.t} WHERE ${__ctx.oc} = $1 ORDER BY position ASC, id ASC`,
+        [ownerId]
+      );
+      return r.rows.map((row) => ({ id: row.id, title: row.title || '' }));
+    }
+  
+  
+  
+    async function requireRead(q, userId, ownerId) {
+      const access = await __ctx.resolveAccess(q, userId, ownerId);
+      if (!access || !access.read) throw __ctx.notFound();
+      return access;
+    }
+  
+  
+    async function requireWrite(q, userId, ownerId) {
+      const access = await __ctx.resolveAccess(q, userId, ownerId);
+      if (!access || !access.read) throw __ctx.notFound();
+      if (!access.write) throw __ctx.forbidden();
+      return access;
+    }
+  
+  
+  
+    async function getPage(userId, pageId) {
+      const row = await __ctx.findPage(__ctx.db, pageId);
+      if (!row) throw __ctx.notFound();
+      await __ctx.requireRead(__ctx.db, userId, row.owner_id);
+      return __ctx.mapPage(row);
+    }
+  
+  
+  
+    async function listPages(userId, ownerId) {
+      await __ctx.requireRead(__ctx.db, userId, ownerId);
+      return __ctx.listRows(__ctx.db, ownerId);
+    }
+  
+  
+  
+    async function createPage(userId, ownerId, input = {}, actor = 'system') {
+      await __ctx.requireWrite(__ctx.db, userId, ownerId);
+      const title = __ctx.cleanTitle(input.title);
+      const formatInput = __ctx.validateFormat(input.contentFormat ?? input.content_format);
+      const docInput = __ctx.parseDocInput(input);
+      const hasContent = input.content !== undefined;
+  
+      let contentFormat = 'html';
+      let doc = null;
+      let content = '';
+  
+      if (docInput.provided) {
+        if (formatInput === 'html') {
+          throw __ctx.validationError('doc/markdown kann nicht mit contentFormat html kombiniert werden');
+        }
+        if (hasContent) {
+          throw __ctx.validationError('Bitte entweder content (HTML) oder doc/markdown senden');
+        }
+        contentFormat = 'blocks';
+        doc = docInput.doc;
+        content = __ctx.docToHtml(doc);
+      } else if (formatInput === 'blocks') {
+        if (hasContent) {
+          throw __ctx.validationError('content ist bei contentFormat blocks ungültig; bitte doc oder markdown senden');
+        }
+        contentFormat = 'blocks';
+        doc = __ctx.emptyDoc();
+        content = __ctx.docToHtml(doc);
+      } else {
+        content = __ctx.cleanContent(input.content);
+      }
+  
+      const id = __ctx.uid('pg');
+      try {
+        return await __ctx.db.transaction(async (tx) => {
+          const before = __ctx.onChange ? await __ctx.metaRows(tx, ownerId) : null;
+          const nextR = await tx.query(
+            `SELECT COALESCE(MAX(position), -1) + 1 AS next FROM ${__ctx.t} WHERE ${__ctx.oc} = $1`,
+            [ownerId]
+          );
+          const position = Number(nextR.rows[0]?.next) || 0;
+          await tx.query(
+            `INSERT INTO ${__ctx.t} (id, ${__ctx.oc}, title, content, content_format, content_doc, revision, position, created_by, updated_by)
+             VALUES ($1, $2, $3, $4, $5, $6::jsonb, 1, $7, $8, $8)`,
+            [id, ownerId, title, content, contentFormat, doc ? JSON.stringify(doc) : null, position, userId]
+          );
+          const created = __ctx.mapPage(await __ctx.findPage(tx, id));
+          if (__ctx.onChange) {
+            await __ctx.onChange(tx, {
+              userId, ownerId, actor, action: 'create',
+              before, after: await __ctx.metaRows(tx, ownerId),
+            });
+          }
+          return created;
+        });
+      } catch (err) {
+        // Owner vanished between access check and insert (FK) → behave like 404.
+        if (err && (err.code === '23503' || /foreign key/i.test(String(err.message || '')))) throw __ctx.notFound();
+        throw err;
+      }
+    }
+
+  return { mapPage, cleanTitle, cleanContent, notFound, forbidden, columns, findPage, listRows, metaRows, requireRead, requireWrite, getPage, listPages, createPage };
+}
+
+module.exports = { installPagesRepoFn01 };

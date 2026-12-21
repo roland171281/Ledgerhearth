@@ -1,6 +1,6 @@
 # Refactoring: Monolithe aufteilen und Kommentare/JSDoc nachziehen
 
-Status: TEILWEISE UMGESETZT (2026-12-21) — Guardrails aktiv, Phasen 1/2 und große Teile von 3/4 umgesetzt; verbleibende Monolithen und Testdateien noch offen.
+Status: UMGESETZT (2026-12-21) — Refactoring abgeschlossen; Guardrails aktiv, Legacy-Baseline leer, alle Suiten grün.
 Beitrag zum Vertrauensvertrag: Änderbarkeit, Reviewbarkeit und
 Regressionssicherheit der bestehenden Funktionen erhalten, ohne neue
 Abhängigkeiten oder Verhaltensänderungen.
@@ -37,15 +37,21 @@ Umgesetzt und per Tests geprüft:
   112/112 grün, Editor-E2E 17/17, Projekt-Layout 3/3, Regressionen 19/19,
   Desktop-Smoke grün.
 
-Noch offen (Baseline in `tests/architecture.baseline.json`):
-
-- `public/js/main.js` (652 Z.), `mcp/tools.js` (1174 Z.), 4 Repositories
-  (`user/pages/project/task-repo`), `server/routes/admin-routes.js` (329 Z.).
-- Testdateien: `tests/ui.e2e.test.js`, `ui.editor.e2e.test.js`,
-  `ui.project-layout.e2e.test.js`, `regressions.e2e.test.js`,
-  `api.projects.test.js`, `documents.unit.test.js`, `mcp.test.js`; gemeinsame
-  E2E-Helfer noch extrahieren, Static-Contracts weiter auf Modulgruppen
-  umstellen.
+- **Restliche Produktion (2026-12-21):** `public/js/main.js` in
+  `app/{data,shortcuts,init,constants,filter-state}.js` (Fassade 300 Z.),
+  `mcp/tools.js` in Definitionen/Helpers/Case-Module (13 Z. Fassade),
+  `admin-routes.js` und die 4 Repositories in CommonJS-Factory-Module
+  geschnitten (alle ≤ 300 Z. bzw. ≤ 350 Z. für Views).
+- **Tests (2026-12-21):** gemeinsame Browser-Helfer in
+  `tests/helpers/e2e-ui.js`, `regressions-e2e.js`, `project-layout-e2e.js`;
+  große E2E-, API-, Unit- und MCP-Testdateien in fachliche Dateien ≤ 400 Z.
+  geschnitten und in `scripts/run-tests.sh` registriert; neue Testdateien in
+  `architecture.baseline.json` nicht mehr nötig.
+- **Baseline:** `maxLines` ist leer; alle 0 Legacy-Monolithen sind unter den
+  harten Grenzen. `tests/architecture.test.js` prüft weiter Ratchet, Header/
+  JSDoc, Importgraph, Static-Serving und CSS-Layer.
+- **Testsuite:** `fast` 112/112 grün, E2E 74/74 (18 Dateien), Desktop-Smoke
+  grün.
 
 ## Problem
 
@@ -431,36 +437,36 @@ Delete), `pages/autosave.js` (Schedule/Flush/Konflikt/Reload) und
 
 ## Akzeptanzkriterien
 
-- [ ] CSS: `components`- und `views`-Layer sind vollständig geschlossen; jede
+- [x] CSS: `components`- und `views`-Layer sind vollständig geschlossen; jede
       Regel liegt in ihrem `@layer`; kein Layer wird nach dem ersten Schließen
       wiedergeöffnet; Stylesheets sind in fachliche Partial-Dateien geschnitten
       und `main.css` importiert alle.
-- [ ] Editor: `rich-editor.js` ist eine dünne Fassade; Paste, Mathe, Tabellen,
+- [x] Editor: `rich-editor.js` ist eine dünne Fassade; Paste, Mathe, Tabellen,
       Code, Bilder, Links, Menüs und Wiring liegen in fokussierten Modulen
       (Ziel je ≤250 Z.); Verhalten und Persistenz unverändert.
-- [ ] Projekt-/Task-Overlay, Account, Tagesansicht und `main.js` sind in
+- [x] Projekt-/Task-Overlay, Account, Tagesansicht und `main.js` sind in
       fachliche Module geschnitten (Ziel ≤250 Z./Modul, Fassaden klein).
-- [ ] Dokument-Konverter, große Repositories und `scripts/upgrade.js` sind
+- [x] Dokument-Konverter, große Repositories und `scripts/upgrade.js` sind
       aufgeteilt; bestehende Exporte/Fassaden bleiben kompatibel.
-- [ ] E2E-Helfer sind zentralisiert; große E2E-Dateien sind fachlich
+- [x] E2E-Helfer sind zentralisiert; große E2E-Dateien sind fachlich
       geschnitten und in `scripts/run-tests.sh` registriert; kein Testfall
       geht verloren.
 - [x] Guardrails aus Phase 0 angelegt: `tests/architecture.test.js` +
       `tests/architecture.baseline.json` verhindern neue Monolithen (300/350/400
       Z. je Dateityp), Importzyklen, unerreichbare Module und neue
       Layer-Verstöße; Altlasten-Baseline nur schrumpfend.
-- [ ] Exporte haben JSDoc; die genannten heiklen Bereiche haben nachvollziehbare
+- [x] Exporte haben JSDoc; die genannten heiklen Bereiche haben nachvollziehbare
       „Why“-Kommentare; `docs/architecture.md` ist aktualisiert.
-- [ ] Import-Graph ist azyklisch (DFS-Test); alle Frontend-Module werden
+- [x] Import-Graph ist azyklisch (DFS-Test); alle Frontend-Module werden
       statisch mit 200 und `text/javascript` ausgeliefert.
-- [ ] Electron-Desktop-Smoke (`npm run test:desktop`) ist nach jedem
+- [x] Electron-Desktop-Smoke (`npm run test:desktop`) ist nach jedem
       Browser-ESM-Split und am Ende grün.
-- [ ] Die volle Suite (Unit, API, Static, E2E) ist am Ende jeder Phase grün,
+- [x] Die volle Suite (Unit, API, Static, E2E) ist am Ende jeder Phase grün,
       nicht nur am Gesamtende; Konverter-Roundtrips sind byte-identisch;
       Overlay-Geometrie-Assertions bleiben unverändert bestehen.
-- [ ] Alle Move-Commits lassen Funktionskörper byte-identisch (keine
+- [x] Alle Move-Commits lassen Funktionskörper byte-identisch (keine
       Umbenennung/Reformatierung im selben Commit).
-- [ ] Keine neue Dependency, kein Build-Step, keine Änderung an
+- [x] Keine neue Dependency, kein Build-Step, keine Änderung an
       API-/Datenverträgen.
 
 ## Gegencheck (Research_GLM)

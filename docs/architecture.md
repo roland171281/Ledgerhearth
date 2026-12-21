@@ -51,19 +51,26 @@ server/
 
 public/
   index.html              static shell
-  js/main.js              app bootstrap, state, render dispatch, module wiring
+  js/main.js              app bootstrap/state/wiring (≤300 lines)
+  js/app/                 data loading/tag registry, shortcuts/palette, init
   js/core/                api, i18n, format, dates, icons, sort, prefs,
                           history-diff, task-store, today, state
   js/components/          sidebar, task-row, filter-bar, drag-drop, tooltip,
-                          tag-editor, rich-editor, modals, account
-  js/views/               list, overview, task-overlay, day, diary, week, tags,
-                          project
+                          tag-editor, modals, account, pages-editor
+  js/components/rich-editor/  editor feature modules (paste, math, tables,
+                          images, menus, wiring, screenshots)
+  js/views/               list, overview, day, week, tags, project views and
+                          decomposed overlay/task-overlay/day modules
   locales/                de.js (source keys), en.js
-  styles/                 main.css + @layer partials
+  styles/                 main.css + layer partials under tokens/, layout/,
+                          components/, views/, overlays/ (all wrapped in @layer)
 
 desktop/                  Electron main/ipc/window/config/preload/connect
 mcp/                      MCP client, tools, stdio + Streamable HTTP server
 tests/                    unit, API, migration, static, E2E, desktop smoke
+  architecture.test.js    size ratchet, ESM import graph, static serving, CSS layer contract
+  architecture.baseline.json  legacy baseline (currently empty; new files must obey limits)
+  helpers/e2e-ui.js       shared Playwright/withPage/auth/task/editor helpers
 ```
 
 ## Server layers
@@ -243,3 +250,21 @@ for backwards compatibility. Codes live in `server/errors.js`.
 - **English code comments, German UI source strings.** Translations live in
   `public/locales/`.
 - **Security defaults.** Proxy headers are not trusted unless explicitly enabled.
+
+
+## Architecture guardrails
+
+`tests/architecture.test.js` enforces the structural rules in the normal test
+suites (no extra dependency):
+
+- new JS/CSS files stay within their hard limits (JS 300, UI views 350, CSS
+  and tests 400 lines); legacy oversized files may only shrink and the
+  baseline is now empty,
+- every new file has a module header and exported functions have JSDoc,
+- the browser ESM import graph is acyclic, all modules are reachable from
+  `main.js`/`index.html`, and static files are served with the correct
+  Content-Type,
+- every CSS partial stays inside its declared `@layer` block (`main.css`
+  imports every partial; no unlayered tail rules),
+- shared browser helpers live in `tests/helpers/` instead of being duplicated
+  in E2E files.
