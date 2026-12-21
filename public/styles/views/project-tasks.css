@@ -41,7 +41,7 @@
   margin: 0 0 8px;
   display: flex; align-items: flex-start; gap: 8px;
 }
-.project-tasks .project-add-row > input { flex: 1; min-width: 0; }
+.project-tasks .project-add-row > input { flex: 1; min-width: 0; height: 36px; box-sizing: border-box; }
 .project-tasks .project-existing-picker { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 480px; }
 .project-tasks .project-existing-picker .add-toggle {
   width: auto; white-space: nowrap;
