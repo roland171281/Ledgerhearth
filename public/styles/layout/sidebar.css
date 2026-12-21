@@ -1,0 +1,194 @@
+/* Sidebar */
+@layer layout {
+/* ---------- Sidebar ---------- */
+#sidebar {
+  width: calc(220px * var(--font-scale));
+  flex-shrink: 0;
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 10px;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(18px * var(--font-scale));
+  font-weight: 700;
+  color: var(--on-accent);
+  padding: 4px 10px 14px;
+  -webkit-app-region: drag; /* Fenster an der Logozelle verschieben (wenn Titelleiste ausgeblendet) */
+  -webkit-user-select: none;
+  user-select: none;
+}
+.logo-icon { width: 19px; height: 19px; color: var(--icon-nav-inbox); flex: 0 0 auto; }
+#main h1 { -webkit-app-region: drag; -webkit-user-select: none; user-select: none; }
+/* Windows: real drag strip at the top edge (pseudo-elements ignore app-region!) */
+/* Fixed geometry without env(): full width across the edge; the native window buttons
+   sit as an overlay ABOVE the web content and remain clickable */
+#drag-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 30px;
+  -webkit-app-region: drag;
+  z-index: 3000;
+}
+/* "New task" in the style of the add buttons: subtle border, accent text */
+.new-btn {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  margin: 0 4px 14px; padding: 9px 12px;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 9px;
+  font-size: calc(15px * var(--font-scale)); font-weight: 600;
+  cursor: pointer; user-select: none;
+  -webkit-app-region: no-drag;
+}
+.new-btn:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+#nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow: hidden;
+}
+.nav-top { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+.nav-top-sep {
+  border-top: 1px solid var(--sidebar-border);
+  margin: 12px 10px 2px;
+  flex-shrink: 0;
+}
+.nav-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.nav-scroll[hidden] { display: none; }
+.nav-scroll::-webkit-scrollbar { width: 0; height: 0; }
+.nav-scroll.fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 18px), transparent 100%);
+}
+.nav-bottom {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+  margin-top: 6px;
+  border-top: 1px solid var(--sidebar-drag-over);
+}
+
+.nav-diary-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px 7px 14px;
+  flex-shrink: 0;
+}
+.nav-diary-head {
+  display: flex; align-items: center; gap: 6px;
+  border: none; background: none; padding: 0;
+  font-size: calc(12.5px * var(--font-scale));
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--sidebar-text, var(--sidebar-text));
+  opacity: .6;
+  cursor: pointer;
+  user-select: none;
+  text-align: left;
+}
+.nav-diary-head:hover { opacity: .95; }
+.nav-diary-chevron {
+  width: 14px; height: 14px;
+  transition: transform .15s ease;
+}
+.nav-diary-head[aria-expanded="true"] .nav-diary-chevron { transform: rotate(90deg); }
+.nav-diary-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.nav-diary-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0;
+  border: 1px solid var(--sidebar-hover-strong);
+  background: var(--sidebar-hover);
+  color: var(--sidebar-text);
+  border-radius: 8px; cursor: pointer; flex-shrink: 0;
+}
+.nav-diary-icon-btn:hover { background: var(--sidebar-hover-strong); }
+.nav-diary-icon-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.nav-diary-icon-btn .ui-icon { width: 14px; height: 14px; margin: 0; }
+.nav-week-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0;
+  border: 1px solid var(--sidebar-hover-strong);
+  background: var(--sidebar-hover);
+  color: var(--sidebar-text);
+  border-radius: 8px;
+  line-height: 1.2;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.nav-week-btn:hover { background: var(--sidebar-hover-strong); }
+.nav-week-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.nav-week-btn .ui-icon { width: 14px; height: 14px; margin: 0; }
+.rev-banner .ui-icon { margin-right: 5px; }
+.nav-week[data-week-tint="1"] { --wk: var(--calendar-week-1); }
+.nav-week[data-week-tint="2"] { --wk: var(--calendar-week-2); }
+.nav-week[data-week-tint="3"] { --wk: var(--calendar-week-3); }
+.nav-week[data-week-tint="4"] { --wk: var(--calendar-week-4); }
+.nav-week {
+  margin: 0 2px 4px 8px;
+  padding: 1px 0 4px;
+  border-left: 2px solid color-mix(in srgb, var(--wk) 62%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--wk) 6%, transparent);
+  flex-shrink: 0;
+}
+.nav-week-kw {
+  color: var(--wk);
+  font-size: calc(9px * var(--font-scale));
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  padding: 6px 10px 2px;
+  opacity: .9;
+}
+.nav-sub.nav-day {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  display: grid;
+  grid-template-columns: 23px 48px 1fr;
+  align-items: center;
+  gap: 7px;
+  font-size: calc(13px * var(--font-scale));
+  line-height: 1.2;
+  opacity: 1;
+}
+.nav-day:hover { background: var(--sidebar-hover); }
+.nav-day .d-wd { font-size: calc(10.5px * var(--font-scale)); font-weight: 600; letter-spacing: .04em; opacity: .55; }
+.nav-day .d-date { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nav-day .n {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 0;
+  font-size: calc(11px * var(--font-scale));
+  opacity: .85;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nav-day .n svg { width: 11px; height: 11px; opacity: .65; }
+}

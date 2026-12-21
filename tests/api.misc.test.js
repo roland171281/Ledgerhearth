@@ -45,7 +45,7 @@ test('Health/Static: healthz, statische Assets und 404-Verhalten', async () => {
     assert.match(css.headers.get('content-type') || '', /text\/css/);
 
     // CSS partials are served too (the entry uses @import).
-    const tokensCss = await fetch(srv.baseUrl + '/styles/tokens.css');
+    const tokensCss = await fetch(srv.baseUrl + '/styles/tokens/base.css');
     assert.equal(tokensCss.status, 200);
     assert.match(tokensCss.headers.get('content-type') || '', /text\/css/);
 

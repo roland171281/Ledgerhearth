@@ -1,0 +1,236 @@
+/* Themes b */
+@layer tokens {
+/* ---------- Mitternacht (dark, plum/indigo) ---------- */
+body[data-theme="mitternacht"] {
+  --bg: #171326;
+  --card: #211a36;
+  --border: #3a2f55;
+  --text: #e4def5;
+  --muted: #a49bc0;
+  --accent: #a78bfa;
+  --accent-dark: #7c5ce0;
+  --danger: #e07a9a;
+  --sidebar-bg: #100d1a;
+  --sidebar-accent: #a78bfa;
+  --sidebar-text: #cfc7e4;
+  --hover: #2d2447;
+  --toolbar-bg: #1c1630;
+  --check-border: #4d4168;
+  --check-hover-bg: #2a3b33;
+  --danger-hover-bg: #3a2236;
+  --danger-border: #5a3450;
+  --done-text: #86efac;
+  --done-check-bg: #2ba55d;
+  --done-check-border: #2ba55d;
+  --sidebar-hover: rgba(255,255,255,.08);
+  --sidebar-hover-strong: rgba(255,255,255,.16);
+  --sidebar-border: rgba(255,255,255,.16);
+  --sidebar-muted: #8a7da8;
+  --sidebar-count-bg: rgba(255,255,255,.16);
+  --sidebar-count-active-bg: rgba(255,255,255,.26);
+  --kcol-head-text: #c4b5fd;
+  --tag-hover-bg: #3a2f55;
+  --chip-green-bg: #1f3a33;  --chip-green-text: #8fd0a8;
+  --chip-amber-bg: #3b3420;  --chip-amber-text: #e6c477;
+  --chip-orange-bg: #3b2c20; --chip-orange-text: #e6a36a;
+  --chip-blue-bg: #2a2447;   --chip-blue-text: #b7a4ff;
+  --chip-sky-bg: #1d3343;    --chip-sky-text: #7fc7e0;
+  --kcol-bg: #1b1530;
+  --kcount-bg: #3a2f55;
+  --prio-high-bg: #3a2236;   --prio-high-text: #ff9ab5;
+  --prio-med-bg: #3b3420;    --prio-med-text: #e6c477;
+  --prio-low-bg: #1f3a33;    --prio-low-text: #8fd0a8;
+  --icon-inbox: #7dd3fc;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #fdba74;   --icon-nav-working: #fdba74;
+  --icon-backlog: #c4b5fd;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #fcd34d;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #86efac;      --icon-nav-done: #86efac;
+  --icon-overview: #67e8f9;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #f0abfc;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #a5b4fc;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #fcd34d;     --icon-nav-today: #fcd34d;
+  --icon-theme: #c4b5fd;
+  --icon-search: #b8aed4;
+  --dc-work-bg: #221b3a;    --dc-work-head: #2a2147;    --dc-work-border: #3b2d5e;
+  --dc-extras-bg: #2a1f3f;  --dc-extras-head: #33264d;  --dc-extras-border: #46365f;
+  --dc-notes-bg: #1d2e35;   --dc-notes-head: #243b43;   --dc-notes-border: #304f59;
+  --dc-done-bg: #241e34;    --dc-done-head: #2c2540;    --dc-done-border: #3a3150;
+  --dc-work-accent: #a78bfa; --dc-extras-accent: #e879f9; --dc-notes-accent: #6ccfba;
+  --calendar-week-1: #a78bfa; --calendar-week-2: #e879f9; --calendar-week-3: #67e8f9; --calendar-week-4: #86efac;
+  --calendar-today: #a78bfa;
+  color-scheme: dark;
+}
+
+/* ---------- Rosé (light, blush) ---------- */
+body[data-theme="rose"] {
+  --bg: #f8eef0;
+  --card: #fff9fa;
+  --border: #ead4d9;
+  --text: #3d2b31;
+  --muted: #8a6f76;
+  --accent: #b84a6a;
+  --accent-dark: #8e3350;
+  --danger: #b33a48;
+  --sidebar-bg: #332127;
+  --sidebar-accent: #f0abfc;
+  --sidebar-text: #e6cfd4;
+  --hover: #f1dfe3;
+  --toolbar-bg: #fdf5f6;
+  --check-border: #d6b8bf;
+  --check-hover-bg: #f2e2e8;
+  --danger-hover-bg: #f8e2e5;
+  --danger-border: #e6b8c0;
+  --done-text: #3f6b35;
+  --done-check-bg: #2f8a4f;
+  --done-check-border: #2f8a4f;
+  --sidebar-hover: rgba(255,255,255,.08);
+  --sidebar-hover-strong: rgba(255,255,255,.16);
+  --sidebar-border: rgba(255,255,255,.16);
+  --sidebar-muted: #8a6f76;
+  --sidebar-count-bg: rgba(255,255,255,.16);
+  --sidebar-count-active-bg: rgba(255,255,255,.26);
+  --kcol-head-text: #7a5a62;
+  --tag-hover-bg: #f0d8de;
+  --chip-green-bg: #e8f2df;  --chip-green-text: #3f6b35;
+  --chip-amber-bg: #f8e6c3;  --chip-amber-text: #8a5a14;
+  --chip-orange-bg: #fde6d8; --chip-orange-text: #8a4a2a;
+  --chip-blue-bg: #e7edf7;   --chip-blue-text: #315a8a;
+  --chip-sky-bg: #e3eff4;    --chip-sky-text: #2c6473;
+  --kcol-bg: #f3e3e6;
+  --kcount-bg: #ead4d9;
+  --prio-high-bg: #f6dcd8;   --prio-high-text: #9b2c2c;
+  --prio-med-bg: #f8e6c3;    --prio-med-text: #8a5a14;
+  --prio-low-bg: #e8f2df;    --prio-low-text: #3f6b35;
+  --icon-inbox: #4b6f8a;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #a85b2a;   --icon-nav-working: #fdba74;
+  --icon-backlog: #7b5a9a;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #8a5a14;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #3f6b35;      --icon-nav-done: #86efac;
+  --icon-overview: #2c6473;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #8a4a6b;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #5a4a8a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #8a5a14;     --icon-nav-today: #fcd34d;
+  --icon-theme: #f0abfc;
+  --icon-search: #7a626a;
+  --dc-work-bg: #fbeef1;    --dc-work-head: #f6e0e6;    --dc-work-border: #ecd0d8;
+  --dc-extras-bg: #fdf0e8;  --dc-extras-head: #f8e4d6;  --dc-extras-border: #ecd2c0;
+  --dc-notes-bg: #eef5ee;   --dc-notes-head: #e3efe3;   --dc-notes-border: #d3e4d3;
+  --dc-done-bg: #f5eff1;    --dc-done-head: #ede3e6;    --dc-done-border: #e1d2d6;
+  --dc-work-accent: #b84a6a; --dc-extras-accent: #c77a3a; --dc-notes-accent: #4f7a55;
+  --calendar-week-1: #f9a8d4; --calendar-week-2: #fda4af; --calendar-week-3: #fcd34d; --calendar-week-4: #86efac;
+  --calendar-today: #b84a6a;
+  color-scheme: light;
+}
+
+/* ---------- High contrast (light) ---------- */
+body[data-theme="contrast"] {
+  --bg: #ffffff;
+  --card: #ffffff;
+  --border: #000000;
+  --text: #000000;
+  --muted: #222222;
+  --accent: #0033cc;
+  --accent-dark: #001f7a;
+  --danger: #b00020;
+  --sidebar-bg: #000000;
+  --sidebar-accent: #66aaff;
+  --sidebar-text: #ffffff;
+  --hover: #e6e6e6;
+  --toolbar-bg: #ffffff;
+  --check-border: #000000;
+  --check-hover-bg: #d9f2df;
+  --danger-hover-bg: #ffe0e0;
+  --danger-border: #000000;
+  --chip-green-bg: #d9f2df;  --chip-green-text: #004d00;
+  --chip-amber-bg: #fff3c4;  --chip-amber-text: #5a3d00;
+  --chip-orange-bg: #ffe0c2; --chip-orange-text: #6b2e00;
+  --chip-blue-bg: #dbe6ff;   --chip-blue-text: #001f7a;
+  --chip-sky-bg: #d9f0ff;    --chip-sky-text: #003b5c;
+  --kcol-bg: #f2f2f2;
+  --kcount-bg: #d9d9d9;
+  --prio-high-bg: #ffd6d6;   --prio-high-text: #8a0000;
+  --prio-med-bg: #fff3c4;    --prio-med-text: #5a3d00;
+  --prio-low-bg: #d9f2df;    --prio-low-text: #004d00;
+  --icon-inbox: #003b5c;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #6b2e00;   --icon-nav-working: #fdba74;
+  --icon-backlog: #3a1a6b;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #5a3d00;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #004d00;      --icon-nav-done: #86efac;
+  --icon-overview: #003b5c;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #5a003b;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #1a1a8a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #5a3d00;     --icon-nav-today: #fcd34d;
+  --icon-theme: #b45309;
+  --icon-search: #222222;
+  --dc-work-bg: #ffffff;    --dc-work-head: #f2f2f2;    --dc-work-border: #000000;
+  --dc-extras-bg: #ffffff;  --dc-extras-head: #f2f2f2;  --dc-extras-border: #000000;
+  --dc-notes-bg: #ffffff;   --dc-notes-head: #f2f2f2;   --dc-notes-border: #000000;
+  --dc-done-bg: #ffffff;    --dc-done-head: #f2f2f2;    --dc-done-border: #000000;
+  --dc-work-accent: #0033cc; --dc-extras-accent: #5a003b; --dc-notes-accent: #004d00;
+  --on-accent: #fff;
+  --on-danger: #fff;
+  --on-waiting: #fff;
+  --done-text: #004d00;
+  --done-check-bg: #004d00;
+  --done-check-border: #004d00;
+  --sidebar-hover: rgba(255,255,255,.25);
+  --sidebar-hover-strong: rgba(255,255,255,.35);
+  --sidebar-border: rgba(255,255,255,.45);
+  --sidebar-muted: #d0d0d0;
+  --sidebar-count-bg: rgba(255,255,255,.25);
+  --sidebar-count-active-bg: rgba(255,255,255,.4);
+  --kcol-head-text: #000000;
+  --tag-hover-bg: #e6e6e6;
+  --backdrop: rgba(0,0,0,.7);
+  --backdrop-strong: rgba(0,0,0,.7);
+  --shadow-sm: 0 2px 10px rgba(0,0,0,.3);
+  --shadow-md: 0 8px 24px rgba(0,0,0,.4);
+  --shadow-lg: 0 18px 48px rgba(0,0,0,.5);
+  --shadow-xl: 0 24px 70px rgba(0,0,0,.6);
+  --calendar-week-1: #67e8f9;
+  --calendar-week-2: #f9a8d4;
+  --calendar-week-3: #86efac;
+  --calendar-week-4: #fcd34d;
+  --calendar-today: #66aaff;
+  color-scheme: light;
+}
+
+body {
+  /* Resolve the ring from the body's theme accent, not the root default. */
+  --accent-ring: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+.ui-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  vertical-align: -0.15em;
+}
+.title-icon { width: 24px; height: 24px; margin-right: 6px; vertical-align: -5px; }
+.section-icon { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+.button-icon { width: 15px; height: 15px; vertical-align: -3px; }
+.chip-icon { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
+.inline-icon { width: 15px; height: 15px; margin-left: 4px; color: var(--icon-done); vertical-align: -3px; }
+.icon-inbox { color: var(--icon-inbox); }
+.icon-working { color: var(--icon-working); }
+.icon-backlog { color: var(--icon-backlog); }
+.icon-waiting { color: var(--icon-waiting); }
+.icon-done { color: var(--icon-done); }
+.icon-overview { color: var(--icon-overview); }
+.icon-diary { color: var(--icon-diary); }
+.icon-tags { color: var(--icon-tags); }
+.icon-today { color: var(--icon-today); }
+.icon-accent, .icon-comments, .icon-history { color: var(--accent); }
+.icon-danger { color: var(--danger); }
+.icon-search { color: var(--icon-search); }
+.icon-work { color: var(--icon-working); }
+.icon-diary-nav { color: var(--icon-nav-diary); }
+.icon-worked { color: var(--chip-orange-text); }
+.icon-hours { color: var(--chip-sky-text); }
+.icon-notes { color: var(--chip-blue-text); }
+.icon-account { width: 15px; height: 15px; color: var(--icon-nav-backlog); }
+.icon-theme { color: var(--icon-theme); }
+}

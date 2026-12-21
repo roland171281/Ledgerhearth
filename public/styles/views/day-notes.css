@@ -1,0 +1,57 @@
+/* Day notes */
+@layer views {
+/* Day notes: use the project-description editor design (green toolbar integrated in the card). */
+.dc-notes .day-card-body { padding: 0; }
+.dc-notes #day-editor { display: flex; flex-direction: column; }
+.dc-notes .toolbar,
+.notes-overlay-body .toolbar {
+  border-radius: 0; border-left: none; border-right: none; border-top: none;
+  background: var(--dc-notes-head); border-color: var(--dc-notes-border);
+}
+.dc-notes .toolbar button,
+.notes-overlay-body .toolbar button { color: var(--dc-notes-accent); }
+.dc-notes .toolbar button:hover,
+.notes-overlay-body .toolbar button:hover { background: color-mix(in srgb, var(--dc-notes-accent) 12%, transparent); }
+.dc-notes .toolbar .ui-icon,
+.notes-overlay-body .toolbar .ui-icon { color: var(--dc-notes-accent); }
+.dc-notes .editor,
+.notes-overlay-body .editor {
+  border-radius: 0 0 10px 10px; border-left: none; border-right: none; border-bottom: none;
+  background: var(--card); border-color: var(--dc-notes-border);
+}
+.project-desc-body .toolbar button { color: var(--dc-notes-accent); }
+.project-desc-body .toolbar .ui-icon { color: var(--dc-notes-accent); }
+
+/* Day notes maximize: same green card language as the project description. */
+.notes-overlay-card {
+  padding: 0; overflow: hidden;
+  background: var(--dc-notes-bg);
+  border: 1px solid var(--dc-notes-border);
+}
+.notes-overlay-card .overlay-head {
+  margin: 0; padding: 10px 14px;
+  background: var(--dc-notes-head);
+  border-bottom: 1px solid var(--dc-notes-border);
+}
+.notes-overlay-card .overlay-head h3 {
+  margin: 0; font-size: calc(11px * var(--font-scale)); font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.notes-overlay-card .overlay-head .section-icon { color: var(--dc-notes-accent); }
+.notes-overlay-card .notes-head-btn { color: var(--muted); }
+.notes-overlay-body { padding: 0; }
+.notes-overlay-body .editor { border-radius: 0; }
+
+.field[hidden] { display: none; }
+.project-share-box { width: 100%; max-width: 520px; }
+.project-share-members { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; max-height: 280px; overflow-y: auto; }
+.project-share-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; }
+.project-share-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-share-row select { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 4px 6px; }
+.project-share-add { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+.project-share-add input, .project-share-add > select:first-of-type { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 7px; padding: 7px 9px; }
+.project-share-add select { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 7px; padding: 7px 6px; }
+.project-share-add button, .project-share-btn { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 7px; padding: 7px 10px; cursor: pointer; }
+.project-share-add button:hover, .project-share-btn:hover { background: var(--hover); }
+.project-more-menu .project-share-btn { text-align: left; font-size: calc(12px * var(--font-scale)); }
+}

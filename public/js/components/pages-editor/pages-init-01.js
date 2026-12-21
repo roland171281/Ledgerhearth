@@ -1,0 +1,169 @@
+'use strict';
+
+/**
+ * Factory module createPagesEditor: initialization statements (pages-init-01).
+ */
+
+export function runPagesInit01(__ctx) {
+  
+    __ctx.SAVE_DELAY = 600;
+  
+  
+  
+    __ctx.list = (__ctx.pages || []).map((p) => ({ ...p }));
+  
+  
+    __ctx.currentId = __ctx.activeId && __ctx.list.some((p) => p.id === __ctx.activeId) ? __ctx.activeId : (__ctx.list[0]?.id || null);
+  
+  
+    __ctx.railCollapsed = false;
+  
+  
+    __ctx.pending = new Map();
+  
+   // pageId -> { patch, timer }
+    __ctx.chains = new Map();
+  
+   // pageId -> Promise (serialized saves per page)
+    __ctx.conflicts = new Set();
+  
+   // pageIds with unresolved 409 REVISION_CONFLICT
+  
+    __ctx.host.innerHTML = `
+      <div class="pages-shell">
+        <nav class="pages-rail" aria-label="${__ctx.tr('Seiten')}">
+          <div class="pages-rail-head">
+            <span class="pages-rail-title">${__ctx.tr('Seiten')}</span>
+            ${__ctx.readOnly ? '' : `<button type="button" class="pages-add" data-el="add" data-testid="page-add" title="${__ctx.tr('Neue Seite')}" aria-label="${__ctx.tr('Neue Seite')}">+</button>`}
+            <button type="button" class="pages-rail-toggle" data-el="railToggle" title="${__ctx.tr('Seitenleiste einklappen')}" aria-label="${__ctx.tr('Seitenleiste einklappen')}">«</button>
+          </div>
+          <div class="pages-list" data-el="list" role="tablist" aria-orientation="vertical"></div>
+        </nav>
+        <div class="pages-content" data-el="panel" role="tabpanel">
+          <input class="pages-title" data-el="title" data-testid="page-title" aria-label="${__ctx.tr('Seitentitel')}" autocomplete="off" spellcheck="false" ${__ctx.readOnly ? 'readonly' : ''} />
+          <div class="pages-conflict" data-el="conflict" data-testid="page-conflict" hidden>
+            <span class="pages-conflict-msg">${__ctx.tr('Diese Seite wurde zwischenzeitlich geändert.')}</span>
+            <button type="button" data-act="reload">${__ctx.tr('Neu laden')}</button>
+            <button type="button" data-act="overwrite">${__ctx.tr('Meine Version speichern')}</button>
+          </div>
+          <div class="pages-editor" data-el="editor"></div>
+        </div>
+      </div>`;
+  
+  
+  
+    __ctx.shell = __ctx.host.querySelector('.pages-shell');
+  
+  
+    __ctx.railEl = __ctx.host.querySelector('.pages-rail');
+  
+  
+    __ctx.listEl = __ctx.host.querySelector('[data-el="list"]');
+  
+  
+    __ctx.titleInput = __ctx.host.querySelector('[data-el="title"]');
+  
+  
+    __ctx.editorHost = __ctx.host.querySelector('[data-el="editor"]');
+  
+  
+    __ctx.addBtn = __ctx.host.querySelector('[data-el="add"]');
+  
+  
+    __ctx.railToggle = __ctx.host.querySelector('[data-el="railToggle"]');
+  
+  
+    __ctx.conflictEl = __ctx.host.querySelector('[data-el="conflict"]');
+  
+  
+    __ctx.editor = null;
+  
+  
+  
+    if (!__ctx.readOnly) {
+      __ctx.titleInput.addEventListener('input', () => {
+        const p = __ctx.current();
+        if (!p) return;
+        p.title = __ctx.titleInput.value;
+        __ctx.schedule(p.id, { title: p.title });
+        __ctx.renderList();
+        __ctx.emitLocal();
+      });
+      __ctx.titleInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); __ctx.titleInput.blur(); }
+        if (e.key === 'Escape') { e.stopPropagation(); __ctx.titleInput.blur(); }
+      });
+    }
+  
+  
+  
+    __ctx.railToggle.addEventListener('click', () => {
+      __ctx.railCollapsed = !__ctx.railCollapsed;
+      __ctx.railEl.classList.toggle('collapsed', __ctx.railCollapsed);
+      __ctx.shell.classList.toggle('rail-collapsed', __ctx.railCollapsed);
+      __ctx.railToggle.textContent = __ctx.railCollapsed ? '»' : '«';
+      const label = __ctx.railCollapsed ? __ctx.tr('Seitenleiste ausklappen') : __ctx.tr('Seitenleiste einklappen');
+      __ctx.railToggle.title = label;
+      __ctx.railToggle.setAttribute('aria-label', label);
+    });
+  
+  
+  
+    if (__ctx.addBtn) __ctx.addBtn.addEventListener('click', __ctx.addPage);
+  
+  
+  
+    __ctx.listEl.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); __ctx.moveSelection(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); __ctx.moveSelection(-1); }
+    });
+  
+  
+  
+    __ctx.shell.addEventListener('keydown', (e) => {
+      if (!e.altKey) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); __ctx.moveSelection(1); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); __ctx.moveSelection(-1); }
+    });
+  
+  
+  
+    __ctx.editor = __ctx.buildEditor(
+      __ctx.editorHost,
+      () => __ctx.current()?.content || '',
+      (html) => {
+        const p = __ctx.current();
+        if (!p || __ctx.readOnly) return;
+        p.content = html;
+        __ctx.schedule(p.id, { content: html });
+        __ctx.emitLocal();
+      },
+      { getProjectId: __ctx.getProjectId, readOnly: __ctx.readOnly },
+    );
+  
+  
+    // Title sits below the formatting toolbar, above the text area.
+    __ctx.toolbarEl = __ctx.editorHost.querySelector('.toolbar');
+  
+  
+    if (__ctx.toolbarEl) {
+      __ctx.toolbarEl.after(__ctx.titleInput);
+      __ctx.editorHost.insertBefore(__ctx.conflictEl, __ctx.titleInput.nextSibling);
+    }
+  
+  
+    __ctx.conflictEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn || !__ctx.currentId) return;
+      if (btn.dataset.act === 'reload') __ctx.reloadConflictedPage(__ctx.currentId);
+      else if (btn.dataset.act === 'overwrite') __ctx.forceSavePage(__ctx.currentId);
+    });
+  
+  
+  
+    __ctx.renderList();
+  
+  
+    if (__ctx.currentId) __ctx.applyActive({ force: true });
+  
+}

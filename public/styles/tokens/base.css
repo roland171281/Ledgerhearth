@@ -1,0 +1,180 @@
+/* Base */
+@layer tokens {
+:root {
+  --font-scale: 1;
+  /* Semantic theme contract: every theme should define these roles. */
+  --on-accent: #fff;
+  --on-danger: #fff;
+  --accent-ring: color-mix(in srgb, var(--accent) 18%, transparent);
+  --on-done: #fff;
+  --on-waiting: #fff;
+  --done-check-bg: #2ba55d;
+  --done-check-border: #2ba55d;
+  --done-text: #1d7a43;
+  --sidebar-hover: rgba(255,255,255,.07);
+  --sidebar-hover-strong: rgba(255,255,255,.15);
+  --sidebar-border: rgba(255,255,255,.14);
+  --sidebar-border-strong: rgba(255,255,255,.8);
+  --sidebar-muted: #6b7078;
+  --sidebar-active-text: #fff;
+  --sidebar-accent: var(--accent);
+  --sidebar-count-bg: rgba(255,255,255,.15);
+  --sidebar-count-active-bg: rgba(255,255,255,.25);
+  --sidebar-drag-over: rgba(255,255,255,.12);
+  --sidebar-drag-outline: rgba(255,255,255,.7);
+  --kcol-head-text: #5a5f68;
+  --tag-hover-bg: #d6defc;
+  --backdrop: rgba(15, 18, 25, .62);
+  --backdrop-strong: rgba(0, 0, 0, .45);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, .07);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, .18);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, .3);
+  --shadow-xl: 0 24px 70px rgba(0, 0, 0, .4);
+  --diff-del-bg: rgba(220, 38, 38, .15);
+  --diff-del-text: #b91c1c;
+  --diff-ins-bg: rgba(22, 163, 74, .16);
+  --diff-ins-text: #15803d;
+  --wait-clear-hover: rgba(0, 0, 0, .12);
+  --calendar-week-1: #f0abfc;
+  --calendar-week-2: #67e8f9;
+  --calendar-week-3: #86efac;
+  --calendar-week-4: #fcd34d;
+  --calendar-today: var(--accent);
+  --calendar-weekend: var(--muted);
+  --bg: #f4f2ee;
+  --card: #ffffff;
+  --border: #e3e0d8;
+  --text: #2c2f36;
+  --muted: #8a8f98;
+  --accent: #4a7dff;
+  --accent-dark: #3459c0;
+  --danger: #d64545;
+  --sidebar-bg: #23262e;
+  --sidebar-text: #c8ccd4;
+  --hover: #eceae4;
+  --toolbar-bg: #faf9f6;
+  --check-border: #c5c9d0;
+  --check-hover-bg: #e7f6ee;
+  --danger-hover-bg: #fdecec;
+  --danger-border: #f3c4c4;
+  --chip-green-bg: #e7f6ee;  --chip-green-text: #1d7a43;
+  --chip-amber-bg: #fff3d6;  --chip-amber-text: #9a7413;
+  --chip-orange-bg: #fdf1e2; --chip-orange-text: #9a6a1a;
+  --chip-blue-bg: #e8edff;   --chip-blue-text: #3459c0;
+  --chip-sky-bg: #e2f0fd;    --chip-sky-text: #1a5a9a;
+  --kcol-bg: #eceae3;
+  --kcount-bg: #ddd9d0;
+  --prio-high-bg: #fde4e4;   --prio-high-text: #b32626;
+  --prio-med-bg: #ffefd8;    --prio-med-text: #a36a10;
+  --prio-low-bg: #e7f6ee;    --prio-low-text: #1d7a43;
+  --icon-inbox: #0369a1;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #c2410c;   --icon-nav-working: #fdba74;
+  --icon-backlog: #6d28d9;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #92400e;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #15803d;      --icon-nav-done: #86efac;
+  --icon-overview: #0e7490;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #a21caf;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #4338ca;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #b45309;     --icon-nav-today: #fcd34d;
+  --icon-theme: #fcd34d;
+  --icon-search: #606873;
+  /* Day view: subtle, cool card tints (light) */
+  --dc-work-bg: #f2f7fe;    --dc-work-head: #e4edfc;    --dc-work-border: #cfddef;
+  --dc-extras-bg: #f7f3fe;  --dc-extras-head: #ebe5fb;  --dc-extras-border: #d9d1f0;
+  --dc-notes-bg: #eefaf7;   --dc-notes-head: #dcf2ed;   --dc-notes-border: #c6e6df;
+  --dc-done-bg: #f4f5f8;    --dc-done-head: #e9ecf1;    --dc-done-border: #d8dde5;
+  --dc-work-accent: #4a7dff; --dc-extras-accent: #6f5bd6; --dc-notes-accent: #2a9d8f;
+  color-scheme: light;
+}
+
+/* Text size: all font sizes are multiplied by this scale. */
+html[data-font-size="small"]  { --font-scale: .9; }
+html[data-font-size="normal"] { --font-scale: 1; }
+html[data-font-size="large"]  { --font-scale: 1.12; }
+html[data-font-size="xlarge"] { --font-scale: 1.25; }
+
+/* ---------- Dark mode ---------- */
+body.dark {
+  --on-accent: #fff;
+  --on-danger: #fff;
+  --on-done: #fff;
+  --on-waiting: #3b2a06;
+  --done-check-bg: #2ba55d;
+  --done-check-border: #2ba55d;
+  --done-text: #7dc79a;
+  --sidebar-hover: rgba(255,255,255,.07);
+  --sidebar-hover-strong: rgba(255,255,255,.15);
+  --sidebar-border: rgba(255,255,255,.14);
+  --sidebar-border-strong: rgba(255,255,255,.8);
+  --sidebar-muted: #6b7078;
+  --sidebar-active-text: #fff;
+  --sidebar-accent: var(--accent);
+  --sidebar-count-bg: rgba(255,255,255,.15);
+  --sidebar-count-active-bg: rgba(255,255,255,.25);
+  --sidebar-drag-over: rgba(255,255,255,.12);
+  --sidebar-drag-outline: rgba(255,255,255,.7);
+  --kcol-head-text: #b8bcc4;
+  --tag-hover-bg: #2c3a5e;
+  --backdrop: rgba(0, 0, 0, .62);
+  --backdrop-strong: rgba(0, 0, 0, .55);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, .28);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, .45);
+  --shadow-xl: 0 24px 70px rgba(0, 0, 0, .55);
+  --diff-del-bg: rgba(220, 38, 38, .2);
+  --diff-del-text: #fca5a5;
+  --diff-ins-bg: rgba(22, 163, 74, .2);
+  --diff-ins-text: #86efac;
+  --wait-clear-hover: rgba(255, 255, 255, .15);
+  --calendar-week-1: #f0abfc;
+  --calendar-week-2: #67e8f9;
+  --calendar-week-3: #86efac;
+  --calendar-week-4: #fcd34d;
+  --calendar-today: var(--accent);
+  --calendar-weekend: var(--muted);
+  --bg: #1a1c22;
+  --card: #23262d;
+  --border: #35393f;
+  --text: #d7dade;
+  --muted: #8b909a;
+  --accent: #5b8cff;
+  --accent-dark: #4067d8;
+  --danger: #e06c6c;
+  --sidebar-bg: #131519;
+  --sidebar-text: #b8bcc4;
+  --hover: #2c3038;
+  --toolbar-bg: #1f2229;
+  --check-border: #4a4f58;
+  --check-hover-bg: #21362a;
+  --danger-hover-bg: #3a2326;
+  --danger-border: #5a3038;
+  --chip-green-bg: #1d3a2a;  --chip-green-text: #7fd4a2;
+  --chip-amber-bg: #3d3117;  --chip-amber-text: #e0b35c;
+  --chip-orange-bg: #3d2c14; --chip-orange-text: #e8a04c;
+  --chip-blue-bg: #1c2c4e;   --chip-blue-text: #8fb3ff;
+  --chip-sky-bg: #14283e;    --chip-sky-text: #6fc3f5;
+  --kcol-bg: #1f2229;
+  --kcount-bg: #35393f;
+  --prio-high-bg: #3a2326;   --prio-high-text: #ff8a8a;
+  --prio-med-bg: #3d3117;    --prio-med-text: #e0b35c;
+  --prio-low-bg: #1d3a2a;    --prio-low-text: #7fd4a2;
+  --icon-inbox: #7dd3fc;
+  --icon-working: #fdba74;
+  --icon-backlog: #c4b5fd;
+  --icon-waiting: #fcd34d;
+  --icon-done: #86efac;
+  --icon-overview: #67e8f9;
+  --icon-diary: #f0abfc;
+  --icon-tags: #a5b4fc;
+  --icon-today: #fcd34d;     --icon-nav-today: #fcd34d;
+  --icon-theme: #bfdbfe;
+  --icon-search: #b8bcc4;
+  /* Day view: subtle, cool card tints (dark) */
+  --dc-work-bg: #232936;    --dc-work-head: #283141;    --dc-work-border: #354052;
+  --dc-extras-bg: #262531;  --dc-extras-head: #2d2b3a;  --dc-extras-border: #3b384b;
+  --dc-notes-bg: #212b2b;   --dc-notes-head: #263333;   --dc-notes-border: #324343;
+  --dc-done-bg: #24262b;    --dc-done-head: #292c32;    --dc-done-border: #363a41;
+  --dc-work-accent: #7ea2ff; --dc-extras-accent: #a99bf0; --dc-notes-accent: #6ccfba;
+  color-scheme: dark; /* native Controls (Datumspicker etc.) dunkel */
+}
+}

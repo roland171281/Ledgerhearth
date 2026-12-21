@@ -7,6 +7,42 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const readLayerCss = (layer) => {
+  const main = read('public/styles/main.css');
+  const parts = [];
+  for (const match of main.matchAll(/@import\s+'\.\/([^']+)';/g)) {
+    const css = read(`public/styles/${match[1]}`);
+    if (css.includes(`@layer ${layer} {`)) parts.push(css);
+  }
+  return parts.join('\n');
+};
+const readEditor = () => {
+  const dir = 'public/js/components/rich-editor';
+  const parts = [read('public/js/components/rich-editor.js')];
+  for (const name of fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.js')).sort()) {
+    parts.push(read(`${dir}/${name}`));
+  }
+  return parts.join('\n');
+};
+const readSchema = () => {
+  const parts = [read('server/services/documents/schema.js')];
+  const dir = 'server/services/documents/schema';
+  for (const name of fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.js')).sort()) {
+    parts.push(read(`${dir}/${name}`));
+  }
+  return parts.join('\n');
+};
+const readProjectView = () => {
+  const parts = [read('public/js/views/project-view.js'), read('public/js/views/project-overlay.js')];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      if (entry.isDirectory()) walk(`${dir}/${entry.name}`);
+      else if (entry.name.endsWith('.js')) parts.push(read(`${dir}/${entry.name}`));
+    }
+  };
+  walk('public/js/views/project-overlay');
+  return parts.join('\n');
+};
 
 test('UI contract: index.html contains central app mountpoints and loads scripts in correct order', () => {
   // The refactor must not break the basic page structure:
@@ -164,20 +200,27 @@ test('UI-Contract: main.js verdrahtet die wichtigsten UI-IDs/Events', () => {
 test('UI contract: layered stylesheet entry imports all partials', () => {
   // The CSS split must stay wired up; missing imports would silently drop whole views.
   const main = read('public/styles/main.css');
-  const partials = ['tokens', 'base', 'layout', 'components', 'views', 'overlays'];
-
+  const layers = ['tokens', 'base', 'layout', 'components', 'views', 'overlays'];
   assert.match(main, /@layer tokens, base, layout, components, views, overlays;/);
-  for (const name of partials) {
-    assert.ok(main.includes(`@import './${name}.css';`), `main.css muss ${name}.css importieren`);
-    const css = read(`public/styles/${name}.css`);
-    assert.ok(css.includes(`@layer ${name} {`), `${name}.css muss in @layer ${name} liegen`);
+  const imports = [...main.matchAll(/@import\s+'\.\/([^']+)';/g)].map((match) => match[1]);
+  assert.ok(imports.length >= layers.length, 'main.css muss alle Layer-Partials importieren');
+  const seen = new Set();
+  for (const rel of imports) {
+    assert.ok(fs.existsSync(path.join(root, 'public/styles', rel)), `main.css importiert fehlende Datei ${rel}`);
+    const css = read(`public/styles/${rel}`);
+    for (const layer of layers) {
+      if (css.includes(`@layer ${layer} {`)) seen.add(layer);
+    }
+  }
+  for (const layer of layers) {
+    assert.ok(seen.has(layer), `Kein importiertes Partial liegt in @layer ${layer}`);
   }
 });
 
 test('UI contract: editor tables, compact typography and table background palette', () => {
-  const components = read('public/styles/components.css');
-  const editor = read('public/js/components/rich-editor.js');
-  const schema = read('server/services/documents/schema.js');
+  const components = readLayerCss('components');
+  const editor = readEditor();
+  const schema = readSchema();
 
   // Compact paragraph spacing from Enter and neutral header row.
   assert.match(components, /\.editor p \{ margin: 0 0 \.3em; \}/);
@@ -216,12 +259,12 @@ test('UI contract: editor tables, compact typography and table background palett
   assert.match(editor, /data-table-bg="\$\{key\}"/);
   assert.match(editor, /class="table-bg-opt table-bg-none" data-table-bg=""/);
   assert.doesNotMatch(editor, /data-table-align|table-align-(left|center|right)|align-left|align-center|align-right/);
-  assert.match(editor, /const PICKER_MAX = 10;/);
+  assert.match(editor, /__ctx\.PICKER_MAX = 10;/);
 });
 
 test('UI contract: code block language picker', () => {
-  const components = read('public/styles/components.css');
-  const editor = read('public/js/components/rich-editor.js');
+  const components = readLayerCss('components');
+  const editor = readEditor();
   const en = read('public/locales/en.js');
 
   // The picker writes the canonical <pre><code class="language-xx"> form the
@@ -231,9 +274,9 @@ test('UI contract: code block language picker', () => {
   assert.match(editor, /function setCodeBlockLanguage\(pre, value\)/);
   assert.match(editor, /\/\^\[A-Za-z0-9_\+#\.-\]\{1,32\}\$\//);
   assert.match(editor, /class="code-bar" hidden/);
-  assert.match(editor, /data-code-lang="\$\{escAttr\(value\)\}"/);
-  assert.match(editor, /codeLanguageLabel\(codeLanguageOf\(pre\)\)/);
-  assert.match(editor, /if \(codeLangMenuEl && !codeLangMenuEl\.hidden && e\.key === 'Escape'\)/);
+  assert.match(editor, /data-code-lang="\$\{__ctx\.escAttr\(value\)\}"/);
+  assert.match(editor, /codeLanguageLabel\(__ctx\.codeLanguageOf\(pre\)\)/);
+  assert.match(editor, /if \(__ctx\.codeLangMenuEl && !__ctx\.codeLangMenuEl\.hidden && e\.key === 'Escape'\)/);
   assert.match(editor, /\(tag === 'pre' \|\| tag === 'code'\) && name === 'class'/);
 
   // Floating language menu is viewport-clamped/fixed and theme-aware.
@@ -250,8 +293,8 @@ test('UI contract: code block language picker', () => {
 });
 
 test('UI contract: project layout, collapsible/maximizable cards and overlay picker', () => {
-  const views = read('public/styles/views.css');
-  const project = read('public/js/views/project-view.js');
+  const views = readLayerCss('views');
+  const project = readProjectView();
   const en = read('public/locales/en.js');
 
   // Pages rail header aligns with the formatting toolbar; divider spans the rail.
@@ -270,7 +313,7 @@ test('UI contract: project layout, collapsible/maximizable cards and overlay pic
   assert.match(views, /\.project-tasks\.collapsed \.day-card-body \{ display: none; \}/);
   assert.match(views, /\.project-tasks\.maximized \{[\s\S]*?position: fixed; inset: 40px; z-index: 600;/);
   assert.match(project, /data-el="tasksMax"/);
-  assert.match(project, /const maximized = els\.tasksCard\.classList\.toggle\('maximized'\);/);
+  assert.match(project, /const maximized = [^\n]*tasksCard\.classList\.toggle\('maximized'\);/);
   assert.match(project, /'Aufgaben maximieren'/);
   assert.match(en, /'Aufgaben maximieren': 'Maximize tasks'/);
   assert.match(en, /'Aufgaben verkleinern': 'Minimize tasks'/);
@@ -279,7 +322,7 @@ test('UI contract: project layout, collapsible/maximizable cards and overlay pic
   // fixed, repositions on group/search changes and closes on outside/Escape.
   assert.match(views, /\.project-tasks \.project-add-row \{[\s\S]*?display: flex; align-items: flex-start; gap: 8px;/);
   assert.match(views, /\.project-existing-picker \.add-panel \{[\s\S]*?position: fixed;[\s\S]*?max-height: calc\(100vh - 20px\);[\s\S]*?overflow-y: auto;/);
-  assert.match(project, /if \(existingPanel\.style\.display === 'none'\) return;/);
+  assert.match(project, /if \([^\n]*existingPanel\.style\.display === 'none'\) return;/);
   assert.match(project, /getBoundingClientRect\(\)\.height/);
   assert.match(project, /const maxViewportHeight = vh - margin \* 2;/);
   assert.match(project, /positionExistingPanel\(\);/);

@@ -1,0 +1,173 @@
+/* Week */
+@layer overlays {
+/* ---------- Week view ---------- */
+.ghost-btn {
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: calc(13px * var(--font-scale));
+}
+.ghost-btn:hover { background: var(--hover); color: var(--text); }
+#ov-add-sub { color: var(--text); }
+
+/* Active WAITING button: filled like the DONE pill. Must live in this layer
+   because the generic .ghost-btn rules here are later than components.css. */
+.overlay-head .wait-btn.on,
+.overlay-head .wait-btn.on:hover {
+  background: var(--icon-waiting);
+  border-color: var(--icon-waiting);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+body.dark .overlay-head .wait-btn.on,
+body.dark .overlay-head .wait-btn.on:hover { color: var(--on-waiting); }
+.overlay-head .wait-btn.on .ui-icon { color: currentColor; }
+.overlay-head .wait-btn { width: calc(109px * var(--font-scale)); white-space: nowrap; }
+.overlay-head .wait-btn.on { width: auto; min-width: calc(109px * var(--font-scale)); }
+.wait-control { position: relative; display: inline-flex; align-items: center; }
+.wait-control .wait-btn.on { padding-right: 30px; }
+.wait-control.on .wait-clear { color: var(--on-accent); }
+body.dark .wait-control.on .wait-clear { color: var(--on-waiting); }
+.wait-clear {
+  position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+  width: 18px; height: 18px; border: none; border-radius: 50%;
+  background: transparent; color: inherit; opacity: .78;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: calc(12px * var(--font-scale)); line-height: 1; cursor: pointer; padding: 0;
+}
+.wait-clear:hover { opacity: 1; background: var(--wait-clear-hover); }
+.wait-clear[hidden] { display: none; }
+
+.week-grid { display: flex; flex-direction: column; gap: 12px; }
+.week-head-spacer { flex: 1; }
+.week-comments-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: calc(160px * var(--font-scale));
+}
+.week-comments-toggle .ui-icon { width: 14px; height: 14px; margin: 0; }
+.week-comments-toggle.active {
+  background: var(--chip-blue-bg);
+  color: var(--chip-blue-text);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+.week-comments-toggle.empty { opacity: .6; }
+
+.week-day {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--day-hue, var(--dc-work-accent));
+  border-radius: 9px;
+  overflow: hidden;
+}
+.week-day.status-work { --day-hue: var(--dc-work-accent); --day-bg: var(--dc-work-bg); }
+.week-day.status-today { --day-hue: var(--accent); --day-bg: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.week-day.status-extra { --day-hue: var(--dc-extras-accent); --day-bg: var(--dc-extras-bg); }
+.week-day.status-done { --day-hue: var(--icon-done); --day-bg: var(--dc-done-bg); }
+.week-day.status-notes { --day-hue: var(--dc-notes-accent); --day-bg: var(--dc-notes-bg); }
+.week-day.today { border-color: var(--day-hue); }
+.week-day-head {
+  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+  padding: 9px 12px;
+  background: var(--day-bg);
+  border-bottom: 1px solid color-mix(in srgb, var(--day-hue) 25%, var(--border));
+  cursor: pointer;
+}
+.week-day-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.week-day.collapsed .week-day-head { border-bottom-color: transparent; }
+.week-day.collapsed .week-day-body { display: none; }
+.week-chevron {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; color: var(--day-hue); flex: none;
+}
+.week-chevron .ui-icon { width: 15px; height: 15px; transition: transform .15s ease; }
+.week-day:not(.collapsed) .week-chevron .ui-icon { transform: rotate(90deg); }
+.week-day-name { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: calc(14px * var(--font-scale)); }
+.week-today {
+  color: var(--accent); font-size: calc(10.5px * var(--font-scale)); font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase;
+}
+.week-day-date { font-size: calc(12px * var(--font-scale)); color: var(--muted); }
+.week-day-spacer { flex: 1; min-width: 4px; }
+.week-day-total {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: calc(11.5px * var(--font-scale)); font-weight: 600;
+  color: var(--chip-sky-text); white-space: nowrap;
+}
+.week-day-total .ui-icon { width: 12px; height: 12px; }
+.week-day-body { padding: 4px 12px 8px; cursor: pointer; }
+.week-day-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 0 0 9px 9px; }
+.week-empty { color: var(--muted); font-size: calc(13px * var(--font-scale)); font-style: italic; }
+.week-empty-page { padding: 28px 12px; text-align: center; }
+.week-item {
+  display: flex; flex-direction: column; gap: 2px;
+  border-left: 2px solid var(--icon-inbox);
+  padding: 2px 4px; margin: 2px 0;
+}
+.week-item:nth-child(even) { background: color-mix(in srgb, var(--text) 3%, transparent); }
+.week-item.done { border-left-color: var(--icon-done); }
+.week-item-extra { border-left-color: var(--icon-backlog); }
+.week-item-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.week-item-title { flex: 1; min-width: 0; font-size: calc(12.5px * var(--font-scale)); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.week-item-title .ui-icon { width: 12px; height: 12px; margin-right: 4px; }
+.week-hours {
+  display: inline-flex; align-items: center;
+  font-size: calc(11.5px * var(--font-scale)); font-weight: 600;
+  color: var(--muted); white-space: nowrap; flex-shrink: 0;
+}
+.week-hours.empty { opacity: .5; font-weight: 400; }
+.week-comments {
+  margin: 1px 0 2px 6px; padding: 2px 8px;
+  border-left: 2px solid var(--border);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.week-comment {
+  display: flex; gap: 6px; align-items: flex-start;
+  font-size: calc(11.5px * var(--font-scale)); color: var(--muted);
+}
+.week-comment .ui-icon { width: 12px; height: 12px; margin-top: 1px; flex: none; }
+.week-comment-text { flex: 1; white-space: pre-wrap; line-height: 1.35; color: var(--text); }
+.week-comment-time { font-size: calc(10.5px * var(--font-scale)); color: var(--muted); white-space: nowrap; padding-top: 1px; }
+
+/* ---------- Month archive ---------- */
+#main.month-view { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 24px; }
+#main.month-view .week-head { flex: none; margin-bottom: 12px; }
+.week-grid.month-calendar { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.month-week-row { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.month-cell {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--month-hue, var(--dc-work-accent));
+  border-radius: 9px; background: var(--card); overflow: hidden;
+  cursor: pointer;
+}
+.month-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.month-cell.status-work { --month-hue: var(--dc-work-accent); --month-bg: var(--dc-work-bg); }
+.month-cell.status-today { --month-hue: var(--accent); --month-bg: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.month-cell.status-extra { --month-hue: var(--dc-extras-accent); --month-bg: var(--dc-extras-bg); }
+.month-cell.status-done { --month-hue: var(--icon-done); --month-bg: var(--dc-done-bg); }
+.month-cell.status-notes { --month-hue: var(--dc-notes-accent); --month-bg: var(--dc-notes-bg); }
+.month-cell.status-empty { --month-hue: var(--border); --month-bg: var(--toolbar-bg); }
+.month-cell.outside { border: 1px dashed color-mix(in srgb, var(--border) 55%, transparent); background: transparent; cursor: default; }
+.month-day-head {
+  display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; flex: none;
+  padding: 6px 8px; background: var(--month-bg);
+  border-bottom: 1px solid color-mix(in srgb, var(--month-hue) 25%, var(--border));
+}
+.month-wd { color: var(--muted); font-size: calc(10px * var(--font-scale)); text-transform: uppercase; letter-spacing: .05em; }
+.month-date { font-size: calc(14px * var(--font-scale)); color: var(--text); }
+.month-today { color: var(--accent); font-size: calc(8px * var(--font-scale)); font-weight: 700; letter-spacing: .04em; }
+.month-total { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--chip-sky-text); font-size: calc(10.5px * var(--font-scale)); font-weight: 700; white-space: nowrap; }
+.month-total .ui-icon { width: 10px; height: 10px; }
+.month-day-body { flex: 1; min-height: 0; overflow: hidden; padding: 4px 5px; }
+.month-item {
+  display: flex; align-items: center; gap: 4px; min-width: 0;
+  border-left: 2px solid var(--icon-inbox);
+  padding: 2px 4px; margin: 2px 0;
+}
+.month-item.done { border-left-color: var(--icon-done); }
+.month-item.extra { border-left-color: var(--icon-backlog); }
+.month-item-title { flex: 1; min-width: 0; font-size: calc(10.5px * var(--font-scale)); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.month-item-title .ui-icon { width: 11px; height: 11px; margin-right: 3px; }
+.month-item-hours { font-size: calc(9.5px * var(--font-scale)); color: var(--muted); font-weight: 600; white-space: nowrap; }
+.month-item-hours.empty { opacity: .5; font-weight: 400; }
+.month-more { font-size: calc(9.5px * var(--font-scale)); color: var(--muted); padding: 2px 4px; }
+.month-item[hidden], .month-more[hidden] { display: none !important; }
+}

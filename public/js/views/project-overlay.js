@@ -1,0 +1,75 @@
+'use strict';
+
+/**
+ * Project overlay factory with task, description/pages, comments, history and sharing modules.
+ */
+
+import { api } from '../core/api.js';
+import { iconSvg } from '../core/icons.js';
+import { tr, $, fmtTime, fmtDateShort, fmtHours, i18n, todayStr, prioClass } from '../core/format.js';
+import { askConfirm } from '../components/modals.js';
+import { buildEditor } from '../components/rich-editor.js';
+import { createPagesEditor } from '../components/pages-editor.js';
+import { sortTasks } from '../core/sort.js';
+import { startCommentEdit } from '../components/comment-edit.js';
+import { buildTextDiffEl } from '../core/history-diff.js';
+import { dueBadge } from '../components/due-badge.js';
+import { installOverlayFn01 } from './project-overlay/overlay-fn-01.js';
+import { installOverlayFn02 } from './project-overlay/overlay-fn-02.js';
+import { installOverlayFn03 } from './project-overlay/overlay-fn-03.js';
+import { installOverlayFn04 } from './project-overlay/overlay-fn-04.js';
+import { installOverlayFn05 } from './project-overlay/overlay-fn-05.js';
+import { installOverlayFn06 } from './project-overlay/overlay-fn-06.js';
+import { runOverlayInit01 } from './project-overlay/overlay-init-01.js';
+
+/**
+ * Project overlay: opens exactly like the task overlay (full-window card).
+ * The backdrop has 20px padding (tasks: 40px), so a task opened from here
+ * sits 20px inset on every side inside the project window; closing it
+ * returns to this still-open project window.
+ * Top: title/status/actions, then the rich-text description (like a task
+ * note, images included), then the project's tasks grouped by GTD list.
+ */
+/** Factory createProjectOverlay (decomposed into ./project-overlay). */
+export function createProjectOverlay({
+  getData, getView, setView, render, LISTS, taskRow, addTask, patchTaskRemote,
+  projectById, projectCounts, loadAllData, openTask, subBadge, addComment, completeTask, reopenTask,
+}) {
+  const __ctx = {
+    getData,
+    getView,
+    setView,
+    render,
+    LISTS,
+    taskRow,
+    addTask,
+    patchTaskRemote,
+    projectById,
+    projectCounts,
+    loadAllData,
+    openTask,
+    subBadge,
+    addComment,
+    completeTask,
+    reopenTask,
+    api,
+    iconSvg,
+    tr,
+    fmtTime,
+    i18n,
+    todayStr,
+    prioClass,
+    askConfirm,
+    buildEditor,
+    createPagesEditor,
+    sortTasks,
+    startCommentEdit,
+    buildTextDiffEl,
+    dueBadge,
+  };
+  for (const install of [installOverlayFn01, installOverlayFn02, installOverlayFn03, installOverlayFn04, installOverlayFn05, installOverlayFn06]) Object.assign(__ctx, install(__ctx));
+  runOverlayInit01(__ctx);
+
+
+  return { open: __ctx.open, close: __ctx.close, isOpen: __ctx.isOpen, getOpenId: __ctx.getOpenId, renderProjectOverlay: __ctx.renderProjectOverlay };
+}

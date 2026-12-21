@@ -1,0 +1,169 @@
+/* Day */
+@layer views {
+/* Today cockpit: one task card, grouped by why the task is relevant today. */
+.today-group + .today-group { margin-top: 12px; }
+.today-group-head {
+  display: flex; align-items: center; gap: 7px;
+  margin: 0 2px 6px; font-size: calc(10.5px * var(--font-scale)); font-weight: 700;
+  letter-spacing: .09em; color: var(--muted);
+}
+.today-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.today-dot.danger { background: var(--danger); }
+.today-dot.warn { background: var(--prio-med-text); }
+.today-dot.accent { background: var(--accent); }
+.today-dot.working { background: var(--icon-inbox); }
+.today-dot.worked { background: var(--icon-backlog); }
+.today-dot.done { background: var(--icon-done); }
+.today-count {
+  margin-left: auto; font-size: calc(10.5px * var(--font-scale)); font-weight: 600; color: var(--muted);
+  background: var(--card); border: 1px solid var(--dc-border);
+  border-radius: 999px; padding: 1px 7px;
+}
+.pill.comments-toggle {
+  margin-right: 4px;
+  font-size: calc(11px * var(--font-scale));
+  padding: 3px 9px;
+  gap: 5px;
+}
+.pill.comments-toggle .ui-icon { width: 12px; height: 12px; color: inherit; }
+.pill.comments-toggle.active {
+  background: var(--chip-blue-bg);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  color: var(--chip-blue-text);
+}
+.pill.comments-toggle.active .ui-icon { color: currentColor; }
+.comments-toggle-count {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: center;
+  font-size: calc(10.5px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+  opacity: .85;
+}
+.pill.comments-toggle.empty { opacity: .55; }
+.pill.comments-toggle.active .comments-toggle-count { opacity: .95; }
+.mini-task.today-task.is-overdue { border-left: 3px solid var(--danger); }
+.mini-task.today-task.is-due-today { border-left: 3px solid var(--chip-amber-text); }
+.mini-task.today-task.is-working { border-left: 3px solid var(--icon-inbox); }
+.mini-task.today-task.is-worked { border-left: 3px solid var(--icon-backlog); }
+.mini-task.today-task.is-done { border-left: 3px solid var(--icon-done); }
+.mini-task.today-task.is-done .t { text-decoration: none; color: var(--text); }
+
+/* Notes: maximize into the same overlay pattern as tasks. */
+.notes-head-btn {
+  width: 28px; height: 28px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: 7px; background: none; color: var(--muted);
+  cursor: pointer;
+}
+.notes-head-btn:hover { background: var(--hover); color: var(--text); }
+.notes-head-btn .ui-icon { width: 15px; height: 15px; }
+#day-notes-overlay[hidden] { display: none; }
+.notes-overlay-card { width: 100%; }
+.notes-overlay-card .overlay-head h3 {
+  display: flex; align-items: center; gap: 8px;
+  font-size: calc(15px * var(--font-scale)); font-weight: 650;
+}
+.notes-overlay-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.notes-overlay-body #day-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.notes-overlay-body .editor { flex: 1; min-height: 0; }
+
+/* Comments */
+.comments-block { margin-top: 16px; }
+.comments-block h3 {
+  font-size: calc(12px * var(--font-scale)); text-transform: uppercase; letter-spacing: .05em;
+  color: var(--muted); margin-bottom: 8px;
+  display: flex; gap: 8px; align-items: center;
+}
+.c-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; max-height: 200px; overflow-y: auto; }
+.c-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 10px; font-size: calc(13px * var(--font-scale));
+}
+.c-item .c-text { flex: 1; line-height: 1.35; white-space: pre-wrap; }
+.c-item .stamp { font-size: calc(11px * var(--font-scale)); color: var(--muted); white-space: nowrap; padding-top: 2px; }
+.c-item .mini-x { opacity: 0; }
+.c-item:hover .mini-x { opacity: 1; }
+.c-empty { color: var(--muted); font-size: calc(12px * var(--font-scale)); font-style: italic; padding: 4px 0; }
+.c-input-row { display: flex; gap: 6px; }
+.c-input-row input {
+  flex: 1; border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: calc(13px * var(--font-scale)); background: var(--bg);
+}
+.c-input-row input:focus { outline: none; border-color: var(--accent); }
+.c-input-row button {
+  border: none; border-radius: 8px; background: var(--accent); color: var(--on-accent);
+  width: 36px; cursor: pointer; font-size: calc(16px * var(--font-scale)); flex-shrink: 0;
+}
+.c-input-row button:hover { background: var(--accent-dark); }
+
+/* Inline comments in the diary */
+/* Comments as a quiet thread below the task, not as a second card. */
+.mini-comments {
+  background: transparent;
+  border: none;
+  border-left: 2px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: 0;
+  padding: 2px 0 2px 10px;
+  margin: 0 0 8px 34px;
+}
+.mc-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 7px; max-height: 160px; overflow-y: auto; }
+.mc-item { display: flex; gap: 8px; font-size: calc(12px * var(--font-scale)); align-items: baseline; }
+.mc-item .t { flex: 1; line-height: 1.4; color: var(--text); opacity: .88; }
+.mc-item .stamp { color: var(--muted); font-size: calc(10.5px * var(--font-scale)); white-space: nowrap; }
+.mc-input-row { display: flex; gap: 6px; align-items: center; }
+.mc-input-row input {
+  flex: 1; border: none; border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: 0; padding: 4px 2px; font-size: calc(12px * var(--font-scale));
+  background: transparent; color: var(--text);
+}
+.mc-input-row input:focus { outline: none; border-bottom-color: var(--accent); }
+.mc-input-row button {
+  border: 1px solid var(--border); border-radius: 7px;
+  background: transparent; color: var(--muted);
+  width: 28px; cursor: pointer; flex-shrink: 0;
+}
+.mc-input-row button:hover { border-color: var(--accent); color: var(--accent); }
+.comment-edit-btn,
+.comment-delete-btn {
+  border: none; background: none; color: var(--muted);
+  cursor: pointer; padding: 0 2px; flex: none; opacity: .35; line-height: 1;
+}
+.c-item:hover .comment-edit-btn,
+.c-item:hover .comment-delete-btn,
+.mc-item:hover .comment-edit-btn,
+.mc-item:hover .comment-delete-btn { opacity: 1; }
+.comment-edit-btn:hover { color: var(--accent); }
+.comment-delete-btn:hover { color: var(--danger); }
+.comment-edit-btn .ui-icon,
+.comment-delete-btn .ui-icon { width: 13px; height: 13px; }
+.comment-edit-input {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--card); color: var(--text);
+  padding: 3px 6px; font: inherit; font-size: calc(12px * var(--font-scale));
+}
+.comment-edit-input:focus { outline: none; border-color: var(--accent); }
+/* Comment button: always visible (also without comments, so adding the first
+   comment is discoverable) and a bit larger than the other row actions.
+   Used in the day view, task lists (incl. overview list mode) and week view. */
+.c-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  border: none; background: none; color: var(--muted);
+  font-size: calc(13px * var(--font-scale)); cursor: pointer;
+  padding: 5px 9px; border-radius: 7px; flex-shrink: 0; line-height: 1;
+}
+.c-btn .ui-icon { width: 17px; height: 17px; }
+.c-btn:hover { color: var(--accent); background: var(--hover); }
+.c-btn.has-comments { color: var(--accent); }
+.c-btn.has-comments:hover { color: var(--accent); }
+.c-btn.active { color: var(--accent); background: var(--chip-blue-bg); }
+/* Reserve room for the count so adding the first comment does not shift the row. */
+.c-btn .c-count { display: inline-block; min-width: 2ch; text-align: left; font-variant-numeric: tabular-nums; }
+/* Compact trailing area in task rows (same overlap as work/delete buttons). */
+.task .c-btn { margin-left: -8px; }
+/* Week rows stay compact (<24px): smaller button there, larger everywhere else. */
+.week-item .c-btn { padding: 2px 6px; font-size: calc(11px * var(--font-scale)); }
+.week-item .c-btn .ui-icon { width: 13px; height: 13px; }
+}

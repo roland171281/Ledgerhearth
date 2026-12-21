@@ -4,7 +4,6 @@ import { iconSvg } from '../core/icons.js';
 import { tr, i18n, fmtDate, fmtHours, fmtTime, todayStr, localDateStr, $ } from '../core/format.js';
 import { weekDates, isoWeek } from '../core/dates.js';
 import { calendarModeToggleHtml, bindCalendarModeToggle } from '../components/calendar-mode.js';
-
 export function createWeekView({ getData, setView, render, dayTasks, dayHours, getHours, projectBadge }) {
   let showWeekComments = false;
   const expandedWeekComments = new Set(); // per-task inline comments: `${dateStr}:${taskId}`

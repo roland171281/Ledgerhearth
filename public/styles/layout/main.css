@@ -1,0 +1,155 @@
+/* Main */
+@layer layout {
+/* ---------- Main ---------- */
+#main { flex: 1; overflow-y: auto; padding: 28px 36px 60px; }
+
+h1 { font-size: calc(24px * var(--font-scale)); margin-bottom: 4px; }
+.subtitle { color: var(--muted); font-size: calc(13px * var(--font-scale)); margin-bottom: 20px; }
+
+/* Quick add */
+.quickadd {
+  display: flex; gap: 8px; margin-bottom: 22px;
+}
+.quickadd input {
+  flex: 1;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: calc(14px * var(--font-scale));
+  background: var(--card);
+  outline: none;
+}
+.quickadd input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+.quickadd button {
+  padding: 11px 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent);
+  font-size: calc(14px * var(--font-scale));
+  line-height: normal;
+  font-weight: 600;
+  cursor: pointer;
+}
+.quickadd button:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+/* Category bar: tinted background only behind the title + "New task" */
+.list-bar {
+  --lb-hue: var(--icon-inbox);
+  background: color-mix(in srgb, var(--lb-hue) 8%, var(--card));
+  border-radius: 0;
+  padding: 28px 36px 16px;
+  margin: -28px -36px 18px;
+}
+.list-bar-inbox   { --lb-hue: var(--icon-inbox); }
+.list-bar-working { --lb-hue: var(--icon-working); }
+.list-bar-backlog { --lb-hue: var(--icon-backlog); }
+.list-bar-waiting { --lb-hue: var(--icon-waiting); }
+.list-bar-done    { --lb-hue: var(--icon-done); }
+.list-bar-overview { --lb-hue: var(--icon-overview); }
+.list-bar-projects { --lb-hue: #6b7280; }
+/* Light: stronger tint so categories are clearly distinguishable */
+body:not(.dark) .list-bar {
+  background: color-mix(in srgb, var(--lb-hue) 15%, var(--card));
+}
+.list-bar h1 { margin-bottom: 2px; }
+.list-bar .subtitle { margin-bottom: 14px; }
+.list-bar .quickadd { margin-bottom: 0; }
+
+/* Task rows */
+.task-list { display: flex; flex-direction: column; gap: 4px; }
+.task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: box-shadow .12s, transform .12s;
+}
+.task:hover { box-shadow: var(--shadow-sm); }
+.task .check {
+  width: 20px; height: 20px;
+  border: 2px solid var(--check-border);
+  border-radius: 6px;
+  flex-shrink: 0;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: calc(13px * var(--font-scale)); color: var(--on-accent);
+}
+.task .check:hover { border-color: var(--done-check-bg); background: var(--check-hover-bg); }
+.task.done .check { background: var(--done-check-bg); border-color: var(--done-check-bg); }
+.task.done .check::after { content: '✓'; }
+.task.done .title { text-decoration: line-through; color: var(--muted); }
+.task .title { font-size: calc(13px * var(--font-scale)); font-weight: 400; line-height: 1.3; flex: 1; }
+.task .meta { font-size: calc(11px * var(--font-scale)); color: var(--muted); white-space: nowrap; }
+/* Priority fixed between checkbox and title; reserve space even without a priority */
+.task .prio-slot { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; flex: none; gap: 5px; }
+/* Category icon before the priority badge (in all list views) */
+.task .list-ico { display: inline-flex; }
+.task .list-ico .ui-icon { width: 13px; height: 13px; }
+/* Due date: fixed slot (icon + relative label), right-aligned in the slot -> dates align, close to the buttons */
+.due-slot {
+  display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px;
+  padding: 2px 7px; border: 1px solid transparent; border-radius: 999px;
+  white-space: nowrap; font-size: calc(11px * var(--font-scale)); line-height: 1.35; flex: none;
+}
+.due-slot:empty { padding: 0; border-color: transparent; }
+.due-slot .icon-due { width: 12px; height: 12px; color: currentColor; }
+.task .due-slot { min-width: 54px; }
+/* Deadline states: text + icon, never color alone. */
+.due-slot.due-overdue {
+  color: var(--danger); background: var(--danger-hover-bg); border-color: var(--danger-border);
+  font-weight: 600;
+}
+.due-slot.due-today {
+  color: var(--chip-amber-text); background: var(--chip-amber-bg);
+  border-color: color-mix(in srgb, var(--chip-amber-text) 22%, transparent);
+  font-weight: 600;
+}
+.due-slot.due-tomorrow,
+.due-slot.due-soon {
+  color: var(--chip-sky-text); background: var(--chip-sky-bg);
+  border-color: color-mix(in srgb, var(--chip-sky-text) 20%, transparent);
+}
+.due-slot.due-later { color: var(--muted); }
+/* Calm row cue: overdue gets a danger edge, due today a warmer edge. */
+.task.is-due-overdue {
+  border-left: 3px solid var(--danger);
+  background: color-mix(in srgb, var(--danger-hover-bg) 45%, var(--card));
+}
+.task.is-due-today { border-left: 3px solid var(--chip-amber-text); }
+/* Compact trailing area: reduce spacing between tags/subtasks/waiting/due/buttons (12px gap -> ~4px) */
+.task .tag, .task .sub-badge, .task .meta, .task .work-btn, .task .del { margin-left: -8px; }
+.task .badge {
+  font-size: calc(11px * var(--font-scale)); padding: 2px 8px; border-radius: 10px;
+  background: var(--chip-amber-bg); color: var(--chip-amber-text);
+}
+.task .del {
+  opacity: 0; border: none; background: none; color: var(--muted);
+  cursor: pointer; font-size: calc(15px * var(--font-scale)); padding: 2px 6px; border-radius: 6px;
+}
+.task:hover .del, .task:hover .work-btn { opacity: 1; }
+.task .del:hover { color: var(--danger); background: var(--danger-hover-bg); }
+.task .work-btn {
+  opacity: 0; border: none; background: none; color: var(--muted);
+  cursor: pointer; font-size: calc(13px * var(--font-scale)); padding: 2px 6px; border-radius: 6px;
+}
+.task .work-btn:hover { color: var(--accent); background: var(--chip-blue-bg); }
+.task .work-btn:hover .ui-icon { color: currentColor; }
+.task.always-work .work-btn { opacity: 1; }
+
+.task .work-btn-hidden { visibility: hidden; pointer-events: none; }
+
+.empty-state { color: var(--muted); text-align: center; padding: 60px 0; font-size: calc(14px * var(--font-scale)); }
+
+
+/* Put the date label down to the bottom edge of the warning triangle. */
+.due-slot .due-label { position: relative; top: 1px; }
+}

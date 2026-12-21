@@ -1,12 +1,51 @@
 # Refactoring: Monolithe aufteilen und Kommentare/JSDoc nachziehen
 
-Status: TEILWEISE UMGESETZT (Guardrails angelegt, 2026-12-20) / REFACTORING GEPLANT — Analyse und Plan stehen; Code-Refactoring noch nicht begonnen.
+Status: TEILWEISE UMGESETZT (2026-12-21) — Guardrails aktiv, Phasen 1/2 und große Teile von 3/4 umgesetzt; verbleibende Monolithen und Testdateien noch offen.
 Beitrag zum Vertrauensvertrag: Änderbarkeit, Reviewbarkeit und
 Regressionssicherheit der bestehenden Funktionen erhalten, ohne neue
 Abhängigkeiten oder Verhaltensänderungen.
 Teil der Vision: [docs/vision.md](../docs/vision.md) (Guardrails: eine Wahrheit,
 keine unnötige Komplexität; Doku im Fluss).
 Bezug: [docs/architecture.md](../docs/architecture.md), Stand Commit `45dd517`.
+
+## Fortschritt (2026-12-21)
+
+Umgesetzt und per Tests geprüft:
+
+- **CSS (Phase 1 komplett):** `components.css`, `views.css`, `layout.css`,
+  `tokens.css`, `overlays.css` in 24 fachliche Partials unter
+  `public/styles/{tokens,layout,components,views,overlays}/` geschnitten,
+  alle Regeln vollständig in ihren `@layer`-Blöcken; `main.css` importiert die
+  neue Reihenfolge. CSS-Layer-Exempts in der Baseline sind leer.
+- **Editor (Phase 2):** `rich-editor.js` auf 85 Z. Fassade reduziert; Paste,
+  Mathe-DOM, Code-Sprache, Tabellen, Menüs, Bilder, Historie, Lists/Blocks,
+  Math-Popover/Clipboard, Screenshot und Wiring in Module unter
+  `public/js/components/rich-editor/` ausgelagert (alle ≤ 300 Z.).
+- **Views/Komponenten (Phase 3 weitgehend):** `project-view.js` (Liste bleibt,
+  Overlay in `project-overlay.js` + Module inkl. Build-Untermodulen),
+  `task-overlay.js`, `account.js`, `day-view.js`, `pages-editor.js` in
+  Fassaden + Feature-/Init-Module geschnitten. `week-view.js` auf 350 Z.
+  bereinigt.
+- **Server/Skripte (Phase 4 teilweise):** `documents/html.js`,
+  `documents/markdown.js`, `documents/schema.js` in Parser-/Renderer-/
+  Schema-Module mit Fassaden geschnitten (Roundtrip-Tests grün);
+  `scripts/upgrade.js` in `scripts/upgrade/*.js` mit Fassade geschnitten
+  (Upgrade-Unit-Tests grün).
+- **Test-Fix:** Week-View-E2E wählt die Zusatzdaten jetzt unabhängig vom
+  Wochentag außerhalb der aktuellen Woche (vorher datumsabhängig rot).
+- **Guardrails:** `tests/architecture.test.js` + Baseline aktiv; `fast`
+  112/112 grün, Editor-E2E 17/17, Projekt-Layout 3/3, Regressionen 19/19,
+  Desktop-Smoke grün.
+
+Noch offen (Baseline in `tests/architecture.baseline.json`):
+
+- `public/js/main.js` (652 Z.), `mcp/tools.js` (1174 Z.), 4 Repositories
+  (`user/pages/project/task-repo`), `server/routes/admin-routes.js` (329 Z.).
+- Testdateien: `tests/ui.e2e.test.js`, `ui.editor.e2e.test.js`,
+  `ui.project-layout.e2e.test.js`, `regressions.e2e.test.js`,
+  `api.projects.test.js`, `documents.unit.test.js`, `mcp.test.js`; gemeinsame
+  E2E-Helfer noch extrahieren, Static-Contracts weiter auf Modulgruppen
+  umstellen.
 
 ## Problem
 

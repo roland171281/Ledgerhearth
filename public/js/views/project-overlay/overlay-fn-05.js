@@ -1,0 +1,35 @@
+'use strict';
+
+/**
+ * Factory module createProjectOverlay: functions (overlay-fn-05).
+ */
+
+import { installBuildFn01 } from './build/build-fn-01.js';
+import { runBuildInit01 } from './build/build-init-01.js';
+import { runBuildInit02 } from './build/build-init-02.js';
+import { runBuildInit03 } from './build/build-init-03.js';
+
+/** Installs extracted project overlay functions. */
+export function installOverlayFn05(__ctx) {
+  
+  
+    function build(project) {
+  const __lc = { project };
+  Object.assign(__lc, installBuildFn01(__ctx, __lc));
+  runBuildInit01(__ctx, __lc);
+  runBuildInit02(__ctx, __lc);
+  runBuildInit03(__ctx, __lc);
+
+  
+      return {
+        root: __lc.root,
+        builtFor: __lc.project.id,
+        els: __lc.els,
+        flushPages: () => __lc.pagesEditor?.flush?.(),
+        syncDescription: (p) => __lc.mountDescription(p),
+        getActivePageId: () => __lc.pagesEditor?.getActiveId?.() || null,
+      };
+}
+
+  return { build };
+}

@@ -1,0 +1,150 @@
+/* Tags */
+@layer components {
+/* Tag management */
+.tag-admin-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.tag-admin-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 9px;
+  background: var(--card); border: 1px solid var(--border);
+  cursor: pointer; font-size: calc(13.5px * var(--font-scale));
+}
+.tag-admin-row:hover { border-color: var(--muted); }
+.tag-admin-row.open { border-color: var(--accent); }
+.tag-admin-row .t { font-weight: 600; color: var(--accent); }
+.tag-admin-row .meta { margin-left: auto; font-size: calc(12px * var(--font-scale)); color: var(--muted); white-space: nowrap; }
+.tag-admin-row button {
+  border: none; background: transparent; cursor: pointer;
+  font-size: calc(13px * var(--font-scale)); opacity: 0; padding: 2px 4px; border-radius: 6px; flex-shrink: 0;
+}
+.tag-admin-row:hover button { opacity: .8; }
+.tag-admin-row button:hover { opacity: 1; background: var(--hover); }
+.tag-admin-task {
+  display: flex; align-items: center; gap: 10px;
+  margin-left: 22px; padding: 5px 10px;
+  border-left: 2px solid var(--border);
+  font-size: calc(12.5px * var(--font-scale)); color: var(--text);
+  cursor: pointer; border-radius: 0 7px 7px 0;
+}
+.tag-admin-task:hover { background: var(--hover); }
+.tag-admin-task .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-admin-task .meta { margin-left: auto; font-size: calc(10.5px * var(--font-scale)); color: var(--muted); white-space: nowrap; }
+.rename-input {
+  border: 1px solid var(--accent); border-radius: 7px;
+  background: var(--bg); color: var(--text);
+  padding: 3px 8px; font-size: calc(13px * var(--font-scale)); font-weight: 600;
+  outline: none; min-width: 160px;
+}
+
+/* Tag editor in the overlay (chips + dropdown) */
+.tags-field { align-items: flex-start; }
+.tag-editor {
+  display: flex; align-items: center;
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 3px 6px; min-width: 210px; max-width: 320px;
+  background: var(--bg); position: relative;
+  cursor: text;
+}
+.tag-chips {
+  display: flex; align-items: center; gap: 4px;
+  overflow-x: auto; min-width: 0; flex: 1;
+  scrollbar-width: thin;
+}
+.tag-chips::-webkit-scrollbar { height: 4px; }
+.tag-editor:focus-within { border-color: var(--accent); }
+.tag-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: var(--hover); border: 1px solid var(--border);
+  border-radius: 99px; padding: 1px 4px 1px 9px;
+  font-size: calc(12px * var(--font-scale)); color: var(--text);
+}
+.tag-chip .chip-x {
+  border: none; background: transparent; color: var(--muted);
+  cursor: pointer; font-size: calc(10px * var(--font-scale)); padding: 1px 4px; border-radius: 50%;
+}
+.tag-chip .chip-x:hover { color: var(--danger); background: var(--danger-hover-bg); }
+.tag-editor .tag-input {
+  flex: 1; min-width: 70px;
+  border: none; outline: none; background: transparent;
+  color: var(--text); font-size: calc(12.5px * var(--font-scale)); padding: 3px 4px;
+}
+.tag-dd {
+  position: absolute; top: calc(100% + 4px); left: 0;
+  min-width: 200px; max-height: 190px; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 9px; box-shadow: var(--shadow-lg);
+  z-index: 1500; padding: 4px;
+}
+.tag-dd-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 9px; border-radius: 7px;
+  font-size: calc(12.5px * var(--font-scale)); cursor: pointer; color: var(--text);
+}
+.tag-dd-item:hover, .tag-dd-item.sel { background: var(--hover); }
+.tag-dd-item.sel { background: var(--accent); color: var(--on-accent); }
+.tag-dd-item .c { margin-left: auto; font-size: calc(10.5px * var(--font-scale)); opacity: .7; }
+.tag-dd-item.new { color: var(--muted); }
+.tag-dd-item.new.sel { color: var(--on-accent); }
+
+/* Subtask progress pill: same filled pill family as prio/tags (no border).
+   Fully completed subtasks switch to the green done styling. */
+.sub-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: calc(11px * var(--font-scale)); font-weight: 600; color: var(--muted);
+  background: var(--hover); border-radius: 9px; padding: 2px 8px;
+  white-space: nowrap; flex-shrink: 0; line-height: 1.35;
+}
+.sub-badge .ui-icon { width: 12px; height: 12px; }
+.sub-badge.is-done { background: var(--chip-green-bg); color: var(--chip-green-text); }
+
+.detail-head .ghost-btn {
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: calc(13px * var(--font-scale));
+}
+.detail-head .ghost-btn:hover { background: var(--hover); color: var(--text); }
+@keyframes overlay-in {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Link insertion */
+.link-bar {
+  display: flex; gap: 6px;
+  padding: 7px 8px;
+  border: 1px solid var(--border); border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  background: var(--toolbar-bg);
+}
+.link-bar input { flex: 1; border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px; font-size: calc(13px * var(--font-scale)); }
+.link-bar input:focus { outline: none; border-color: var(--accent); }
+.link-bar button { border: none; border-radius: 7px; padding: 5px 12px; cursor: pointer; font-size: calc(12px * var(--font-scale)); }
+.link-bar .ok { background: var(--accent); color: var(--on-accent); }
+.link-bar .cancel { background: var(--hover); }
+
+.link-pop {
+  position: absolute; z-index: 670;
+  display: flex; align-items: center; gap: 6px;
+  width: min(360px, calc(100% - 16px));
+  padding: 7px 8px;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: var(--shadow-md);
+}
+.link-pop input {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--border); border-radius: 7px;
+  padding: 6px 9px; font-size: calc(13px * var(--font-scale));
+  background: var(--card); color: var(--text);
+}
+.link-pop input:focus { outline: none; border-color: var(--accent); }
+.link-pop button {
+  border: none; border-radius: 7px; padding: 6px 10px; cursor: pointer;
+  font-size: calc(12px * var(--font-scale));
+}
+.link-pop .ok { background: var(--accent); color: var(--on-accent); }
+.link-pop .cancel {
+  background: transparent; color: var(--muted); padding: 6px 8px; font-size: calc(16px * var(--font-scale)); line-height: 1;
+}
+.link-pop .cancel:hover { background: var(--hover); color: var(--text); }
+}

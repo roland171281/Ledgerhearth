@@ -383,19 +383,18 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
       createdAt: `${monStr}T11:00:00`,
     });
   }
-  const longNow = new Date();
-  const longDate = new Date(longNow.getFullYear(), longNow.getMonth(), 20);
-  while (longDate.getDay() === 0 || longDate.getDay() === 6) longDate.setDate(longDate.getDate() + 1);
-  const longDateStr = longDate.getFullYear() + '-' + String(longDate.getMonth() + 1).padStart(2, '0') + '-' + String(longDate.getDate()).padStart(2, '0');
+  const [year, month] = monStr.split('-').map(Number);
+  const outsideWeek = Array.from({ length: new Date(year, month, 0).getDate() }, (_, i) => i + 1)
+    .map((d) => `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`)
+    .filter((ds) => new Date(`${ds}T12:00:00`).getDay() % 6 !== 0 && (ds < monStr || ds > satStr));
+  const longDateStr = outsideWeek[0];
+  const zeroDateStr = outsideWeek[outsideWeek.length - 1];
   const longTask = await alice('POST', '/api/tasks', {
     title: 'Sehr langer Aufgabentitel ' + 'X'.repeat(120),
     list: 'backlog',
   });
   await alice('PUT', `/api/tasks/${longTask.data.id}/work/${longDateStr}`, { hours: 1 });
 
-  const zeroDate = new Date(longNow.getFullYear(), longNow.getMonth(), 22);
-  while (zeroDate.getDay() === 0 || zeroDate.getDay() === 6) zeroDate.setDate(zeroDate.getDate() + 1);
-  const zeroDateStr = zeroDate.getFullYear() + '-' + String(zeroDate.getMonth() + 1).padStart(2, '0') + '-' + String(zeroDate.getDate()).padStart(2, '0');
   for (let i = 1; i <= 4; i++) {
     const zeroTask = await alice('POST', '/api/tasks', { title: `Ohne Stunden ${i}`, list: 'working' });
     await alice('PUT', `/api/tasks/${zeroTask.data.id}/work/${zeroDateStr}`, { hours: 0 });
