@@ -4,6 +4,9 @@
  * Rich editor module: menu-bubble
  */
 
+import { positionMenuElement, openMenuPopover, closeMenuPopover } from './menu-position.js';
+
+/** Installs toolbar/slash menu rendering, execution and positioning. */
 export function installMenuBubble(__ctx) {
   
     function buildMenuData(mode, query) {
@@ -73,21 +76,18 @@ export function installMenuBubble(__ctx) {
           __ctx.menuEl.appendChild(row);
         }
       }
+      const active = __ctx.menuEl.querySelector('.menu-item.active');
+      if (active) {
+        const ar = active.getBoundingClientRect();
+        const mr = __ctx.menuEl.getBoundingClientRect();
+        if (ar.top < mr.top) __ctx.menuEl.scrollTop -= (mr.top - ar.top);
+        else if (ar.bottom > mr.bottom) __ctx.menuEl.scrollTop += (ar.bottom - mr.bottom);
+      }
     }
   
   
     function positionMenu(anchorRect) {
-      __ctx.ensurePositioned();
-      const wr = __ctx.wrap.getBoundingClientRect();
-      const w = __ctx.menuEl.offsetWidth || 244;
-      const h = __ctx.menuEl.offsetHeight || 200;
-      let left = anchorRect.left - wr.left;
-      let top = anchorRect.bottom - wr.top + 6;
-      if (left + w > wr.width - 8) left = wr.width - w - 8;
-      if (left < 8) left = 8;
-      if (top + h > wr.height - 8 && anchorRect.top - wr.top - h - 6 > 8) top = anchorRect.top - wr.top - h - 6;
-      __ctx.menuEl.style.left = Math.max(8, left) + 'px';
-      __ctx.menuEl.style.top = Math.max(8, top) + 'px';
+      positionMenuElement(__ctx.menuEl, anchorRect);
     }
   
   
@@ -96,6 +96,7 @@ export function installMenuBubble(__ctx) {
       __ctx.menuState = { mode, query: query || '', groups: data.groups, items: data.items, active: 0, anchor: anchorRect };
       __ctx.menuEl.hidden = false;
       __ctx.renderMenu();
+      openMenuPopover(__ctx.menuEl);
       __ctx.positionMenu(anchorRect);
     }
   
@@ -103,8 +104,10 @@ export function installMenuBubble(__ctx) {
     function closeMenu() {
       __ctx.hideTablePicker();
       if (!__ctx.menuState && __ctx.menuEl.hidden) return;
+      closeMenuPopover(__ctx.menuEl);
       __ctx.menuState = null;
       __ctx.menuEl.hidden = true;
+      __ctx.menuEl.style.maxHeight = '';
       for (const btn of __ctx.toolbarEl.querySelectorAll('.tb-btn[data-menu]')) {
         btn.classList.remove('open');
         btn.setAttribute('aria-expanded', 'false');
@@ -193,6 +196,24 @@ export function installMenuBubble(__ctx) {
   
   
     /* ---------- Bubble menu ---------- */
+    function repositionMenu() {
+      if (!__ctx.menuState || __ctx.menuEl.hidden) return;
+      if (__ctx.menuState.mode === 'slash') {
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount || !__ctx.selValid(sel.getRangeAt(0))) {
+          __ctx.closeMenu();
+          return;
+        }
+        const anchor = sel.getRangeAt(0).getBoundingClientRect();
+        __ctx.menuState.anchor = anchor;
+        __ctx.positionMenu(anchor);
+        return;
+      }
+      const btn = __ctx.toolbarEl.querySelector('.tb-btn[data-menu].open');
+      if (btn) __ctx.positionMenu(btn.getBoundingClientRect());
+    }
+    
+    
     function updateBubble() {
       if (__ctx.readOnly || __ctx.menuState) { __ctx.bubbleEl.hidden = true; return; }
       const sel = window.getSelection();
@@ -262,5 +283,5 @@ export function installMenuBubble(__ctx) {
       }
     }
 
-  return { buildMenuData, renderMenu, positionMenu, openMenu, closeMenu, rebuildSlashMenu, executeMenu, updateSlash, updateBubble, wrapSelection, updateBlockLabel };
+  return { buildMenuData, renderMenu, positionMenu, openMenu, closeMenu, rebuildSlashMenu, executeMenu, updateSlash, repositionMenu, updateBubble, wrapSelection, updateBlockLabel };
 }

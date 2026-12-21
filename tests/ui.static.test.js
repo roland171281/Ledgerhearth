@@ -347,3 +347,12 @@ test('UI contract: maintenance page is self-contained and bilingual', () => {
   assert.match(html, /lang="en"/);
   assert.doesNotMatch(html, /https?:\/\//, 'maintenance page must not depend on external assets');
 });
+
+test('UI contract: editor menus use fixed top-layer overlay with internal scroll', () => {
+  const components = readLayerCss('components');
+  const editor = readEditor();
+  assert.match(components, /\.editor-menu \{[\s\S]*?position: fixed; inset: auto; margin: 0;[\s\S]*?max-height: calc\(100vh - 16px\);[\s\S]*?overflow-y: auto;/);
+  assert.match(editor, /popover="manual"/);
+  assert.match(editor, /openMenuPopover\(__ctx\.menuEl\)/);
+  assert.match(editor, /positionMenuElement\(__ctx\.menuEl, anchorRect\)/);
+});

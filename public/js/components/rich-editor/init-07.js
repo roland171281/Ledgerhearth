@@ -59,8 +59,9 @@ export function runInit07(__ctx) {
   
   
   
-    window.addEventListener('scroll', () => {
+    window.addEventListener('scroll', (e) => {
       if (!__ctx.ed.isConnected) return;
+      if (__ctx.menuState && e.target !== __ctx.menuEl) __ctx.repositionMenu();
       if (!__ctx.bubbleEl.hidden) __ctx.updateBubble();
       if (__ctx.pasteState) __ctx.positionPasteBar();
       if (__ctx.tableBarEl && !__ctx.tableBarEl.hidden) __ctx.positionTableBar();
@@ -70,6 +71,7 @@ export function runInit07(__ctx) {
   
     window.addEventListener('resize', () => {
       if (!__ctx.ed.isConnected) return;
+      if (__ctx.menuState) __ctx.repositionMenu();
       if (!__ctx.bubbleEl.hidden) __ctx.updateBubble();
       if (__ctx.pasteState) __ctx.positionPasteBar();
       if (__ctx.tableBarEl && !__ctx.tableBarEl.hidden) __ctx.positionTableBar();

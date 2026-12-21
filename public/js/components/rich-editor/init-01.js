@@ -22,7 +22,7 @@ export function runInit01(__ctx) {
         <button type="button" class="tb-btn only-icon" data-menu="more" title="${__ctx.tr('Mehr')}" aria-label="${__ctx.tr('Mehr')}" aria-haspopup="menu" aria-expanded="false">⋯</button>
       </div>
       <div class="editor" contenteditable="true"></div>
-      <div class="editor-menu" role="menu" hidden></div>
+      <div class="editor-menu" role="menu" hidden popover="manual"></div>
       <div class="editor-bubble" role="toolbar" aria-label="${__ctx.tr('Formatierung')}" hidden>
         <button type="button" data-cmd="bold" title="${__ctx.tr('Fett (Strg+B)')}"><b>B</b></button>
         <button type="button" data-cmd="italic" title="${__ctx.tr('Kursiv (Strg+I)')}"><i>I</i></button>
