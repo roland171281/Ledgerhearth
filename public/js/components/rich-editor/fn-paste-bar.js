@@ -106,12 +106,5 @@ export function installPasteBar(__ctx) {
     }
   
   
-    function runDemoPaste() {
-      __ctx.ed.focus();
-      __ctx.restoreSel();
-      __ctx.ensureCaret();
-      __ctx.startPaste(__ctx.SAMPLE_HTML);
-    }
-
-  return { dismissPaste, positionPasteBar, applyPasteMode, startPaste, runDemoPaste };
+  return { dismissPaste, positionPasteBar, applyPasteMode, startPaste };
 }

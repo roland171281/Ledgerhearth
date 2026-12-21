@@ -30,7 +30,6 @@
 }
 .toolbar .tb-btn .ico { color: var(--muted); font-weight: 600; }
 .toolbar .tb-btn:hover .ico, .toolbar .tb-btn.open .ico { color: inherit; }
-.toolbar .tb-btn.only-icon { width: 30px; padding: 0; justify-content: center; }
 .toolbar .tb-btn .chev { margin-left: 1px; opacity: .55; }
 .tb-spacer { flex: 1; }
 

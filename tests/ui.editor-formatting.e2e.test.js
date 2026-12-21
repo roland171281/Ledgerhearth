@@ -99,14 +99,6 @@ test('editor: paste modes for HTML paste and demo paste', async (t) => {
     await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor span[style]').length === 1);
     await page.keyboard.press('Control+z');
     await page.waitForFunction(() => !/Hallo Welt/.test(document.querySelector('#editor-wrap .editor')?.textContent || ''));
-
-    // Demo paste via More menu.
-    await page.locator('#editor-wrap .tb-btn[data-menu="more"]').click();
-    await page.locator('#editor-wrap .editor-menu [data-cmd="pasteDemo"]').click();
-    await page.locator('#editor-wrap .paste-bar').waitFor();
-    assert.match(await editor.innerText(), /Elafonisi-Strand/);
-    await page.mouse.click(20, 780);
-    assert.equal(await page.locator('#editor-wrap .paste-bar').isVisible(), false);
   });
 });
 

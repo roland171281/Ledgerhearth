@@ -20,6 +20,7 @@ test('editor: toolbar menus expose all block and insert commands', async (t) => 
     await login(page, srv.baseUrl);
     const editor = await openTask(page, 'Menus');
     await editor.click();
+    assert.equal(await page.locator('#editor-wrap [data-menu="more"]').count(), 0);
 
     await page.locator('#editor-wrap .tb-btn[data-menu="text"]').click();
     const textItems = await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents();

@@ -211,6 +211,5 @@ export function runInit03(__ctx) {
   
   
     /* ---------- Rich-text commands, menus, bubble and paste bar ---------- */
-    __ctx.SAMPLE_HTML = '<b>Kreta</b> – <i>Highlight</i>: <span style="background-color:#fde68a;color:#166534;font-family:Georgia;font-size:17px">Elafonisi-Strand</span> mit <a href="https://example.com" target="_blank" rel="noopener">Link</a> und <code>Bus 90</code>.';
   
 }

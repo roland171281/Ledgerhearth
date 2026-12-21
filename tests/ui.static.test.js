@@ -355,4 +355,6 @@ test('UI contract: editor menus use fixed top-layer overlay with internal scroll
   assert.match(editor, /popover="manual"/);
   assert.match(editor, /openMenuPopover\(__ctx\.menuEl\)/);
   assert.match(editor, /positionMenuElement\(__ctx\.menuEl, anchorRect\)/);
+  assert.doesNotMatch(editor, /data-menu="more"/);
+  assert.doesNotMatch(editor, /pasteDemo|runDemoPaste|SAMPLE_HTML/);
 });

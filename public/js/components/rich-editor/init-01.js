@@ -19,7 +19,6 @@ export function runInit01(__ctx) {
         <button type="button" class="tb-btn" data-menu="codeblock" title="${__ctx.tr('Code & Zitat')}" aria-haspopup="menu" aria-expanded="false"><span class="tb-label">${__ctx.tr('Code / Zitat')}</span>${__ctx.chevron}</button>
         <button type="button" class="tb-btn" data-menu="insert" title="${__ctx.tr('Einfügen')}" aria-haspopup="menu" aria-expanded="false"><span class="tb-label">${__ctx.tr('Einfügen')}</span>${__ctx.chevron}</button>
         <span class="tb-spacer"></span>
-        ${__ctx.showMore === false ? '' : `<button type="button" class="tb-btn only-icon" data-menu="more" title="${__ctx.tr('Mehr')}" aria-label="${__ctx.tr('Mehr')}" aria-haspopup="menu" aria-expanded="false">⋯</button>`}
       </div>
       <div class="editor" contenteditable="true"></div>
       <div class="editor-menu" role="menu" hidden popover="manual"></div>

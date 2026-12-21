@@ -27,8 +27,6 @@ export function runInit04(__ctx) {
       mathblock:  { id: 'mathblock',  ico: '∑',   label: __ctx.tr('Formelblock'),          hint: '$$…$$', aliases: ['formelblock', 'formel', 'math', 'latex', 'gleichung'] },
       table:      { id: 'table',      ico: '▦',   label: __ctx.tr('Tabelle'),              hint: '3×3', aliases: ['tabelle', 'table', 'raster'] },
       screenshot: { id: 'screenshot', ico: '◉',   label: __ctx.tr('Screenshot'),           aliases: ['shot', 'screenshot'] },
-      clear:      { id: 'clear',      ico: 'Tx',  label: __ctx.tr('Formatierung löschen'), hint: __ctx.tr('Strg+Leertaste'), aliases: ['clear', 'reset', 'formatierung'] },
-      pasteDemo:  { id: 'pasteDemo',  ico: '⧉',   label: __ctx.tr('Einfügen testen'),      hint: __ctx.tr('Beispiel'), aliases: ['paste', 'beispiel', 'einfügen'] },
     };
   
   
@@ -44,10 +42,6 @@ export function runInit04(__ctx) {
       list: [{ title: '', ids: ['ul', 'ol', 'check'] }],
       codeblock: [{ title: '', ids: ['code', 'quote', 'calloutInfo', 'calloutWarn', 'calloutDecision'] }],
       insert: [{ title: '', ids: ['link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] }],
-      more: [
-        { title: __ctx.tr('Formatierung'), ids: ['clear'] },
-        { title: __ctx.tr('Ausprobieren'), ids: ['pasteDemo'] },
-      ],
     };
   
   

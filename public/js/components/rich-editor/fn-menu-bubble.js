@@ -138,8 +138,6 @@ export function installMenuBubble(__ctx) {
       if (mode === 'slash') {
         __ctx.clearSlash(__ctx.currentBlock());
       }
-      if (cmd.id === 'clear') { __ctx.clearFormatting(); return; }
-      if (cmd.id === 'pasteDemo') { __ctx.runDemoPaste(); return; }
       __ctx.applyBlock(cmd.id);
     }
   
@@ -278,7 +276,6 @@ export function installMenuBubble(__ctx) {
         else if (block.tagName === 'PRE' || block.tagName === 'BLOCKQUOTE') cat = 'codeblock';
       }
       for (const btn of __ctx.toolbarEl.querySelectorAll('.tb-btn[data-menu]')) {
-        if (btn.dataset.menu === 'more') continue;
         btn.classList.toggle('current', btn.dataset.menu === cat);
       }
     }

@@ -51,12 +51,18 @@ test('UI E2E: editor toolbar menus, slash command, bubble and paste modes', asyn
     await page.waitForFunction(() => !!document.querySelector('#editor-wrap .editor blockquote'));
     assert.doesNotMatch(await page.locator('#editor-wrap .editor blockquote').innerText(), /\/zit/);
 
-    // Paste demo opens the paste bar; modes switch between rich, structure and plain text.
+    // Rich HTML paste opens the paste bar; modes switch between rich, structure and plain text.
     await page.keyboard.type('ZitatText');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Text ');
-    await page.locator('#editor-wrap .tb-btn[data-menu="more"]').click();
-    await page.locator('#editor-wrap .editor-menu [data-cmd="pasteDemo"]').click();
+    const sampleHtml = '<b>Kreta</b> – <i>Highlight</i>: <span style="background-color:#fde68a;color:#166534;font-family:Georgia;font-size:17px">Elafonisi-Strand</span> mit <a href="https://example.com" target="_blank" rel="noopener">Link</a> und <code>Bus 90</code>.';
+    await page.evaluate((html) => {
+      const ed = document.querySelector('#editor-wrap .editor');
+      const dt = new DataTransfer();
+      dt.setData('text/html', html);
+      dt.setData('text/plain', 'Kreta – Highlight: Elafonisi-Strand mit Link und Bus 90.');
+      ed.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }));
+    }, sampleHtml);
     await page.locator('#editor-wrap .paste-bar').waitFor();
     await page.waitForFunction(() => /Elafonisi-Strand/.test(document.querySelector('#editor-wrap .editor')?.textContent || ''));
     assert.equal(await page.locator('#editor-wrap .editor span[style]').count(), 1);
