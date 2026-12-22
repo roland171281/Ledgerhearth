@@ -30,11 +30,3 @@ myTODOs is a multi-user Getting Things Done app with tasks, shared projects and 
 ## Shared checkouts
 
 - Check Git status before editing. Preserve existing changes and stage only files that belong to your task. Coordinate overlapping edits or conflicting use of a shared test environment.
-
-## Hosting planning and implementation workflow
-
-- For feature work or changes spanning several files, use a Terra planning session as the coordinator when Orca offers `gpt-6.1-terra`. Have it inspect the request, relevant code, and tests, then write a concrete implementation plan before editing.
-- Run planned implementation with a Codex worker on `gpt-6-luna` in a child worktree. Give the worker this repository path, the approved plan, applicable acceptance criteria, and instructions to follow this file. Keep concurrent workers in separate worktrees when their edits could overlap.
-- The Terra coordinator owns the overall task. It reads the worker's report and diff, checks that the implementation matches the plan, and reports tests and remaining gaps. The worker must not push or merge unless the user explicitly requests it.
-- Use the planner/worker split for work that benefits from planning and delegated implementation. For a small, isolated change, an agent may implement it directly.
-- Model IDs are Orca provider model IDs. If a requested model or worker workflow is unavailable in the current Orca session, state that clearly and continue with the best available workflow.
