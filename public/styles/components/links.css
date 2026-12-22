@@ -75,55 +75,15 @@
   .link-pop .link-remove { padding-left: 0; background: transparent; color: var(--danger, #c44); }
   .link-pop .ok:disabled { opacity: .45; cursor: default; }
 
-  .backlinks-host { flex: 0 0 auto; }
-  .backlinks-panel {
-    margin: 10px 0;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--card);
-  }
-  .backlinks-toggle {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: 7px;
-    padding: 9px 11px;
-    border: 0;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: calc(13px * var(--font-scale));
-    font-weight: 600;
-    cursor: pointer;
-    text-align: left;
-  }
-  .backlinks-caret { color: var(--muted); }
-  .backlinks-count {
-    min-width: 20px;
-    margin-left: auto;
-    padding: 1px 6px;
-    border-radius: 10px;
-    background: var(--hover);
-    color: var(--muted);
-    font-size: calc(11px * var(--font-scale));
-    text-align: center;
-  }
-  .backlinks-count:empty { display: none; }
-  .backlinks-body { max-height: 240px; padding: 0 8px 8px; overflow: auto; }
+  .overlay-backlinks { border-top: 0; padding-top: 0; }
   .backlink-item {
-    display: block;
     width: 100%;
-    margin-top: 5px;
-    padding: 8px 9px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--bg);
-    color: var(--text);
     font: inherit;
     text-align: left;
     cursor: pointer;
   }
   .backlink-item:hover { border-color: var(--accent); }
+  .backlink-content { min-width: 0; }
   .backlink-head { display: flex; align-items: baseline; gap: 7px; }
   .backlink-type { color: var(--muted); font-size: calc(11px * var(--font-scale)); }
   .backlink-item small { display: block; margin-top: 2px; color: var(--muted); }
@@ -136,8 +96,6 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
-  .backlinks-empty { padding: 8px; color: var(--muted); font-size: calc(12px * var(--font-scale)); }
-
   .overlay-backdrop[data-overlay-stack-id] { background: rgba(15, 20, 25, .30); }
   .overlay-stack-underlying { filter: brightness(.72); }
   .overlay-stack-toast {

@@ -4,6 +4,7 @@
 
 import { api } from '../core/api.js';
 import { tr } from '../core/format.js';
+import { iconSvg } from '../core/icons.js';
 import { navigateInternal } from '../core/overlay-stack.js';
 
 const TYPE_LABELS = { task: 'Aufgabe', project: 'Projekt', project_page: 'Projektseite' };
@@ -13,29 +14,25 @@ export function createBacklinksPanel({ host, getTarget, onOpen = navigateInterna
   let sequence = 0;
   let targetKey = '';
   let links = [];
-  let expanded = false;
 
+  host.classList.add('comments-block', 'overlay-comments', 'overlay-backlinks', 'collapsed');
   host.innerHTML = `
-    <section class="backlinks-panel collapsed">
-      <button type="button" class="backlinks-toggle" aria-expanded="false">
-        <span class="backlinks-caret">▸</span>
-        <span>${tr('Backlinks')}</span>
-        <span class="backlinks-count"></span>
-      </button>
-      <div class="backlinks-body" hidden></div>
-    </section>`;
-  const root = host.querySelector('.backlinks-panel');
+    <h3 class="backlinks-toggle" role="button" tabindex="0" aria-expanded="false" title="${tr('Ein-/Ausklappen')}">
+      ${iconSvg('link', 'section-icon icon-accent')}${tr('Backlinks')} <span class="kcount backlinks-count">0</span><span class="c-caret">▾</span>
+    </h3>
+    <div class="c-body"><div class="c-list backlinks-body"></div></div>`;
+  const root = host;
   const toggle = host.querySelector('.backlinks-toggle');
   const count = host.querySelector('.backlinks-count');
   const body = host.querySelector('.backlinks-body');
 
   function render() {
-    count.textContent = links.length ? String(links.length) : '';
-    root.classList.toggle('has-backlinks', links.length > 0);
+    count.textContent = String(links.length);
+    root.hidden = links.length === 0;
     body.replaceChildren();
     if (!links.length) {
       const empty = document.createElement('div');
-      empty.className = 'backlinks-empty';
+      empty.className = 'c-empty backlinks-empty';
       empty.textContent = tr('Keine Backlinks.');
       body.appendChild(empty);
       return;
@@ -44,7 +41,9 @@ export function createBacklinksPanel({ host, getTarget, onOpen = navigateInterna
       const source = link.source;
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'backlink-item';
+      button.className = 'backlink-item c-item';
+      const content = document.createElement('span');
+      content.className = 'c-text backlink-content';
       const head = document.createElement('span');
       head.className = 'backlink-head';
       const type = document.createElement('span');
@@ -53,18 +52,19 @@ export function createBacklinksPanel({ host, getTarget, onOpen = navigateInterna
       const title = document.createElement('strong');
       title.textContent = source.title || source.id;
       head.append(type, title);
-      button.appendChild(head);
+      content.appendChild(head);
       if (source.projectName) {
         const project = document.createElement('small');
         project.textContent = source.projectName;
-        button.appendChild(project);
+        content.appendChild(project);
       }
       if (source.excerpt) {
         const excerpt = document.createElement('span');
         excerpt.className = 'backlink-excerpt';
         excerpt.textContent = source.excerpt;
-        button.appendChild(excerpt);
+        content.appendChild(excerpt);
       }
+      button.appendChild(content);
       button.onclick = () => onOpen({ type: source.type, id: source.id }, button);
       body.appendChild(button);
     }
@@ -80,7 +80,7 @@ export function createBacklinksPanel({ host, getTarget, onOpen = navigateInterna
       return;
     }
     targetKey = `${target.type}\0${target.id}`;
-    body.textContent = tr('Lade…');
+    body.innerHTML = `<div class="c-empty">${tr('Lade…')}</div>`;
     try {
       const response = await api.getBacklinks(target.type, target.id);
       if (seq !== sequence) return;
@@ -91,7 +91,7 @@ export function createBacklinksPanel({ host, getTarget, onOpen = navigateInterna
       links = [];
       render();
       const message = document.createElement('div');
-      message.className = 'backlinks-empty';
+      message.className = 'c-empty backlinks-empty';
       message.textContent = error.message || tr('Backlinks konnten nicht geladen werden.');
       body.appendChild(message);
     }
@@ -104,11 +104,8 @@ export function createBacklinksPanel({ host, getTarget, onOpen = navigateInterna
   }
 
   toggle.onclick = () => {
-    expanded = !expanded;
-    root.classList.toggle('collapsed', !expanded);
+    const expanded = root.classList.toggle('collapsed') === false;
     toggle.setAttribute('aria-expanded', String(expanded));
-    toggle.querySelector('.backlinks-caret').textContent = expanded ? '▾' : '▸';
-    body.hidden = !expanded;
     if (expanded) load();
   };
 

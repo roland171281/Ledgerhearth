@@ -54,7 +54,11 @@ Abweichungen gilt für Phase 1 dieser Abschnitt.
   festgelegt.
 - Aufgaben-Overlay sowie Projekt-/Seitenansicht erhalten ein einklappbares
   **Backlink-Panel** mit Quelltyp, Titel und kurzem Kontext. Ein Klick darauf
-  öffnet die Quelle. Forward-Links bleiben die sichtbaren Inline-Links im Text.
+  öffnet die Quelle. Backlinks, Kommentare und Verlauf stehen nebeneinander in
+  einer gemeinsamen horizontalen Leiste unterhalb des Inhalts; standardmäßig
+  ist alles eingeklappt und höchstens ein Bereich gleichzeitig geöffnet. Der
+  Backlink-Bereich erscheint nur bei vorhandenen Rückverweisen. Forward-Links
+  bleiben die sichtbaren Inline-Links im Text.
 - Unteraufgaben-Notizen, Tagesnotizen und Kommentare bekommen in Phase 1
   keine interne Link-Bearbeitung. Externe HTTP(S)-/Mailto-Links und
   Attachment-Links bleiben unverändert und erzeugen keine Backlinks.

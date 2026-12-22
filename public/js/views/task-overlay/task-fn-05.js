@@ -9,7 +9,7 @@ export function installTaskFn05(__ctx) {
   
   function buildHistory(c, t) {
     c.innerHTML = `
-      <h3 id="h-toggle" title="${__ctx.tr('Änderungshistorie ein-/ausklappen')}">${__ctx.iconSvg('history', 'icon-history section-icon')}${__ctx.tr('Verlauf')} <span class="kcount" id="h-count">(0)</span><span class="c-caret">▾</span></h3>
+      <h3 id="h-toggle" title="${__ctx.tr('Änderungshistorie ein-/ausklappen')}">${__ctx.iconSvg('history', 'icon-history section-icon')}${__ctx.tr('Verlauf')} <span class="kcount" id="h-count">…</span><span class="c-caret">▾</span></h3>
       <div class="c-body" id="h-body">
         <div class="h-list" id="h-list"><div class="c-empty">${__ctx.tr('Zum Laden aufklappen …')}</div></div>
       </div>
@@ -23,7 +23,7 @@ export function installTaskFn05(__ctx) {
         const { history } = await __ctx.api.getTaskHistory(t.id);
         loaded = true;
         const cntEl = c.querySelector('#h-count');
-        if (cntEl) cntEl.textContent = `(${history.length})`;
+        if (cntEl) cntEl.textContent = String(history.length);
         listEl.innerHTML = '';
         if (!history.length) {
           listEl.innerHTML = `<div class="c-empty">${__ctx.tr('Noch keine Änderungen protokolliert')}</div>`;
@@ -96,6 +96,7 @@ export function installTaskFn05(__ctx) {
       if (!collapsed && !loaded) refresh();
     };
     c._refreshHistory = refresh;
+    refresh();
   }
   
   

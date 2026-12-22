@@ -5,6 +5,7 @@
  */
 
 import { createBacklinksPanel } from '../../../components/backlinks-panel.js';
+import { installOverlaySectionTabs } from '../../../components/overlay-section-tabs.js';
 
 /** Runs extracted nested initialization statements. */
 export function runBuildInit03(__ctx, __lc) {
@@ -113,5 +114,6 @@ export function runBuildInit03(__ctx, __lc) {
               : { type: 'project', id: __lc.project.id };
           },
         });
+        installOverlaySectionTabs(__lc.root.querySelector('.overlay-sections'));
   
 }

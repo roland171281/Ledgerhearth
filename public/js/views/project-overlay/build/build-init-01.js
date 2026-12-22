@@ -52,7 +52,6 @@ export function runBuildInit01(__ctx, __lc) {
                 </div>
                 <div class="project-desc-body" data-testid="project-description"></div>
               </section>
-              <section class="backlinks-host" data-el="backlinks"></section>
               <section class="day-card dc-work project-tasks" data-el="tasksCard">
                 <div class="day-card-head" data-el="tasksHead" role="button" tabindex="0">
                   <span class="dc-chev" aria-hidden="true">▾</span>
@@ -82,8 +81,11 @@ export function runBuildInit01(__ctx, __lc) {
                   <div data-el="tasksBox"></div>
                 </div>
               </section>
-              <div class="comments-block overlay-comments collapsed" data-el="comments"></div>
-              <div class="comments-block overlay-history collapsed" data-el="history"></div>
+              <div class="overlay-sections">
+                <div class="comments-block overlay-comments collapsed" data-el="comments"></div>
+                <div class="comments-block overlay-history collapsed" data-el="history"></div>
+                <div class="comments-block overlay-comments overlay-backlinks collapsed" data-el="backlinks"></div>
+              </div>
             </div>
           </div>`;
   

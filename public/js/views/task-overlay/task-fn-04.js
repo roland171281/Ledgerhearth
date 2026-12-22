@@ -85,7 +85,7 @@ export function installTaskFn04(__ctx) {
   // Comments: separate area below the content - independent of the selection
   function buildComments(c, t) {
     c.innerHTML = `
-      <h3 id="c-toggle" title="${__ctx.tr('Ein-/Ausklappen')}">${__ctx.iconSvg('message-square', 'icon-comments section-icon')}${__ctx.tr('Kommentare')} <span class="kcount" id="c-count">(0)</span><span class="c-caret">▾</span></h3>
+      <h3 id="c-toggle" title="${__ctx.tr('Ein-/Ausklappen')}">${__ctx.iconSvg('message-square', 'icon-comments section-icon')}${__ctx.tr('Kommentare')} <span class="kcount" id="c-count">0</span><span class="c-caret">▾</span></h3>
       <div class="c-body" id="c-body">
         <div class="c-list" id="c-list"></div>
         <div class="c-input-row">
@@ -99,7 +99,7 @@ export function installTaskFn04(__ctx) {
       if (!list) return;
       list.innerHTML = '';
       const cs = t.comments || [];
-      c.querySelector('#c-count').textContent = `(${cs.length})`;
+      c.querySelector('#c-count').textContent = String(cs.length);
       if (!cs.length) {
         list.innerHTML = `<div class="c-empty">${__ctx.tr('Noch keine Kommentare')}</div>`;
         return;

@@ -38,9 +38,11 @@ export function runBuildInit01(__ctx, __lc) {
             <div class="sub-rail" id="ov-rail" style="display:none"></div>
             <div class="overlay-content" id="ov-content"></div>
           </div>
-          <div class="backlinks-host" id="ov-backlinks"></div>
-          <div class="comments-block overlay-comments collapsed" id="ov-comments"></div>
-          <div class="comments-block overlay-history collapsed" id="ov-history"></div>
+          <div class="overlay-sections">
+            <div class="comments-block overlay-comments collapsed" id="ov-comments"></div>
+            <div class="comments-block overlay-history collapsed" id="ov-history"></div>
+            <div class="comments-block overlay-comments overlay-backlinks collapsed" id="ov-backlinks"></div>
+          </div>
         </div>
       `;
   

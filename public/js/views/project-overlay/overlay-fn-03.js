@@ -9,7 +9,7 @@ export function installOverlayFn03(__ctx) {
   
     function buildProjectComments(c, projectId) {
       c.innerHTML = `
-        <h3 id="project-comments-toggle" title="${__ctx.tr('Ein-/Ausklappen')}">${__ctx.iconSvg('message-square', 'icon-comments section-icon')}${__ctx.tr('Kommentare')} <span class="kcount" id="project-comments-count">(0)</span><span class="c-caret">▾</span></h3>
+        <h3 id="project-comments-toggle" title="${__ctx.tr('Ein-/Ausklappen')}">${__ctx.iconSvg('message-square', 'icon-comments section-icon')}${__ctx.tr('Kommentare')} <span class="kcount" id="project-comments-count">0</span><span class="c-caret">▾</span></h3>
         <div class="c-body">
           <div class="c-list" id="project-comments-list"></div>
           <div class="c-input-row">
@@ -23,7 +23,7 @@ export function installOverlayFn03(__ctx) {
         const project = __ctx.projectById(projectId);
         const comments = (project && project.comments) || [];
         const count = c.querySelector('#project-comments-count');
-        if (count) count.textContent = `(${comments.length})`;
+        if (count) count.textContent = String(comments.length);
         list.innerHTML = '';
         if (!comments.length) {
           list.innerHTML = `<div class="c-empty">${__ctx.tr('Noch keine Kommentare')}</div>`;
@@ -98,7 +98,7 @@ export function installOverlayFn03(__ctx) {
   
     function buildProjectHistory(c, projectId) {
       c.innerHTML = `
-        <h3 id="project-history-toggle" title="${__ctx.tr('Änderungshistorie ein-/ausklappen')}">${__ctx.iconSvg('history', 'icon-history section-icon')}${__ctx.tr('Verlauf')} <span class="kcount" id="project-history-count">(0)</span><span class="c-caret">▾</span></h3>
+        <h3 id="project-history-toggle" title="${__ctx.tr('Änderungshistorie ein-/ausklappen')}">${__ctx.iconSvg('history', 'icon-history section-icon')}${__ctx.tr('Verlauf')} <span class="kcount" id="project-history-count">…</span><span class="c-caret">▾</span></h3>
         <div class="c-body">
           <div class="h-list" id="project-history-list"><div class="c-empty">${__ctx.tr('Zum Laden aufklappen …')}</div></div>
         </div>`;
@@ -111,7 +111,7 @@ export function installOverlayFn03(__ctx) {
           const { history } = await __ctx.api.getProjectHistory(projectId);
           loaded = true;
           const count = c.querySelector('#project-history-count');
-          if (count) count.textContent = `(${history.length})`;
+          if (count) count.textContent = String(history.length);
           list.innerHTML = '';
           if (!history.length) {
             list.innerHTML = `<div class="c-empty">${__ctx.tr('Noch keine Änderungen protokolliert')}</div>`;
@@ -167,6 +167,7 @@ export function installOverlayFn03(__ctx) {
         if (!collapsed && !loaded) refresh();
       };
       c._refreshHistory = refresh;
+      refresh();
     }
 
   return { buildProjectComments, projectHistoryValue, buildProjectHistory };

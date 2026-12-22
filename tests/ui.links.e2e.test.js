@@ -51,6 +51,7 @@ test('internal links: picker, persistence, backlinks and return navigation', asy
   await withPage(t, async (page) => {
     await login(page, srv.baseUrl);
     let editor = await openTask(page, 'Quelle A');
+    assert.equal(await page.locator('#ov-backlinks').isVisible(), false);
     await editor.click();
     await page.keyboard.type('Ziel B');
     await selectText(page, EDITOR, 'Ziel B');
@@ -89,6 +90,8 @@ test('internal links: picker, persistence, backlinks and return navigation', asy
     assert.equal(backlinks.data.links[0].source.title, 'Quelle A');
 
     editor = await openTask(page, 'Quelle A');
+    await page.waitForFunction(() => document.querySelector('#overlay-root #h-count')?.textContent !== '…');
+    assert.notEqual(await page.locator('#overlay-root #h-count').textContent(), '0');
 
     // Edit the existing internal target without changing its label.
     await clickInText(page, EDITOR, 'Ziel B');
@@ -107,8 +110,18 @@ test('internal links: picker, persistence, backlinks and return navigation', asy
     assert.equal(await overlays.nth(0).locator('#detail-title').inputValue(), 'Quelle A');
     assert.equal(await overlays.nth(1).locator('#detail-title').inputValue(), 'Ziel C');
     assert.equal(await overlays.nth(0).evaluate((root) => root.parentElement.inert), true);
+    assert.equal(await overlays.nth(1).locator('#ov-backlinks').evaluate((panel) => panel.previousElementSibling.id), 'ov-history');
+    assert.ok(await overlays.nth(1).locator('#ov-backlinks').evaluate((panel) => panel.classList.contains('overlay-comments')));
+    assert.ok(await overlays.nth(1).locator('#ov-comments, #ov-history, #ov-backlinks').evaluateAll((panels) => panels.every((panel) => panel.classList.contains('collapsed'))));
 
     const backlinkToggle = overlays.nth(1).locator('.backlinks-toggle');
+    await overlays.nth(1).locator('#h-toggle').click();
+    assert.equal(await overlays.nth(1).locator('#ov-history').evaluate((panel) => panel.classList.contains('collapsed')), false);
+    await backlinkToggle.click();
+    await overlays.nth(1).locator('.backlink-item', { hasText: 'Quelle A' }).waitFor();
+    assert.equal(await overlays.nth(1).locator('#ov-history').evaluate((panel) => panel.classList.contains('collapsed')), true);
+    await backlinkToggle.click();
+    assert.equal(await overlays.nth(1).locator('#ov-backlinks').evaluate((panel) => panel.classList.contains('collapsed')), true);
     await backlinkToggle.click();
     await overlays.nth(1).locator('.backlink-item', { hasText: 'Quelle A' }).waitFor();
     await page.keyboard.press('Escape');
@@ -200,11 +213,17 @@ test('internal links: project pages, page-editor picker and return to active pag
 
     await page.locator('[data-testid="task-overlay"] a[data-page-id]').click();
     await page.locator('[data-testid="project-overlay"]').waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-testid="project-overlay"] #project-history-count')?.textContent !== '…');
+    assert.notEqual(await page.locator('[data-testid="project-overlay"] #project-history-count').textContent(), '0');
     await page.locator('.page-tab-row.active .page-tab', { hasText: 'Seite S' }).waitFor();
     assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 1);
     assert.equal(await page.locator('#overlay-root').evaluate((root) => root.inert), true);
 
     const projectOverlay = page.locator('[data-testid="project-overlay"]');
+    assert.equal(
+      await projectOverlay.locator('[data-el="backlinks"]').evaluate((panel) => panel.previousElementSibling.dataset.el),
+      'history',
+    );
     await projectOverlay.locator('.backlinks-toggle').click();
     await projectOverlay.locator('.backlink-item', { hasText: 'Aufgabe A' }).waitFor();
 

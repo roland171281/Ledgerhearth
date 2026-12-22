@@ -221,6 +221,65 @@ body.dark .done-pill { color: var(--done-text); }
 .overlay-comments.collapsed .c-caret { display: inline-block; transform: rotate(-90deg); }
 .overlay-comments.collapsed .c-body { display: none; }
 .overlay-comments .c-list { max-height: 150px; }
+.overlay-sections {
+  display: grid;
+  grid-template-columns: max-content max-content max-content minmax(0, 1fr);
+  flex: 0 0 auto;
+  gap: 0 14px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.overlay-sections > .comments-block { display: contents; margin: 0; padding: 0; border: 0; }
+.overlay-sections > .comments-block[hidden] { display: none; }
+.overlay-sections > .comments-block > h3 {
+  display: flex;
+  grid-row: 1;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 8px;
+  color: var(--accent);
+  --section-color: var(--accent);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+.overlay-sections > .overlay-comments > h3 { grid-column: 1; }
+.overlay-sections > .overlay-history > h3 { grid-column: 2; }
+.overlay-sections > .overlay-backlinks > h3 { grid-column: 3; }
+.overlay-sections > .overlay-backlinks > h3 > .ui-icon { color: var(--accent); stroke: var(--accent); }
+.overlay-sections > .comments-block > h3:hover { background: color-mix(in srgb, currentColor 7%, var(--card)); }
+.overlay-sections > .comments-block:not(.collapsed) > h3 {
+  border-color: color-mix(in srgb, var(--section-color) 36%, var(--border));
+  background: color-mix(in srgb, var(--section-color) 13%, var(--card));
+  font-weight: 650;
+}
+.overlay-sections > .comments-block > h3 .kcount {
+  display: inline-flex;
+  min-width: 1.65em;
+  height: 1.65em;
+  align-items: center;
+  justify-content: center;
+  margin-left: 3px;
+  padding: 0 .4em;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--card));
+  color: var(--accent);
+  font-size: .72em;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.overlay-sections > .comments-block > h3 .c-caret { color: currentColor; }
+.overlay-sections > .comments-block:not(.collapsed) > h3 .c-caret { transform: rotate(0); }
+.overlay-sections > .comments-block > h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.overlay-sections > .comments-block > .c-body { grid-row: 2; grid-column: 1 / -1; margin-top: 12px; }
 
 /* In-app confirmation dialog (replaces native confirm) */
 .confirm-backdrop {

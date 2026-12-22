@@ -74,7 +74,6 @@
 .project-mini-task:not(.done) .check { background: transparent; }
 .project-mini-task:not(.done) .check::after { content: none; }
 
-/* Project comments/history live inside the scrolling project page. */
-.project-scroll .overlay-comments { margin-top: 18px; }
-.project-scroll .overlay-history { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+/* Project footer sections share one horizontal accordion row. */
+.project-scroll > .overlay-sections { flex: 0 0 auto; margin-top: 18px; }
 }
