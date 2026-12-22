@@ -73,6 +73,8 @@ export function installPasteBar(__ctx) {
       }
       __ctx.hydrateMath(__ctx.ed);
       __ctx.applyAllTableSizing();
+      __ctx.highlightCodeBlocks?.(__ctx.ed);
+      __ctx.renderMermaidBlocks?.(__ctx.ed);
       __ctx.setHtml(__ctx.currentHtml());
       __ctx.commitHistory();
       __ctx.positionPasteBar();
@@ -90,9 +92,21 @@ export function installPasteBar(__ctx) {
       range.deleteContents();
       const marker = document.createComment('paste');
       range.insertNode(marker);
-      const parent = marker.parentNode;
-      const afterNode = marker.nextSibling;
+      let parent = marker.parentNode;
+      let afterNode = marker.nextSibling;
       const sanitized = __ctx.sanitizePastedHtml(html);
+      // Pasting a block (e.g. a Mermaid <pre>) inside a paragraph must split the
+      // paragraph, not nest the block inside <p>.
+      if (parent && parent.tagName === 'P' && parent.parentElement === __ctx.ed &&
+          /<(?:pre|table|div|p|ul|ol|blockquote|h[1-6]|hr)[\s>]/i.test(sanitized)) {
+        const tail = document.createElement('p');
+        let n = marker.nextSibling;
+        while (n) { const next = n.nextSibling; tail.appendChild(n); n = next; }
+        __ctx.ed.insertBefore(marker, parent.nextSibling);
+        if (tail.childNodes.length) __ctx.ed.insertBefore(tail, marker.nextSibling);
+        parent = __ctx.ed;
+        afterNode = tail.parentNode === __ctx.ed ? tail : null;
+      }
       __ctx.pasteState = {
         marker, parent, afterNode, nodes: [], active: null,
         variants: {

@@ -15,6 +15,7 @@ export function runInit07(__ctx) {
   
     __ctx.ed.addEventListener('input', () => {
       __ctx.highlightCodeBlocks(__ctx.ed);
+      __ctx.renderMermaidBlocks(__ctx.ed);
       if (__ctx.maybeConvertMathTyping()) { __ctx.updateSlash(); __ctx.updateBlockLabel(); return; }
       __ctx.scheduleHistory(); __ctx.updateSlash(); __ctx.updateBlockLabel();
       if (__ctx.tableBarEl && !__ctx.tableBarEl.hidden) __ctx.positionTableBar();
@@ -55,6 +56,7 @@ export function runInit07(__ctx) {
       if (__ctx.menuState && !__ctx.menuEl.contains(e.target) && !e.target.closest('.toolbar .tb-btn[data-menu]')) __ctx.closeMenu();
       if (__ctx.pasteState && !__ctx.pasteBarEl.contains(e.target)) __ctx.dismissPaste();
       if (__ctx.codeLangMenuEl && !__ctx.codeLangMenuEl.hidden && !__ctx.codeBarEl.contains(e.target)) __ctx.hideCodeLangMenu();
+      if (__ctx.getSelectedMermaidPreview && !e.target.closest('.mermaid-preview')) __ctx.clearMermaidSelection(__ctx.ed);
     });
   
   
@@ -181,10 +183,12 @@ export function runInit07(__ctx) {
   
   
   
-    // Clicking a link in the editor -> external browser
+    // Internal links use app navigation; all other links use the external opener.
     __ctx.ed.addEventListener('click', (e) => {
       const a = e.target.closest('a');
-      if (a && a.href) {
+      if (!a || !__ctx.ed.contains(a)) return;
+      if (__ctx.openInternalLink(a, e)) return;
+      if (a.href) {
         e.preventDefault();
         e.stopPropagation();
         __ctx.api.openExternal(a.href);

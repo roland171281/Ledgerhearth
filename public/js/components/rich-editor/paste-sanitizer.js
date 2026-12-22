@@ -5,6 +5,8 @@
  * Pure DOM helpers; no editor state.
  */
 
+import { INTERNAL_LINK_DEFS, parseInternalLink, setInternalLinkAttributes } from './internal-links.js';
+
 /* ---------- Paste cleanup (external HTML) ----------
    Keep formatting, inline styles, classes and colors; strip backgrounds and
    unknown elements (unwrap their children so text is not lost). */
@@ -27,7 +29,8 @@ const PASTE_DROP_TAGS = new Set([
 ]);
 const PASTE_ALLOWED_ATTRS = new Set([
   'style', 'class', 'href', 'src', 'alt', 'title', 'width', 'height', 'target',
-  'data-math', 'data-tex', 'data-callout',
+  'data-math', 'data-tex', 'data-callout', 'rel',
+  'data-page-id', 'data-task-id', 'data-project-id',
   'colspan', 'rowspan', 'align', 'scope', 'data-align', 'data-bg', 'data-width', 'data-row-height',
 ]);
 
@@ -41,7 +44,7 @@ function pastedMathTex(node) {
 function isSafePasteUrl(value, attr) {
   const v = String(value || '').replace(/[\u0000-\u001f\s]+/g, '').toLowerCase();
   if (!v) return false;
-  if (v.startsWith('javascript:') || v.startsWith('vbscript:')) return false;
+  if (v.startsWith('javascript:') || v.startsWith('vbscript:') || v.startsWith('file:')) return false;
   if (attr === 'href') return !v.startsWith('data:');
   if (attr === 'src') return !v.startsWith('data:') || v.startsWith('data:image/');
   return true;
@@ -87,7 +90,31 @@ function sanitizePastedHtml(html) {
       }
       const tag = node.tagName.toLowerCase();
       if (PASTE_DROP_TAGS.has(tag)) { node.remove(); continue; }
-      if (/(^|\s)katex(-|\s|$)/.test(node.getAttribute('class') || '')) { node.remove(); continue; }
+      const cls = node.getAttribute('class') || '';
+      if (/(^|\s)katex(-|\s|$)/.test(cls)) { node.remove(); continue; }
+      // Drop our internal mermaid UI artifacts if user pastes from within the editor.
+      if (/(^|\s)mermaid-preview(-|\s|$)/.test(cls) || node.hasAttribute('data-mermaid-preview') || node.hasAttribute('data-mermaid-pad')) { node.remove(); continue; }
+      // Collapse nested mermaid/code wrappers from rich clipboard content into a plain code block.
+      if (tag === 'pre') {
+        const innerPre = node.querySelector('pre');
+        const mermaidCode = node.querySelector('code.language-mermaid');
+        if (innerPre || mermaidCode) {
+          const srcNode = mermaidCode || node.querySelector('code') || node;
+          let txt = (srcNode.textContent || '').replace(/\u00a0/g, ' ').trim();
+          const fenced = /^```(?:mermaid)?[ \t]*\r?\n([\s\S]*?)\r?\n?```[ \t]*$/i.exec(txt);
+          if (fenced) txt = fenced[1].trim();
+          const code = doc.createElement('code');
+          const cls = (srcNode.getAttribute && srcNode.getAttribute('class')) || (node.getAttribute('class')||'');
+          if (/language-mermaid/.test(cls) || mermaidCode) code.className = 'language-mermaid';
+          else if (cls) code.setAttribute('class', cls);
+          code.textContent = txt;
+          node.replaceChildren(code);
+          for (const attr of [...node.attributes]) {
+            if (attr.name.toLowerCase() !== 'class' && attr.name.toLowerCase() !== 'data-mermaid-src') node.removeAttribute(attr.name);
+          }
+          node.removeAttribute('style');
+        }
+      }
       if (!PASTE_ALLOWED_TAGS.has(tag)) {
         // Unknown element: keep its (cleaned) children, drop the tag.
         walk(node);
@@ -109,6 +136,19 @@ function sanitizePastedHtml(html) {
         if ((name === 'align' || name === 'data-align') &&
             !['left', 'center', 'right'].includes(String(attr.value).toLowerCase())) {
           node.removeAttribute(attr.name);
+        }
+      }
+      if (tag === 'a') {
+        const internal = parseInternalLink(node);
+        for (const def of Object.values(INTERNAL_LINK_DEFS)) node.removeAttribute(def.dataAttr);
+        if (internal) setInternalLinkAttributes(node, internal);
+        else {
+          // Invalid internal fragments must not degrade into external navigation.
+          if (/^#(?:page|task|project)-/i.test(node.getAttribute('href') || '')) {
+            node.removeAttribute('href');
+            node.removeAttribute('target');
+            node.removeAttribute('rel');
+          }
         }
       }
       stripPasteBackgrounds(node);

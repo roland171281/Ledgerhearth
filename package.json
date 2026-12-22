@@ -8,6 +8,7 @@
     "server": "node server/index.js",
     "create-user": "node scripts/create-user.js",
     "migrate-json": "node scripts/migrate-json-to-pg.js",
+    "backfill-links": "node scripts/backfill-links.js",
     "test": "./scripts/run-tests.sh all",
     "test:e2e": "./scripts/run-tests.sh e2e",
     "test:unit": "./scripts/run-tests.sh unit",

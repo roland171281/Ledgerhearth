@@ -21,6 +21,7 @@ import { installOverlayFn04 } from './project-overlay/overlay-fn-04.js';
 import { installOverlayFn05 } from './project-overlay/overlay-fn-05.js';
 import { installOverlayFn06 } from './project-overlay/overlay-fn-06.js';
 import { runOverlayInit01 } from './project-overlay/overlay-init-01.js';
+import { registerOverlayFactory } from '../core/overlay-stack.js';
 
 /**
  * Project overlay: opens exactly like the task overlay (full-window card).
@@ -31,10 +32,11 @@ import { runOverlayInit01 } from './project-overlay/overlay-init-01.js';
  * note, images included), then the project's tasks grouped by GTD list.
  */
 /** Factory createProjectOverlay (decomposed into ./project-overlay). */
-export function createProjectOverlay({
-  getData, getView, setView, render, LISTS, taskRow, addTask, patchTaskRemote,
-  projectById, projectCounts, loadAllData, openTask, subBadge, addComment, completeTask, reopenTask,
-}) {
+export function createProjectOverlay(deps) {
+  const {
+    getData, getView, setView, render, LISTS, taskRow, addTask, patchTaskRemote,
+    projectById, projectCounts, loadAllData, openTask, subBadge, addComment, completeTask, reopenTask,
+  } = deps;
   const __ctx = {
     getData,
     getView,
@@ -71,5 +73,16 @@ export function createProjectOverlay({
   runOverlayInit01(__ctx);
 
 
-  return { open: __ctx.open, close: __ctx.close, isOpen: __ctx.isOpen, getOpenId: __ctx.getOpenId, renderProjectOverlay: __ctx.renderProjectOverlay };
+  const overlayApi = {
+    open: __ctx.open,
+    close: __ctx.close,
+    isOpen: __ctx.isOpen,
+    getOpenId: __ctx.getOpenId,
+    renderProjectOverlay: __ctx.renderProjectOverlay,
+    getRoot: () => __ctx.dom?.root || null,
+    flush: () => Promise.all([__ctx.flushDescription(), __ctx.dom?.flushPages?.()]),
+    selectPage: (pageId) => __ctx.dom?.selectPage?.(pageId),
+  };
+  registerOverlayFactory('project', (overrides = {}) => createProjectOverlay({ ...deps, ...overrides }), overlayApi);
+  return overlayApi;
 }

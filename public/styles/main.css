@@ -18,6 +18,8 @@
 @import './components/editor-math.css';
 @import './components/editor.css';
 @import './components/code-highlight.css';
+@import './components/mermaid.css';
+@import './components/links.css';
 @import './components/palette-help.css';
 @import './components/tables-callouts.css';
 @import './views/diary.css';

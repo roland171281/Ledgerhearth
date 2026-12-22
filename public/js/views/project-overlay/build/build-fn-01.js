@@ -4,6 +4,8 @@
  * build nested functions (build-fn-01).
  */
 
+import { navigateInternal } from '../../../core/overlay-stack.js';
+
 /** Installs extracted nested functions. */
 export function installBuildFn01(__ctx, __lc) {
   
@@ -77,7 +79,12 @@ export function installBuildFn01(__ctx, __lc) {
                 __lc.updateDescSizeClass();
                 __ctx.scheduleDescription(p.id, html);
               },
-              { getProjectId: () => __ctx.openId, readOnly: !canWrite },
+              {
+                getProjectId: () => __ctx.openId,
+                getLinkContext: () => ({ sourceType: 'project', sourceId: __ctx.openId, projectId: __ctx.openId, data: __ctx.getData() }),
+                onInternalLink: navigateInternal,
+                readOnly: !canWrite,
+              },
             );
             editor.element.addEventListener('blur', () => {
               const p = __ctx.projectById(__ctx.openId);
@@ -111,6 +118,8 @@ export function installBuildFn01(__ctx, __lc) {
               pages,
               readOnly: !canWrite,
               getProjectId: () => __ctx.openId,
+              getLinkContext: (pageId) => ({ sourceType: 'project_page', sourceId: pageId, projectId: __ctx.openId, data: __ctx.getData() }),
+              onInternalLink: navigateInternal,
               onCreate: async () => {
                 const page = await __ctx.api.createProjectPage(__ctx.openId, { title: __ctx.tr('Neue Seite'), content: '' });
                 const p = __ctx.projectById(__ctx.openId);

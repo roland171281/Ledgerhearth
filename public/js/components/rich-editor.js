@@ -8,6 +8,10 @@ import * as mathDom from './rich-editor/math-dom.js';
 import * as editorHelpers from './rich-editor/editor-helpers.js';
 import * as screenshot from './rich-editor/screenshot.js';
 import { highlightCodeBlocks } from './rich-editor/syntax-highlight.js';
+import { renderMermaidBlocks, getSelectedMermaidPreview, clearMermaidSelection, selectMermaidPreview, mermaidSourceForPreview, removeMermaidBlock } from './rich-editor/mermaid-render.js';
+import { installMermaidClipboard } from './rich-editor/mermaid-clipboard.js';
+import { installMermaidKeyboard } from './rich-editor/mermaid-keyboard.js';
+import { installCodeKeyboard } from './rich-editor/code-keyboard.js';
 import { installCoreHistory } from './rich-editor/fn-core-history.js';
 import { installFormatting } from './rich-editor/fn-formatting.js';
 import { installPasteBar } from './rich-editor/fn-paste-bar.js';
@@ -20,6 +24,8 @@ import { installBlocks } from './rich-editor/fn-blocks.js';
 import { installLists } from './rich-editor/fn-lists.js';
 import { installApplyBlock } from './rich-editor/fn-apply-block.js';
 import { installLinks } from './rich-editor/fn-links.js';
+import { installInternalLinks } from './rich-editor/fn-internal-links.js';
+import { installLinkDialog } from './rich-editor/fn-link-dialog.js';
 import { installMathCore } from './rich-editor/fn-math-core.js';
 import { installMathBar } from './rich-editor/fn-math-bar.js';
 import { installMathTyping } from './rich-editor/fn-math-typing.js';
@@ -40,19 +46,28 @@ import { runInit07 } from './rich-editor/init-07.js';
  * Feature modules receive a shared context object with DOM refs, state and actions;
  * wiring runs only after all feature installers have registered their methods.
  */
-function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = false } = {}) {
+function buildEditor(wrap, getHtml, setHtml, {
+  getProjectId = null,
+  getLinkContext = null,
+  onInternalLink = null,
+  readOnly = false,
+} = {}) {
   const __ctx = {
-    wrap, getHtml, setHtml, getProjectId, readOnly,
-    api, iconSvg, tr, highlightCodeBlocks,
+    wrap, getHtml, setHtml, getProjectId, getLinkContext, onInternalLink, readOnly,
+    api, iconSvg, tr, highlightCodeBlocks, renderMermaidBlocks,
+    getSelectedMermaidPreview, clearMermaidSelection, selectMermaidPreview, mermaidSourceForPreview, removeMermaidBlock,
     ...pasteHelpers, ...mathDom, ...editorHelpers, ...screenshot,
   };
   Object.defineProperty(__ctx, 'shotPoll', {
     get() { return screenshot.isShotBusy() ? true : null; },
   });
-  for (const install of [installCoreHistory, installFormatting, installPasteBar, installTablesSelect, installTablesStructure, installTablesUi, installCodeBar, installTablesActions, installBlocks, installLists, installApplyBlock, installLinks, installMathCore, installMathBar, installMathTyping, installMathClipboard, installImages, installMenuBubble, installInlineCode]) Object.assign(__ctx, install(__ctx));
+  for (const install of [installCoreHistory, installFormatting, installPasteBar, installTablesSelect, installTablesStructure, installTablesUi, installCodeBar, installTablesActions, installBlocks, installLists, installApplyBlock, installLinks, installInternalLinks, installLinkDialog, installMathCore, installMathBar, installMathTyping, installMathClipboard, installImages, installMenuBubble, installInlineCode]) Object.assign(__ctx, install(__ctx));
   runInit01(__ctx);
   runInit02(__ctx);
   runInit03(__ctx);
+  installMermaidClipboard(__ctx);
+  installMermaidKeyboard(__ctx);
+  installCodeKeyboard(__ctx);
   runInit04(__ctx);
   runInit05(__ctx);
   runInit06(__ctx);
@@ -78,6 +93,7 @@ function buildEditor(wrap, getHtml, setHtml, { getProjectId = null, readOnly = f
       __ctx.hydrateMath(__ctx.ed);
       __ctx.applyWidthFallback();
       __ctx.highlightCodeBlocks(__ctx.ed);
+      __ctx.renderMermaidBlocks(__ctx.ed);
       __ctx.resetHistory();
     },
     focus() { __ctx.ed.focus(); },

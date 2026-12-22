@@ -4,6 +4,8 @@
  * App startup: theme/i18n, auth gates, session and live data sync.
  */
 
+import { handleOverlayStackEscape } from '../core/overlay-stack.js';
+
 /** Starts the app against the given context. */
 export async function initApp(__ctx) {
   __ctx.$('#new-task-btn')?.addEventListener('click', () => __ctx.newTask());
@@ -24,12 +26,13 @@ export async function initApp(__ctx) {
 
   document.addEventListener('keydown', __ctx.handleShortcutKeydown);
 
-  // Esc closes the overlay or the filter popover
+  // Esc closes only the topmost linked overlay before the normal overlay staircase.
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented) return;
     if (e.key !== 'Escape') return;
     if (__ctx.palette.isOpen()) { __ctx.palette.close(); return; }
     if (__ctx.shortcutHelp.isOpen()) { __ctx.shortcutHelp.close(); return; }
+    if (handleOverlayStackEscape(e)) return;
     const ov = __ctx.getOverlay();
     if (ov) {
       if (ov.sub) { __ctx.setOverlay({ ...ov, sub: null }); __ctx.renderOverlay(); } else __ctx.closeOverlay();

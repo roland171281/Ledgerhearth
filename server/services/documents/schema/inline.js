@@ -10,15 +10,13 @@ const {
   TABLE_ALIGNS, CALLOUT_KINDS, ID_RE, LANG_RE, CONTROL_CHARS_RE,
   validationError, cloneJson, isSafeUrl, cleanString, newBlockId, validId,
 } = require('./util');
+const { normalizeInternalLink } = require('../internal-links');
 
 function normalizeLinkMark(mark) {
+  const internal = normalizeInternalLink(mark);
+  if (internal !== undefined) return internal;
   const target = mark && typeof mark.target === 'object' && mark.target ? mark.target : {};
   const kindRaw = String(mark.kind || target.kind || 'url').toLowerCase();
-  if (kindRaw === 'page') {
-    const pageId = cleanString(mark.pageId ?? target.pageId ?? mark.id ?? target.id, 200).trim();
-    if (!pageId) return null;
-    return { type: 'link', kind: 'page', pageId };
-  }
   if (kindRaw === 'asset') {
     const attachmentId = cleanString(mark.attachmentId ?? target.attachmentId ?? mark.id ?? target.id, 200).trim();
     const srcRaw = cleanString(mark.src ?? target.src ?? mark.href ?? target.href, 2000).trim();

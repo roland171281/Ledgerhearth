@@ -4,6 +4,8 @@
  * buildOverlay nested init statements (build-init-03).
  */
 
+import { createBacklinksPanel } from '../../../components/backlinks-panel.js';
+
 /** Runs extracted nested initialization statements. */
 export function runBuildInit03(__ctx, __lc) {
   
@@ -146,6 +148,11 @@ export function runBuildInit03(__ctx, __lc) {
     
       // Trac history - collapsed by default, loads when expanded
       __ctx.buildHistory(__lc.root.querySelector('#ov-history'), __lc.t);
+
+      __lc.backlinks = createBacklinksPanel({
+        host: __lc.root.querySelector('#ov-backlinks'),
+        getTarget: () => __lc.t._draft ? null : ({ type: 'task', id: __lc.t.id }),
+      });
   
   
     
@@ -168,6 +175,7 @@ export function runBuildInit03(__ctx, __lc) {
         projectSelect: __lc.projectSelect,
         ownerSelect: __lc.ownerSelect,
         ownerField: __lc.ownerField,
+        backlinks: __lc.backlinks,
       };
   
   

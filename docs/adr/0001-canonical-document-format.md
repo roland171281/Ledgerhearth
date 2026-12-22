@@ -68,6 +68,8 @@ Links are structured references, not bare `href` strings:
 ```json
 { "type": "link", "kind": "url", "href": "https://example.com" }
 { "type": "link", "kind": "page", "pageId": "..." }
+{ "type": "link", "kind": "task", "taskId": "..." }
+{ "type": "link", "kind": "project", "projectId": "..." }
 { "type": "link", "kind": "asset", "attachmentId": "...", "src": "..." }
 ```
 
@@ -91,7 +93,10 @@ with `400 VALIDATION_ERROR`.
 - `schema.js`: validation/normalization, marks, structured links, ID handling
 - `html.js`: tolerant legacy HTML -> AST and safe AST -> HTML renderer
 - `markdown.js`: documented Markdown subset <-> AST (anchors are
-  `<!-- blk_... -->` comments; links use `#page-...` / `/api/attachments/...`)
+  `<!-- blk_... -->` comments; links use `#page-...`, `#task-...`,
+  `#project-...` / `/api/attachments/...`). Internal IDs are validated; the
+  canonical fragment is authoritative and matching `data-…-id` attributes are
+  derived editor metadata, never an independent source of truth.
 - `index.js`: facade plus `extractText`
 
 The server is the only normalization instance. Clients may send `doc`,
@@ -99,6 +104,16 @@ The server is the only normalization instance. Clients may send `doc`,
 block IDs and derives the HTML cache. Converter limitations are not silently
 stored: unknown HTML constructs are flattened/preserved as documented, and
 unknown blocks keep their original payload.
+
+### 3a. Derived internal-link index
+
+Task notes, project descriptions and project pages may contain internal links.
+Migration `018_typed_links.sql` adds a derived `links` table for forward and
+backlink queries. It is **not** a second editorial source: the link service
+extracts targets with the same document converters and synchronizes changes in
+the same transaction as the owning repository. Read APIs filter both source and
+target through the central project/task access policy. An idempotent backfill
+is available as `npm run backfill-links` and runs during normal server startup.
 
 ### 4. One write path and optimistic concurrency
 

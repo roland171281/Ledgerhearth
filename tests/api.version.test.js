@@ -14,10 +14,10 @@ test('Version API: public, secret-free and reports schema compatibility', async 
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.appVersion, pkg.version);
-    assert.equal(data.schemaVersion, '017');
-    assert.equal(data.schemaVersionId, '017_project_document_format');
-    assert.equal(data.latestSchemaVersion, '017');
-    assert.equal(data.latestSchemaVersionId, '017_project_document_format');
+    assert.equal(data.schemaVersion, '018');
+    assert.equal(data.schemaVersionId, '018_typed_links');
+    assert.equal(data.latestSchemaVersion, '018');
+    assert.equal(data.latestSchemaVersionId, '018_typed_links');
     assert.equal(data.minCompatibleSchema, '001');
     assert.equal(data.database, 'pglite');
     assert.equal(data.compatible, true);

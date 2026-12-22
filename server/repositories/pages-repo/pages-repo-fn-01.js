@@ -162,6 +162,9 @@ function installPagesRepoFn01(__ctx) {
              VALUES ($1, $2, $3, $4, $5, $6::jsonb, 1, $7, $8, $8)`,
             [id, ownerId, title, content, contentFormat, doc ? JSON.stringify(doc) : null, position, userId]
           );
+          await __ctx.links?.syncSource(tx, {
+            sourceType: 'project_page', sourceId: id, userId, content, doc, contentFormat,
+          });
           const created = __ctx.mapPage(await __ctx.findPage(tx, id));
           if (__ctx.onChange) {
             await __ctx.onChange(tx, {

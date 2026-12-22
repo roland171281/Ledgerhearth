@@ -28,6 +28,8 @@ export function installOverlayFn05(__ctx) {
         flushPages: () => __lc.pagesEditor?.flush?.(),
         syncDescription: (p) => __lc.mountDescription(p),
         getActivePageId: () => __lc.pagesEditor?.getActiveId?.() || null,
+        selectPage: (pageId) => __lc.pagesEditor?.select?.(pageId),
+        backlinks: __lc.backlinks,
       };
 }
 

@@ -75,6 +75,7 @@ function installProjectRepoFn02(__ctx) {
             userId, projectId, actor, action: 'delete', oldSnap: __ctx.journal.projectSnapshot(before),
           });
         }
+        await __ctx.links?.cleanupProject(tx, projectId);
         await tx.query('DELETE FROM projects WHERE id = $1', [projectId]);
         return { openCount: before.openCount, totalCount: before.totalCount };
       });

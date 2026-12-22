@@ -25,6 +25,7 @@ import { createShortcuts } from './app/shortcuts.js';
 import { initApp } from './app/init.js';
 import { LISTS } from './app/constants.js';
 import { createFilterState } from './app/filter-state.js';
+import { renderOverlayStack } from './core/overlay-stack.js';
 
 'use strict';
 
@@ -94,7 +95,6 @@ const {
   reopenTask,
   completeTask,
 });
-
 /* ---------- Rendering ---------- */
 function render() {
   renderSidebar();
@@ -109,6 +109,7 @@ function render() {
   else if (view.type === 'projects' || view.type === 'project') projectsView(main);
   projectOverlay.renderProjectOverlay();
   renderOverlay();
+  renderOverlayStack();
 }
 
 const taskRow = createTaskRow({
@@ -273,7 +274,6 @@ const projectsView = createProjectsView({
 
 let listSearch = ''; // Textfilter für Listenansichten (case-insensitiv)
 let filterLists = []; // Kategorie-Filter (nur OVERVIEW): ausgewählte Listen-IDs
-
 
 const shortcutsResult = createShortcuts({
   get data() { return data; }, get view() { return view; }, set view(v) { view = v; },

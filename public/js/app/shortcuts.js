@@ -6,6 +6,7 @@
 
 import { createCommandPalette } from '../components/command-palette.js';
 import { createShortcutHelp } from '../components/shortcut-help.js';
+import { hasOverlayStack } from '../core/overlay-stack.js';
 
 /** Creates shortcut handlers bound to app state and actions. */
 export function createShortcuts(__ctx) {
@@ -171,6 +172,9 @@ export function createShortcuts(__ctx) {
   }
   function handleShortcutKeydown(e) {
     if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    // Linked overlay instances own their keyboard input; global app shortcuts
+    // must not mutate the inert origin or the main view underneath the stack.
+    if (hasOverlayStack() && e.key !== 'Escape') return;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.altKey && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault();

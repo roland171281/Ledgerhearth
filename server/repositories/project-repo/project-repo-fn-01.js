@@ -106,6 +106,9 @@ function installProjectRepoFn01(__ctx) {
              VALUES ($1, $2, 'owner', $2, $3)`,
             [id, userId, new Date().toISOString()]
           );
+          await __ctx.links?.syncSource(tx, {
+            sourceType: 'project', sourceId: id, userId, content: description,
+          });
           const created = await __ctx.getProjectInTx(tx, userId, id);
           if (__ctx.journal) {
             await __ctx.journal.recordProjectHistoryTx(tx, {
@@ -149,6 +152,12 @@ function installProjectRepoFn01(__ctx) {
           if (sets.length > 1) {
             vals.push(projectId);
             await tx.query(`UPDATE projects SET ${sets.join(', ')} WHERE id = $${vals.length}`, vals);
+          }
+          if (patch.description !== undefined) {
+            await __ctx.links?.syncSource(tx, {
+              sourceType: 'project', sourceId: projectId, userId,
+              content: __ctx.cleanDescription(patch.description), previousContent: cur.description || '',
+            });
           }
           const updated = await __ctx.getProjectInTx(tx, userId, projectId);
           if (__ctx.journal) {

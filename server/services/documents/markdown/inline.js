@@ -3,13 +3,15 @@
 /** Markdown inline parser: escape helper, links, marks, math, inline code and emphasis. */
 
 const { normalizeDoc, normalizeInline, isSafeUrl, cleanString, newBlockId } = require('../schema');
+const { internalLinkFromHref, internalLinkHref } = require('../internal-links');
 
 function escapeInline(value) {
   return String(value || '').replace(/([\\`*_[\]$])/g, '\\$1');
 }
 
 function markdownLink(mark) {
-  if (mark.kind === 'page') return `#page-${encodeURIComponent(mark.pageId)}`;
+  const internalHref = internalLinkHref(mark);
+  if (internalHref) return internalHref;
   if (mark.kind === 'asset') {
     if (mark.src) return mark.src;
     if (mark.attachmentId) return `/api/attachments/${encodeURIComponent(mark.attachmentId)}`;
@@ -20,25 +22,15 @@ function markdownLink(mark) {
 
 function linkMarkFromHref(href) {
   const raw = cleanString(href, 2000).trim();
-  if (!raw || !isSafeUrl(raw)) return null;
+  if (!raw) return null;
+  const internal = internalLinkFromHref(raw);
+  if (internal !== undefined) return internal;
+  if (!isSafeUrl(raw)) return null;
   if (raw.startsWith('/api/attachments/')) {
     const attachmentId = decodeURIComponent(raw.slice('/api/attachments/'.length).split(/[?#]/)[0] || '');
     const mark = { type: 'link', kind: 'asset', src: raw };
     if (attachmentId) mark.attachmentId = attachmentId;
     return mark;
-  }
-  if (raw.startsWith('mytodos://page/')) {
-    const pageId = decodeURIComponent(raw.slice('mytodos://page/'.length).split(/[?#]/)[0] || '');
-    if (pageId) return { type: 'link', kind: 'page', pageId };
-  }
-  if (raw.startsWith('#page-')) {
-    const pageId = decodeURIComponent(raw.slice('#page-'.length).split(/[?#]/)[0] || '');
-    if (pageId) return { type: 'link', kind: 'page', pageId };
-  }
-  if (raw.startsWith('page:')) {
-    const pageId = raw.slice('page:'.length).trim();
-    if (!pageId) return null;
-    return { type: 'link', kind: 'page', pageId };
   }
   return { type: 'link', kind: 'url', href: raw };
 }

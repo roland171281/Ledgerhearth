@@ -6,11 +6,15 @@ const { normalizeDoc, isSafeUrl } = require('../schema');
 const {
   escapeHtml, attr, hasClass, dataBlockId, cleanHtmlText,
 } = require('./util');
+const { normalizeInternalLink, internalLinkDef, internalLinkHref } = require('../internal-links');
 /* ---------- HTML rendering (derived, always escaped) ---------- */
 
 function renderLinkOpen(mark) {
-  if (mark.kind === 'page') {
-    return `<a href="#page-${encodeURIComponent(mark.pageId)}" data-page-id="${escapeHtml(mark.pageId)}">`;
+  const internal = normalizeInternalLink(mark);
+  if (internal) {
+    const def = internalLinkDef(internal.kind);
+    const id = internal[def.idKey];
+    return `<a href="${escapeHtml(internalLinkHref(internal))}" ${def.dataAttr}="${escapeHtml(id)}">`;
   }
   if (mark.kind === 'asset') {
     const href = mark.src || (mark.attachmentId ? `/api/attachments/${encodeURIComponent(mark.attachmentId)}` : '');

@@ -51,6 +51,7 @@ export function runBuildInit01(__ctx, __lc) {
                 </div>
                 <div class="project-desc-body" data-testid="project-description"></div>
               </section>
+              <section class="backlinks-host" data-el="backlinks"></section>
               <section class="day-card dc-work project-tasks" data-el="tasksCard">
                 <div class="day-card-head" data-el="tasksHead" role="button" tabindex="0">
                   <span class="dc-chev" aria-hidden="true">▾</span>
@@ -113,6 +114,7 @@ export function runBuildInit01(__ctx, __lc) {
           descToggle: __lc.q('[data-el="descToggle"]'),
           descMax: __lc.q('[data-el="descMax"]'),
           descPreview: __lc.q('[data-el="descPreview"]'),
+          backlinks: __lc.q('[data-el="backlinks"]'),
           descAddPage: null,
           tasksBox: __lc.q('[data-el="tasksBox"]'),
           comments: __lc.q('[data-el="comments"]'),

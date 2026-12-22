@@ -138,7 +138,12 @@ export function runPagesInit01(__ctx) {
         __ctx.schedule(p.id, { content: html });
         __ctx.emitLocal();
       },
-      { getProjectId: __ctx.getProjectId, readOnly: __ctx.readOnly },
+      {
+        getProjectId: __ctx.getProjectId,
+        getLinkContext: __ctx.getLinkContext ? () => __ctx.getLinkContext(__ctx.currentId) : null,
+        onInternalLink: __ctx.onInternalLink,
+        readOnly: __ctx.readOnly,
+      },
     );
   
   

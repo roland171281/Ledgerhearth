@@ -26,8 +26,8 @@ function askConfirm(msg, onYes, yesLabel = 'OK', noLabel) {
   d.querySelector('.c-yes').onclick = () => { close(); onYes(); };
   d.addEventListener('mousedown', (e) => { if (e.target === d) close(); });
   d.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') close();
-    if (e.key === 'Enter') { e.preventDefault(); close(); onYes(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(); onYes(); }
   });
   d.querySelector('.c-yes').focus();
 }

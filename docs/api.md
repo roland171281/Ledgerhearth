@@ -36,10 +36,10 @@ session cookies for the UI and bearer tokens for MCP/scripts.
   "recordedBuildTime": "2026-12-09T20:00:00.000Z",
   "commit": "abc1234",
   "buildTime": "2026-12-09T20:00:00.000Z",
-  "schemaVersion": "017",
-  "schemaVersionId": "017_project_document_format",
-  "latestSchemaVersion": "017",
-  "latestSchemaVersionId": "017_project_document_format",
+  "schemaVersion": "018",
+  "schemaVersionId": "018_typed_links",
+  "latestSchemaVersion": "018",
+  "latestSchemaVersionId": "018_typed_links",
   "minCompatibleSchema": "001",
   "database": "pglite",
   "compatible": true
@@ -157,6 +157,23 @@ data: {"reason":"update","ts":...}
 
 Mutations from the same `X-Client-Id` are not echoed back to that client. With
 Traefik, use `flushInterval: -1`.
+
+## Internal links
+
+Internal rich-text links use `#task-<id>`, `#project-<id>` and `#page-<id>`.
+The document remains authoritative; these read endpoints query the derived,
+ACL-filtered link index. New or changed links are written through the normal
+task/project/page endpoints, not through a separate link-mutation endpoint.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/link-targets?q=&types=task,project,project_page&limit=20` | Search readable link targets |
+| `GET` | `/api/link-targets/resolve?type=&id=` | Resolve one readable target, including its project context |
+| `GET` | `/api/links?fromType=&fromId=` | List visible forward links of a source |
+| `GET` | `/api/links/backlinks?toType=&toId=` | List visible backlinks with source title and excerpt |
+
+Object types are `task`, `project` and `project_page`. Inaccessible or missing
+objects return `404` and are omitted from lists without leaking existence.
 
 ## Tasks
 

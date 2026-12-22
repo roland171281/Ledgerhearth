@@ -131,6 +131,7 @@ export function installOverlayFn04(__ctx) {
         els.bindMembersPanel?.();
       }
       __ctx.dom?.syncDescription?.(project);
+      __ctx.dom?.backlinks?.update?.();
       els.descPreview.textContent = __ctx.descSummaryText(project, __ctx.dom?.getActivePageId?.());
       els.descCard.classList.toggle('collapsed', __ctx.descCollapsed);
       els.descToggle.setAttribute('aria-expanded', String(!__ctx.descCollapsed));

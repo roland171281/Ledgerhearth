@@ -4,6 +4,9 @@
  * Factory module createTaskOverlay: functions (task-fn-04).
  */
 
+import { navigateInternal } from '../../core/overlay-stack.js';
+
+/** Installs task content, editor and comment actions. */
 export function installTaskFn04(__ctx) {
   
   
@@ -50,7 +53,11 @@ export function installTaskFn04(__ctx) {
         __ctx.queueMutation('sub-note:' + s.id, (opts) =>
           __ctx.afterTaskCreated(t.id, () => __ctx.api.patchSubtask(s.id, { note: s.note }, opts))
         );
-      }, { getProjectId: () => t.projectId });
+      }, {
+        getProjectId: () => t.projectId,
+        onInternalLink: navigateInternal,
+        readOnly: t.accessRole === 'viewer',
+      });
       return;
     }
   
@@ -62,7 +69,12 @@ export function installTaskFn04(__ctx) {
     __ctx.buildEditor(c.querySelector('#editor-wrap'), () => t.note, (html) => {
       t.note = html;
       __ctx.queueMutation('task-note:' + t.id, (opts) => __ctx.patchTaskRemote(t.id, { note: t.note }, opts));
-    }, { getProjectId: () => t.projectId });
+    }, {
+      getProjectId: () => t.projectId,
+      getLinkContext: () => ({ sourceType: 'task', sourceId: t.id, projectId: t.projectId, data: __ctx.getData() }),
+      onInternalLink: navigateInternal,
+      readOnly: t.accessRole === 'viewer',
+    });
     // "created on" on the right in the editor toolbar next to the image buttons
     c.querySelector('#editor-wrap .toolbar')?.insertAdjacentHTML('beforeend',
       `<span class="created-at" title="${__ctx.tr('Angelegt am')}">${__ctx.tr('angelegt: {time}', { time: __ctx.fmtTime(t.createdAt) })}</span>`);

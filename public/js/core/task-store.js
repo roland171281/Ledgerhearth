@@ -39,11 +39,15 @@ function cancelMutation(key) {
 }
 
 function flushMutations() {
+  const flushes = [];
   for (const [key, entry] of [...pendingMutations.entries()]) {
     clearTimeout(entry.timer);
     pendingMutations.delete(key);
-    Promise.resolve(entry.fn({ keepalive: true })).catch(() => {});
+    flushes.push(Promise.resolve(entry.fn({ keepalive: true })).catch((error) => {
+      console.error('[Save]', error);
+    }));
   }
+  return Promise.all(flushes);
 }
 
 window.addEventListener('beforeunload', flushMutations);

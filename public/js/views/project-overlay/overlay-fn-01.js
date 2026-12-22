@@ -52,11 +52,11 @@ export function installOverlayFn01(__ctx) {
   
     function flushDescription() {
       if (__ctx.descTimer) { clearTimeout(__ctx.descTimer); __ctx.descTimer = null; }
-      if (__ctx.pendingDesc !== null) {
-        const { id, html } = __ctx.pendingDesc;
-        __ctx.pendingDesc = null;
-        __ctx.api.patchProject(id, { description: html }).catch((e) => console.error('[patchProject description]', e));
-      }
+      if (__ctx.pendingDesc === null) return Promise.resolve();
+      const { id, html } = __ctx.pendingDesc;
+      __ctx.pendingDesc = null;
+      return __ctx.api.patchProject(id, { description: html })
+        .catch((e) => console.error('[patchProject description]', e));
     }
   
   

@@ -1,0 +1,154 @@
+/* Mermaid block previews + zoom modal */
+
+/* Source stays in the document (editable/savable) but is hidden while the
+   rendered preview is shown. Toggle with the "Quelltext" button. */
+@layer components {
+pre.mermaid-source-collapsed { display: none; }
+
+.mermaid-preview {
+  position: relative;
+  margin: 10px 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+/* Minimal controls instead of a full-width toolbar: they float in the corner
+   so they don't look like a second "bar" below the diagram. */
+.mermaid-preview-bar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: 11px;
+}
+.mermaid-preview-label { display: none; }
+.mermaid-preview-actions { display: flex; gap: 4px; align-items: center; }
+.mermaid-preview-open,
+.mermaid-preview-source,
+.mermaid-preview-diagram {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 2px 6px;
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.mermaid-preview-open:hover,
+.mermaid-preview-source:hover,
+.mermaid-preview-diagram:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+.mermaid-preview-body {
+  padding: 34px 10px 10px;
+  text-align: center;
+  min-height: 40px;
+  background: var(--card);
+}
+/* Source view: show only the "Diagramm" button (same place/style as the
+   normal preview controls), no diagram body/box. */
+.mermaid-preview.source-open {
+  min-height: 0;
+  margin: 0 0 6px;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.mermaid-preview.source-open .mermaid-preview-body { display: none; }
+.mermaid-preview.source-open .mermaid-preview-label,
+.mermaid-preview.source-open .mermaid-preview-open,
+.mermaid-preview.source-open .mermaid-preview-source { display: none !important; }
+.mermaid-preview.source-open .mermaid-preview-bar {
+  position: static;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+}
+.mermaid-preview.source-open .mermaid-preview-diagram { display: inline-block; }
+.mermaid-preview-body svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+  cursor: zoom-in;
+}
+.mermaid-preview-error { color: var(--danger); text-align: left; font-size: 12px; white-space: pre-wrap; }
+.mermaid-preview-empty { color: var(--muted); font-size: 12px; }
+
+/* Selected mermaid block (atomic selection for delete/cut/copy). */
+.mermaid-preview.mermaid-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+
+.mermaid-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mermaid-modal[hidden] { display: none; }
+body.mermaid-modal-open { overflow: hidden; }
+.mermaid-modal-backdrop { position: absolute; inset: 0; background: var(--backdrop); }
+.mermaid-modal-dialog {
+  position: relative;
+  width: min(1400px, 96vw);
+  height: min(900px, 94vh);
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.mermaid-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+.mermaid-modal-title { font-weight: 600; }
+.mermaid-modal-actions { display: flex; gap: 6px; align-items: center; }
+.mermaid-modal-btn {
+  min-width: 34px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 14px;
+}
+.mermaid-modal-btn:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.mermaid-modal-close { font-weight: 700; }
+.mermaid-modal-body {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: hidden;
+  background:
+    radial-gradient(var(--border) 1px, transparent 1px) 0 0 / 20px 20px,
+    var(--card);
+}
+.mermaid-modal-body svg { display: block; width: 100%; height: 100%; cursor: grab; background: var(--card); }
+.mermaid-modal-body svg:active { cursor: grabbing; }
+}

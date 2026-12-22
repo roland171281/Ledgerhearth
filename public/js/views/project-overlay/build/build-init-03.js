@@ -4,6 +4,8 @@
  * build nested init statements (build-init-03).
  */
 
+import { createBacklinksPanel } from '../../../components/backlinks-panel.js';
+
 /** Runs extracted nested initialization statements. */
 export function runBuildInit03(__ctx, __lc) {
   
@@ -101,5 +103,15 @@ export function runBuildInit03(__ctx, __lc) {
   
   
         __ctx.buildProjectHistory(__lc.els.history, __lc.project.id);
+
+        __lc.backlinks = createBacklinksPanel({
+          host: __lc.els.backlinks,
+          getTarget: () => {
+            const pageId = __lc.pagesEditor?.getActiveId?.();
+            return pageId
+              ? { type: 'project_page', id: pageId }
+              : { type: 'project', id: __lc.project.id };
+          },
+        });
   
 }

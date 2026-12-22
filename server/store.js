@@ -10,6 +10,7 @@ const { createProjectRepo } = require('./repositories/project-repo');
 const { createProjectJournalRepo } = require('./repositories/project-journal-repo');
 const { createPagesRepo } = require('./repositories/pages-repo');
 const { createProjectAccess } = require('./services/project-access');
+const { createLinkService } = require('./services/link-service');
 const { createHistoryRepo } = require('./repositories/history-repo');
 const { createAttachmentRepo } = require('./repositories/attachment-repo');
 const { createAuditRepo } = require('./repositories/audit-repo');
@@ -45,13 +46,15 @@ function createStore(db) {
   const users = createUserRepo(db);
   const projectJournal = createProjectJournalRepo(db);
   const projectAccess = createProjectAccess(db);
-  const projects = createProjectRepo(db, { journal: projectJournal, access: projectAccess });
+  const links = createLinkService(db, { access: projectAccess });
+  const projects = createProjectRepo(db, { journal: projectJournal, access: projectAccess, links });
   // Optional project description pages: owner writes, members read, untouched
   // projects keep using projects.description.
   const projectPages = createPagesRepo(db, {
     table: 'project_pages',
     ownerColumn: 'project_id',
     notFoundMessage: 'Projekt nicht gefunden',
+    links,
     resolveAccess: async (q, userId, projectId) => {
       const role = await projectAccess.roleFor(q, userId, projectId);
       if (!role) return null;
@@ -64,7 +67,7 @@ function createStore(db) {
       });
     },
   });
-  const tasks = createTaskRepo(db, { history, tags, projects, access: projectAccess, pages: projectPages });
+  const tasks = createTaskRepo(db, { history, tags, projects, access: projectAccess, pages: projectPages, links });
   const subtasks = createSubtaskRepo(db, { history, access: projectAccess });
   const comments = createCommentRepo(db, { access: projectAccess });
   const diary = createDiaryRepo(db, { history });
@@ -93,6 +96,13 @@ function createStore(db) {
     },
     projectJournal,
     projectAccess,
+    {
+      listLinkTargets: links.listTargets,
+      resolveLinkTarget: links.resolveLinkTarget,
+      listForwardLinks: links.listForward,
+      listBacklinks: links.listBacklinks,
+      backfillLinks: links.backfillLinks,
+    },
     attachments,
     audit,
     {

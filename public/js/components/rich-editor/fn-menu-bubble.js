@@ -15,6 +15,7 @@ export function installMenuBubble(__ctx) {
       const items = [];
       for (const g of __ctx.MENUS[mode] || []) {
         const matched = g.ids.map((id) => __ctx.CMD[id]).filter((c) => {
+          if (c.id === 'link-internal' && !__ctx.linkContext()) return false;
           if (!q) return true;
           return c.label.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) ||
             (c.aliases || []).some((a) => a.includes(q));
@@ -133,12 +134,12 @@ export function installMenuBubble(__ctx) {
   
     function executeMenu(cmd) {
       if (!cmd) return;
-      const mode = __ctx.menuState ? __ctx.menuState.mode : null;
+      const { mode, anchor } = __ctx.menuState || {};
       __ctx.closeMenu();
       if (mode === 'slash') {
         __ctx.clearSlash(__ctx.currentBlock());
       }
-      __ctx.applyBlock(cmd.id);
+      __ctx.applyBlock(cmd.id, anchor);
     }
   
   

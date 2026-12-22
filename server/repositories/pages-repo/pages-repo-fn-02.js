@@ -89,6 +89,11 @@ function installPagesRepoFn02(__ctx) {
         }
         vals.push(pageId);
         await tx.query(`UPDATE ${__ctx.t} SET ${sets.join(', ')} WHERE id = $${vals.length}`, vals);
+        await __ctx.links?.syncSource(tx, {
+          sourceType: 'project_page', sourceId: pageId, userId,
+          content: nextContent, doc: nextDoc, contentFormat: nextFormat,
+          previousContent: cur.content, previousDoc: cur.doc, previousContentFormat: cur.contentFormat,
+        });
         const updated = __ctx.mapPage(await __ctx.findPage(tx, pageId));
         if (__ctx.onChange) {
           await __ctx.onChange(tx, {
@@ -110,6 +115,7 @@ function installPagesRepoFn02(__ctx) {
         const before = __ctx.onChange ? await __ctx.metaRows(tx, cur.owner_id) : null;
         const r = await tx.query(`DELETE FROM ${__ctx.t} WHERE id = $1`, [pageId]);
         if (r.rowCount === 0) return false;
+        await __ctx.links?.cleanupObject(tx, 'project_page', pageId);
         if (__ctx.onChange) {
           await __ctx.onChange(tx, {
             userId, ownerId: cur.owner_id, actor, action: 'delete',

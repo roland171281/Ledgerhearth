@@ -19,14 +19,16 @@ import { installTaskFn04 } from './task-overlay/task-fn-04.js';
 import { installTaskFn05 } from './task-overlay/task-fn-05.js';
 import { installTaskFn06 } from './task-overlay/task-fn-06.js';
 import { runTaskInit01 } from './task-overlay/task-init-01.js';
+import { registerOverlayFactory } from '../core/overlay-stack.js';
 
 /** Factory createTaskOverlay (decomposed into ./task-overlay). */
-export function createTaskOverlay({
-  getData, LISTS, allTagCounts, tagEditor, getTask, isEmptyTask,
-  afterTaskCreated, queueMutation, cancelMutation, flushMutations,
-  patchTaskRemote, deleteTaskRemote, promoteDraft, discardDraft,
-  render, loadAllData, addComment, reopenTask, completeTask,
-}) {
+export function createTaskOverlay(deps) {
+  const {
+    getData, LISTS, allTagCounts, tagEditor, getTask, isEmptyTask,
+    afterTaskCreated, queueMutation, cancelMutation, flushMutations,
+    patchTaskRemote, deleteTaskRemote, promoteDraft, discardDraft,
+    render, loadAllData, addComment, reopenTask, completeTask,
+  } = deps;
   const __ctx = {
     getData,
     LISTS,
@@ -73,5 +75,18 @@ export function createTaskOverlay({
   runTaskInit01(__ctx);
 
 
-  return { openTask: __ctx.openTask, closeOverlay: __ctx.closeOverlay, renderOverlay: __ctx.renderOverlay, getOverlay: __ctx.getOverlay, setOverlay: __ctx.setOverlay, openTrashModal: __ctx.openTrashModal, addSubtaskToCurrent: __ctx.addSubtaskToCurrent };
+  const overlayApi = {
+    openTask: __ctx.openTask,
+    closeOverlay: __ctx.closeOverlay,
+    renderOverlay: __ctx.renderOverlay,
+    getOverlay: __ctx.getOverlay,
+    setOverlay: __ctx.setOverlay,
+    openTrashModal: __ctx.openTrashModal,
+    addSubtaskToCurrent: __ctx.addSubtaskToCurrent,
+    getRoot: () => __ctx.overlayDom?.root || null,
+    isOpen: () => !!__ctx.overlay,
+    flush: () => __ctx.flushMutations(),
+  };
+  registerOverlayFactory('task', (overrides = {}) => createTaskOverlay({ ...deps, ...overrides }), overlayApi);
+  return overlayApi;
 }

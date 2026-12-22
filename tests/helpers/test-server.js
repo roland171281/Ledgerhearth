@@ -17,6 +17,10 @@ const { createSystemStatus } = require('../../server/system-status');
  * - `store` is returned as well so tests can seed data directly.
  */
 async function startTestServer(options = {}) {
+  // Let the test module finish registering its tests before initializing
+  // PGlite. Starting inside the first test declaration can otherwise race
+  // later declarations in the Electron Node runtime.
+  await new Promise((resolve) => setImmediate(resolve));
   const db = createDatabase({ databaseUrl: '', pgliteDir: options.pgliteDir || 'memory://' });
   await db.initSchema();
   const backupDir = options.backupDir || fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-test-backups-'));

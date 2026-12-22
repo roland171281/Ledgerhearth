@@ -17,7 +17,7 @@ const {
 const { parseJsonCol } = require('../services/history-service');
 
 /** Tasks, full-state assembly and revision restore. */
-function createTaskRepo(db, { history, tags, projects, access, pages = null }) {
+function createTaskRepo(db, { history, tags, projects, access, pages = null, links = null }) {
   const __ctx = {
     db,
     history,
@@ -25,6 +25,7 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null }) {
     projects,
     access,
     pages,
+    links,
     uid,
     LISTS,
     clampPriority,

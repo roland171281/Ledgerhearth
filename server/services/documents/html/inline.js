@@ -7,19 +7,19 @@ const {
   VOID_TAGS, SKIP_TAGS, BLOCK_TAGS, escapeHtml, decodeEntities,
   parseAttrs, tokenizeHtml, parseHtml, attr, hasClass, dataBlockId, cleanHtmlText,
 } = require('./util');
+const { internalLinkFromHref } = require('../internal-links');
 
 function linkMarkForHref(href) {
   const raw = String(href || '').trim();
-  if (!raw || !isSafeUrl(raw)) return null;
+  if (!raw) return null;
+  const internal = internalLinkFromHref(raw);
+  if (internal !== undefined) return internal;
+  if (!isSafeUrl(raw)) return null;
   if (raw.startsWith('/api/attachments/')) {
     const attachmentId = decodeURIComponent(raw.slice('/api/attachments/'.length).split(/[?#]/)[0] || '');
     const mark = { type: 'link', kind: 'asset', src: raw };
     if (attachmentId) mark.attachmentId = attachmentId;
     return mark;
-  }
-  if (raw.startsWith('#page-')) {
-    const pageId = decodeURIComponent(raw.slice('#page-'.length).split(/[?#]/)[0] || '');
-    if (pageId) return { type: 'link', kind: 'page', pageId };
   }
   return { type: 'link', kind: 'url', href: raw };
 }

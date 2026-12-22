@@ -122,6 +122,7 @@ export function installCodeBar(__ctx) {
       __ctx.dismissPaste();
       __ctx.hideCodeLangMenu();
       __ctx.setCodeBlockLanguage(pre, value);
+      __ctx.renderMermaidBlocks?.(__ctx.ed);
       __ctx.setHtml(__ctx.currentHtml());
       __ctx.commitHistory();
       __ctx.updateBlockLabel();

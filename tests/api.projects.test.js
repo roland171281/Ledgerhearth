@@ -250,6 +250,7 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pf
       '015_project_pages',
       '016_project_attachments',
       '017_project_document_format',
+      '018_typed_links',
     ]);
 
     // Old-style writes (no project_id) still work; the column defaults to NULL.

@@ -160,6 +160,14 @@ export const api = (() => {
     updateProjectMember: (id, userId, role) => request('PATCH', `/api/projects/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`, { role }),
     removeProjectMember: (id, userId) => request('DELETE', `/api/projects/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`),
 
+    listLinkTargets: (q = '', limit = 30, types = 'task,project,project_page') => {
+      const params = new URLSearchParams({ q, limit: String(limit), types });
+      return request('GET', `/api/link-targets?${params}`);
+    },
+    resolveLinkTarget: (type, id) => request('GET', `/api/link-targets/resolve?${new URLSearchParams({ type, id })}`),
+    getForwardLinks: (fromType, fromId) => request('GET', `/api/links?${new URLSearchParams({ fromType, fromId })}`),
+    getBacklinks: (toType, toId) => request('GET', `/api/links/backlinks?${new URLSearchParams({ toType, toId })}`),
+
     getTaskHistory: (taskId) => request('GET', `/api/tasks/${encodeURIComponent(taskId)}/history`),
     restoreTask: (taskId, rev) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/restore`, { rev }),
     listTrash: () => request('GET', '/api/trash'),

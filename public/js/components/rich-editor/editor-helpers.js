@@ -11,14 +11,14 @@ const TABLE_BG_HUES = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue
 const TABLE_BG_TONES = [1, 2, 3, 4];
 const CODE_LANGUAGE_VALUES = [
   '', 'bash', 'c', 'cpp', 'csharp', 'css', 'diff', 'dockerfile', 'go', 'html',
-  'java', 'javascript', 'json', 'kotlin', 'markdown', 'php', 'powershell',
+  'java', 'javascript', 'json', 'kotlin', 'markdown', 'mermaid', 'php', 'powershell',
   'python', 'ruby', 'rust', 'sql', 'toml', 'typescript', 'xml', 'yaml',
 ];
 const CODE_LANGUAGE_NAMES = {
   bash: 'Bash', c: 'C', cpp: 'C++', csharp: 'C#', css: 'CSS', diff: 'Diff',
   dockerfile: 'Dockerfile', go: 'Go', html: 'HTML', java: 'Java',
   javascript: 'JavaScript', json: 'JSON', kotlin: 'Kotlin', markdown: 'Markdown',
-  php: 'PHP', powershell: 'PowerShell', python: 'Python', ruby: 'Ruby',
+  mermaid: 'Mermaid', php: 'PHP', powershell: 'PowerShell', python: 'Python', ruby: 'Ruby',
   rust: 'Rust', sql: 'SQL', toml: 'TOML', typescript: 'TypeScript',
   xml: 'XML', yaml: 'YAML',
 };

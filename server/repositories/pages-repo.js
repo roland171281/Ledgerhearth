@@ -95,6 +95,7 @@ function createPagesRepo(db, {
   ownerColumn,
   resolveAccess,
   onChange = null,
+  links = null,
   notFoundMessage = 'Nicht gefunden',
 } = {}) {
   const __ctx = {
@@ -103,6 +104,7 @@ function createPagesRepo(db, {
     ownerColumn,
     resolveAccess,
     onChange,
+    links,
     notFoundMessage,
     assertIdent,
     parseStoredDoc,

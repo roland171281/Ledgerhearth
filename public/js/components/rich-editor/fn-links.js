@@ -4,11 +4,19 @@
  * Rich editor module: links
  */
 
+import { INTERNAL_LINK_DEFS } from './internal-links.js';
+
+/** Installs editor actions for links and image alternative text. */
 export function installLinks(__ctx) {
   
   
     /* ---------- Link / image / screenshot actions ---------- */
     function closeLinkPop(restore = false) {
+      if (__ctx.linkDialogCleanup) {
+        const cleanup = __ctx.linkDialogCleanup;
+        __ctx.linkDialogCleanup = null;
+        cleanup();
+      }
       const old = __ctx.wrap.querySelector('.link-pop');
       if (old) old.remove();
       if (restore) { try { __ctx.ed.focus({ preventScroll: true }); } catch { __ctx.ed.focus(); } __ctx.restoreSel(true); }
@@ -36,14 +44,14 @@ export function installLinks(__ctx) {
     }
   
   
-    function openLinkForSelection() {
+    function openLinkForSelection(mode, anchorRect) {
       __ctx.saveSel();
       const s = window.getSelection();
       let node = s && s.rangeCount ? s.anchorNode : null;
       if (node && node.nodeType === 3) node = node.parentElement;
       const a = node && node.closest ? node.closest('a') : null;
       const prefill = a && __ctx.ed.contains(a) ? (a.getAttribute('href') || '') : '';
-      __ctx.openLinkBar(prefill);
+      __ctx.openLinkBar(prefill, mode, anchorRect);
     }
   
   
@@ -56,6 +64,7 @@ export function installLinks(__ctx) {
       const selEl = s && s.rangeCount ? (s.anchorNode.nodeType === 3 ? s.anchorNode.parentElement : s.anchorNode) : null;
       const existingA = selEl && selEl.closest ? selEl.closest('a') : null;
       if (existingA && __ctx.ed.contains(existingA)) {
+        for (const { dataAttr } of Object.values(INTERNAL_LINK_DEFS)) existingA.removeAttribute(dataAttr);
         existingA.setAttribute('href', url);
         existingA.setAttribute('target', '_blank');
         existingA.setAttribute('rel', 'noopener');
@@ -131,7 +140,11 @@ export function installLinks(__ctx) {
     }
   
   
-    function openLinkBar(prefill = '') {
+    function openLinkBar(prefill = '', mode, anchorRect) {
+      if (__ctx.openLinkDialog) {
+        __ctx.openLinkDialog({ prefill, mode, anchorRect });
+        return;
+      }
       __ctx.closeAltPop();
       __ctx.closeMathPop();
       __ctx.closeLinkPop(false);

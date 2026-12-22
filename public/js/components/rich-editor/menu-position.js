@@ -28,8 +28,9 @@ export function closeMenuPopover(menuEl) {
 /**
  * Places the fixed/overlay menu near the anchor, flips above if needed and
  * limits its height to the available viewport space so long menus scroll.
+ * A preferred height keeps tall pickers below the anchor when usable space remains.
  */
-export function positionMenuElement(menuEl, anchorRect) {
+export function positionMenuElement(menuEl, anchorRect, { preferredBelowHeight = Infinity } = {}) {
   if (!menuEl || !anchorRect) return;
   const margin = 8;
   const gap = 6;
@@ -45,7 +46,7 @@ export function positionMenuElement(menuEl, anchorRect) {
   const idealHeight = Math.min(naturalHeight, maxViewportHeight);
   const below = Math.max(0, vh - anchorRect.bottom - gap - margin);
   const above = Math.max(0, anchorRect.top - gap - margin);
-  const placeBelow = below >= idealHeight || below >= above;
+  const placeBelow = below >= Math.min(idealHeight, preferredBelowHeight) || below >= above;
   const space = (placeBelow ? below : above) || maxViewportHeight;
   const height = Math.max(1, Math.min(idealHeight || 200, space));
   menuEl.style.maxHeight = Math.round(height) + 'px';

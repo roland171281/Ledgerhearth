@@ -21,7 +21,8 @@ export function runInit04(__ctx) {
       check:      { id: 'check',      ico: '☑',   label: __ctx.tr('Checkliste'),           hint: '[]',          aliases: ['todo', 'aufgaben', 'checklist'] },
       code:       { id: 'code',       ico: '</>', label: __ctx.tr('Code-Block'),           hint: '```',         aliases: ['code', 'pre', 'codeblock'] },
       hr:         { id: 'hr',         ico: '―',   label: __ctx.tr('Trennlinie'),           hint: '---',         aliases: ['linie', 'divider', 'line'] },
-      link:       { id: 'link',       ico: '↗',   label: __ctx.tr('Link'),                 hint: __ctx.tr('Strg+Umschalt+K'), aliases: ['link', 'url', 'verweis'] },
+      link:       { id: 'link',       ico: '↗',   label: __ctx.tr('Externer Link'),      aliases: ['link', 'url', 'verweis'] },
+      'link-internal': { id: 'link-internal', ico: '↪', label: __ctx.tr('Interner Link'), aliases: ['link', 'intern', 'verweis'] },
       image:      { id: 'image',      ico: '▣',   label: __ctx.tr('Bild einfügen'),        aliases: ['foto', 'image', 'picture'] },
       math:       { id: 'math',       ico: '∑',   label: __ctx.tr('Formel'),               hint: '$…$', aliases: ['formel', 'math', 'mathe', 'latex', 'gleichung'] },
       mathblock:  { id: 'mathblock',  ico: '∑',   label: __ctx.tr('Formelblock'),          hint: '$$…$$', aliases: ['formelblock', 'formel', 'math', 'latex', 'gleichung'] },
@@ -36,12 +37,12 @@ export function runInit04(__ctx) {
         { title: __ctx.tr('Text & Überschriften'), ids: ['p', 'h1', 'h2', 'h3'] },
         { title: __ctx.tr('Aufzählungen'),         ids: ['ul', 'ol', 'check'] },
         { title: __ctx.tr('Code & Zitat'),         ids: ['code', 'quote', 'calloutInfo', 'calloutWarn', 'calloutDecision'] },
-        { title: __ctx.tr('Einfügen'),             ids: ['link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] },
+        { title: __ctx.tr('Einfügen'),             ids: ['link-internal', 'link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] },
       ],
       text: [{ title: '', ids: ['p', 'h1', 'h2', 'h3'] }],
       list: [{ title: '', ids: ['ul', 'ol', 'check'] }],
       codeblock: [{ title: '', ids: ['code', 'quote', 'calloutInfo', 'calloutWarn', 'calloutDecision'] }],
-      insert: [{ title: '', ids: ['link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] }],
+      insert: [{ title: '', ids: ['link-internal', 'link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] }],
     };
   
   

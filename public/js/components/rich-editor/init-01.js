@@ -111,6 +111,12 @@ export function runInit01(__ctx) {
     __ctx.canonicalHtml = () => {
       const clone = __ctx.ed.cloneNode(true);
       __ctx.canonicalizeMath(clone);
+      clone.querySelectorAll('.mermaid-preview, [data-mermaid-pad]').forEach((el) => el.remove());
+      clone.querySelectorAll('pre').forEach((el) => {
+        el.classList.remove('mermaid-source-collapsed', 'mermaid-source-open');
+        el.removeAttribute('contenteditable');
+        if (!el.classList.length) el.removeAttribute('class');
+      });
       return clone.innerHTML;
     };
   
@@ -145,6 +151,7 @@ export function runInit01(__ctx) {
   
     __ctx.applyWidthFallback();
     __ctx.highlightCodeBlocks(__ctx.ed);
+    __ctx.renderMermaidBlocks(__ctx.ed);
   
   
     if (__ctx.readOnly) {

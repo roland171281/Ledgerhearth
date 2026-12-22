@@ -13,6 +13,8 @@ async function main() {
   await recordAppVersion(db);
 
   const { server, store, close } = createApp({ db });
+  // Idempotent derived-index repair/backfill after schema upgrades.
+  await store.backfillLinks();
 
   // Optional: create initial user from environment variables (idempotent)
   const bootUser = process.env.BOOTSTRAP_USER;

@@ -250,3 +250,38 @@ test('MCP stdio: complete project area (CRUD, transitions, journal, members, pag
   const listAfter = await mcp.callTool('list_projects');
   assert.doesNotMatch(listAfter.content[0].text, /Femfat Demo/);
 });
+
+test('MCP stdio: internal task/project links roundtrip and update backlinks', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = createCookieClient(srv.baseUrl);
+  assert.equal((await alice('POST', '/api/auth/setup', { username: 'alice', password: 'secret' })).status, 201);
+  const token = await alice('POST', '/api/auth/tokens', { label: 'MCP-Links' });
+  const task = (await alice('POST', '/api/tasks', { title: 'MCP Ziel' })).data;
+  const project = (await alice('POST', '/api/projects', { name: 'MCP Links' })).data;
+  const mcp = startMcpClient({ apiUrl: srv.baseUrl, apiToken: token.data.token });
+  t.after(() => mcp.close());
+  await mcp.call('initialize', { protocolVersion: '2024-11-05' });
+
+  const markdown = `[Aufgabe](#task-${task.id}) [Projekt](#project-${project.id})`;
+  const created = await mcp.callTool('create_page', {
+    project_id: project.id,
+    title: 'Linkseite',
+    markdown,
+  });
+  assert.notEqual(created.isError, true);
+  const pageId = created.content[0].text.match(/\[([^\]]+)\]/)[1];
+  const html = (await mcp.callTool('get_page', { id: pageId, format: 'html' })).content[0].text;
+  assert.match(html, new RegExp(`data-task-id="${task.id}"`));
+  assert.match(html, new RegExp(`data-project-id="${project.id}"`));
+  const md = (await mcp.callTool('get_page', { id: pageId })).content[0].text;
+  assert.ok(md.includes(`[Aufgabe](#task-${task.id})`));
+  const backlinks = await alice('GET', `/api/links/backlinks?toType=task&toId=${task.id}`);
+  assert.equal(backlinks.data.links.length, 1);
+  assert.equal(backlinks.data.links[0].source.id, pageId);
+
+  const updated = await mcp.callTool('update_page', { id: pageId, markdown: 'Ohne Links', expected_revision: 1 });
+  assert.notEqual(updated.isError, true);
+  const after = await alice('GET', `/api/links/backlinks?toType=task&toId=${task.id}`);
+  assert.equal(after.data.links.length, 0);
+});

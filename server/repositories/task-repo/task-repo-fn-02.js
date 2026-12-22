@@ -32,6 +32,7 @@ function installTaskRepoFn02(__ctx) {
            VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
           [id, userId, title, list, done, createdAt, completedAt, waitingFor, due, note, priority, prevList, projectId]
         );
+        await __ctx.links?.syncSource(tx, { sourceType: 'task', sourceId: id, userId, content: note });
   
         for (const raw of tagList) {
           const canon = await __ctx.tags.ensureTag(tx, userId, raw);
@@ -164,6 +165,13 @@ function installTaskRepoFn02(__ctx) {
           }
         }
   
+        if (patch.note !== undefined) {
+          await __ctx.links?.syncSource(tx, {
+            sourceType: 'task', sourceId: taskId, userId,
+            content: String(patch.note), previousContent: oldSnap.note || '',
+          });
+        }
+
         const newSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
         await __ctx.history.recordHistoryTx(tx, { userId, taskId, actor, action: 'update', oldSnap, newSnap });
   
@@ -184,6 +192,7 @@ function installTaskRepoFn02(__ctx) {
         if (!oldSnap) return false;
         const r = await tx.query('DELETE FROM tasks WHERE id = $1', [taskId]);
         if (r.rowCount > 0) {
+          await __ctx.links?.cleanupObject(tx, 'task', taskId);
           await __ctx.history.recordHistoryTx(tx, { userId, taskId, actor, action: 'delete', oldSnap, newSnap: null });
           return true;
         }

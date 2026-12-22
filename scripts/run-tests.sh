@@ -67,6 +67,7 @@ FAST_TESTS=(
   tests/api.attachments.test.js
   tests/api.auth.test.js
   tests/api.history.test.js
+  tests/api.links.test.js
   tests/api.misc.test.js
   tests/api.projects.test.js
   tests/api.project-sharing.test.js
@@ -78,6 +79,7 @@ FAST_TESTS=(
   tests/api.document-format.test.js
   tests/db.migrator.test.js
   tests/documents.unit.test.js
+  tests/documents.links.unit.test.js
   tests/documents.blocks.unit.test.js
   tests/due-date.unit.test.js
   tests/font-size.unit.test.js
@@ -116,6 +118,8 @@ E2E_TESTS=(
   tests/ui.editor-callouts.e2e.test.js
   tests/ui.editor-math.e2e.test.js
   tests/ui.editor-math-pages.e2e.test.js
+  tests/ui.links.e2e.test.js
+  tests/ui.editor-mermaid.e2e.test.js
   tests/ui.project-layout.e2e.test.js
   tests/ui.project-picker.e2e.test.js
   tests/regressions.e2e.test.js
@@ -126,6 +130,7 @@ E2E_TESTS=(
 UNIT_TESTS=(
   tests/auth.unit.test.js
   tests/documents.unit.test.js
+  tests/documents.links.unit.test.js
   tests/documents.blocks.unit.test.js
   tests/due-date.unit.test.js
   tests/font-size.unit.test.js
@@ -145,6 +150,7 @@ API_TESTS=(
   tests/api.attachments.test.js
   tests/api.auth.test.js
   tests/api.history.test.js
+  tests/api.links.test.js
   tests/api.misc.test.js
   tests/api.projects.test.js
   tests/api.project-sharing.test.js
@@ -269,7 +275,9 @@ run_suite() {
 
     # node --test via Electron Node runtime (no 'node' on PATH needed).
     # TAP: 'ok'/'not ok' per test = live progress.
-    local cmd=( "$ELECTRON_BIN" --test )
+    # Top-level tests within a file must also be serial: parallel PGlite
+    # initialisation can deadlock in the Electron Node runtime.
+    local cmd=( "$ELECTRON_BIN" --test --test-concurrency=1 )
     local rc=0
     if [[ "$VERBOSE" -eq 1 ]]; then
       ELECTRON_RUN_AS_NODE=1 "${cmd[@]}" "$f" 2>&1 | tee "$log_file"

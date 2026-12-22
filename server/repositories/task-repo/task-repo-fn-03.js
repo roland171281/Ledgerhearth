@@ -106,6 +106,10 @@ function installTaskRepoFn03(__ctx) {
           );
         }
   
+        // Restore both outgoing links of the task and incoming links from
+        // unchanged sources that referenced it while it was deleted.
+        await __ctx.links?.repairObjectLinks(tx, 'task', taskId);
+
         const newSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
         await __ctx.history.recordHistoryTx(tx, { userId, taskId, actor, action: 'restore', oldSnap, newSnap });
         return taskId;

@@ -163,6 +163,7 @@ export function installCoreHistory(__ctx) {
         __ctx.ed.innerHTML = snap.html;
         __ctx.hydrateMath(__ctx.ed);
         __ctx.applyWidthFallback();
+        __ctx.renderMermaidBlocks(__ctx.ed);
         __ctx.setHtml(__ctx.currentHtml());
         __ctx.setSelectionOffsets(snap.sel);
       } finally {

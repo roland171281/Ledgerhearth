@@ -71,11 +71,12 @@ function nameTakenError() {
   return new HttpError(409, ERROR_CODES.PROJECT_NAME_TAKEN, 'Ein aktives Projekt mit diesem Namen existiert bereits');
 }
 
-function createProjectRepo(db, { journal = null, access }) {
+function createProjectRepo(db, { journal = null, access, links = null }) {
   const __ctx = {
     db,
     journal,
     access,
+    links,
     PROJECT_SELECT,
     mapProjectRow,
     HttpError,

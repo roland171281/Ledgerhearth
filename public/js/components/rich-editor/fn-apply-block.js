@@ -7,7 +7,7 @@
 export function installApplyBlock(__ctx) {
   
   
-    function applyBlock(id) {
+    function applyBlock(id, anchorRect) {
       if (__ctx.readOnly) return;
       const inTableCell = !!__ctx.selectedTableCellFromSelection();
       if (id === 'table') {
@@ -37,7 +37,10 @@ export function installApplyBlock(__ctx) {
       try {
       __ctx.ed.focus();
       __ctx.restoreSel();
-      if (id === 'link') { __ctx.saveSel(); __ctx.openLinkForSelection(); return; }
+      if (id === 'link' || id === 'link-internal') {
+        __ctx.openLinkForSelection(id === 'link-internal' ? 'internal' : 'external', anchorRect);
+        return;
+      }
       if (id === 'image') { __ctx.pickImage(); return; }
       if (id === 'screenshot') { __ctx.startScreenshot(); return; }
   
