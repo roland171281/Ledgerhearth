@@ -175,6 +175,16 @@ function parseInlineRuns(src, baseMarks = []) {
         continue;
       }
     }
+    const inlineTag = s.slice(i).match(/^<(sup|sub|mark)(?:\s+data-text-highlight="([a-z0-9-]+)")?>([\s\S]*?)<\/\1>/i);
+    if (inlineTag) {
+      flush();
+      const type = inlineTag[1].toLowerCase() === 'sup' ? 'superscript' : inlineTag[1].toLowerCase() === 'sub' ? 'subscript' : 'highlight';
+      const mark = type === 'highlight' ? { type, color: inlineTag[2] || 'yellow-2' } : { type };
+      const inner = parseInlineRuns(inlineTag[3], withMark(baseMarks, mark));
+      for (const run of inner) out.push(run);
+      i += inlineTag[0].length;
+      continue;
+    }
     if (ch === '[') {
       const closeText = s.indexOf('](', i + 1);
       if (closeText > i) {

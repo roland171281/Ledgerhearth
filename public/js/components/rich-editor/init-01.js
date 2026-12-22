@@ -15,6 +15,7 @@ export function runInit01(__ctx) {
     __ctx.wrap.innerHTML = `
       <div class="toolbar editor-toolbar" role="toolbar" aria-label="${__ctx.tr('Formatierung')}">
         <button type="button" class="tb-btn" data-menu="text" title="${__ctx.tr('Text & Überschriften')}" aria-haspopup="menu" aria-expanded="false"><span class="tb-label">${__ctx.tr('Text')}</span>${__ctx.chevron}</button>
+        <button type="button" class="tb-btn" data-menu="paragraph" title="${__ctx.tr('Absatzausrichtung und Einzug')}" aria-haspopup="menu" aria-expanded="false"><span class="tb-label">${__ctx.tr('Absatz')}</span>${__ctx.chevron}</button>
         <button type="button" class="tb-btn" data-menu="list" title="${__ctx.tr('Aufzählungen')}" aria-haspopup="menu" aria-expanded="false"><span class="tb-label">${__ctx.tr('Aufzählung')}</span>${__ctx.chevron}</button>
         <button type="button" class="tb-btn" data-menu="codeblock" title="${__ctx.tr('Code & Zitat')}" aria-haspopup="menu" aria-expanded="false"><span class="tb-label">${__ctx.tr('Code / Zitat')}</span>${__ctx.chevron}</button>
         <button type="button" class="tb-btn" data-menu="insert" title="${__ctx.tr('Einfügen')}" aria-haspopup="menu" aria-expanded="false"><span class="tb-label">${__ctx.tr('Einfügen')}</span>${__ctx.chevron}</button>
@@ -27,8 +28,18 @@ export function runInit01(__ctx) {
         <button type="button" data-cmd="italic" title="${__ctx.tr('Kursiv (Strg+I)')}"><i>I</i></button>
         <button type="button" data-cmd="underline" title="${__ctx.tr('Unterstrichen (Strg+U)')}"><u>U</u></button>
         <button type="button" data-cmd="strikeThrough" title="${__ctx.tr('Durchgestrichen')}"><s>S</s></button>
+        <button type="button" data-cmd="superscript" aria-label="${__ctx.tr('Hochgestellt')}" title="${__ctx.tr('Hochgestellt')}">${__ctx.iconSvg('superscript')}</button>
+        <button type="button" data-cmd="subscript" aria-label="${__ctx.tr('Tiefgestellt')}" title="${__ctx.tr('Tiefgestellt')}">${__ctx.iconSvg('subscript')}</button>
+        <span class="text-color-wrap highlight-wrap">
+          <button type="button" class="highlight-trigger" data-highlight-trigger aria-label="${__ctx.tr('Texthervorhebung')}" title="${__ctx.tr('Texthervorhebung')}" aria-expanded="false">${__ctx.iconSvg('paintbrush')}</button>
+          <span class="text-color-menu highlight-menu" role="group" aria-label="${__ctx.tr('Texthervorhebung')}" hidden>${__ctx.highlightPaletteHtml()}</span>
+        </span>
         <button type="button" data-cmd="code" class="mono" title="${__ctx.tr('Inline-Code')}">&lt;/&gt;</button>
         <button type="button" data-cmd="link" class="linkbtn" title="${__ctx.tr('Link')}">${__ctx.iconSvg('link')}</button>
+        <span class="text-color-wrap">
+          <button type="button" class="text-color-trigger" data-text-color-trigger aria-label="${__ctx.tr('Textfarbe')}" title="${__ctx.tr('Textfarbe')}" aria-expanded="false">${__ctx.iconSvg('palette', 'text-color-icon')}</button>
+          <span class="text-color-menu" role="group" aria-label="${__ctx.tr('Textfarbe')}" hidden>${__ctx.textColorPaletteHtml()}</span>
+        </span>
         <span class="sep"></span>
         <button type="button" data-cmd="clear" class="clearbtn" title="${__ctx.tr('Formatierung löschen (Strg+Leertaste)')}">
           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.2h7M6.5 3.2v7.2M4.8 10.4h3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10.6 9.4l3.2 3.2M13.8 9.4l-3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -48,10 +59,16 @@ export function runInit01(__ctx) {
         <button type="button" data-table-action="row-del" title="${__ctx.tr('Zeile löschen')}">${__ctx.tr('Zeile löschen')}</button>
         <button type="button" data-table-action="col-del" title="${__ctx.tr('Spalte löschen')}">${__ctx.tr('Spalte löschen')}</button>
         <span class="table-bar-sep"></span>
+        <span class="table-align-group" role="group" aria-label="${__ctx.tr('Textausrichtung in Tabelle')}">
+          <button type="button" data-table-action="cell-align-left" aria-label="${__ctx.tr('Links ausrichten')}" title="${__ctx.tr('Links ausrichten')}">⇤</button>
+          <button type="button" data-table-action="cell-align-center" aria-label="${__ctx.tr('Zentriert ausrichten')}" title="${__ctx.tr('Zentriert ausrichten')}">↔</button>
+          <button type="button" data-table-action="cell-align-right" aria-label="${__ctx.tr('Rechts ausrichten')}" title="${__ctx.tr('Rechts ausrichten')}">⇥</button>
+        </span>
+        <span class="table-bar-sep"></span>
         <span class="table-bg-wrap">
           <button type="button" class="table-bg-btn" data-table-action="bg-menu" aria-haspopup="true" aria-expanded="false" title="${__ctx.tr('Hintergrundfarbe')}">${__ctx.tr('Hintergrund')} ▾</button>
           <div class="table-bg-menu" hidden>
-            <button type="button" class="table-bg-opt table-bg-none" data-table-bg="" aria-label="${__ctx.tr('Keine')}"><span class="table-bg-swatch none"></span></button>
+            <button type="button" class="table-bg-opt table-bg-none" data-table-bg="" aria-label="${__ctx.tr('Keine Farbe')}">${__ctx.tr('Keine Farbe')}</button>
             <div class="table-bg-grid">${__ctx.tableBgPaletteHtml()}</div>
           </div>
         </span>
@@ -80,6 +97,10 @@ export function runInit01(__ctx) {
   
   
     __ctx.menuEl = __ctx.wrap.querySelector('.editor-menu');
+
+
+    __ctx.initTextColor();
+    __ctx.initHighlight();
   
   
     __ctx.bubbleEl = __ctx.wrap.querySelector('.editor-bubble');

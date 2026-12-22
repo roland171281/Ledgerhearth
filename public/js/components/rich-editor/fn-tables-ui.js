@@ -92,6 +92,10 @@ export function installTablesUi(__ctx) {
       const table = cell.closest('table');
       if (!table || !__ctx.ed.contains(table)) { __ctx.hideTableBar(); return; }
       __ctx.tableContext = { cell, table, row: cell.parentElement };
+      const currentAlign = cell.getAttribute('data-align') || 'left';
+      for (const button of __ctx.tableBarEl.querySelectorAll('button[data-table-action^="cell-align-"]')) {
+        button.classList.toggle('active', button.dataset.tableAction === `cell-align-${currentAlign}`);
+      }
       __ctx.tableBarEl.hidden = false;
       __ctx.positionTableBar();
     }

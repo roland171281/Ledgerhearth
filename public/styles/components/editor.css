@@ -29,6 +29,37 @@
 .toolbar .tb-btn .ico { color: var(--muted); font-weight: 600; }
 .toolbar .tb-btn:hover .ico, .toolbar .tb-btn.open .ico { color: inherit; }
 .toolbar .tb-btn .chev { margin-left: 1px; opacity: .55; }
+.text-color-wrap { position: relative; display: inline-flex; }
+.text-color-icon { display: block; }
+.text-color-menu {
+  position: absolute; top: calc(100% + 5px); left: 0; z-index: 680;
+  display: grid; grid-template-columns: repeat(10, 20px); gap: 3px; padding: 8px;
+  max-height: min(220px, calc(100vh - 24px)); overflow-y: auto;
+  background: var(--card); color: var(--text); border: 1px solid var(--border);
+  border-radius: 9px; box-shadow: var(--shadow-md);
+}
+.text-color-menu[hidden] { display: none; }
+.text-color-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(10, 20px); grid-template-rows: repeat(4, 20px); grid-auto-flow: column; gap: 3px; }
+.editor-bubble .text-color-menu .text-color-clear {
+  grid-column: 1 / -1; padding: 5px 7px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--card); color: var(--text); text-align: left;
+  width: auto; height: 26px; justify-content: flex-start;
+  font: inherit; font-size: calc(12px * var(--font-scale)); cursor: pointer;
+}
+.editor-bubble .text-color-menu .text-color-clear:hover { background: var(--hover); color: var(--text); }
+.editor-bubble .text-color-menu .text-color-swatch {
+  width: 20px; height: 20px; padding: 0; border: 1px solid var(--border);
+  border-radius: 4px; background: var(--card); cursor: pointer;
+}
+.editor-bubble .text-color-menu .text-color-swatch:hover,
+.editor-bubble .text-color-menu .text-color-swatch:focus-visible { border-color: var(--accent); background: var(--card); color: inherit; outline: 2px solid var(--accent-ring); }
+.editor-bubble .text-color-menu .text-color-swatch:disabled { opacity: .45; cursor: not-allowed; }
+.text-color-swatch > span {
+  display: block; width: 100%; height: 100%; border-radius: 3px;
+  background: color-mix(in srgb, var(--tbh) var(--tbm), var(--card));
+}
+.editor-bubble .highlight-trigger.open { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.editor-bubble .text-color-menu .text-color-swatch.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .tb-spacer { flex: 1; }
 
 .editor-menu {
@@ -93,8 +124,10 @@
   font-size: calc(11.5px * var(--font-scale));
 }
 .editor-bubble .sep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; }
-.editor-bubble button.linkbtn, .editor-bubble button.clearbtn { width: 32px; }
+.editor-bubble button.linkbtn, .editor-bubble button.clearbtn, .editor-bubble .text-color-trigger, .editor-bubble .highlight-trigger { width: 32px; }
 .editor-bubble button svg { width: 14px; height: 14px; }
+.editor-bubble button[data-cmd="superscript"] svg, .editor-bubble button[data-cmd="subscript"] svg { width: 16px; height: 16px; }
+.editor-bubble .highlight-trigger svg { width: 18px; height: 18px; }
 
 .paste-bar {
   position: absolute; z-index: 645;
@@ -214,7 +247,20 @@
   border: 1px solid var(--border); padding: 7px 10px;
   vertical-align: top; text-align: left; min-width: 54px;
 }
-.editor th { background: transparent; font-weight: 650; }
+.editor th { background: transparent; font-weight: inherit; }
+.editor mark { border-radius: 2px; padding: 0 .08em; background: #ffe58f; color: #24211a; }
+.editor [data-align="left"] { text-align: left; }
+.editor [data-align="center"] { text-align: center; }
+.editor [data-align="right"] { text-align: right; }
+.editor [data-align="justify"] { text-align: justify; }
+.editor [data-indent="1"] { margin-inline-start: 2em; }
+.editor [data-indent="2"] { margin-inline-start: 4em; }
+.editor [data-indent="3"] { margin-inline-start: 6em; }
+.editor [data-indent="4"] { margin-inline-start: 8em; }
+.editor [data-indent="5"] { margin-inline-start: 10em; }
+.editor [data-indent="6"] { margin-inline-start: 12em; }
+.editor [data-indent="7"] { margin-inline-start: 14em; }
+.editor [data-indent="8"] { margin-inline-start: 16em; }
 .editor th[data-align="center"], .editor td[data-align="center"] { text-align: center; }
 .editor th[data-align="right"], .editor td[data-align="right"] { text-align: right; }
 .editor th p, .editor td p { margin: 0 0 .35em; }

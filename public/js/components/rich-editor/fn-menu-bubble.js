@@ -228,9 +228,10 @@ export function installMenuBubble(__ctx) {
       const rect = r.getBoundingClientRect();
       const bw = __ctx.bubbleEl.offsetWidth || 250;
       const bh = __ctx.bubbleEl.offsetHeight || 36;
+      const toolbarBottom = __ctx.toolbarEl.getBoundingClientRect().bottom - wr.top;
       let left = rect.left - wr.left + rect.width / 2 - bw / 2;
       let top = rect.top - wr.top - bh - 9;
-      if (top < 8) top = rect.bottom - wr.top + 9;
+      if (top < toolbarBottom + 8) top = rect.bottom - wr.top + 9;
       left = Math.max(8, Math.min(wr.width - bw - 8, left));
       __ctx.bubbleEl.style.left = left + 'px';
       __ctx.bubbleEl.style.top = Math.max(8, top) + 'px';
@@ -245,6 +246,10 @@ export function installMenuBubble(__ctx) {
             active = !!(node && node.closest && node.closest('code'));
           } else if (cmd === 'link') {
             active = !!(node && node.closest && node.closest('a'));
+          } else if (cmd === 'superscript') {
+            active = !!(node && node.closest && node.closest('sup'));
+          } else if (cmd === 'subscript') {
+            active = !!(node && node.closest && node.closest('sub'));
           }
         } catch {}
         btn.classList.toggle('active', active);

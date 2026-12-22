@@ -83,12 +83,16 @@ function normalizeBlocks(blocks, state, depth = 0, { onlyLists = false } = {}) {
     const type = String(raw.type || '');
     if (type === 'paragraph' || type === 'quote') {
       const content = normalizeInline(raw.content !== undefined ? raw.content : raw.text);
-      out.push({ id, type, content });
+      const block = { id, type, content };
+      if (type === 'paragraph') applyTextLayout(block, raw);
+      out.push(block);
     } else if (type === 'heading') {
       const lv = Number(raw.level);
       const level = Number.isFinite(lv) ? Math.max(1, Math.min(3, Math.trunc(lv))) : 1;
       const content = normalizeInline(raw.content !== undefined ? raw.content : raw.text);
-      out.push({ id, type, level, content });
+      const block = { id, type, level, content };
+      applyTextLayout(block, raw);
+      out.push(block);
     } else if (type === 'list') {
       out.push({ ...normalizeListBlock(raw, state, depth), id });
     } else if (type === 'checklist_item') {
@@ -128,6 +132,13 @@ function normalizeBlocks(blocks, state, depth = 0, { onlyLists = false } = {}) {
     }
   }
   return out;
+}
+
+function applyTextLayout(block, raw) {
+  const align = String(raw.align || '').toLowerCase();
+  if (['left', 'center', 'right', 'justify'].includes(align)) block.align = align;
+  const indent = Number(raw.indent);
+  if (Number.isInteger(indent) && indent >= 1 && indent <= 8) block.indent = indent;
 }
 
 function takeId(rawId, state) {

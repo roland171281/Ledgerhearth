@@ -88,6 +88,15 @@ function parsePx(value) {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 }
 
+function parseTextLayout(el) {
+  const alignRaw = String(attr(el, 'data-align') || '').toLowerCase().trim();
+  const style = String(attr(el, 'style') || '');
+  const styleAlign = style.match(/(?:^|;)\s*text-align\s*:\s*(left|center|right|justify)/i);
+  const align = ['left', 'center', 'right', 'justify'].includes(alignRaw) ? alignRaw : (styleAlign ? styleAlign[1].toLowerCase() : '');
+  const indent = Number(attr(el, 'data-indent'));
+  return { ...(align ? { align } : {}), ...(Number.isInteger(indent) && indent >= 1 && indent <= 8 ? { indent } : {}) };
+}
+
 function parseTable(el) {
   const rowEls = [];
   for (const ch of el.children || []) {
@@ -177,12 +186,12 @@ function blocksFromElement(el, out) {
   if (/^h[1-6]$/.test(tag)) {
     const level = Math.max(1, Math.min(3, Number(tag.slice(1)) || 1));
     const segs = inlineSegments(el.children || []);
-    out.push(...blocksFromInlineSegments(segs, { type: 'heading', level, id: dataBlockId(el) }));
+    out.push(...blocksFromInlineSegments(segs, { type: 'heading', level, id: dataBlockId(el) }).map((block) => ({ ...block, ...parseTextLayout(el) })));
     return;
   }
   if (tag === 'p') {
     const segs = inlineSegments(el.children || []);
-    out.push(...blocksFromInlineSegments(segs, { type: 'paragraph', id: dataBlockId(el) }));
+    out.push(...blocksFromInlineSegments(segs, { type: 'paragraph', id: dataBlockId(el) }).map((block) => ({ ...block, ...parseTextLayout(el) })));
     return;
   }
   if (tag === 'blockquote') {
@@ -272,6 +281,6 @@ function htmlToDoc(html) {
 }
 
 module.exports = {
-  parseListElement, parseCellAlign, parsePx, parseTable,
+  parseListElement, parseCellAlign, parsePx, parseTextLayout, parseTable,
   blocksFromElement, htmlToDoc,
 };

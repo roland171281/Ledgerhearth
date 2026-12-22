@@ -14,6 +14,9 @@ import { installMermaidKeyboard } from './rich-editor/mermaid-keyboard.js';
 import { installCodeKeyboard } from './rich-editor/code-keyboard.js';
 import { installCoreHistory } from './rich-editor/fn-core-history.js';
 import { installFormatting } from './rich-editor/fn-formatting.js';
+import { installTextColor } from './rich-editor/fn-text-color.js';
+import { installInlineFormat } from './rich-editor/fn-inline-format.js';
+import { installHighlight } from './rich-editor/fn-highlight.js';
 import { installPasteBar } from './rich-editor/fn-paste-bar.js';
 import { installTablesSelect } from './rich-editor/fn-tables-select.js';
 import { installTablesStructure } from './rich-editor/fn-tables-structure.js';
@@ -61,7 +64,7 @@ function buildEditor(wrap, getHtml, setHtml, {
   Object.defineProperty(__ctx, 'shotPoll', {
     get() { return screenshot.isShotBusy() ? true : null; },
   });
-  for (const install of [installCoreHistory, installFormatting, installPasteBar, installTablesSelect, installTablesStructure, installTablesUi, installCodeBar, installTablesActions, installBlocks, installLists, installApplyBlock, installLinks, installInternalLinks, installLinkDialog, installMathCore, installMathBar, installMathTyping, installMathClipboard, installImages, installMenuBubble, installInlineCode]) Object.assign(__ctx, install(__ctx));
+  for (const install of [installCoreHistory, installFormatting, installTextColor, installInlineFormat, installHighlight, installPasteBar, installTablesSelect, installTablesStructure, installTablesUi, installCodeBar, installTablesActions, installBlocks, installLists, installApplyBlock, installLinks, installInternalLinks, installLinkDialog, installMathCore, installMathBar, installMathTyping, installMathClipboard, installImages, installMenuBubble, installInlineCode]) Object.assign(__ctx, install(__ctx));
   runInit01(__ctx);
   runInit02(__ctx);
   runInit03(__ctx);

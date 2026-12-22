@@ -7,7 +7,7 @@ const {
   DOC_VERSION, MAX_BLOCKS, MAX_LIST_DEPTH, MAX_TEXT_LENGTH,
   BLOCK_TYPES, MARK_TYPES, MAX_MATH_TEX, MAX_MATH_BLOCKS,
   MAX_TABLE_ROWS, MAX_TABLE_COLS, MAX_TABLE_CELLS, MAX_TABLE_TEXT,
-  TABLE_ALIGNS, CALLOUT_KINDS, ID_RE, LANG_RE, CONTROL_CHARS_RE,
+  TABLE_ALIGNS, CALLOUT_KINDS, TEXT_COLOR_KEYS, ID_RE, LANG_RE, CONTROL_CHARS_RE,
   validationError, cloneJson, isSafeUrl, cleanString, newBlockId, validId,
 } = require('./util');
 const { normalizeInternalLink } = require('../internal-links');
@@ -45,6 +45,19 @@ function normalizeMarks(rawMarks) {
       if (!link) continue;
       out.push(link);
       seen.add('link');
+      continue;
+    }
+    if (type === 'textColor') {
+      const color = cleanString(raw && typeof raw === 'object' ? raw.color : '', 20).toLowerCase();
+      if (!TEXT_COLOR_KEYS.has(color)) continue;
+      out.push({ type, color });
+      seen.add(type);
+      continue;
+    }
+    if (type === 'highlight') {
+      const color = cleanString(raw && typeof raw === 'object' ? raw.color : '', 20).toLowerCase();
+      out.push({ type, color: TEXT_COLOR_KEYS.has(color) ? color : 'yellow-2' });
+      seen.add(type);
       continue;
     }
     out.push({ type });

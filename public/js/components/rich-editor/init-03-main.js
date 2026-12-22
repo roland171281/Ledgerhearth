@@ -186,7 +186,10 @@ export function runInit03Main(__ctx) {
   
   
   
-    __ctx.ed.oninput = () => { __ctx.setHtml(__ctx.currentHtml()); };
+    __ctx.ed.oninput = () => {
+      __ctx.cleanupEmptyHeadings();
+      __ctx.setHtml(__ctx.currentHtml());
+    };
   
   
     __ctx.ed.onkeyup = __ctx.saveSel;

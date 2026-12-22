@@ -14,7 +14,7 @@ test('editor: clear formatting is precise for partial, styled and cross-block se
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
-  const note = '<p>Ein <b>fetter Text</b> mit <span style="font-size:11px;color:#166534">kleinerem Text</span> und <code>Code</code> sowie <a href="https://example.com">Link</a>.</p><p>Zweiter Absatz mit <strong>Bold</strong>.</p>';
+  const note = '<p data-align="center" data-indent="2" style="font-size:18px">Ein <b>fetter Text</b> mit <span style="font-size:11px;color:#166534">kleinerem Text</span> und <code>Code</code> sowie <a href="https://example.com">Link</a>.</p><p>Zweiter Absatz mit <strong>Bold</strong>.</p>';
   await alice('POST', '/api/tasks', { title: 'Clear', list: 'inbox', note });
 
   await withPage(t, async (page) => {
@@ -30,6 +30,9 @@ test('editor: clear formatting is precise for partial, styled and cross-block se
     await selectText(page, EDITOR, 'fetter Text', 0, 6);
     await clearSelection();
     assert.match(await editor.innerHTML(), /Ein fetter<b> Text<\/b>/);
+    assert.equal(await editor.locator('> p').first().getAttribute('data-align'), null);
+    assert.equal(await editor.locator('> p').first().getAttribute('data-indent'), null);
+    assert.equal(await editor.locator('> p').first().getAttribute('style'), null);
 
     // Partial selection inside a styled span/link/code splits wrappers.
     await selectText(page, EDITOR, 'kleinerem Text', 0, 9);
@@ -59,6 +62,144 @@ test('editor: clear formatting is precise for partial, styled and cross-block se
 
     await page.keyboard.press('Control+z');
     await page.waitForFunction(() => /<strong>Bold<\/strong>/.test(document.querySelector('#editor-wrap .editor')?.innerHTML || ''));
+  });
+});
+
+test('editor: clearing an H1 removes its heading rule; deleting its text leaves no empty heading', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', {
+    title: 'H1 entfernen', list: 'inbox', note: '<h1>Überschrift</h1><p>Text darunter</p>',
+  });
+  await alice('POST', '/api/tasks', {
+    title: 'H1 löschen', list: 'inbox', note: '<h1>Zu löschen</h1><p>Text darunter</p>',
+  });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    const editor = await openTask(page, 'H1 entfernen');
+    await selectText(page, EDITOR, 'Überschrift');
+    await page.locator('#editor-wrap .editor-bubble [data-cmd="clear"]').click();
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor h1') === null);
+    assert.equal(await editor.locator('> p').first().innerText(), 'Überschrift');
+
+    await closeTask(page);
+    const secondEditor = await openTask(page, 'H1 löschen');
+    await selectText(page, EDITOR, 'Zu löschen');
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor h1') === null);
+    assert.equal(await secondEditor.locator('h1').count(), 0);
+    assert.equal(await secondEditor.locator('> p').first().evaluate((el) => getComputedStyle(el).borderBottomStyle), 'none');
+  });
+});
+
+test('editor: text colors apply, clear, undo and persist', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Textfarbe', list: 'inbox', note: '<p>Farbig und neutral</p>' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    const editor = await openTask(page, 'Textfarbe');
+    const trigger = page.locator('#editor-wrap [data-text-color-trigger]');
+    const menu = page.locator('#editor-wrap .text-color-menu');
+
+    assert.equal(await page.locator('#editor-wrap .editor-toolbar [data-text-color-trigger]').count(), 0);
+    await selectText(page, EDITOR, 'Farbig');
+    await page.locator('#editor-wrap .editor-bubble').waitFor();
+    assert.equal(await trigger.locator('svg.ui-icon').count(), 1);
+    await trigger.click();
+    await menu.waitFor();
+    const palette = await page.evaluate(() => {
+      const grid = document.querySelector('#editor-wrap .text-color-grid');
+      const buttons = [...grid.querySelectorAll('.text-color-swatch')];
+      return {
+        count: buttons.length,
+        columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+        rows: getComputedStyle(grid).gridTemplateRows.split(' ').length,
+        colors: buttons.map((button) => button.dataset.textColorChoice),
+        tileColors: buttons.map((button) => getComputedStyle(button.firstElementChild).backgroundColor),
+        blueTones: buttons.filter((button) => button.dataset.textColorChoice.startsWith('blue-')).map((button) => getComputedStyle(button.firstElementChild).backgroundColor),
+        labels: buttons.map((button) => button.innerText.trim()),
+      };
+    });
+    assert.equal(palette.count, 40);
+    assert.equal(palette.columns, 10);
+    assert.equal(palette.rows, 4);
+    assert.ok(palette.colors.includes('gray-1') && palette.colors.includes('pink-4'));
+    assert.deepEqual(palette.labels, Array(40).fill(''));
+    assert.equal(new Set(palette.tileColors).size, 40);
+    assert.equal(new Set(palette.blueTones).size, 4);
+    await menu.locator('[data-text-color-choice="blue-3"]').click();
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor [data-text-color="blue-3"]')?.textContent === 'Farbig');
+    assert.notEqual(
+      await editor.locator('[data-text-color="blue-3"]').evaluate((element) => getComputedStyle(element).color),
+      await editor.evaluate((element) => getComputedStyle(element).color),
+    );
+    const lightColor = await editor.locator('[data-text-color="blue-3"]').evaluate((element) => getComputedStyle(element).color);
+    await page.evaluate(() => { document.body.dataset.theme = 'mitternacht'; });
+    const darkColor = await editor.locator('[data-text-color="blue-3"]').evaluate((element) => getComputedStyle(element).color);
+    assert.notEqual(lightColor, darkColor);
+    await page.evaluate(() => { delete document.body.dataset.theme; });
+
+    await trigger.click();
+    await menu.waitFor();
+    await selectText(page, EDITOR, 'neutral');
+    await menu.waitFor({ state: 'hidden' });
+    await selectText(page, EDITOR, 'Farbig');
+    await trigger.click();
+    await menu.locator('[data-text-color-choice=""]').click();
+    await page.waitForFunction(() => !document.querySelector('#editor-wrap .editor [data-text-color]'));
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor [data-text-color="blue-3"]')?.textContent === 'Farbig');
+    await page.keyboard.press('Control+Shift+z');
+    await page.waitForFunction(() => !document.querySelector('#editor-wrap .editor [data-text-color]'));
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => document.querySelector('#editor-wrap .editor [data-text-color="blue-3"]')?.textContent === 'Farbig');
+
+    await closeTask(page);
+    await page.waitForTimeout(250);
+    const saved = (await alice('GET', '/api/state')).data.tasks.find((task) => task.title === 'Textfarbe');
+    assert.match(saved.note, /data-text-color="blue-3"/);
+    const reopened = await openTask(page, 'Textfarbe');
+    assert.equal(await reopened.locator('[data-text-color="blue-3"]').textContent(), 'Farbig');
+  });
+});
+
+test('editor: toggle superscript and subscript; color and clear text highlight', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Inline marks', list: 'inbox', note: '<p>hochgestellt tiefgestellt markieren</p>' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    const editor = await openTask(page, 'Inline marks');
+    const toggle = async (text, command) => {
+      await selectText(page, EDITOR, text);
+      await page.locator(`#editor-wrap .editor-bubble [data-cmd="${command}"]`).click();
+    };
+    await toggle('hochgestellt', 'superscript');
+    assert.equal(await editor.locator('sup').innerText(), 'hochgestellt');
+    await toggle('hochgestellt', 'superscript');
+    assert.equal(await editor.locator('sup').count(), 0);
+    await toggle('tiefgestellt', 'subscript');
+    assert.equal(await editor.locator('sub').innerText(), 'tiefgestellt');
+    await toggle('tiefgestellt', 'subscript');
+    assert.equal(await editor.locator('sub').count(), 0);
+
+    await selectText(page, EDITOR, 'markieren');
+    const trigger = page.locator('#editor-wrap [data-highlight-trigger]');
+    await trigger.click();
+    const menu = page.locator('#editor-wrap .highlight-menu');
+    await menu.locator('[data-highlight-choice="blue-3"]').click();
+    assert.equal(await editor.locator('mark[data-text-highlight="blue-3"]').innerText(), 'markieren');
+    await selectText(page, EDITOR, 'markieren');
+    await trigger.click();
+    await menu.locator('[data-highlight-choice=""]').click();
+    assert.equal(await editor.locator('mark').count(), 0);
   });
 });
 

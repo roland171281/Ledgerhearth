@@ -27,7 +27,7 @@ function renderLinkOpen(mark) {
   return `<a href="${escapeHtml(href)}"${external ? ' target="_blank" rel="noopener noreferrer"' : ''}>`;
 }
 
-const MARK_ORDER = ['link', 'bold', 'italic', 'underline', 'strike', 'code'];
+const MARK_ORDER = ['textColor', 'link', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'highlight', 'code'];
 
 function renderRun(run) {
   if (run.type === 'linebreak') return '<br>';
@@ -42,10 +42,14 @@ function renderRun(run) {
   let inner = text;
   for (let i = ordered.length - 1; i >= 0; i--) {
     const m = ordered[i];
-    if (m.type === 'bold') inner = `<strong>${inner}</strong>`;
+    if (m.type === 'textColor') inner = `<span data-text-color="${escapeHtml(m.color)}">${inner}</span>`;
+    else if (m.type === 'bold') inner = `<strong>${inner}</strong>`;
     else if (m.type === 'italic') inner = `<em>${inner}</em>`;
     else if (m.type === 'underline') inner = `<u>${inner}</u>`;
     else if (m.type === 'strike') inner = `<s>${inner}</s>`;
+    else if (m.type === 'superscript') inner = `<sup>${inner}</sup>`;
+    else if (m.type === 'subscript') inner = `<sub>${inner}</sub>`;
+    else if (m.type === 'highlight') inner = `<mark data-text-highlight="${escapeHtml(m.color || 'yellow-2')}">${inner}</mark>`;
     else if (m.type === 'code') inner = `<code>${inner}</code>`;
     else if (m.type === 'link') inner = `${renderLinkOpen(m)}${inner}</a>`;
   }
@@ -130,13 +134,21 @@ function renderTable(block) {
   return `<table${idAttr}>${parts.join('')}</table>`;
 }
 
+function renderTextLayoutAttrs(block) {
+  const attrs = [];
+  if (block.align) attrs.push(`data-align="${escapeHtml(block.align)}"`);
+  if (block.indent) attrs.push(`data-indent="${Number(block.indent)}"`);
+  return attrs.length ? ` ${attrs.join(' ')}` : '';
+}
+
 function renderBlock(block) {
   const idAttr = block.id ? ` data-block-id="${escapeHtml(block.id)}"` : '';
+  const layoutAttrs = renderTextLayoutAttrs(block);
   switch (block.type) {
     case 'paragraph':
-      return `<p${idAttr}>${renderInline(block.content)}</p>`;
+      return `<p${idAttr}${layoutAttrs}>${renderInline(block.content)}</p>`;
     case 'heading':
-      return `<h${block.level || 1}${idAttr}>${renderInline(block.content)}</h${block.level || 1}>`;
+      return `<h${block.level || 1}${idAttr}${layoutAttrs}>${renderInline(block.content)}</h${block.level || 1}>`;
     case 'list':
       return renderList(block);
     case 'checklist_item':

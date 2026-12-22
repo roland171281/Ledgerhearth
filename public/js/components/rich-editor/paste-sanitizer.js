@@ -30,8 +30,8 @@ const PASTE_DROP_TAGS = new Set([
 const PASTE_ALLOWED_ATTRS = new Set([
   'style', 'class', 'href', 'src', 'alt', 'title', 'width', 'height', 'target',
   'data-math', 'data-tex', 'data-callout', 'rel',
-  'data-page-id', 'data-task-id', 'data-project-id',
-  'colspan', 'rowspan', 'align', 'scope', 'data-align', 'data-bg', 'data-width', 'data-row-height',
+  'data-page-id', 'data-task-id', 'data-project-id', 'data-text-color', 'data-text-highlight',
+  'colspan', 'rowspan', 'align', 'scope', 'data-align', 'data-indent', 'data-bg', 'data-width', 'data-row-height',
 ]);
 
 /** Source TeX for a pasted math node; rendered KaTeX/MathML is never treated as source. */
@@ -134,7 +134,7 @@ function sanitizePastedHtml(html) {
           continue;
         }
         if ((name === 'align' || name === 'data-align') &&
-            !['left', 'center', 'right'].includes(String(attr.value).toLowerCase())) {
+            !['left', 'center', 'right', ...(name === 'data-align' ? ['justify'] : [])].includes(String(attr.value).toLowerCase())) {
           node.removeAttribute(attr.name);
         }
       }
@@ -166,7 +166,7 @@ const STRUCTURE_KEEP_TAGS = new Set([
   'blockquote', 'pre', 'hr',
   'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
 ]);
-const STRUCTURE_KEEP_ATTRS = new Set(['colspan', 'rowspan', 'align', 'scope', 'data-align', 'data-bg', 'data-width', 'data-row-height']);
+const STRUCTURE_KEEP_ATTRS = new Set(['colspan', 'rowspan', 'align', 'scope', 'data-align', 'data-indent', 'data-bg', 'data-width', 'data-row-height']);
 
 function structureOnly(html) {
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
@@ -232,7 +232,7 @@ function structureOnly(html) {
           else node.removeAttribute(attr.name);
         } else if (STRUCTURE_KEEP_TAGS.has(tag) && STRUCTURE_KEEP_ATTRS.has(name)) {
           if ((name === 'align' || name === 'data-align') &&
-              !['left', 'center', 'right'].includes(String(attr.value).toLowerCase())) {
+              !['left', 'center', 'right', ...(name === 'data-align' ? ['justify'] : [])].includes(String(attr.value).toLowerCase())) {
             node.removeAttribute(attr.name);
           }
         } else {

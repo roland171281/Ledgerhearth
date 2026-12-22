@@ -7,8 +7,44 @@
 export function installApplyBlock(__ctx) {
   
   
+    function applyParagraphCommand(id) {
+      __ctx.ed.focus();
+      __ctx.restoreSel();
+      const selection = window.getSelection();
+      if (!selection || !selection.rangeCount || !__ctx.selValid(selection.getRangeAt(0))) return;
+      const range = selection.getRangeAt(0);
+      const alignCommand = id.startsWith('align-');
+      const cells = alignCommand ? __ctx.selectedTableCells() : [];
+      const candidates = cells.length ? [] : [...__ctx.ed.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th')]
+        .filter((el) => {
+          try { return range.intersectsNode(el); } catch { return false; }
+        });
+      const blocks = candidates.filter((el) => !candidates.some((other) => other !== el && el.contains(other)));
+      const targets = cells.length ? cells : blocks;
+      if (!targets.length) return;
+      __ctx.ensureHistoryBase();
+      for (const target of targets) {
+        if (alignCommand) {
+          const align = id.slice(6);
+          if (align === 'left') target.removeAttribute('data-align');
+          else target.setAttribute('data-align', align);
+        } else {
+          const level = Math.max(0, Math.min(8, Number(target.dataset.indent || 0) + (id === 'indent-more' ? 1 : -1)));
+          if (level) target.dataset.indent = String(level); else target.removeAttribute('data-indent');
+        }
+      }
+      __ctx.setHtml(__ctx.currentHtml());
+      __ctx.commitHistory();
+      __ctx.updateTableBar();
+    }
+
+
     function applyBlock(id, anchorRect) {
       if (__ctx.readOnly) return;
+      if (id.startsWith('align-') || id === 'indent-more' || id === 'indent-less') {
+        applyParagraphCommand(id);
+        return;
+      }
       const inTableCell = !!__ctx.selectedTableCellFromSelection();
       if (id === 'table') {
         __ctx.ed.focus();
@@ -168,5 +204,5 @@ export function installApplyBlock(__ctx) {
       }
     }
 
-  return { applyBlock };
+  return { applyParagraphCommand, applyBlock };
 }

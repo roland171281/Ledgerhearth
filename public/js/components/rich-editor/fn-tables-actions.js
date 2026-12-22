@@ -21,6 +21,19 @@ export function installTablesActions(__ctx) {
       else if (action === 'row-del') focusEl = __ctx.deleteTableRow(ctx);
       else if (action === 'col-del') focusEl = __ctx.deleteTableColumn(ctx);
       else if (action === 'table-del') focusEl = __ctx.deleteTable(ctx);
+      else if (action.startsWith('cell-align-')) {
+        const align = action.slice('cell-align-'.length);
+        const selected = __ctx.selectedTableCells();
+        const columns = new Set((selected.length ? selected : [ctx.cell]).map((cell) => [...cell.parentElement.children].indexOf(cell)));
+        for (const row of ctx.table.querySelectorAll('tr')) {
+          const cells = [...row.children].filter((cell) => cell.matches('th, td'));
+          for (const column of columns) if (cells[column]) cells[column].setAttribute('data-align', align);
+        }
+        __ctx.setHtml(__ctx.currentHtml());
+        __ctx.commitHistory();
+        __ctx.updateTableBar();
+        return;
+      }
       else return;
       __ctx.hydrateMath(__ctx.ed);
       __ctx.applyAllTableSizing();

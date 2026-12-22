@@ -53,6 +53,9 @@
 .table-picker-cell.on { background:color-mix(in srgb, var(--accent) 28%, var(--card)); border-color:var(--accent); }
 
 .table-bar-sep { width:1px; height:18px; background:var(--border); display:inline-block; margin:0 4px; }
+.table-align-group { display:inline-flex; align-items:center; gap:1px; }
+.table-bar .table-align-group button { min-width:24px; padding:3px 5px; font-size:14px; }
+.table-bar .table-align-group button.active { background:color-mix(in srgb, var(--accent) 16%, transparent); color:var(--accent); }
 .table-bar-label { font-size:11px; color:var(--muted); margin-right:4px; }
 .table-bg-wrap { position: relative; display: inline-block; }
 .table-bg-btn { white-space: nowrap; }
@@ -108,7 +111,11 @@ body.dark .rich-editor-root {
   border-color:var(--accent);
   box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.table-bg-none { align-self:flex-start; }
+.table-bar .table-bg-opt.table-bg-none {
+  align-self:stretch; width:auto; height:26px; min-width:0; justify-content:flex-start;
+  padding:5px 7px; border-radius:6px; color:var(--text); font:inherit; font-size:12px;
+}
+.table-bar .table-bg-opt.table-bg-none:hover { background:var(--hover); box-shadow:none; }
 .table-bg-swatch {
   display:block; width:100%; height:100%; min-width:0; padding:0;
   border:0; border-radius:3px;
@@ -173,7 +180,6 @@ body.dark .rich-editor-root {
 }
 .code-lang-check { visibility:hidden; flex:0 0 auto; }
 .code-lang-opt.active .code-lang-check { visibility:visible; }
-.table-bg-swatch.none { background:linear-gradient(135deg, var(--card) 45%, #e55 46%, #e55 54%, var(--card) 55%); }
 .rich-editor-root td[data-bg], .rich-editor-root th[data-bg],
 .rich-editor-root .table-bg-swatch[data-swatch] {
   background:color-mix(in srgb, var(--tbh, transparent) var(--tbm, 0%), var(--card));
@@ -227,4 +233,36 @@ body.dark .rich-editor-root {
 .rich-editor-root td[data-align="right"], .rich-editor-root th[data-align="right"] { text-align:right; }
 .rich-editor-root td[data-align="left"], .rich-editor-root th[data-align="left"] { text-align:left; }
 .rich-editor-root.table-resizing, .rich-editor-root.table-resizing * { user-select:none !important; }
+.rich-editor-root [data-text-color^="gray-"] { --tbh:var(--tbh-gray); }
+.rich-editor-root [data-text-color^="red-"] { --tbh:var(--tbh-red); }
+.rich-editor-root [data-text-color^="orange-"] { --tbh:var(--tbh-orange); }
+.rich-editor-root [data-text-color^="yellow-"] { --tbh:var(--tbh-yellow); }
+.rich-editor-root [data-text-color^="green-"] { --tbh:var(--tbh-green); }
+.rich-editor-root [data-text-color^="teal-"] { --tbh:var(--tbh-teal); }
+.rich-editor-root [data-text-color^="blue-"] { --tbh:var(--tbh-blue); }
+.rich-editor-root [data-text-color^="indigo-"] { --tbh:var(--tbh-indigo); }
+.rich-editor-root [data-text-color^="purple-"] { --tbh:var(--tbh-purple); }
+.rich-editor-root [data-text-color^="pink-"] { --tbh:var(--tbh-pink); }
+.rich-editor-root [data-text-color] { --tbm:var(--tbm-1); color:color-mix(in srgb, var(--text) 82%, var(--tbh)); }
+.rich-editor-root [data-text-color$="-2"] { --tbm:var(--tbm-2); color:color-mix(in srgb, var(--text) 68%, var(--tbh)); }
+.rich-editor-root [data-text-color$="-3"] { --tbm:var(--tbm-3); color:color-mix(in srgb, var(--text) 54%, var(--tbh)); }
+.rich-editor-root [data-text-color$="-4"] { --tbm:var(--tbm-4); color:color-mix(in srgb, var(--text) 40%, var(--tbh)); }
+.rich-editor-root [data-text-highlight^="gray-"] { --tbh:var(--tbh-gray); }
+.rich-editor-root [data-text-highlight^="red-"] { --tbh:var(--tbh-red); }
+.rich-editor-root [data-text-highlight^="orange-"] { --tbh:var(--tbh-orange); }
+.rich-editor-root [data-text-highlight^="yellow-"] { --tbh:var(--tbh-yellow); }
+.rich-editor-root [data-text-highlight^="green-"] { --tbh:var(--tbh-green); }
+.rich-editor-root [data-text-highlight^="teal-"] { --tbh:var(--tbh-teal); }
+.rich-editor-root [data-text-highlight^="blue-"] { --tbh:var(--tbh-blue); }
+.rich-editor-root [data-text-highlight^="indigo-"] { --tbh:var(--tbh-indigo); }
+.rich-editor-root [data-text-highlight^="purple-"] { --tbh:var(--tbh-purple); }
+.rich-editor-root [data-text-highlight^="pink-"] { --tbh:var(--tbh-pink); }
+.rich-editor-root .editor mark[data-text-highlight] { --thm:14%; background:color-mix(in srgb, var(--tbh) var(--thm), var(--card)); color:var(--text); }
+.rich-editor-root .editor mark[data-text-highlight$="-2"] { --thm:24%; }
+.rich-editor-root .editor mark[data-text-highlight$="-3"] { --thm:36%; }
+.rich-editor-root .editor mark[data-text-highlight$="-4"] { --thm:48%; }
+body.dark .rich-editor-root .editor mark[data-text-highlight] { --thm:10%; }
+body.dark .rich-editor-root .editor mark[data-text-highlight$="-2"] { --thm:16%; }
+body.dark .rich-editor-root .editor mark[data-text-highlight$="-3"] { --thm:22%; }
+body.dark .rich-editor-root .editor mark[data-text-highlight$="-4"] { --thm:28%; }
 }

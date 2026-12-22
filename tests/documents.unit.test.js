@@ -51,6 +51,37 @@ test('documents schema: block IDs, marks, structured links, unknown blocks', () 
   assert.throws(() => normalizeDoc({ version: 1, blocks: 'x' }), /blocks/);
 });
 
+test('documents text color: validates semantic marks and roundtrips through HTML only', () => {
+  const doc = htmlToDoc('<p><strong>Vor <span data-text-color="blue-3">blau</span></strong> <span data-text-color="unsafe">Text</span></p>');
+  const paragraph = doc.blocks[0];
+  assert.ok(paragraph.content.some((run) => run.text === 'blau' && run.marks.some((mark) => mark.type === 'textColor' && mark.color === 'blue-3')));
+  assert.ok(paragraph.content.some((run) => run.text === 'Text' && run.marks.length === 0));
+
+  const html = docToHtml(doc);
+  assert.match(html, /<span data-text-color="blue-3"><strong>blau<\/strong><\/span>/);
+  assert.deepEqual(htmlToDoc(html), doc);
+  assert.doesNotMatch(docToMarkdown(doc), /data-text-color|blue/);
+  const invalid = normalizeDoc({
+    version: 1,
+    blocks: [{ type: 'paragraph', content: [{ text: 'x', marks: [{ type: 'textColor', color: 'url(javascript:alert(1))' }] }] }],
+  });
+  assert.deepEqual(invalid.blocks[0].content[0].marks, []);
+});
+
+test('documents inline and paragraph formatting: sup, sub, marker, alignment and indent roundtrip', () => {
+  const doc = htmlToDoc('<p data-align="center" data-indent="2">x<sup>2</sup> H<sub>2</sub>O <mark data-text-highlight="yellow-3">marker</mark></p>');
+  const paragraph = doc.blocks[0];
+  assert.equal(paragraph.align, 'center');
+  assert.equal(paragraph.indent, 2);
+  assert.ok(paragraph.content.some((run) => run.text === '2' && run.marks.some((mark) => mark.type === 'superscript')));
+  assert.ok(paragraph.content.some((run) => run.text === '2' && run.marks.some((mark) => mark.type === 'subscript')));
+  assert.ok(paragraph.content.some((run) => run.text === 'marker' && run.marks.some((mark) => mark.type === 'highlight' && mark.color === 'yellow-3')));
+  assert.deepEqual(htmlToDoc(docToHtml(doc)), doc);
+  const markdown = docToMarkdown(doc, { blockIds: true });
+  assert.match(markdown, /<p data-align="center" data-indent="2">/);
+  assert.deepEqual(markdownToDoc(markdown), doc);
+});
+
 test('documents html converter: directed parse/render, IDs stable, unsafe output escaped', () => {
   const html = [
     '<h2>Titel</h2>',

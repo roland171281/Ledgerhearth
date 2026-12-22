@@ -30,6 +30,10 @@ function withMark(marks, mark) {
   return [...marks, mark];
 }
 
+function withTextColor(marks, color) {
+  return [{ type: 'textColor', color }, ...marks.filter((mark) => mark.type !== 'textColor')];
+}
+
 /**
  * Collects inline nodes into segments: either a run group or an inline image.
  * Images become separate image blocks in the legacy conversion.
@@ -70,6 +74,10 @@ function inlineSegments(nodes, marks = []) {
         if (tex && tex.trim()) runs.push({ type: 'math', tex });
         continue;
       }
+      if (tag === 'span' && attr(node, 'data-text-color')) {
+        walk(node.children, withTextColor(currentMarks, attr(node, 'data-text-color')));
+        continue;
+      }
       if (tag === 'a') {
         const href = attr(node, 'href');
         const mark = linkMarkForHref(href);
@@ -79,6 +87,12 @@ function inlineSegments(nodes, marks = []) {
       if (tag === 'strong' || tag === 'b') { walk(node.children, withMark(currentMarks, { type: 'bold' })); continue; }
       if (tag === 'em' || tag === 'i') { walk(node.children, withMark(currentMarks, { type: 'italic' })); continue; }
       if (tag === 'u') { walk(node.children, withMark(currentMarks, { type: 'underline' })); continue; }
+      if (tag === 'sup') { walk(node.children, withMark(currentMarks, { type: 'superscript' })); continue; }
+      if (tag === 'sub') { walk(node.children, withMark(currentMarks, { type: 'subscript' })); continue; }
+      if (tag === 'mark') {
+        walk(node.children, withMark(currentMarks, { type: 'highlight', color: attr(node, 'data-text-highlight') || 'yellow-2' }));
+        continue;
+      }
       if (tag === 's' || tag === 'strike' || tag === 'del' || tag === 'ins') {
         if (tag === 'ins') walk(node.children, withMark(currentMarks, { type: 'underline' }));
         else walk(node.children, withMark(currentMarks, { type: 'strike' }));
@@ -173,6 +187,6 @@ function blocksFromInlineSegments(segments, { type = 'paragraph', level, id } = 
 }
 
 module.exports = {
-  linkMarkForHref, withMark, inlineSegments, textContent,
+  linkMarkForHref, withMark, withTextColor, inlineSegments, textContent,
   mathTexFromNode, imageBlockFromAttrs, blocksFromInlineSegments,
 };

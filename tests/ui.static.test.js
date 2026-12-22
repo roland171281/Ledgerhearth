@@ -254,13 +254,16 @@ test('UI contract: editor tables, compact typography and table background palett
   assert.match(components, /color-mix\(in srgb, var\(--tbh, transparent\) var\(--tbm, 0%\), var\(--card\)\)/);
   assert.match(components, /body\.dark \.rich-editor-root \{[\s\S]*?--tbm-1:/);
 
-  // Swatch grid (Teams-style, no visible names) and no alignment actions left.
+  // Swatch grid and table/paragraph text alignment controls.
   assert.match(components, /\.table-bg-grid \{[\s\S]*?grid-template-columns:repeat\(10, 20px\);[\s\S]*?grid-template-rows:repeat\(4, 20px\);/);
   assert.match(editor, /const TABLE_BG_HUES = \[/);
   assert.match(editor, /const TABLE_BG_TONES = \[1, 2, 3, 4\]/);
   assert.match(editor, /data-table-bg="\$\{key\}"/);
   assert.match(editor, /class="table-bg-opt table-bg-none" data-table-bg=""/);
-  assert.doesNotMatch(editor, /data-table-align|table-align-(left|center|right)|align-left|align-center|align-right/);
+  assert.match(editor, /data-table-action="cell-align-left"/);
+  assert.match(editor, /data-table-action="cell-align-center"/);
+  assert.match(editor, /data-menu="paragraph"/);
+  assert.match(editor, /indent-more/);
   assert.match(editor, /__ctx\.PICKER_MAX = 10;/);
 });
 

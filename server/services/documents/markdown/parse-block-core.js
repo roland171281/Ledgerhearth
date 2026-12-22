@@ -96,6 +96,18 @@ function parseMarkdown(md) {
 
     if (/^\s*<!--.*-->\s*$/.test(line)) { i++; continue; }
 
+    const formattedBlock = line.match(/^\s*<(p|h[1-3])((?:\s+data-(?:align|indent)="[^"]*")*)>([\s\S]*)<\/\1>\s*$/i);
+    if (formattedBlock) {
+      const attrs = Object.fromEntries([...formattedBlock[2].matchAll(/data-(align|indent)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+      const block = { type: formattedBlock[1].toLowerCase() === 'p' ? 'paragraph' : 'heading', content: parseInline(formattedBlock[3]) };
+      if (block.type === 'heading') block.level = Number(formattedBlock[1].slice(1));
+      if (['left', 'center', 'right', 'justify'].includes(attrs.align)) block.align = attrs.align;
+      if (/^[1-8]$/.test(attrs.indent || '')) block.indent = Number(attrs.indent);
+      addBlock(block);
+      i++;
+      continue;
+    }
+
     const fence = line.match(/^\s*```+\s*([A-Za-z0-9_+#.-]*)\s*$/);
     if (fence) {
       const language = fence[1] || '';

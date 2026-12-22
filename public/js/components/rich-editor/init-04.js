@@ -12,6 +12,12 @@ export function runInit04(__ctx) {
       h1:         { id: 'h1',         ico: 'H1',  label: __ctx.tr('Überschrift 1'),        hint: '#',           aliases: ['heading', 'titel', 'überschrift'] },
       h2:         { id: 'h2',         ico: 'H2',  label: __ctx.tr('Überschrift 2'),        hint: '##',          aliases: ['heading', 'titel', 'überschrift'] },
       h3:         { id: 'h3',         ico: 'H3',  label: __ctx.tr('Überschrift 3'),        hint: '###',         aliases: ['heading', 'titel', 'überschrift'] },
+      'align-left': { id: 'align-left', ico: '⇤', label: __ctx.tr('Links ausrichten'), aliases: ['absatz', 'textausrichtung'] },
+      'align-center': { id: 'align-center', ico: '↔', label: __ctx.tr('Zentriert ausrichten'), aliases: ['absatz', 'textausrichtung'] },
+      'align-right': { id: 'align-right', ico: '⇥', label: __ctx.tr('Rechts ausrichten'), aliases: ['absatz', 'textausrichtung'] },
+      'align-justify': { id: 'align-justify', ico: '☰', label: __ctx.tr('Blocksatz'), aliases: ['absatz', 'textausrichtung'] },
+      'indent-more': { id: 'indent-more', ico: '→', label: __ctx.tr('Einzug vergrößern'), aliases: ['absatz', 'einzug'] },
+      'indent-less': { id: 'indent-less', ico: '←', label: __ctx.tr('Einzug verkleinern'), aliases: ['absatz', 'einzug'] },
       quote:      { id: 'quote',      ico: '„',   label: __ctx.tr('Zitat'),                hint: '>',           aliases: ['blockquote', 'quote'] },
       calloutInfo:     { id: 'calloutInfo',     ico: 'i', label: __ctx.tr('Hinweis'),      hint: ':::', aliases: ['callout', 'hinweis', 'info'] },
       calloutWarn:     { id: 'calloutWarn',     ico: '!', label: __ctx.tr('Warnung'),      hint: ':::', aliases: ['callout', 'warnung', 'warning', 'achtung'] },
@@ -40,6 +46,7 @@ export function runInit04(__ctx) {
         { title: __ctx.tr('Einfügen'),             ids: ['link-internal', 'link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] },
       ],
       text: [{ title: '', ids: ['p', 'h1', 'h2', 'h3'] }],
+      paragraph: [{ title: '', ids: ['align-left', 'align-center', 'align-right', 'align-justify', 'indent-more', 'indent-less'] }],
       list: [{ title: '', ids: ['ul', 'ol', 'check'] }],
       codeblock: [{ title: '', ids: ['code', 'quote', 'calloutInfo', 'calloutWarn', 'calloutDecision'] }],
       insert: [{ title: '', ids: ['link-internal', 'link', 'image', 'table', 'math', 'mathblock', 'hr', 'screenshot'] }],
@@ -156,6 +163,8 @@ export function runInit04(__ctx) {
       __ctx.ensureHistoryBase();
       if (cmd === 'code') {
         __ctx.toggleInlineCode();
+      } else if (cmd === 'superscript' || cmd === 'subscript') {
+        __ctx.toggleInlineMark(cmd === 'superscript' ? 'sup' : 'sub');
       } else if (cmd === 'link') {
         const node = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
         const existing = node && node.closest ? node.closest('a') : null;

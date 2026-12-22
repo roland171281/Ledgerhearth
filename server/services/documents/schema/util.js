@@ -19,7 +19,7 @@ const MAX_TEXT_LENGTH = 200000;
 const BLOCK_TYPES = new Set([
   'paragraph', 'heading', 'list', 'checklist_item', 'code', 'quote', 'divider', 'image', 'math', 'table', 'callout', 'unknown',
 ]);
-const MARK_TYPES = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link']);
+const MARK_TYPES = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'superscript', 'subscript', 'highlight', 'link', 'textColor']);
 const MAX_MATH_TEX = 4096;
 const MAX_MATH_BLOCKS = 100;
 const MAX_TABLE_ROWS = 200;
@@ -28,6 +28,8 @@ const MAX_TABLE_CELLS = 2000;
 const MAX_TABLE_TEXT = 100000;
 const TABLE_ALIGNS = new Set(['left', 'center', 'right']);
 const CALLOUT_KINDS = new Set(['info', 'warning', 'decision']);
+const TEXT_COLOR_HUES = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
+const TEXT_COLOR_KEYS = new Set(TEXT_COLOR_HUES.flatMap((hue) => [1, 2, 3, 4].map((tone) => `${hue}-${tone}`)));
 const ID_RE = /^blk_[A-Za-z0-9_-]{1,80}$/;
 const LANG_RE = /^[A-Za-z0-9_+#.-]{0,32}$/;
 const CONTROL_CHARS_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
@@ -78,6 +80,6 @@ module.exports = {
   DOC_VERSION, MAX_BLOCKS, MAX_LIST_DEPTH, MAX_TEXT_LENGTH,
   BLOCK_TYPES, MARK_TYPES, MAX_MATH_TEX, MAX_MATH_BLOCKS,
   MAX_TABLE_ROWS, MAX_TABLE_COLS, MAX_TABLE_CELLS, MAX_TABLE_TEXT,
-  TABLE_ALIGNS, CALLOUT_KINDS, ID_RE, LANG_RE, CONTROL_CHARS_RE,
+  TABLE_ALIGNS, CALLOUT_KINDS, TEXT_COLOR_KEYS, ID_RE, LANG_RE, CONTROL_CHARS_RE,
   validationError, cloneJson, isSafeUrl, cleanString, newBlockId, validId,
 };

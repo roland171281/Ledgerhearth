@@ -32,7 +32,13 @@ export function installFormatting(__ctx) {
   
     function cleanupEmptyHeadings() {
       for (const h of __ctx.ed.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
-        if (!h.textContent.trim() && !h.querySelector('img')) h.remove();
+        if (h.textContent.trim() || h.querySelector('img')) continue;
+        const sel = window.getSelection();
+        const ownsCaret = sel && sel.rangeCount && h.contains(sel.anchorNode);
+        const paragraph = document.createElement('p');
+        paragraph.innerHTML = '<br>';
+        h.replaceWith(paragraph);
+        if (ownsCaret) __ctx.placeCaret(paragraph, true);
       }
     }
   
@@ -133,6 +139,26 @@ export function installFormatting(__ctx) {
         if (!el.textContent && !el.querySelector('img, br')) el.remove();
       }
     }
+
+
+    function clearBlockFormatting(block) {
+      if (!block || block === __ctx.ed) return;
+      if (/^H[1-6]$/.test(block.tagName)) {
+        const paragraph = document.createElement('p');
+        while (block.firstChild) paragraph.appendChild(block.firstChild);
+        block.replaceWith(paragraph);
+        block = paragraph;
+      }
+      block.removeAttribute('data-align');
+      block.removeAttribute('data-indent');
+      block.removeAttribute('align');
+      block.removeAttribute('style');
+      const cell = block.closest('td, th');
+      if (cell && __ctx.ed.contains(cell)) {
+        cell.removeAttribute('data-align');
+        cell.removeAttribute('align');
+      }
+    }
   
   
     function clearRangeInBlock(block, range) {
@@ -180,8 +206,12 @@ export function installFormatting(__ctx) {
       __ctx.ensureHistoryBase();
   
       if (sel.isCollapsed) {
-        const block = __ctx.currentBlock();
-        if (block) __ctx.clearInlineFormatting(block);
+        const anchor = sel.anchorNode?.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+        const block = __ctx.currentBlock() || anchor?.closest?.('td, th');
+        if (block) {
+          __ctx.clearInlineFormatting(block);
+          __ctx.clearBlockFormatting(block);
+        }
         __ctx.setHtml(__ctx.currentHtml());
         __ctx.commitHistory();
         __ctx.updateBubble();
@@ -190,7 +220,7 @@ export function installFormatting(__ctx) {
       }
   
       const range = sel.getRangeAt(0).cloneRange();
-      const allBlocks = [...__ctx.ed.querySelectorAll(__ctx.BLOCK_SELECTOR)];
+      const allBlocks = [...__ctx.ed.querySelectorAll(`${__ctx.BLOCK_SELECTOR}, td, th`)];
       const intersecting = allBlocks.filter((el) => range.intersectsNode(el));
       // Only process the innermost blocks; extracting across block boundaries
       // would clone paragraphs into each other and create extra visual lines.
@@ -220,6 +250,7 @@ export function installFormatting(__ctx) {
       for (const { block, sub } of entries) {
         const res = __ctx.clearRangeInBlock(block, sub);
         if (res) cleared.push(res);
+        __ctx.clearBlockFormatting(block);
       }
       if (cleared.length) {
         const first = cleared[0].first;
@@ -238,5 +269,5 @@ export function installFormatting(__ctx) {
       __ctx.updateBlockLabel();
     }
 
-  return { currentBlock, placeCaret, cleanupEmptyHeadings, insertCallout, isInlineElement, splitInlineAtMarker, cleanupEmptyInline, clearRangeInBlock, clearFormatting };
+  return { currentBlock, placeCaret, cleanupEmptyHeadings, insertCallout, isInlineElement, splitInlineAtMarker, cleanupEmptyInline, clearRangeInBlock, clearBlockFormatting, clearFormatting };
 }

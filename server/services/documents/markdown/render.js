@@ -26,6 +26,9 @@ function renderInlineMd(runs) {
     if (has('code')) inner = '`' + String(run.text || '').replace(/`/g, '\\`') + '`';
     if (has('underline')) inner = `<u>${inner}</u>`;
     if (has('strike')) inner = `~~${inner}~~`;
+    if (has('superscript')) inner = `<sup>${inner}</sup>`;
+    if (has('subscript')) inner = `<sub>${inner}</sub>`;
+    if (has('highlight')) inner = `<mark data-text-highlight="${has('highlight').color || 'yellow-2'}">${inner}</mark>`;
     if (has('italic')) inner = `*${inner}*`;
     if (has('bold')) inner = `**${inner}**`;
     const link = has('link');
@@ -86,11 +89,13 @@ function renderTableMd(block) {
 
 function blockToMarkdown(block, options) {
   const prefix = options.blockIds && block.id ? `<!-- ${block.id} -->\n` : '';
+  const layoutAttrs = [block.align ? `data-align="${block.align}"` : '', block.indent ? `data-indent="${block.indent}"` : ''].filter(Boolean).join(' ');
+  const layoutHtml = (tag, content) => `<${tag}${layoutAttrs ? ` ${layoutAttrs}` : ''}>${renderInlineMd(content).replace(/ {2}\n/g, '<br>')}</${tag}>`;
   switch (block.type) {
     case 'paragraph':
-      return prefix + renderInlineMd(block.content);
+      return prefix + (layoutAttrs ? layoutHtml('p', block.content) : renderInlineMd(block.content));
     case 'heading':
-      return prefix + '#'.repeat(block.level || 1) + ' ' + renderInlineMd(block.content);
+      return prefix + (layoutAttrs ? layoutHtml(`h${block.level || 1}`, block.content) : '#'.repeat(block.level || 1) + ' ' + renderInlineMd(block.content));
     case 'list':
       return prefix + renderListMd(block, 0);
     case 'checklist_item':
