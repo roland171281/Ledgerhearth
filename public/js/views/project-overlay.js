@@ -36,6 +36,7 @@ export function createProjectOverlay(deps) {
   const {
     getData, getView, setView, render, LISTS, taskRow, addTask, patchTaskRemote,
     projectById, projectCounts, loadAllData, openTask, subBadge, addComment, completeTask, reopenTask,
+    openContentSearch,
   } = deps;
   const __ctx = {
     getData,
@@ -54,6 +55,7 @@ export function createProjectOverlay(deps) {
     addComment,
     completeTask,
     reopenTask,
+    openContentSearch,
     api,
     iconSvg,
     tr,

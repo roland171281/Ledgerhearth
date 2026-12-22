@@ -32,6 +32,7 @@ export function installOverlayFn03(__ctx) {
         for (const co of comments) {
           const item = document.createElement('div');
           item.className = 'c-item';
+          item.dataset.commentId = co.id;
           const text = document.createElement('span');
           text.className = 'c-text';
           text.textContent = co.text;

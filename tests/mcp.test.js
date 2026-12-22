@@ -91,7 +91,7 @@ test('MCP stdio: initialize, tools/list, priority sort (P1 before P5), CRUD, wor
   assert.equal(init.serverInfo.name, 'mytodos');
 
   const { tools } = await mcp.call('tools/list');
-  assert.equal(tools.length, 48);
+  assert.equal(tools.length, 49);
   assert.ok(tools.some((x) => x.name === 'get_task_history'));
   assert.ok(tools.some((x) => x.name === 'update_comment'));
   assert.ok(tools.some((x) => x.name === 'get_today'));

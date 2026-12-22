@@ -85,6 +85,7 @@
 .c-item .stamp { font-size: calc(11px * var(--font-scale)); color: var(--muted); white-space: nowrap; padding-top: 2px; }
 .c-item .mini-x { opacity: 0; }
 .c-item:hover .mini-x { opacity: 1; }
+.c-item.search-result-comment { outline: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
 .c-empty { color: var(--muted); font-size: calc(12px * var(--font-scale)); font-style: italic; padding: 4px 0; }
 .c-input-row { display: flex; gap: 6px; }
 .c-input-row input {

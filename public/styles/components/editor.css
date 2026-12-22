@@ -22,8 +22,6 @@
   border: 1px solid transparent; border-radius: 7px;
   cursor: pointer; white-space: nowrap;
 }
-.toolbar .tb-btn.current { color: var(--accent); }
-.toolbar .tb-btn.current .tb-label { font-weight: 600; }
 .toolbar .tb-btn:hover, .toolbar .tb-btn.open {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);

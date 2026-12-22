@@ -110,6 +110,6 @@ test('editor: toolbar dropdown also overlays the description card without clippi
     assert.ok(metrics.top >= 8 && metrics.bottom <= metrics.vh - 8 + 1);
     assert.ok(metrics.bottom > metrics.cardBottom);
     assert.equal(metrics.hitInside, true);
-    assert.equal(metrics.icons, 7);
+    assert.equal(metrics.icons, 8);
   });
 });

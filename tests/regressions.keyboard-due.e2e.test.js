@@ -56,11 +56,13 @@ test('regression: keyboard shortcuts and command palette stay context-safe', asy
     await page.keyboard.press('Escape');
     await page.locator('#shortcut-help').waitFor({ state: 'hidden' });
 
-    // Palette opens from anywhere, filters tasks and restores focus after Esc.
+    // Search mode finds existing tasks; command mode remains separate.
     await page.keyboard.press('Control+k');
     await page.locator('#command-palette').waitFor();
     assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'palette-input');
+    await page.locator('#palette-tab-search').click();
     await page.keyboard.type('Keyboard Alpha');
+    await page.locator('.palette-item', { hasText: 'Keyboard Alpha' }).waitFor();
     await page.keyboard.press('Enter');
     await page.locator('[data-testid="task-overlay"]').waitFor();
     assert.equal(await page.locator('[data-testid="overlay-title"]').inputValue(), 'Keyboard Alpha');

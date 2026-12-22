@@ -14,6 +14,7 @@ const { createLinkService } = require('./services/link-service');
 const { createHistoryRepo } = require('./repositories/history-repo');
 const { createAttachmentRepo } = require('./repositories/attachment-repo');
 const { createAuditRepo } = require('./repositories/audit-repo');
+const { createSearchRepo } = require('./repositories/search-repo');
 const { LISTS, normTags, clampHours, clampPriority } = require('./domain');
 const {
   diffSnapshots,
@@ -73,6 +74,7 @@ function createStore(db) {
   const diary = createDiaryRepo(db, { history });
   const attachments = createAttachmentRepo(db);
   const audit = createAuditRepo(db);
+  const search = createSearchRepo(db);
 
   return composeStoreParts([
     users,
@@ -105,6 +107,7 @@ function createStore(db) {
     },
     attachments,
     audit,
+    search,
     {
       getTaskHistory: history.getTaskHistory,
       listDeletedTasks: history.listDeletedTasks,

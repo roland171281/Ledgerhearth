@@ -74,6 +74,12 @@
 }
 .project-desc-max:hover { background: color-mix(in srgb, var(--dc-notes-accent) 14%, transparent); color: var(--text); }
 .project-desc-max .ui-icon { width: 15px; height: 15px; }
+.project-search-btn {
+  width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: 7px; background: none; color: var(--muted); cursor: pointer;
+}
+.project-search-btn:hover { background: color-mix(in srgb, var(--dc-notes-accent) 14%, transparent); color: var(--text); }
+.project-search-btn .ui-icon { width: 15px; height: 15px; }
 .project-desc-caret { color: var(--muted); transition: transform .15s ease; font-size: calc(13px * var(--font-scale)); }
 .project-desc-card.collapsed .project-desc-caret { transform: rotate(-90deg); }
 .project-desc-title { flex: none; }

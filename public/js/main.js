@@ -261,7 +261,7 @@ const projectOverlay = createProjectOverlay({
   subBadge,
   addComment,
   completeTask,
-  reopenTask,
+  reopenTask, openContentSearch: (projectId) => shortcuts?.openPalette({ projectId }),
 });
 
 const projectsView = createProjectsView({
@@ -282,7 +282,7 @@ const shortcutsResult = createShortcuts({
   get listSearch() { return listSearch; }, set listSearch(v) { listSearch = v; },
   get filterPanelOpen() { return filterPanelOpen; }, set filterPanelOpen(v) { filterPanelOpen = v; },
   get filterTagQuery() { return filterTagQuery; }, set filterTagQuery(v) { filterTagQuery = v; },
-  tr, todayStr, newTask, openTask, openAccountModal, setSort, render, LISTS,
+  api, tr, todayStr, newTask, openTask, openAccountModal, render,
   projectOverlay, getOverlay, setOverlay, renderOverlay, closeOverlay, addSubtaskToCurrent,
 });
 shortcuts = shortcutsResult;

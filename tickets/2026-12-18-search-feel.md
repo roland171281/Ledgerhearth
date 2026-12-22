@@ -1,6 +1,6 @@
 # Search-Feel: Wiederfinden mit Gefühl
 
-Status: ENTWURF (2026-12-18) — noch nicht entschieden/umgesetzt (H0/H1).
+Status: GUI-MVP umgesetzt (2026-12-22); Suchergebnisseite und Suchqualität bleiben offen (H0/H1).
 Teil der Vision: [docs/vision.md](../docs/vision.md) (H0 „Vertrauen beweisen“).
 Beitrag zum Vertrauensvertrag: Dieses Ticket macht Versprechen 2 („Alles ist
 auffindbar, mit Quelle“) wahr.
@@ -92,6 +92,25 @@ Sprung zur Quelle liefern.
 - Leerer/kein-Treffer-Zustand mit Vorschlägen; Ladezustand/Skeleton nicht
   blockierend; Fehlerzustand („Suche derzeit nicht verfügbar“) mit Retry.
 - Barrierefreiheit: Labels, Fokusführung, Ergebniszahl als Live-Region.
+
+## Umsetzung Phase 1
+
+- `Ctrl/Cmd+K` öffnet getrennte Reiter für Befehle und Inhaltssuche. Im
+  Suchreiter filtern Badge-Schaltflächen nach Aufgaben, Projekten, Seiten,
+  Kommentaren und Tagesnotizen; ihre Zahlen kommen aus ACL-gefilterten
+  Gesamttreffern.
+- Befehle und Inhaltstreffer erscheinen nie zusammen in derselben Liste.
+  Inhalte zeigen Typgruppe, Titel und kurzes Snippet sowie Lade-, Fehler- und
+  Leerzustand mit Tastaturauswahl.
+- Die Projektbeschreibung bietet „In diesem Projekt suchen“ mit Projektfilter;
+  der Filter kann in der Palette entfernt werden.
+- Aufgaben/Kommentare öffnen ihre Aufgabe, Projekte/Projektkommentare ihr
+  Projekt, Projektseiten die passende Seite und Tagesnotizen den richtigen Tag.
+- Kommentar-Treffer liefern `taskId`, Tagesnotizen `workDate`.
+- Wortanfänge finden passende Treffer; Kommentartreffer öffnen die Aufgabe,
+  klappen den Kommentarbereich aus und markieren die passende Kommentarstelle.
+- Eine eigene `/search`-Ergebnisseite, URL-Zustand, fuzzy Suche und Sprung zu
+  einer genauen Blockstelle sind nicht Teil dieser Phase.
 
 ## Tests
 

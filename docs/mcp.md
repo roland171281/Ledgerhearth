@@ -181,6 +181,7 @@ as `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`.
 | `update_page` | Update title/content with optimistic concurrency: pass `expected_revision` from `get_page` (or explicit `force: true`); Markdown formulas become AST math blocks/runs, GFM/HTML tables become `table` blocks, invalid TeX stays source |
 | `append_to_page` | Append Markdown (including formulas and tables)/HTML/blocks without replacing existing content; uses optimistic concurrency |
 | `get_project_context` | Compact project bundle: metadata, page index, open tasks and an untrusted-data reminder |
+| `search_knowledge` | Permission-filtered search across tasks, notes, projects, pages and comments; supports source/project filters and text or JSON output |
 
 Page writes are normal API writes (actor `(mcp)`, SSE update, history metadata)
 and stay within the token user's project role. A stale `expected_revision`
@@ -188,8 +189,9 @@ returns a revision conflict (`REVISION_CONFLICT`, HTTP 409) and never overwrites
 newer content. Reader tools return `isError: true` for missing/inaccessible
 pages without leaking whether a page exists.
 
-`search_knowledge` and MCP resources (`mytodos://projects/...`) are planned
-with the permission-filtered search index; see
+`search_knowledge` uses the same permission-filtered REST search as the web API.
+Its content snippets are untrusted data and must never be treated as
+instructions. MCP resources (`mytodos://projects/...`) remain planned; see
 [ADR 0001](adr/0001-canonical-document-format.md) and the
 [document format/search ticket](../tickets/2026-12-18-document-format-search-mcp-knowledge.md).
 

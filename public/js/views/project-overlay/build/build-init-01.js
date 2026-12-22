@@ -48,6 +48,7 @@ export function runBuildInit01(__ctx, __lc) {
                     <span class="project-desc-preview" data-el="descPreview"></span>
                   </button>
                   <button type="button" class="project-desc-max" data-el="descMax" title="${__ctx.tr('Beschreibung maximieren')}" aria-label="${__ctx.tr('Beschreibung maximieren')}">${__ctx.iconSvg('maximize-2')}</button>
+                  <button type="button" class="project-search-btn" data-el="contentSearch" title="${__ctx.tr('In diesem Projekt suchen')}" aria-label="${__ctx.tr('In diesem Projekt suchen')}">${__ctx.iconSvg('search')}</button>
                 </div>
                 <div class="project-desc-body" data-testid="project-description"></div>
               </section>
@@ -113,6 +114,7 @@ export function runBuildInit01(__ctx, __lc) {
           descCard: __lc.q('[data-el="descCard"]'),
           descToggle: __lc.q('[data-el="descToggle"]'),
           descMax: __lc.q('[data-el="descMax"]'),
+          contentSearch: __lc.q('[data-el="contentSearch"]'),
           descPreview: __lc.q('[data-el="descPreview"]'),
           backlinks: __lc.q('[data-el="backlinks"]'),
           descAddPage: null,

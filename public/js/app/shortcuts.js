@@ -19,6 +19,23 @@ export function createShortcuts(__ctx) {
       group: __ctx.tr('Aktionen'),
       run: () => __ctx.newTask(query),
     }),
+    onSearch: async ({ query, types, projectId }) => {
+      const { results, counts } = await __ctx.api.searchContent({
+        q: query,
+        types,
+        projectId,
+        limit: 12,
+      });
+      const items = results.map((result) => ({
+        label: result.title || __ctx.tr('(ohne Titel)'),
+        hint: result.projectName,
+        description: result.snippet,
+        group: searchTypeLabel(result.type),
+        category: result.type,
+        run: () => openSearchResult(result),
+      }));
+      return { items, counts };
+    },
   });
   const shortcutHelp = createShortcutHelp();
   const shortcutHint = document.createElement('div');
@@ -41,9 +58,6 @@ export function createShortcuts(__ctx) {
     __ctx.view = next;
     __ctx.render();
   }
-  function viewKey() {
-    return __ctx.view.type === 'kanban' ? 'overview' : __ctx.view.list;
-  }
   function currentSearchInput() {
     if (__ctx.view.type === 'tags') return document.querySelector('#tags-search');
     if (__ctx.view.type === 'list' || __ctx.view.type === 'kanban') return document.querySelector('#list-search');
@@ -55,6 +69,41 @@ export function createShortcuts(__ctx) {
     input.focus();
     if (typeof input.select === 'function') input.select();
     return true;
+  }
+  function searchTypeLabel(type) {
+    const labels = {
+      task: 'Aufgabe', comment: 'Kommentar', day_note: 'Tagesnotiz',
+      project: 'Projekt', project_page: 'Projektseite', project_comment: 'Projektkommentar',
+    };
+    return __ctx.tr(labels[type] || 'Inhalt');
+  }
+  function openSearchResult(result) {
+    if (result.type === 'task' || result.type === 'comment') {
+      __ctx.openTask(result.taskId || result.id);
+      if (result.type === 'comment') focusComment('#ov-comments', result.id);
+      return;
+    }
+    if (result.type === 'day_note') {
+      setMainView({ type: 'day', date: result.workDate });
+      return;
+    }
+    const projectId = result.type === 'project' ? result.id : result.projectId;
+    if (!projectId) return;
+    __ctx.projectOverlay.open(projectId);
+    if (result.type === 'project_page') __ctx.projectOverlay.selectPage(result.id);
+    if (result.type === 'project_comment') focusComment('[data-el="comments"]', result.id);
+  }
+  function focusComment(selector, commentId) {
+    requestAnimationFrame(() => {
+      const section = document.querySelector(selector);
+      const target = [...(section?.querySelectorAll('[data-comment-id]') || [])]
+        .find((item) => item.dataset.commentId === commentId);
+      if (!section || !target) return;
+      section.classList.remove('collapsed');
+      target.classList.add('search-result-comment');
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      setTimeout(() => target.classList.remove('search-result-comment'), 2200);
+    });
   }
   function isEditableFocus() {
     const el = document.activeElement;
@@ -95,7 +144,6 @@ export function createShortcuts(__ctx) {
   function buildPaletteCommands() {
     const commands = [
       { label: __ctx.tr('Neue Aufgabe'), hint: __ctx.tr('Im aktuellen Kontext'), shortcut: 'N', group: __ctx.tr('Aktionen'), run: () => __ctx.newTask() },
-      { label: __ctx.tr('Suche fokussieren'), shortcut: '/', group: __ctx.tr('Aktionen'), run: () => focusCurrentSearch() },
       { label: __ctx.tr('Tastenkürzel'), shortcut: '?', group: __ctx.tr('Aktionen'), run: () => openShortcutHelp() },
       { label: __ctx.tr('Konto & Einstellungen'), group: __ctx.tr('Aktionen'), run: () => __ctx.openAccountModal() },
       { label: 'INBOX', group: __ctx.tr('Ansichten'), run: () => setMainView({ type: 'list', list: 'inbox' }) },
@@ -110,37 +158,19 @@ export function createShortcuts(__ctx) {
       { label: 'TAGS', group: __ctx.tr('Ansichten'), run: () => setMainView({ type: 'tags' }) },
       { label: __ctx.tr('Projekte'), group: __ctx.tr('Ansichten'), run: () => setMainView({ type: 'projects' }) },
     ];
-    if (__ctx.view.type === 'list' || __ctx.view.type === 'kanban') {
-      commands.push({ label: __ctx.tr('Filter öffnen'), group: __ctx.tr('Aktionen'), run: () => document.querySelector('#filter-btn')?.click() });
-      const key = viewKey();
-      commands.push(
-        { label: __ctx.tr('Sortierung nach Priorität'), group: __ctx.tr('Aktionen'), run: () => { __ctx.setSort(key, 'priority', 0); __ctx.render(); } },
-        { label: __ctx.tr('Sortierung nach Fälligkeit'), group: __ctx.tr('Aktionen'), run: () => { __ctx.setSort(key, 'due', 0); __ctx.render(); } },
-        { label: __ctx.tr('Sortierung nach Titel'), group: __ctx.tr('Aktionen'), run: () => { __ctx.setSort(key, 'title', 0); __ctx.render(); } },
-      );
-    }
-    for (const p of (__ctx.data.projects || []).filter((x) => x.status === 'active')) {
-      commands.push(
-        { label: p.name, hint: __ctx.tr('Projekt öffnen'), group: __ctx.tr('Projekte'), run: () => __ctx.projectOverlay.open(p.id) },
-        { label: __ctx.tr('Neue Aufgabe in {name}', { name: p.name }), hint: __ctx.tr('Projekt'), group: __ctx.tr('Projekte'), run: () => { __ctx.projectOverlay.open(p.id); __ctx.newTask('', p.id); } },
-      );
-    }
-    const tasks = (__ctx.data.tasks || []).filter((t) => !t._draft && t.title).slice(0, 40);
-    for (const t of tasks) {
-      commands.push({
-        label: t.title,
-        hint: __ctx.LISTS.find((l) => l.id === t.list)?.name || t.list,
-        group: __ctx.tr('Aufgaben'),
-        run: () => __ctx.openTask(t.id),
-      });
-    }
     return commands;
   }
-  function openPalette() {
+  function openPalette(options = {}) {
     clearG();
     if (shortcutHelp.isOpen()) shortcutHelp.close();
-    palette.open(buildPaletteCommands());
+    const project = (__ctx.data.projects || []).find((item) => item.id === options.projectId);
+    palette.open(buildPaletteCommands(), {
+      mode: options.mode,
+      projectId: options.projectId || null,
+      projectName: project?.name || '',
+    });
   }
+  document.querySelector('#global-search-btn')?.addEventListener('click', () => openPalette({ mode: 'search' }));
   function openShortcutHelp() {
     clearG();
     if (palette.isOpen()) palette.close();
@@ -227,5 +257,5 @@ export function createShortcuts(__ctx) {
     }
   }
 
-  return { palette, shortcutHelp, handleShortcutKeydown, openShortcutHelp };
+  return { palette, shortcutHelp, handleShortcutKeydown, openShortcutHelp, openPalette };
 }

@@ -1,9 +1,8 @@
 # Kanonisches Dokumentformat, Suche & MCP-Knowledge-Tools
 
-Status: IN UMSETZUNG (2026-12-18) — Block-AST v1, Dokument-Service,
-Migration `017_project_document_format`, Seiten-API/OCC und MCP-Lese-/
-Schreibtools umgesetzt (Tests grün, noch kein Commit); Suchindex/Phase A und
-MCP-Resources offen.
+Status: Phase A und B umgesetzt (2026-12-22) — Block-AST v1, Dokument-Service,
+Seiten-API/OCC, permission-aware Suchindex mit Migration `019_search_documents`,
+`/api/search` und MCP-`search_knowledge`.
 Beitrag zum Vertrauensvertrag: Dieses Ticket macht Versprechen 2 („Alles ist
 auffindbar, mit Quelle“) wahr; die Bausteine folgen der Reihenfolge, die dieser
 Nutzen braucht.
@@ -26,7 +25,7 @@ kann**, zieht die Format- und MCP-Schreibbausteine vor die Volltextsuche:
    `project_pages`, Dokument-Service inkl. `markdownToDoc`/`docToMarkdown`,
    ein zentraler Write-Path, `expectedRevision`/OCC, MCP-Tools für Projekte,
    Seiten, Projekt-Kontext und sicheres Schreiben/Anhängen.
-2. **Phase B – Wiederfinden (offen):** Permission-aware Volltextsuche über
+2. **Phase B – Wiederfinden (umgesetzt):** Permission-aware Volltextsuche über
    bestehende Inhalte (HTML/Plaintext), `search_documents`-Index + Backfill,
    `/api/search`, Snippets, MCP-`search_knowledge`.
 3. **Phase C – Komfort & Kontext-Ausbau (offen):** MCP-Resources
@@ -110,10 +109,10 @@ Drei Bausteine, in Phasen lieferbar:
    Abweichung `409 REVISION_CONFLICT` mit `currentRevision`. Die doppelte
    `ALTER TABLE project_pages ADD COLUMN ... revision`-Zeile im Ticket
    `docs-in-flow` ist entfernt; dort wird auf Migration 017 verwiesen.
-6. **Suche als eigener Index, nicht als Ad-hoc-ILIKE (Phase B, offen).**
-   Einheitliche Suchtabelle (`search_documents`, geplante Migration 018) mit
-   FTS-`tsvector` + GIN, synchron in derselben Transaktion gepflegt;
-   Backfill-Skript für Bestandsdaten. Embeddings/Vektoren sind explizit
+6. **Suche als eigener Index, nicht als Ad-hoc-ILIKE (Phase B, umgesetzt).**
+   Einheitliche Suchtabelle (`search_documents`, Migration 019) mit
+   FTS-`tsvector` + GIN, synchron per Datenbanktrigger gepflegt und beim
+   Migrationslauf für Bestandsdaten befüllt. Embeddings/Vektoren sind explizit
    **nicht** Teil dieses Tickets, aber die Tabelle ist so geschnitten, dass
    Chunk-/Embedding-Tabellen andocken können.
 7. **Permission-aware by design.** Suchabfragen filtern in SQL nach
@@ -127,10 +126,10 @@ Drei Bausteine, in Phasen lieferbar:
 9. **Tool-Namen generisch halten:** `search_knowledge` (Phase B),
    `list_projects`, `get_project_context`, `list_pages`, `get_page`,
    `create_page`, `update_page`, `append_to_page`; bestehende Task-Tools
-   bleiben unverändert. Aktuell 48 MCP-Tools (30 Basis/Doku + 18 Projektbereich).
+   bleiben unverändert. Der MCP-Katalog umfasst 49 Tools inklusive Suche.
 10. **Kein Deep-Link-/Routing-Umbau in diesem Ticket.** Treffer liefern
-    Typ, ID, Projekt-ID, Block-ID, Titel, Snippet, `updatedAt`; menschenlesbare
-    App-URLs folgen mit einem Routing-Ticket.
+    Typ, ID, Projekt-ID, Titel, Snippet, `updatedAt` und Rang; menschenlesbare
+    App-URLs und Block-Positionen folgen mit Routing-/Editor-Tickets.
 11. **Konverter-Verluste warnen/loggen, nie still speichern.** Legacy-HTML-
     Konvertierung ist Best-Effort und Opt-in pro Seite; Conversion-Logging
     (`console.warn`) beim Umstellen einer Seite auf `blocks`. Unbekannte
@@ -152,34 +151,35 @@ Hinweis: `content_format`, `content_doc` und `revision` sind nur einmal auf
 `project_pages` definiert. `project_page_revisions` (Ticket `docs-in-flow`)
 verweist für `revision`/`content_format`/`doc` auf diese Felder.
 
-### Migration 018 (geplant, Phase B)
+### Migration 019 (umgesetzt, Phase B)
 
 ```sql
 CREATE TABLE IF NOT EXISTS search_documents (
-  entity_type  TEXT NOT NULL,      -- task|task_comment|day|project|project_page|project_comment
-  entity_id    TEXT NOT NULL,
-  workspace_id TEXT,               -- vorbereitet (nullable bis Workspace-Ticket)
-  project_id   TEXT,               -- fuer Scope-Filter
-  owner_user_id TEXT,              -- fuer private Quellen (tasks/days)
+  source_type  TEXT NOT NULL,      -- task|comment|day_note|project|project_page|project_comment
+  source_id    TEXT NOT NULL,
+  user_id      TEXT NOT NULL,
+  project_id   TEXT,
   title        TEXT NOT NULL DEFAULT '',
   body         TEXT NOT NULL DEFAULT '',
-  tsv          tsvector,
-  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  PRIMARY KEY (entity_type, entity_id)
+  search_vector TSVECTOR NOT NULL,
+  changed_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (source_type, source_id)
 );
-CREATE INDEX IF NOT EXISTS search_documents_tsv_idx ON search_documents USING GIN (tsv);
-CREATE INDEX IF NOT EXISTS search_documents_project_idx ON search_documents (project_id);
-CREATE INDEX IF NOT EXISTS search_documents_owner_idx ON search_documents (owner_user_id);
+CREATE INDEX IF NOT EXISTS search_documents_vector_idx ON search_documents USING GIN (search_vector);
+CREATE INDEX IF NOT EXISTS search_documents_project_idx ON search_documents (project_id, changed_at DESC);
+CREATE INDEX IF NOT EXISTS search_documents_user_idx ON search_documents (user_id, changed_at DESC);
 ```
 
 Hinweise:
-- FTS-Konfiguration: `simple` + App-seitige Normalisierung als PGlite-
-  kompatibler Fallback; deutsche Normalisierung/Akzente per Spike klären,
-  keine harte Extension-Abhängigkeit.
-- Suchtext-Erzeugung aus `extractText(doc)` bzw. `htmlToText(html)`; Bilder/
-  Code-Tags nicht als Suchrauschen.
-- Synchronisation: Repos schreiben Indexzeilen in derselben Transaktion wie
-  die Quelle; Backfill für Bestandsdaten. `search_documents` ist jederzeit
+- FTS-Konfiguration: PostgreSQL/PGlite `simple`, ohne Extension-Abhängigkeit.
+- Die Migration entfernt HTML-Tags und Script-/Style-Inhalte vor dem Indexieren.
+- Synchronisation: Migration 019 backfilled bei gesperrten Quelltabellen und
+  installiert danach Trigger, die Änderungen und Löschungen in derselben
+  Transaktion spiegeln. Task-/Projektänderungen aktualisieren auch die
+  abgeleiteten Kommentarüberschriften und -Scopes.
+- `/api/search` prüft aktuelle Task-/Projektberechtigungen in SQL vor Ranking
+  und Pagination; MCP delegiert an diesen REST-Endpunkt.
+- `search_documents` ist jederzeit aus den Quellen neu aufbaubar.
   aus den Quellen neu aufbaubar.
 
 ## Dokument-Service & Konverter (umgesetzt)
@@ -220,10 +220,10 @@ Opt-in-Skript).
     owner+editor gehört zum Workspace-/Policy-Ticket.
   - `/api/state` nimmt pro Seite weiter `content` mit und ergänzt
     `contentFormat`, `revision`, `updatedBy`.
-- **Suche (Phase B, offen):**
+- **Suche (Phase B, umgesetzt):**
   - `GET /api/search?q=...&types=task,project_page,...&projectId=...&limit=...&offset=...`
-    → `{ hits: [{ type, id, title, snippet, projectId, updatedAt, score }],
-    limit, offset }`; leere Query → 400.
+    → `{ results: [{ type, id, title, snippet, projectId, projectName, updatedAt, score }] }`;
+    leere Query → 400.
   - Sichtbarkeit: private Quellen nur eigener User; Projektquellen nur bei
     Projektmitgliedschaft.
 - **Projekt-Kontext:**
@@ -246,7 +246,7 @@ API, Logging `[mcp] user: tool` bleibt):
 | `update_page` | Seite ändern (Markdown/`doc`/HTML, Titel); `expected_revision` Pflicht außer `force=true` | umgesetzt |
 | `append_to_page` | Sicherer Append-Modus (Markdown/`doc`/HTML) ohne Vollüberschreiben; nutzt geholte Revision bzw. `expected_revision` | umgesetzt |
 | `get_project_context` | Kompaktes Projekt-Bundle (Metadaten, Seitenindex, offene Aufgaben, Hinweis auf untrusted Data) | umgesetzt |
-| `search_knowledge` | Projektübergreifende Suche (Query, Typen, Projektfilter, Limit), Treffer mit Snippet + Quellen-IDs | offen (Phase B) |
+| `search_knowledge` | Projektübergreifende Suche (Query, Typen, Projektfilter, Limit), Treffer mit Snippet + Quellen-IDs | umgesetzt |
 
 - Antworten: Markdown/Text mit klaren Trennern, IDs in `[id]`-Form, JSON nur
   explizit. Seiteninhalte sind untrusted Data; Tool-Beschreibungen und
@@ -269,15 +269,15 @@ API, Logging `[mcp] user: tool` bleibt):
   `currentRevision`, Opt-in-Konvertierung (explizit und via `doc`), Validierung,
   `/api/state`-Kompatibilität, Rechte (owner schreibt, Mitglieder lesen,
   Nicht-Mitglied 404).
-- `tests/mcp.test.js`: 30 Tools, `list_projects`/`list_pages`/`get_page`
+- `tests/mcp.test.js`: 49 Tools, `list_projects`/`list_pages`/`get_page`
   (Markdown/JSON/HTML), `create_page`/`update_page`/`append_to_page` inkl.
   OCC-Konflikt und Legacy-HTML-Append, `get_project_context`; HTTP-MCP zählt
-  30 Tools.
+  49 Tools.
 - `tests/db.migrator.test.js`/`tests/api.version.test.js`/`tests/api.system.test.js`/
-  `tests/api.projects.test.js`: Schema-Version `017`, Migration
-  `017_project_document_format`.
-- Phase B ergänzt Suche-Tests (Migration/Backfill, Treffer, Filter,
-  Pagination, Snippets, Rechte-/Leak-Tests, deutsche Normalisierung).
+  `tests/api.projects.test.js`: Schema-Version `019`, Migrationserwartungen.
+- `tests/api.search.test.js`, `tests/mcp.search.test.js` und
+  `tests/db.migrator.test.js`: Suche, Filter, Snippets, Rechte/Leak-Schutz,
+  MCP-Text/JSON-Ausgabe und Migration/Backfill.
 
 ## Akzeptanzkriterien
 
@@ -288,10 +288,12 @@ API, Logging `[mcp] user: tool` bleibt):
       und schützt vor stillen Parallelüberschreibungen (OCC).
 - [x] MCP exponiert Projekte, Seiten und Projekt-Kontext sowie Schreib-Tools
       mit Revisionsschutz, inkl. Tests und Doku in `docs/mcp.md`.
-- [ ] Einheitlicher Suchindex wird transaktional gepflegt und für Bestandsdaten
+- [x] Einheitlicher Suchindex wird transaktional gepflegt und für Bestandsdaten
       backfilled; Suche liefert Snippets und respektiert Rechte in SQL
       (Phase B).
-- [ ] `search_knowledge` und MCP-Resources sind umgesetzt (Phase B/C).
+- [x] `search_knowledge` nutzt dieselbe REST-Suche und markiert Trefferinhalte
+      als nicht vertrauenswürdige Daten (Phase B).
+- [ ] MCP-Resources werden umgesetzt (Phase C).
 - [x] Keine Workspace-/Realtime-/Embedding-Abhängigkeit in Phase A; Felder
       und Schnittstellen sind für diese Erweiterungen vorbereitet.
 - [x] Migration `017` läuft auf PGlite (PostgreSQL-17-Kompatibilität
@@ -334,9 +336,9 @@ API, Logging `[mcp] user: tool` bleibt):
   Opt-in-Konvertierung und Warnungen statt automatischer Massenmigration.
 - Zwei Darstellungen (`doc` + abgeleitetes `content`) können driften, wenn
   Schreibpfade nicht zentral durch den Service laufen → nur ein Write-Path.
-- PGlite-Extension-Lücken bei FTS/Normalisierung früh per Spike klären
-  (Phase B).
-- Suchindex-Backfill kann bei großen Beständen dauern; idempotent und in
-  Batches auslegen.
+- PostgreSQL/PGlite-Fulltext-Kompatibilität ist über die PGlite-Migration und
+  API-Tests geprüft; beide nutzen `simple` ohne Extension.
+- Die Migration sperrt Quelltabellen während des Backfills, damit Writes nicht
+  zwischen Backfill und Triggerinstallation verloren gehen.
 - MCP-Schreibzugriffe durch Agenten erhöhen Konflikt-/Audit-Risiken →
   `revision` + Actor-Logging + Tests von Anfang an (umgesetzt).

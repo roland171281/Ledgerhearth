@@ -36,10 +36,10 @@ session cookies for the UI and bearer tokens for MCP/scripts.
   "recordedBuildTime": "2026-12-09T20:00:00.000Z",
   "commit": "abc1234",
   "buildTime": "2026-12-09T20:00:00.000Z",
-  "schemaVersion": "018",
-  "schemaVersionId": "018_typed_links",
-  "latestSchemaVersion": "018",
-  "latestSchemaVersionId": "018_typed_links",
+  "schemaVersion": "019",
+  "schemaVersionId": "019_search_documents",
+  "latestSchemaVersion": "019",
+  "latestSchemaVersionId": "019_search_documents",
   "minCompatibleSchema": "001",
   "database": "pglite",
   "compatible": true
@@ -174,6 +174,22 @@ task/project/page endpoints, not through a separate link-mutation endpoint.
 
 Object types are `task`, `project` and `project_page`. Inaccessible or missing
 objects return `404` and are omitted from lists without leaking existence.
+
+## Unified search
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/search?q=&types=task,project_page&projectId=&limit=20&offset=0` | Search readable tasks, task comments, day notes, projects, project pages and project comments |
+
+`q` must contain 1–200 characters. Words are combined with AND; each word can
+match a prefix, so `Griechen` also finds `Griechenland`. `types` is optional and accepts the six
+source types shown above; `projectId` scopes results to a project. `limit` is
+1–50 and `offset` is 0–1000. Results are ordered by full-text rank, then update
+time and source identity, and contain a plain-text snippet plus `id`, `type`,
+`projectId`, `projectName`, `taskId`, `workDate` and `updatedAt`. The response
+also includes exact per-source `counts` for the query and project scope. Access
+is checked against current task ownership and project membership; inaccessible
+content is omitted from both results and counts.
 
 ## Tasks
 

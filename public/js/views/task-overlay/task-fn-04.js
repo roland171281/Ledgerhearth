@@ -107,6 +107,7 @@ export function installTaskFn04(__ctx) {
       for (const co of cs) {
         const item = document.createElement('div');
         item.className = 'c-item';
+        item.dataset.commentId = co.id;
         const txt = document.createElement('span');
         txt.className = 'c-text';
         txt.textContent = co.text;

@@ -96,6 +96,8 @@ export function runBuildInit02(__ctx, __lc) {
         // Quick-add into this project (lands in INBOX, project pre-assigned).
         // Clear + keep focus after Enter; the project remains the active context.
         __lc.addInput = __lc.q('[data-testid="project-quick-add"]');
+
+        __lc.els.contentSearch.onclick = () => __ctx.openContentSearch?.(__ctx.openId);
   
   
         __lc.addInput.onkeydown = (e) => {

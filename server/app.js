@@ -17,6 +17,7 @@ const { createTagRoutes } = require('./routes/tag-routes');
 const { createProjectRoutes } = require('./routes/project-routes');
 const { createAttachmentRoutes } = require('./routes/attachment-routes');
 const { createLinkRoutes } = require('./routes/link-routes');
+const { createSearchRoutes } = require('./routes/search-routes');
 const { createMcpHttpRoutes } = require('../mcp/http');
 const { serveStatic } = require('./router');
 const { getVersionInfo } = require('./version');
@@ -85,6 +86,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
   const projectRoutes = createProjectRoutes({ store });
   const attachmentRoutes = createAttachmentRoutes({ store });
   const linkRoutes = createLinkRoutes({ store });
+  const searchRoutes = createSearchRoutes({ store });
   const mcpRoutes = createMcpHttpRoutes({
     internalApiBase: () => {
       const addr = server.address();
@@ -173,6 +175,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
       if (await authRoutes.handleProtected(ctx)) return;
       if (await stateRoutes.handle(ctx)) return;
       if (await linkRoutes.handle(ctx)) return;
+      if (await searchRoutes.handle(ctx)) return;
       if (await historyRoutes.handle(ctx)) return;
       if (await taskRoutes.handle(ctx)) return;
       if (await diaryRoutes.handle(ctx)) return;

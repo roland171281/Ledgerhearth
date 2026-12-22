@@ -31,6 +31,7 @@ export const api = (() => {
       body: payload,
       credentials: 'same-origin',
       keepalive: !!opts.keepalive,
+      signal: opts.signal,
     });
     if (res.status === 401 && !opts.ignoreUnauthorized) {
       window.dispatchEvent(new CustomEvent('mytodos:auth-required'));
@@ -167,6 +168,12 @@ export const api = (() => {
     resolveLinkTarget: (type, id) => request('GET', `/api/link-targets/resolve?${new URLSearchParams({ type, id })}`),
     getForwardLinks: (fromType, fromId) => request('GET', `/api/links?${new URLSearchParams({ fromType, fromId })}`),
     getBacklinks: (toType, toId) => request('GET', `/api/links/backlinks?${new URLSearchParams({ toType, toId })}`),
+    searchContent: ({ q, types = null, projectId = null, limit = 20, offset = 0, signal } = {}) => {
+      const params = new URLSearchParams({ q: String(q || ''), limit: String(limit), offset: String(offset) });
+      if (types?.length) params.set('types', types.join(','));
+      if (projectId) params.set('projectId', projectId);
+      return request('GET', `/api/search?${params}`, undefined, { signal });
+    },
 
     getTaskHistory: (taskId) => request('GET', `/api/tasks/${encodeURIComponent(taskId)}/history`),
     restoreTask: (taskId, rev) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/restore`, { rev }),

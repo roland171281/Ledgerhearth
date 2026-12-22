@@ -68,6 +68,7 @@ FAST_TESTS=(
   tests/api.auth.test.js
   tests/api.history.test.js
   tests/api.links.test.js
+  tests/api.search.test.js
   tests/api.misc.test.js
   tests/api.projects.test.js
   tests/api.project-sharing.test.js
@@ -85,6 +86,7 @@ FAST_TESTS=(
   tests/font-size.unit.test.js
   tests/i18n.test.js
   tests/mcp.test.js
+  tests/mcp.search.test.js
   tests/mcp.projects.test.js
   tests/mcp.http.test.js
   tests/migration.test.js
@@ -119,6 +121,7 @@ E2E_TESTS=(
   tests/ui.editor-math.e2e.test.js
   tests/ui.editor-math-pages.e2e.test.js
   tests/ui.links.e2e.test.js
+  tests/ui.search.e2e.test.js
   tests/ui.editor-mermaid.e2e.test.js
   tests/ui.project-layout.e2e.test.js
   tests/ui.project-picker.e2e.test.js
@@ -151,6 +154,7 @@ API_TESTS=(
   tests/api.auth.test.js
   tests/api.history.test.js
   tests/api.links.test.js
+  tests/api.search.test.js
   tests/api.misc.test.js
   tests/api.projects.test.js
   tests/api.project-sharing.test.js
@@ -161,6 +165,7 @@ API_TESTS=(
   tests/api.document-format.test.js
   tests/db.migrator.test.js
   tests/mcp.test.js
+  tests/mcp.search.test.js
   tests/mcp.projects.test.js
   tests/mcp.http.test.js
   tests/migration.test.js

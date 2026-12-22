@@ -39,8 +39,8 @@ test('editor: toolbar menus expose all block and insert commands', async (t) => 
     await page.locator('#editor-wrap .tb-btn[data-menu="codeblock"]').click();
 
     await page.locator('#editor-wrap .tb-btn[data-menu="insert"]').click();
-    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents(), ['Link', 'Bild einfügen', 'Tabelle', 'Formel', 'Formelblock', 'Trennlinie', 'Screenshot']);
-    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-ico').allTextContents(), ['↗', '▣', '▦', '∑', '∑', '―', '◉']);
+    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-label').allTextContents(), ['Interner Link', 'Externer Link', 'Bild einfügen', 'Tabelle', 'Formel', 'Formelblock', 'Trennlinie', 'Screenshot']);
+    assert.deepEqual(await page.locator('#editor-wrap .editor-menu .mi-ico').allTextContents(), ['↪', '↗', '▣', '▦', '∑', '∑', '―', '◉']);
     await page.locator('#editor-wrap .toolbar').click({ position: { x: 1, y: 1 } });
     assert.equal(await page.locator('#editor-wrap .editor-menu').isVisible(), false);
   });

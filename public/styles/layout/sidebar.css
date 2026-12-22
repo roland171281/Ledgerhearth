@@ -13,6 +13,7 @@
 .logo {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   font-size: calc(18px * var(--font-scale));
   font-weight: 700;
@@ -22,7 +23,17 @@
   -webkit-user-select: none;
   user-select: none;
 }
+.logo-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .logo-icon { width: 19px; height: 19px; color: var(--icon-nav-inbox); flex: 0 0 auto; }
+.logo-search-btn {
+  width: 34px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 9px;
+  background: transparent; color: var(--accent); cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.logo-search-btn:hover, .logo-search-btn:focus-visible { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.logo-search-btn:focus-visible { outline: 2px solid var(--sidebar-accent); outline-offset: 2px; }
+.logo-search-btn svg { width: 18px; height: 18px; }
 #main h1 { -webkit-app-region: drag; -webkit-user-select: none; user-select: none; }
 /* Windows: real drag strip at the top edge (pseudo-elements ignore app-region!) */
 /* Fixed geometry without env(): full width across the edge; the native window buttons

@@ -125,6 +125,11 @@ function applyStaticI18n() {
     newBtn.textContent = tr('Neue Aufgabe');
     newBtn.title = tr('Neue Aufgabe anlegen (direkt auf der Aufgabenseite)');
   }
+  const searchBtn = $('#global-search-btn');
+  if (searchBtn) {
+    searchBtn.title = tr('Inhalte suchen · Ctrl+K');
+    searchBtn.setAttribute('aria-label', tr('Inhalte suchen'));
+  }
   applyTheme(currentThemeId(), { persist: false, sync: false });
 }
 
