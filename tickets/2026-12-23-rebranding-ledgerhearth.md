@@ -37,8 +37,8 @@ Phase 2 now has native Windows/macOS Electron smoke jobs in CI and uses the
 chosen `roland171281/Ledgerhearth` repository URL for clone instructions, CI,
 and the update-check default. The repository was renamed while still private;
 public visibility remains pending review of customer-specific material in the
-retained history. Windows CI passed. macOS exposed one-pixel position rounding
-in the window restore test; a tolerance fix is pushed and its rerun is pending.
+retained history. Native Windows and macOS Electron smoke jobs passed after
+making the restore-position assertion tolerant of macOS's one-pixel rounding.
 The preliminary naming review is recorded below. It is not legal clearance;
 official register and class-specific similarity review and domain registration
 checks remain open.
@@ -166,9 +166,10 @@ beim Upgrade nutzbar. Es werden keine neuen Abhängigkeiten benötigt.
       rollback; exercise PGlite data restore and PostgreSQL dump verification
       in the existing upgrade tests. A live deployed PostgreSQL upgrade remains
       a deployment check.
-- [ ] **Phase 2:** Observe successful native Windows/macOS CI jobs and complete
-      cross-platform deployment/upgrade checks, including a real deployed
-      PostgreSQL upgrade.
+- [x] **Phase 2:** Native Windows and macOS Electron smoke jobs pass in GitHub
+      Actions, alongside the Linux desktop smoke test.
+- [ ] **Phase 2:** Complete cross-platform deployment/upgrade checks, including
+      a real deployed PostgreSQL upgrade.
 - [ ] **Phase 2:** Review and resolve public exposure of customer-specific
       examples in the retained private repository history before changing
       repository visibility.
