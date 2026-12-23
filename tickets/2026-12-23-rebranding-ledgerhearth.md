@@ -35,8 +35,10 @@ and explicit-empty cases.
 
 Phase 2 now has native Windows/macOS Electron smoke jobs in CI and uses the
 chosen `roland171281/Ledgerhearth` repository URL for clone instructions, CI,
-and the update-check default. The repository rename/public visibility change
-and real Windows/macOS CI runs remain pending external completion/observation.
+and the update-check default. The repository was renamed while still private;
+public visibility remains pending review of customer-specific material in the
+retained history. Windows CI passed. macOS exposed one-pixel position rounding
+in the window restore test; a tolerance fix is pushed and its rerun is pending.
 The preliminary naming review is recorded below. It is not legal clearance;
 official register and class-specific similarity review and domain registration
 checks remain open.
@@ -138,8 +140,8 @@ beim Upgrade nutzbar. Es werden keine neuen Abhängigkeiten benötigt.
       public destination and rename it to `Ledgerhearth`. Clone URLs, CI badge,
       update-check default, Compose and `.env.example` use the new destination.
       Explicit repository configuration continues to take precedence. The
-      remote rename and visibility change are pending a final review of private
-      repository history and customer-specific material.
+      repository was renamed while still private; visibility remains pending a
+      final review of customer-specific material in retained Git history.
 - [ ] **Phase 2:** Check candidate domain availability and complete official
       similarity/trademark searches for Austria, Germany and the EU in the
       appropriate goods/services classes. Preliminary web results are not legal
@@ -159,8 +161,7 @@ beim Upgrade nutzbar. Es werden keine neuen Abhängigkeiten benötigt.
 - [x] `npm run test:desktop` passed and `./build-win.sh` produced the renamed
       Windows zip. The artifact has not been run on Windows.
 - [x] **Phase 2:** Add native Windows/macOS Electron smoke jobs to CI; the
-      Linux run still covers the headless path. Native CI results must pass
-      before marking platform verification complete.
+      Linux run still covers the headless path.
 - [x] **Phase 2:** Verify browser setting migration, old links, backups and
       rollback; exercise PGlite data restore and PostgreSQL dump verification
       in the existing upgrade tests. A live deployed PostgreSQL upgrade remains

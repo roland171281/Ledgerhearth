@@ -51,7 +51,8 @@ app.whenReady().then(async () => {
       throw new Error('Legacy desktop settings are not loaded');
     }
     const bounds = win.getBounds();
-    if (bounds.x !== 10 || bounds.y !== 30 || bounds.width !== 1000 || bounds.height !== 620) {
+    if (Math.abs(bounds.x - 10) > 2 || Math.abs(bounds.y - 30) > 2
+      || bounds.width !== 1000 || bounds.height !== 620) {
       throw new Error(`Saved legacy window bounds were not restored: ${JSON.stringify(bounds)}`);
     }
     if (bridge !== 'object') throw new Error(`Preload bridge missing: ${bridge}`);
