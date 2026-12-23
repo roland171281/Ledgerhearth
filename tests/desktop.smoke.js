@@ -18,7 +18,7 @@ const legacyUserDataDir = path.join(appDataDir, 'mytodos');
 fs.mkdirSync(legacyUserDataDir, { recursive: true });
 fs.writeFileSync(path.join(legacyUserDataDir, 'window.json'), JSON.stringify({
   maximized: false,
-  bounds: { x: 40, y: 30, width: 1024, height: 680 },
+  bounds: { x: 10, y: 30, width: 1000, height: 620 },
 }));
 useLegacyUserDataPath();
 const externalUrls = [];
@@ -51,7 +51,7 @@ app.whenReady().then(async () => {
       throw new Error('Legacy desktop settings are not loaded');
     }
     const bounds = win.getBounds();
-    if (bounds.x !== 40 || bounds.y !== 30 || bounds.width !== 1024 || bounds.height !== 680) {
+    if (bounds.x !== 10 || bounds.y !== 30 || bounds.width !== 1000 || bounds.height !== 620) {
       throw new Error(`Saved legacy window bounds were not restored: ${JSON.stringify(bounds)}`);
     }
     if (bridge !== 'object') throw new Error(`Preload bridge missing: ${bridge}`);
@@ -80,7 +80,7 @@ app.whenReady().then(async () => {
     server.close();
     win.close();
     const savedState = JSON.parse(fs.readFileSync(path.join(legacyUserDataDir, 'window.json'), 'utf8'));
-    if (savedState.bounds.width !== 1024 || savedState.bounds.height !== 680 || savedState.maximized) {
+    if (savedState.bounds.width !== 1000 || savedState.bounds.height !== 620 || savedState.maximized) {
       throw new Error(`Window state was not preserved: ${JSON.stringify(savedState)}`);
     }
     fs.rmSync(appDataDir, { recursive: true, force: true });
