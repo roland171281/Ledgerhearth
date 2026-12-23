@@ -82,18 +82,28 @@ other key cancels the sequence.
 
 ## Command palette
 
-`Ctrl/Cmd+K` opens a dialog with filtered commands:
+`Ctrl/Cmd+K` opens a dialog with separate **Commands** and **Search** tabs. The
+magnifier in the sidebar logo row opens Search directly. Commands include:
 
 - create a task (the typed query becomes the title)
-- open a task by title
-- switch views
-- focus search or open filters in list/overview views
-- change the sort order
-- open tags, account settings or the shortcut overview
+- switch between task lists, Today, week, month, Overview, tags and projects
+- open account settings or the shortcut overview
 
 The palette is keyboard-operable with arrow keys, Home/End, Enter and Escape.
 Focus returns to the previously focused element when it closes, unless that
 element was the document body.
+
+In **Search**, type words to search readable tasks, projects, project pages,
+task and project comments, and diary notes. All words must match; each word
+can match the start of a longer word. Search does not include tags,
+waiting-for fields or subtask notes. Filter badges narrow the result type;
+after a search completes, they show matching counts. When opened from a
+project, results can be scoped to that project. Selecting a result opens its
+task, project, page, comment or diary day. Up to 12 results are shown for one
+query.
+
+`/` is separate: it focuses the current view's local filter. In task lists,
+that filter matches title, tags, waiting-for and note text.
 
 ## Reserved browser shortcuts
 
@@ -105,8 +115,8 @@ while the page is focused.
 
 - `public/js/components/command-palette.js` — palette dialog/listbox.
 - `public/js/components/shortcut-help.js` — `?` overview.
-- `public/js/main.js` — global shortcut dispatcher, command list and `G`
-  sequences.
+- `public/js/app/shortcuts.js` — global shortcut dispatcher, command list and
+  `G` sequences.
 - `public/js/views/task-overlay.js` — `Ctrl/Cmd+Shift+S` target through
   `addSubtaskToCurrent()`.
 

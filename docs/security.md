@@ -5,8 +5,12 @@ must match the deployment topology. It is not a substitute for a full review.
 
 ## Assets and trust boundaries
 
-- User tasks, diary entries, comments, history, and attachments are private to
-  one user (`user_id`).
+- Personal tasks, diary entries, tags, time logs, and their history are scoped
+  to their user. Project data can be shared with project members and is
+  authorized by project membership and role. An attachment remains accessible
+  to its uploader; project members can also access attachments within projects
+  they can read. Removing a member does not revoke access for that member when
+  they are the uploader.
 - The browser/Electron session is authenticated by an `HttpOnly` session cookie.
 - MCP and scripts authenticate with a bearer API token.
 - PostgreSQL is reachable only by the app container in the Compose setup.
@@ -39,7 +43,8 @@ requests it has validated. That assumption is controlled by `TRUST_PROXY`.
 
 ### Roles and user administration
 
-- `admin` manages users; `member` only accesses their own data.
+- `admin` manages user accounts. `member` cannot administer users and can
+  access personal data plus shared project data allowed by their project role.
 - Admin routes are **cookie-only**; API/MCP bearer tokens cannot manage users.
 - The first setup/bootstrap user is an admin. The oldest active user becomes
   admin when an existing installation is migrated.
@@ -133,17 +138,18 @@ headers and the app port is not directly reachable.
 
 ## Tenant isolation
 
-Every repository query includes `user_id`. Routes derive the user from the
-authenticated session, never from request bodies. Tests cover list and
-single-object isolation, including attachments, subtasks, comments, history, and
-tags.
+Routes derive the user from the authenticated session, never from request
+bodies. Repositories apply ownership or project-membership checks according to
+the resource: personal data is user-scoped, while shared project data is
+available to members with the required role. Tests cover list and single-object
+access, including attachments, subtasks, comments, history and tags.
 
 ## Attachments
 
 - Uploads are limited (15 MB JSON body, ~10 MB image).
 - MIME type is validated; only image types are accepted.
-- Downloads are scoped by user ID and served with
-  `Content-Security-Policy: default-src 'none'; sandbox`.
+- Downloads are allowed to the uploader or a member of the attachment's project
+  and are served with `Content-Security-Policy: default-src 'none'; sandbox`.
 - Attachment URLs are `GET /api/attachments/<id>`.
 
 ## Web security headers

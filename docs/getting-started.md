@@ -41,8 +41,9 @@ What it does:
   `data/pg-dev`
 
 Open <http://127.0.0.1:3000>. With no users in the database, the app shows the
-first-run setup screen. The first account becomes a normal user; there is no
-separate admin role.
+first-run setup screen. The first account becomes an administrator.
+Administrators can manage user accounts; normal members can use their own data
+and projects shared with them.
 
 Stop the server with `Ctrl+C`. The PGlite database and attachments remain under
 `data/` (ignored by Git).

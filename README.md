@@ -103,17 +103,23 @@ Start here: [docs/README.md](docs/README.md).
   `Next week`, `Clear`).
 - Floating task overlay with `Esc` to close.
 - Mouse wheel on list, priority, and due date in the overlay.
-- Rich-text notes: formatting, checklists, links, images (paste, drag & drop,
-  or upload), and resizable images stored centrally in PostgreSQL.
+- Rich-text notes: formatting, checklists, internal and external links,
+  formulas, tables, Mermaid diagrams, images (paste, drag & drop, or upload),
+  and resizable images stored centrally in PostgreSQL. See the
+  [user guide](docs/using-ledgerhearth.md) for editor and search workflows.
 - Subtasks with their own notes and drag-and-drop ordering.
-- Search across title, tags, waiting-for, and note text.
+- Global content search across tasks, projects, project pages, comments, and
+  diary notes, with type filters and project scope. `/` still focuses the
+  current view's local filter, which also matches task tags and waiting-for.
 - Tag filter popover with usage counts and removable active-filter chips.
 - Sort pills per list (priority, due, created, title; more under "More"),
   persisted locally. OVERVIEW uses one sort order for all columns.
 
 ### Keyboard
 
-- `Ctrl/Cmd+K` opens the command palette; `?` or the sidebar **?** button shows all shortcuts.
+- `Ctrl/Cmd+K` opens separate **Commands** and **Search** modes; the magnifier
+  in the sidebar logo row opens Search directly. `?` or the sidebar **?**
+  button shows all shortcuts.
 - `N` creates a task, `/` focuses the current search.
 - `Ctrl/Cmd+Shift+S` adds a subtask in the task dialog.
 - `G` sequences navigate to Inbox, Today, Overview, and Diary.
@@ -123,6 +129,9 @@ Start here: [docs/README.md](docs/README.md).
 
 - A single **PROJEKTE** category in the sidebar opens the project list.
 - Projects open in a window like tasks; the collapsible, maximizable rich-text description sits above the project's tasks.
+- Projects can also contain a navigable set of rich-text pages. Owners create,
+  edit and delete pages; members can read them. Page reordering is available
+  through the API.
 - The task area mirrors the HEUTE cockpit: one blue Aufgaben box, colored dot headings, compact rows, checkbox, priority and task comments.
 - Tasks opened from a project are inset 20 px and return to the project when closed.
 - Projects have active/completed/archived states; completion is blocked while open tasks remain.
@@ -151,8 +160,9 @@ Start here: [docs/README.md](docs/README.md).
 
 ### Multi-user and security
 
-- Strict tenant isolation by `user_id` on tasks, days, tags, history, and
-  attachments.
+- Personal tasks, diary entries, tags, and time logs are user-scoped. Shared
+  project data is available to project members according to their role; see
+  the [security guide](docs/security.md).
 - Passwords hashed with `crypto.scrypt` (`timingSafeEqual`), signed `HttpOnly`
   session cookies (`COOKIE_SECURE=auto`).
 - `TRUST_PROXY` is **off by default**; proxy headers are honored only when

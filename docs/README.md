@@ -33,6 +33,11 @@ This directory contains the canonical documentation. The top-level
 
 - [Desktop](desktop.md) — Electron client, connect dialog, Windows build.
 
+### I want to use the app
+
+- [Using Ledgerhearth](using-ledgerhearth.md) — global search, rich-text
+  formatting, project pages, internal links, backlinks and Mermaid diagrams.
+
 ### I want to understand the long-term direction
 
 - [Vision](vision.md) — product thesis, target architecture, guardrails, horizons.
@@ -49,6 +54,7 @@ This directory contains the canonical documentation. The top-level
 | [mcp.md](mcp.md) | MCP setup and tool reference |
 | [desktop.md](desktop.md) | Electron thin client and packaging |
 | [keyboard.md](keyboard.md) | Keyboard shortcuts, command palette and focus rules |
+| [using-ledgerhearth.md](using-ledgerhearth.md) | User workflows for search, the editor, project pages and links |
 | [api.md](api.md) | REST API, error codes, SSE events |
 | [migration-json.md](migration-json.md) | Import the legacy local `data.json` |
 | [troubleshooting.md](troubleshooting.md) | Symptom → cause → fix |
