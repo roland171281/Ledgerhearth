@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 const { startTestServer, createCookieClient } = require('./test-server');
+const { startBrowserCoverage, saveBrowserCoverage } = require('./browser-coverage');
 
 const CHROME = process.env.CHROME_BIN || '/usr/bin/google-chrome-stable';
 const EDITOR = '#editor-wrap .editor[contenteditable="true"]';
@@ -22,6 +23,7 @@ async function withPage(t, fn, {
   const context = await browser.newContext({ viewport });
   if (permissions.length) await context.grantPermissions(permissions);
   const page = await context.newPage();
+  let collectCoverage = false;
   const pageErrors = [];
   const consoleErrors = [];
   const badResponses = [];
@@ -44,13 +46,18 @@ async function withPage(t, fn, {
   });
 
   try {
+    collectCoverage = await startBrowserCoverage(page);
     await fn(page);
     assert.deepEqual(pageErrors, [], `Unexpected pageerror(s): ${pageErrors.join(' | ')}`);
     assert.deepEqual(consoleErrors, [], `Unexpected console.error(s): ${consoleErrors.join(' | ')}`);
     assert.deepEqual(badResponses, [], `Unexpected HTTP 404/5xx response(s): ${badResponses.join(' | ')}`);
   } finally {
-    await context.close();
-    await browser.close();
+    try {
+      if (collectCoverage) await saveBrowserCoverage(page);
+    } finally {
+      await context.close();
+      await browser.close();
+    }
   }
 }
 

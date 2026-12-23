@@ -1,0 +1,22 @@
+{
+  "all": true,
+  "clean": true,
+  "include": [
+    "desktop/**/*.js",
+    "mcp/**/*.js",
+    "public/js/**/*.js",
+    "scripts/**/*.js",
+    "server/**/*.js"
+  ],
+  "exclude": [
+    "**/node_modules/**",
+    "**/tests/**",
+    "public/vendor/**"
+  ],
+  "reporter": [
+    "text-summary",
+    "html",
+    "lcov"
+  ],
+  "reports-dir": "coverage"
+}

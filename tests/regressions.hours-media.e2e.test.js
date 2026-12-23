@@ -116,22 +116,25 @@ test('regression: image resize keeps pixel width and the frame stays in the edit
     assert.ok(handle.x + handle.width <= editor.x + editor.width + 1);
     assert.ok(handle.y + handle.height <= editor.y + editor.height + 1);
 
-    // A layout change before a selected image (e.g. a new block from Enter)
-    // moves the image and must move the floating frame with it.
+    // A new block before a selected image moves it and must move its frame too.
     await img.click();
     const imageBefore = await img.boundingBox();
     const frameBefore = await page.locator('#editor-wrap .img-frame').boundingBox();
     await page.evaluate(() => {
       const image = document.querySelector('#editor-wrap .editor img');
       const ed = document.querySelector('#editor-wrap .editor');
-      image.style.marginTop = '40px';
+      ed.style.overflowAnchor = 'none';
+      const block = document.createElement('p');
+      block.textContent = 'Layout change';
+      const anchor = image.parentElement === ed ? image : image.parentElement;
+      anchor.before(block);
       ed.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertParagraph' }));
     });
     await page.waitForTimeout(250);
     const imageAfter = await img.boundingBox();
     const frameAfter = await page.locator('#editor-wrap .img-frame').boundingBox();
     assert.ok(imageBefore && frameBefore && imageAfter && frameAfter);
-    assert.ok(imageAfter.y > imageBefore.y + 5, 'layout change must move the image down');
+    assert.ok(imageAfter.y > imageBefore.y + 5, `layout change must move the image down (${imageBefore.y} -> ${imageAfter.y})`);
     assert.ok(frameAfter.y > frameBefore.y + 5, 'the frame must follow the image');
     assert.ok(Math.abs(frameAfter.y - (imageAfter.y - 3)) < 3, 'frame must stay aligned with the image');
 

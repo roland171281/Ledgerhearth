@@ -87,6 +87,7 @@ Requirements:
 ./scripts/run-tests.sh static     # HTML/module/CSS contracts
 ./scripts/run-tests.sh e2e        # real Chrome
 ./scripts/run-tests.sh all        # everything
+npm run test:coverage             # all suites + Node and browser coverage reports
 ```
 
 Test types:
@@ -102,6 +103,20 @@ Test types:
 The runner uses Electron as the Node runtime by default; CI overrides
 `ELECTRON_BIN` to use Node 22. Run suites in separate processes; combined runs
 can hang in some environments. Use `--verbose` for full TAP output.
+
+`npm run test:coverage` runs the complete test runner and desktop smoke test,
+then writes combined V8 coverage reports to `coverage/` (text summary, HTML,
+and LCOV). CI uploads these reports as a private seven-day artifact; coverage
+percentages do not fail the build. C8 collects server, MCP, desktop, script,
+and frontend modules; desktop smoke runs inside the same C8 process, and the
+shared Playwright helper adds Chromium coverage for first-party `public/js/`
+modules. Playwright notes that coverage can still
+reset during navigation even when reset is disabled, so browser figures may
+undercount scripts across full page navigations. Vendor code and tests are
+excluded, and `all` includes unvisited application modules in the report.
+Open `coverage/index.html` for file-level details. The first run is a baseline:
+no percentage threshold is enforced until the team has reviewed the measured
+scope and current coverage.
 
 Remote MCP is covered by `tests/mcp.http.test.js` (Streamable HTTP handshake,
 tools, per-user isolation, revoked tokens). Local stdio MCP remains covered by

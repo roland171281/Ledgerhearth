@@ -22,7 +22,7 @@ const root = path.join(__dirname, '..');
 const baseline = require('./architecture.baseline.json');
 const SOURCE_EXTS = new Set(['.js', '.css']);
 const EXCLUDED_DIRS = new Set([
-  'node_modules', 'vendor', 'locales', 'backups', 'data', 'dist', 'dist-win',
+  'node_modules', 'vendor', 'locales', 'backups', 'coverage', 'data', 'dist', 'dist-win',
   '.git', '.github', 'test-env',
 ]);
 const KNOWN_LAYERS = new Set(['tokens', 'base', 'layout', 'components', 'views', 'overlays']);

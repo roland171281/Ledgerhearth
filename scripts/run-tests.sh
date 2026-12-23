@@ -77,6 +77,7 @@ FAST_TESTS=(
   tests/api.tasks.test.js
   tests/api.version.test.js
   tests/auth.unit.test.js
+  tests/browser-coverage.unit.test.js
   tests/api.document-format.test.js
   tests/db.migrator.test.js
   tests/documents.unit.test.js
@@ -107,6 +108,7 @@ E2E_TESTS=(
   tests/ui.week.e2e.test.js
   tests/ui.views.e2e.test.js
   tests/ui.editor-integration.e2e.test.js
+  tests/ui.editor-block-cleanup.e2e.test.js
   tests/ui.interactions.e2e.test.js
   tests/ui.heute-projects.e2e.test.js
   tests/ui.projects.e2e.test.js
@@ -132,6 +134,7 @@ E2E_TESTS=(
 
 UNIT_TESTS=(
   tests/auth.unit.test.js
+  tests/browser-coverage.unit.test.js
   tests/documents.unit.test.js
   tests/documents.links.unit.test.js
   tests/documents.blocks.unit.test.js
