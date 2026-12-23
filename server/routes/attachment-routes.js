@@ -33,9 +33,13 @@ function createAttachmentRoutes({ store }) {
       const buffer = Buffer.from(b64, 'base64');
       const filename = body.filename || `img-${Date.now()}${ext}`;
       const projectId = body.projectId ? String(body.projectId) : null;
+      const taskId = body.taskId ? String(body.taskId) : null;
       if (projectId) {
         const project = await store.getProject(userId, projectId);
-        if (!project || !['owner', 'editor'].includes(project.role)) {
+        const task = taskId ? await store.getTaskById(userId, taskId) : null;
+        const canAttachToOwnedTask = task && task.projectId === projectId
+          && ['owner', 'editor'].includes(task.accessRole);
+        if (!project || (!['owner', 'editor'].includes(project.role) && !canAttachToOwnedTask)) {
           sendError(res, 403, ERROR_CODES.FORBIDDEN, 'Keine Berechtigung für dieses Projekt');
           return true;
         }

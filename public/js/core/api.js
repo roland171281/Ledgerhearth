@@ -179,8 +179,8 @@ export const api = (() => {
     restoreTask: (taskId, rev) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/restore`, { rev }),
     listTrash: () => request('GET', '/api/trash'),
 
-    saveImage: async (mime, base64, filename, projectId = null) => {
-      const res = await request('POST', '/api/attachments', { mime, base64, filename, projectId });
+    saveImage: async (mime, base64, filename, projectId = null, taskId = null) => {
+      const res = await request('POST', '/api/attachments', { mime, base64, filename, projectId, taskId });
       return res.url;
     },
 

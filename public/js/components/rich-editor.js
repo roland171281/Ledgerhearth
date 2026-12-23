@@ -51,12 +51,13 @@ import { runInit07 } from './rich-editor/init-07.js';
  */
 function buildEditor(wrap, getHtml, setHtml, {
   getProjectId = null,
+  getTaskId = null,
   getLinkContext = null,
   onInternalLink = null,
   readOnly = false,
 } = {}) {
   const __ctx = {
-    wrap, getHtml, setHtml, getProjectId, getLinkContext, onInternalLink, readOnly,
+    wrap, getHtml, setHtml, getProjectId, getTaskId, getLinkContext, onInternalLink, readOnly,
     api, iconSvg, tr, highlightCodeBlocks, renderMermaidBlocks,
     getSelectedMermaidPreview, clearMermaidSelection, selectMermaidPreview, mermaidSourceForPreview, removeMermaidBlock,
     ...pasteHelpers, ...mathDom, ...editorHelpers, ...screenshot,

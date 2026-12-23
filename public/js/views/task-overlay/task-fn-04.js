@@ -55,6 +55,7 @@ export function installTaskFn04(__ctx) {
         );
       }, {
         getProjectId: () => t.projectId,
+        getTaskId: () => t.id,
         onInternalLink: navigateInternal,
         readOnly: t.accessRole === 'viewer',
       });
@@ -71,6 +72,7 @@ export function installTaskFn04(__ctx) {
       __ctx.queueMutation('task-note:' + t.id, (opts) => __ctx.patchTaskRemote(t.id, { note: t.note }, opts));
     }, {
       getProjectId: () => t.projectId,
+      getTaskId: () => t.id,
       getLinkContext: () => ({ sourceType: 'task', sourceId: t.id, projectId: t.projectId, data: __ctx.getData() }),
       onInternalLink: navigateInternal,
       readOnly: t.accessRole === 'viewer',

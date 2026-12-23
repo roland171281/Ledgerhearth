@@ -77,6 +77,20 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     assert.equal(att.status, 201);
     const aliceAtt = await alice('GET', att.data.url);
     assert.equal(aliceAtt.status, 200);
+    await alice('PATCH', `/api/projects/${project.id}/members/${bob.id}`, { role: 'viewer' });
+    assert.equal((await bobClient('PATCH', `/api/tasks/${task.id}`, { title: 'Eigene Aufgabe' })).status, 200);
+    assert.equal((await bobClient('POST', '/api/attachments', {
+      mime: 'image/png', base64: png, filename: 'viewer-project.png', projectId: project.id,
+    })).status, 403, 'project viewers cannot upload arbitrary project attachments');
+    const taskAttachment = await bobClient('POST', '/api/attachments', {
+      mime: 'image/png', base64: png, filename: 'owned-task.png', projectId: project.id, taskId: task.id,
+    });
+    assert.equal(taskAttachment.status, 201, 'task owners can attach images to their own project tasks');
+    assert.equal((await alice('GET', taskAttachment.data.url)).status, 200);
+    assert.equal((await bobClient('POST', '/api/attachments', {
+      mime: 'image/png', base64: png, filename: 'wrong-task.png', projectId: project.id, taskId: 'missing-task',
+    })).status, 403, 'task ID must identify an editable task in this project');
+    await alice('PATCH', `/api/projects/${project.id}/members/${bob.id}`, { role: 'owner' });
     const daveClient = createCookieClient(srv.baseUrl);
     await daveClient('POST', '/api/auth/login', { username: 'dave', password: 'geheim' });
     assert.equal((await daveClient('GET', att.data.url)).status, 404);
