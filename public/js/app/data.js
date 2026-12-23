@@ -39,7 +39,7 @@ export function createAppData(__ctx) {
       const line = __ctx.$('#version-line');
       if (line) {
         const dbLabel = info.database === 'pg' ? 'PostgreSQL' : 'PGlite';
-        line.textContent = `myTODOs v${info.appVersion} · __ctx.${dbLabel}`;
+        line.textContent = `Ledgerhearth v${info.appVersion} · ${dbLabel}`;
       }
     } catch {
       // The footer is decorative; a failed version request must not block the app.

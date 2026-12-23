@@ -3,6 +3,10 @@
 const { app, BrowserWindow } = require('electron');
 const { registerIpc } = require('./ipc');
 const { createWindow } = require('./window');
+const { useLegacyUserDataPath } = require('./config');
+
+// Electron otherwise changes its userData directory with the package name.
+useLegacyUserDataPath();
 
 app.whenReady().then(() => {
   registerIpc();

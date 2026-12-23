@@ -109,7 +109,7 @@ async function stopLocal() {
   let pid = readPid();
   if (!pid || !isRunning(pid) || !isOurServer(pid)) {
     const found = findServerPids();
-    if (found.length > 1) fail(`Multiple myTODOs server processes found (${found.join(', ')}); refusing to stop`);
+    if (found.length > 1) fail(`Multiple Ledgerhearth server processes found (${found.join(', ')}); refusing to stop`);
     pid = found[0] || null;
   }
   if (!pid) return false;

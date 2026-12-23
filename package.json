@@ -1,7 +1,7 @@
 {
-  "name": "mytodos",
+  "name": "ledgerhearth",
   "version": "1.9.0",
-  "description": "GTD Todo-App mit Diary (Multi-User Server, Web, Electron & MCP)",
+  "description": "Aufgaben, Projekte, Dokumente, Tagebuch und Zeiterfassung (Web, Electron & MCP)",
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",

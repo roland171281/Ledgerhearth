@@ -1,4 +1,4 @@
-# Vision: myTODOs – der ruhige Ort für Projektkontext
+# Vision: Ledgerhearth – der ruhige Ort für Projektkontext
 
 Status: **Vision / langer Horizont** (2026-12-18). Dieses Dokument beschreibt
 das Warum und das Erlebnis; die Umsetzung steht in den verlinkten Tickets. Es
@@ -26,7 +26,7 @@ kann.
 
 ## Leitbild
 
-> **myTODOs ist der Ort, an dem dein Projekt sich selbst erklärt.**
+> **Ledgerhearth ist der Ort, an dem dein Projekt sich selbst erklärt.**
 
 Du legst ab, was dich gerade beschäftigt: einen Gedanken, eine Aufgabe, einen
 Link, eine Entscheidung, ein Zitat aus dem Chat. Es landet im Zusammenhang des
@@ -39,7 +39,7 @@ sichtbar und rückholbar. Die Maschine entwirft, du entscheidest.
 So bekommst du den Kopf frei: Das System erinnert sich, damit du es nicht
 musst.
 
-Die Komposition dahinter: myTODOs startet als System des Handelns (GTD) und
+Die Komposition dahinter: Ledgerhearth startet als System des Handelns (GTD) und
 wächst zum Ort für das System of record (Dokumente, Entscheidungen, Verlauf,
 Links) und das System of intelligence (Suche, KI, MCP). Der Kern ist nicht die
 Suite, sondern der Projektkontext, in den alles mündet. Der niedrigste Aufwand

@@ -37,7 +37,7 @@ function createWindow() {
     y: state.bounds ? state.bounds.y : undefined,
     minWidth: 980,
     minHeight: 640,
-    title: 'myTODOs',
+    title: 'Ledgerhearth',
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#1a1c22', symbolColor: '#d7dade', height: 34 } } : {}),
     backgroundColor: '#f4f2ee',
     webPreferences: {

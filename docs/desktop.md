@@ -1,6 +1,6 @@
 # Desktop client
 
-The Electron app is a **thin client**: it loads the web UI from the myTODOs
+The Electron app is a **thin client**: it loads the web UI from the Ledgerhearth
 server. It does not keep a local task database.
 
 ## Start
@@ -25,6 +25,8 @@ Without a configured server URL, the app shows
 [`desktop/connect.html`](../desktop/connect.html). Enter the server URL; it is
 validated as `http://` or `https://` and stored in the Electron `userData`
 directory as `config.json`.
+The app continues to use the existing `mytodos` user-data directory after the
+Ledgerhearth rename, preserving the saved server URL and window state.
 
 Change it later via **Account → Change server URL**.
 
@@ -77,7 +79,7 @@ The script:
 1. copies the app, `public/`, `desktop/`, `mcp/`, root wrappers, and metadata
 2. downloads the matching Windows Electron build
 3. creates `start.cmd`
-4. writes `dist-win/myTODOs-windows.zip`
+4. writes `dist-win/Ledgerhearth-windows.zip`
 
 Tester instructions: unzip, run `start.cmd`, enter the server URL. No Node.js or
 npm is required on the tester machine.

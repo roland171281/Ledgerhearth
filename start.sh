@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts myTODOs directly via the Electron binary (no npm/Node in PATH needed)
+# Starts Ledgerhearth directly via the Electron binary (no npm/Node in PATH needed)
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ELECTRON="$DIR/node_modules/electron/dist/electron"
 

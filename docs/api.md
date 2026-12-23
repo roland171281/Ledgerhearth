@@ -1,6 +1,6 @@
 # HTTP API
 
-Base URL: the myTODOs server, for example `http://127.0.0.1:3000`.
+Base URL: the Ledgerhearth server, for example `http://127.0.0.1:3000`.
 
 The API is used by the web UI, Electron, and MCP. It is JSON over HTTP, with
 session cookies for the UI and bearer tokens for MCP/scripts.

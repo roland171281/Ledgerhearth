@@ -11,7 +11,7 @@ async function main() {
     await db.initSchema();
     const store = createStore(db);
     const stats = await store.backfillLinks();
-    console.log(`[myTODOs] Link-Backfill: ${stats.tasks} Aufgaben, ${stats.projects} Projekte, ${stats.pages} Seiten, ${stats.links} Links.`);
+    console.log(`[Ledgerhearth] Link-Backfill: ${stats.tasks} Aufgaben, ${stats.projects} Projekte, ${stats.pages} Seiten, ${stats.links} Links.`);
   } finally {
     await db.close();
   }
@@ -19,7 +19,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch((err) => {
-    console.error('[myTODOs] Link-Backfill fehlgeschlagen:', err);
+    console.error('[Ledgerhearth] Link-Backfill fehlgeschlagen:', err);
     process.exitCode = 1;
   });
 }

@@ -88,7 +88,7 @@ test('MCP stdio: initialize, tools/list, priority sort (P1 before P5), CRUD, wor
 
   // 1. Handshake & tool discovery.
   const init = await mcp.call('initialize', { protocolVersion: '2024-11-05' });
-  assert.equal(init.serverInfo.name, 'mytodos');
+  assert.equal(init.serverInfo.name, 'ledgerhearth');
 
   const { tools } = await mcp.call('tools/list');
   assert.equal(tools.length, 49);

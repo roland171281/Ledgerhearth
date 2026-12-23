@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# myTODOs – Test runner (documented)
+# Ledgerhearth – Test runner (documented)
 # ===================================
 #
 # Runs the automated tests for the Hosting/Browser version in a clean,
@@ -401,7 +401,7 @@ print(f"  {DIM}-- {color}{ok} pass, {fail} fail, {skip} skip{RESET}{DIM} (gesamt
 }
 
 # --- Dispatch ---------------------------------------------------------------
-echo "${C_BOLD}myTODOs Test Runner${C_RESET}"
+echo "${C_BOLD}Ledgerhearth Test Runner${C_RESET}"
 echo "${C_DIM}Root:    $ROOT_DIR${C_RESET}"
 echo "${C_DIM}Runtime: $ELECTRON_BIN (ELECTRON_RUN_AS_NODE=1)${C_RESET}"
 echo "${C_DIM}Suite:   $SUITE${C_RESET}"

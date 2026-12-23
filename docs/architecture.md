@@ -1,6 +1,6 @@
 # Architecture
 
-myTODOs is a multi-user web application with three clients (browser, Electron,
+Ledgerhearth is a multi-user web application with three clients (browser, Electron,
 MCP) and one HTTP/PostgreSQL backend. The frontend has no build step: the
 browser loads native ES modules directly from `public/`.
 
