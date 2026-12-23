@@ -6,6 +6,11 @@ const HUE_LABELS = {
   teal: 'Türkis', blue: 'Blau', indigo: 'Indigo', purple: 'Violett', pink: 'Pink',
 };
 
+/**
+ * Installs selection-based text highlighting in the rich editor.
+ * @param {object} __ctx Editor context with DOM, selection, history and formatting helpers.
+ * @returns {{highlightPaletteHtml: function(): string, initHighlight: function(): void}}
+ */
 export function installHighlight(__ctx) {
   function highlightPaletteHtml() {
     const swatches = __ctx.TABLE_BG_HUES.map((hue) => __ctx.TABLE_BG_TONES.map((tone) => {
@@ -23,6 +28,15 @@ export function installHighlight(__ctx) {
     return __ctx.selValid(range) && __ctx.ed.contains(range.endContainer) ? range : null;
   }
 
+  function sameSelection(expected) {
+    const current = selectedRange();
+    if (!expected || !current) return false;
+    return expected.startContainer === current.startContainer
+      && expected.startOffset === current.startOffset
+      && expected.endContainer === current.endContainer
+      && expected.endOffset === current.endOffset;
+  }
+
   function positionMenu(trigger, menu) {
     const rect = trigger.getBoundingClientRect();
     const above = window.innerHeight - rect.bottom < menu.offsetHeight + 8 && rect.top > menu.offsetHeight + 8;
@@ -37,6 +51,7 @@ export function installHighlight(__ctx) {
     const trigger = __ctx.wrap.querySelector('[data-highlight-trigger]');
     const menu = __ctx.wrap.querySelector('.highlight-menu');
     if (!trigger || !menu) return;
+    let openedSelection = null;
     const close = () => {
       menu.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
@@ -47,6 +62,7 @@ export function installHighlight(__ctx) {
     trigger.addEventListener('click', () => {
       if (__ctx.readOnly) return;
       __ctx.saveSel();
+      openedSelection = selectedRange()?.cloneRange() || null;
       for (const button of menu.querySelectorAll('[data-highlight-choice]')) button.disabled = !selectedRange();
       menu.hidden = !menu.hidden;
       trigger.setAttribute('aria-expanded', String(!menu.hidden));
@@ -78,7 +94,7 @@ export function installHighlight(__ctx) {
       if (!trigger.contains(event.target) && !menu.contains(event.target)) close();
     }, true);
     document.addEventListener('selectionchange', () => {
-      if (!menu.hidden && selectedRange()) close();
+      if (!menu.hidden && !sameSelection(openedSelection)) close();
     });
   }
 

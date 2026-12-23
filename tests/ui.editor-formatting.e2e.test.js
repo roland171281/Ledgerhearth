@@ -104,7 +104,7 @@ test('editor: text colors apply, clear, undo and persist', async (t) => {
     await login(page, srv.baseUrl);
     const editor = await openTask(page, 'Textfarbe');
     const trigger = page.locator('#editor-wrap [data-text-color-trigger]');
-    const menu = page.locator('#editor-wrap .text-color-menu');
+    const menu = page.locator('#editor-wrap .text-color-menu[aria-label="Textfarbe"]');
 
     assert.equal(await page.locator('#editor-wrap .editor-toolbar [data-text-color-trigger]').count(), 0);
     await selectText(page, EDITOR, 'Farbig');
@@ -113,7 +113,7 @@ test('editor: text colors apply, clear, undo and persist', async (t) => {
     await trigger.click();
     await menu.waitFor();
     const palette = await page.evaluate(() => {
-      const grid = document.querySelector('#editor-wrap .text-color-grid');
+      const grid = document.querySelector('#editor-wrap .text-color-menu[aria-label="Textfarbe"] .text-color-grid');
       const buttons = [...grid.querySelectorAll('.text-color-swatch')];
       return {
         count: buttons.length,
@@ -283,11 +283,11 @@ test('editor: tables insert, edit via table bar, paste HTML/Markdown and persist
     });
     const bar = page.locator('#editor-wrap .table-bar');
     await bar.waitFor();
-    assert.equal(await bar.locator('[data-table-action]').count(), 6);
+    assert.equal(await bar.locator('[data-table-action]').count(), 9);
     assert.deepEqual(
       await bar.locator('[data-table-action]').evaluateAll((els) => els.map((el) => el.dataset.tableAction)),
-      ['row-add', 'col-add', 'row-del', 'col-del', 'bg-menu', 'table-del'],
-      'Table bar must expose editing + background actions, without alignment arrows',
+      ['row-add', 'col-add', 'row-del', 'col-del', 'cell-align-left', 'cell-align-center', 'cell-align-right', 'bg-menu', 'table-del'],
+      'Table bar must expose editing, alignment and background actions',
     );
 
     // Add/remove rows and columns through the contextual table bar.

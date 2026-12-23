@@ -32,7 +32,7 @@ export function installFormatting(__ctx) {
   
     function cleanupEmptyHeadings() {
       for (const h of __ctx.ed.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
-        if (h.textContent.trim() || h.querySelector('img')) continue;
+        if (h.textContent.replace(/[\u200B\uFEFF\u00A0\s]/g, '') || h.querySelector('img')) continue;
         const sel = window.getSelection();
         const ownsCaret = sel && sel.rangeCount && h.contains(sel.anchorNode);
         const paragraph = document.createElement('p');
@@ -40,6 +40,20 @@ export function installFormatting(__ctx) {
         h.replaceWith(paragraph);
         if (ownsCaret) __ctx.placeCaret(paragraph, true);
       }
+    }
+
+    function prepareHeadingDelete(event) {
+      if (!['deleteContentBackward', 'deleteContentForward'].includes(event.inputType)) return;
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+      const range = selection.getRangeAt(0);
+      const node = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+      const heading = node.closest?.('h1, h2, h3, h4, h5, h6');
+      if (!heading || !heading.nextElementSibling || range.toString() !== heading.textContent) return;
+      const paragraph = document.createElement('p');
+      for (const attr of heading.attributes) paragraph.setAttribute(attr.name, attr.value);
+      while (heading.firstChild) paragraph.append(heading.firstChild);
+      heading.replaceWith(paragraph);
     }
   
   
@@ -269,5 +283,5 @@ export function installFormatting(__ctx) {
       __ctx.updateBlockLabel();
     }
 
-  return { currentBlock, placeCaret, cleanupEmptyHeadings, insertCallout, isInlineElement, splitInlineAtMarker, cleanupEmptyInline, clearRangeInBlock, clearBlockFormatting, clearFormatting };
+  return { currentBlock, placeCaret, cleanupEmptyHeadings, prepareHeadingDelete, insertCallout, isInlineElement, splitInlineAtMarker, cleanupEmptyInline, clearRangeInBlock, clearBlockFormatting, clearFormatting };
 }

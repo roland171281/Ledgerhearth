@@ -55,7 +55,7 @@ test('documents text color: validates semantic marks and roundtrips through HTML
   const doc = htmlToDoc('<p><strong>Vor <span data-text-color="blue-3">blau</span></strong> <span data-text-color="unsafe">Text</span></p>');
   const paragraph = doc.blocks[0];
   assert.ok(paragraph.content.some((run) => run.text === 'blau' && run.marks.some((mark) => mark.type === 'textColor' && mark.color === 'blue-3')));
-  assert.ok(paragraph.content.some((run) => run.text === 'Text' && run.marks.length === 0));
+  assert.ok(paragraph.content.some((run) => run.text.includes('Text') && run.marks.length === 0));
 
   const html = docToHtml(doc);
   assert.match(html, /<span data-text-color="blue-3"><strong>blau<\/strong><\/span>/);

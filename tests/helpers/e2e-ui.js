@@ -30,6 +30,8 @@ async function withPage(t, fn, {
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
     const text = msg.text();
+    // HTTP failures are reported below with their request URL.
+    if (/status of 404 \(Not Found\)/i.test(text)) return;
     if (allow401 && /status of 401\b/i.test(text)) return;
     if (allowStatuses.some((code) => new RegExp(`status of ${code}\\b`, 'i').test(text))) return;
     consoleErrors.push(text);

@@ -10,10 +10,12 @@ export function runInit07(__ctx) {
     __ctx.ed.addEventListener('beforeinput', (e) => {
       if (e.inputType === 'historyUndo') { e.preventDefault(); __ctx.undo(); }
       else if (e.inputType === 'historyRedo') { e.preventDefault(); __ctx.redo(); }
+      else __ctx.prepareHeadingDelete(e);
     });
   
   
     __ctx.ed.addEventListener('input', () => {
+      __ctx.cleanupEmptyHeadings();
       __ctx.highlightCodeBlocks(__ctx.ed);
       __ctx.renderMermaidBlocks(__ctx.ed);
       if (__ctx.maybeConvertMathTyping()) { __ctx.updateSlash(); __ctx.updateBlockLabel(); return; }
@@ -177,7 +179,7 @@ export function runInit07(__ctx) {
       __ctx.saveSel();
       for (const item of items) {
         const file = item.getAsFile();
-        if (file) await __ctx.insertImageFile(file, (html) => { __ctx.ensureHistoryBase(); __ctx.restoreSel(true); document.execCommand('insertHTML', false, html); __ctx.setHtml(__ctx.currentHtml()); __ctx.applyClipboardImageWidth(); __ctx.commitHistory(); }, __ctx.getProjectId);
+        if (file) await __ctx.insertImageFile(file, (html) => { __ctx.ensureHistoryBase(); __ctx.restoreSel(true); document.execCommand('insertHTML', false, html); __ctx.setHtml(__ctx.currentHtml()); __ctx.applyClipboardImageWidth(); __ctx.commitHistory(); }, __ctx.getProjectId, __ctx.getTaskId);
       }
     });
   
@@ -219,7 +221,7 @@ export function runInit07(__ctx) {
       __ctx.saveSel();
       const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
       for (const f of files) {
-        await __ctx.insertImageFile(f, (html) => { __ctx.ensureHistoryBase(); __ctx.restoreSel(true); document.execCommand('insertHTML', false, html); __ctx.setHtml(__ctx.currentHtml()); __ctx.commitHistory(); }, __ctx.getProjectId);
+        await __ctx.insertImageFile(f, (html) => { __ctx.ensureHistoryBase(); __ctx.restoreSel(true); document.execCommand('insertHTML', false, html); __ctx.setHtml(__ctx.currentHtml()); __ctx.commitHistory(); }, __ctx.getProjectId, __ctx.getTaskId);
       }
     });
   

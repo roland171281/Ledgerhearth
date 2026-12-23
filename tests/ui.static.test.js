@@ -226,7 +226,7 @@ test('UI contract: editor tables, compact typography and table background palett
 
   // Compact paragraph spacing from Enter and neutral header row.
   assert.match(components, /\.editor p \{ margin: 0 0 \.3em; \}/);
-  assert.match(components, /\.editor th \{ background: transparent; font-weight: 650; \}/);
+  assert.match(components, /\.editor th \{ background: transparent; font-weight: inherit; \}/);
 
   // Palette: 10 hues x 4 tones + legacy values, all theme-aware via color-mix.
   const hues = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];

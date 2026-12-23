@@ -6,6 +6,11 @@ const TEXT_COLOR_LABELS = {
   teal: 'Türkis', blue: 'Blau', indigo: 'Indigo', purple: 'Violett', pink: 'Pink',
 };
 
+/**
+ * Installs selection-based text color controls in the rich editor.
+ * @param {object} __ctx Editor context with DOM, selection, history and formatting helpers.
+ * @returns {{textColorPaletteHtml: function(): string, initTextColor: function(): void}}
+ */
 export function installTextColor(__ctx) {
   function textColorPaletteHtml() {
     const swatches = __ctx.TABLE_BG_HUES.map((hue) => __ctx.TABLE_BG_TONES.map((tone) => {
@@ -21,6 +26,15 @@ export function installTextColor(__ctx) {
     if (!selection || !selection.rangeCount || selection.isCollapsed) return null;
     const range = selection.getRangeAt(0);
     return __ctx.selValid(range) && __ctx.ed.contains(range.endContainer) ? range : null;
+  }
+
+  function sameSelection(expected) {
+    const current = selectedRange();
+    if (!expected || !current) return false;
+    return expected.startContainer === current.startContainer
+      && expected.startOffset === current.startOffset
+      && expected.endContainer === current.endContainer
+      && expected.endOffset === current.endOffset;
   }
 
   function selectedTextGroups(range) {
@@ -67,6 +81,13 @@ export function installTextColor(__ctx) {
     range.setEnd(lastPoint.node, lastPoint.end);
     const fragment = range.extractContents();
     stripColors(fragment);
+    let ancestor = firstPoint.node.parentElement;
+    while (ancestor && ancestor !== __ctx.ed) {
+      if (ancestor.hasAttribute('data-text-color') && !ancestor.textContent.trim()) {
+        ancestor.removeAttribute('data-text-color');
+      }
+      ancestor = ancestor.parentElement;
+    }
     if (!fragment.firstChild) return null;
     let first = fragment.firstChild;
     let last = fragment.lastChild;
@@ -119,8 +140,9 @@ export function installTextColor(__ctx) {
 
   function initTextColor() {
     const trigger = __ctx.wrap.querySelector('[data-text-color-trigger]');
-    const menu = __ctx.wrap.querySelector('.text-color-menu');
+    const menu = __ctx.wrap.querySelector('.text-color-menu:not(.highlight-menu)');
     if (!trigger || !menu) return;
+    let openedSelection = null;
     const close = () => {
       menu.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
@@ -132,6 +154,7 @@ export function installTextColor(__ctx) {
       if (__ctx.readOnly) return;
       __ctx.saveSel();
       const range = selectedRange();
+      openedSelection = range?.cloneRange() || null;
       for (const button of menu.querySelectorAll('[data-text-color-choice]')) {
         button.disabled = !range;
       }
@@ -157,7 +180,7 @@ export function installTextColor(__ctx) {
       if (!trigger.contains(event.target) && !menu.contains(event.target)) close();
     }, true);
     document.addEventListener('selectionchange', () => {
-      if (!menu.hidden && selectedRange()) close();
+      if (!menu.hidden && !sameSelection(openedSelection)) close();
     });
   }
 

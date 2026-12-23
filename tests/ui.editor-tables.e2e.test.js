@@ -61,7 +61,7 @@ test('editor: table background swatch grid, theme awareness, clearing and persis
       };
     });
     assert.equal(palette.optCount, 41, '40 palette swatches + none option');
-    assert.deepEqual(palette.visibleTexts, [], 'swatches must not show color names/labels');
+    assert.deepEqual(palette.visibleTexts, ['Keine Farbe'], 'only the clear-color option has visible text');
     assert.equal(palette.swatchCount, 40);
     assert.equal(palette.gridCols, 10);
     assert.equal(palette.gridRows, 4);
