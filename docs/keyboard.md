@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-myTODOs uses a layered shortcut model: one global command palette, focus-scoped
+Ledgerhearth uses a layered shortcut model: one global command palette, focus-scoped
 single keys, and optional `G` navigation sequences.
 
 ## Global

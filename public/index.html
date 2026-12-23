@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' data: blob: appimg:; connect-src 'self'; style-src 'self' 'unsafe-inline'" />
-  <title>myTODOs</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='4'/%3E%3Cpath d='m8.5 12 2.5 2.5 4.5-5'/%3E%3C/svg%3E" />
+  <title>Ledgerhearth</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2056%2056%22%3E%3Cstyle%3E.mark%7Bfill%3A%2310202d%7D%40media%20%28prefers-color-scheme%3Adark%29%7B.mark%7Bfill%3A%23f8f6f1%7D%7D%3C%2Fstyle%3E%3Cg%20transform%3D%22translate%284%203%29%22%20class%3D%22mark%22%3E%3Cpath%20d%3D%22M2%2028V15c0-1.6.8-3%202.2-3.8L21.8.8a4.4%204.4%200%200%201%204.4%200l17.6%2010.4A4.4%204.4%200%200%201%2046%2015v13h-6V16.2L24%206.7%208%2016.2V28z%22%2F%3E%3Cpath%20d%3D%22M2%2030c9.8%200%2017%202.4%2022%207%205-4.6%2012.2-7%2022-7v5c-10%200-17.3%202.4-22%207-4.7-4.6-12-7-22-7zm0%207c9.8%200%2017%202.5%2022%207%205-4.5%2012.2-7%2022-7v5c-10%200-17.3%202.5-22%207-4.7-4.5-12-7-22-7z%22%2F%3E%3Cpath%20fill%3D%22%23e99851%22%20d%3D%22M24.6%2010c.5%205.4-7.9%207.3-7.9%2013.5%200%204%202.8%206.6%206.2%207.4-1.5-2.2-1.1-4.8%201.8-7.4%202.5%202.1%203.2%204.6%201.8%207.4%203.3-.9%205.4-3.4%205.4-7.2%200-3.1-1.8-5.7-3-7.1-.1%202.1-.8%202.8-.8%202.8.2-4.2-1.3-7.2-3.5-9.4z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" />
   <link rel="stylesheet" href="styles/main.css" />
 </head>
 <body>
   <aside id="sidebar">
     <div class="logo">
-      <span class="logo-brand"><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></svg>myTODOs</span>
+      <span class="logo-brand"><svg class="logo-icon" viewBox="0 0 48 52" aria-hidden="true"><path fill="currentColor" d="M2 28V15c0-1.6.8-3 2.2-3.8L21.8.8a4.4 4.4 0 0 1 4.4 0l17.6 10.4A4.4 4.4 0 0 1 46 15v13h-6V16.2L24 6.7 8 16.2V28z"/><path fill="currentColor" d="M2 30c9.8 0 17 2.4 22 7 5-4.6 12.2-7 22-7v5c-10 0-17.3 2.4-22 7-4.7-4.6-12-7-22-7zm0 7c9.8 0 17 2.5 22 7 5-4.5 12.2-7 22-7v5c-10 0-17.3 2.5-22 7-4.7-4.5-12-7-22-7z"/><path class="logo-flame" d="M24.6 10c.5 5.4-7.9 7.3-7.9 13.5 0 4 2.8 6.6 6.2 7.4-1.5-2.2-1.1-4.8 1.8-7.4 2.5 2.1 3.2 4.6 1.8 7.4 3.3-.9 5.4-3.4 5.4-7.2 0-3.1-1.8-5.7-3-7.1-.1 2.1-.8 2.8-.8 2.8.2-4.2-1.3-7.2-3.5-9.4z"/></svg><span>Ledgerhearth</span></span>
       <button id="global-search-btn" class="logo-search-btn" type="button" title="Inhalte suchen · Ctrl+K" aria-label="Inhalte suchen" data-testid="global-search-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
       </button>
@@ -21,7 +21,7 @@
     <div class="sidebar-footer">
       <button id="theme-btn" class="theme-btn" data-testid="theme-btn" title="Hell/Dunkel umschalten"><svg class="ui-icon button-icon icon-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1a9 9 0 1 0 9.9 9.9Z"/></svg>Dark</button>
       <div id="account-bar" class="account-bar" data-testid="account-bar"></div>
-      <div class="version-line" id="version-line">myTODOs</div>
+      <div class="version-line" id="version-line">Ledgerhearth</div>
     </div>
   </aside>
   <main id="main" data-testid="main"></main>

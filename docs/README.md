@@ -1,4 +1,4 @@
-# myTODOs documentation
+# Ledgerhearth documentation
 
 This directory contains the canonical documentation. The top-level
 [README](../README.md) is the product landing page; details live here.

@@ -23,8 +23,9 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.logo-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.logo-icon { width: 19px; height: 19px; color: var(--icon-nav-inbox); flex: 0 0 auto; }
+.logo-brand { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: calc(16px * var(--font-scale)); }
+.logo-icon { width: 25px; height: 27px; color: var(--sidebar-text); flex: 0 0 auto; }
+.logo-flame { fill: #e99851; }
 .logo-search-btn {
   width: 34px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 9px;

@@ -19,7 +19,7 @@ async function handleMessage(msg) {
       reply(id, {
         protocolVersion: (params && params.protocolVersion) || '2024-11-05',
         capabilities: { tools: {} },
-        serverInfo: { name: 'mytodos', version: pkg.version },
+        serverInfo: { name: 'ledgerhearth', version: pkg.version },
       });
       break;
     case 'notifications/initialized':
@@ -60,4 +60,4 @@ process.stdin.on('data', (chunk) => {
   }
 });
 process.stdin.on('end', () => process.exit(0));
-process.stderr.write(`myTODOs MCP server running (API: ${API_URL})\n`);
+process.stderr.write(`Ledgerhearth MCP server running (API: ${API_URL})\n`);

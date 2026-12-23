@@ -1,4 +1,4 @@
-# myTODOs (Hosting Edition)
+# Ledgerhearth (Hosting Edition)
 
 **A multi-user GTD app for web and desktop that helps you capture, plan, and finish your work — and then gets out of your way.**
 
@@ -15,7 +15,10 @@ a central PostgreSQL database, and an MCP server for AI assistants.
 > The original local single-user version (`data/data.json`, no server) is
 > preserved on the `main` branch.
 
-![myTODOs inbox with sidebar](docs/screenshots/inbox-sidebar.png)
+> The screenshots below predate the Ledgerhearth rename and show the former
+> myTODOs branding.
+
+![Ledgerhearth inbox with sidebar](docs/screenshots/inbox-sidebar.png)
 
 | Overview | Task overlay |
 |---|---|
@@ -25,7 +28,7 @@ a central PostgreSQL database, and an MCP server for AI assistants.
 |---|---|
 | ![Day view](docs/screenshots/tagesansicht.png) | ![Tag management](docs/screenshots/tags.png) |
 
-## Why myTODOs?
+## Why Ledgerhearth?
 
 - **Capture first, decide later.** Everything starts in the INBOX and moves
   through WORKING ON, BACKLOG, WAITING, and DONE.

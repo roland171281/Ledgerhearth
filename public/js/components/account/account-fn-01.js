@@ -52,7 +52,7 @@ export function installAccountFn01(__ctx) {
         <form class="auth-card">
           <h2>${needsSetup ? __ctx.tr('Ersteinrichtung') : __ctx.tr('Anmeldung')}</h2>
           <div class="auth-sub">${needsSetup
-            ? __ctx.tr('Ersten Benutzer für diese myTODOs-Instanz anlegen.')
+            ? __ctx.tr('Ersten Benutzer für diese Ledgerhearth-Instanz anlegen.')
             : __ctx.tr('Bitte mit deinem Konto anmelden.')}</div>
           <label>${__ctx.tr('Benutzername')}
             <input id="auth-user" autocomplete="username" required />

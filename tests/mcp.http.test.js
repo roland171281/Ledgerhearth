@@ -78,7 +78,7 @@ test('MCP HTTP: handshake, tools, per-user isolation and comment editing', async
     },
   });
   assert.equal(init.status, 200);
-  assert.equal(init.json.result.serverInfo.name, 'mytodos');
+  assert.equal(init.json.result.serverInfo.name, 'ledgerhearth');
 
   const listed = await rpc(srv, alice.token, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
   assert.equal(listed.status, 200);

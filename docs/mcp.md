@@ -1,6 +1,6 @@
 # MCP server
 
-The MCP integration gives AI clients access to the myTODOs REST API in two ways:
+The MCP integration gives AI clients access to the Ledgerhearth REST API in two ways:
 
 - **stdio** for local clients (Claude Desktop, Cursor, Orca, custom agents)
 - **remote Streamable HTTP** at `POST /mcp` for server-hosted, multiuser deployments

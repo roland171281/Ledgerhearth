@@ -34,7 +34,7 @@ function createMcpHttpRoutes({ internalApiBase, onToolCall } = {}) {
     const apiClient = createApiClient({ baseUrl: internalApiBase(), token: rawToken });
 
     const server = new Server(
-      { name: 'mytodos', version: pkg.version },
+      { name: 'ledgerhearth', version: pkg.version },
       { capabilities: { tools: {} } }
     );
 

@@ -63,7 +63,7 @@ chmod 600 "$ENV_FILE"
 
 cat > "$UNIT_FILE" <<EOF
 [Unit]
-Description=myTODOs host upgrade helper
+Description=Ledgerhearth host upgrade helper
 After=network.target
 
 [Service]

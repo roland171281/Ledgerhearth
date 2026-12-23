@@ -425,7 +425,7 @@
     'Sprache des Code-Blocks': 'Code block language',
     'Ersteinrichtung': 'Initial setup',
     'Anmeldung': 'Sign in',
-    'Ersten Benutzer für diese myTODOs-Instanz anlegen.': 'Create the first user for this myTODOs instance.',
+    'Ersten Benutzer für diese Ledgerhearth-Instanz anlegen.': 'Create the first user for this Ledgerhearth instance.',
     'Bitte mit deinem Konto anmelden.': 'Please sign in with your account.',
     'Benutzername': 'Username',
     'Anzeigename (optional)': 'Display name (optional)',

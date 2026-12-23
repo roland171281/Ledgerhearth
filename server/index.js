@@ -28,15 +28,15 @@ async function main() {
         password: bootPass,
         role: 'admin',
       });
-      console.log(`[myTODOs] Bootstrap user "${bootUser}" created.`);
+      console.log(`[Ledgerhearth] Bootstrap user "${bootUser}" created.`);
     }
   }
 
   await new Promise((resolve) => server.listen(port, host, resolve));
-  console.log(`[myTODOs] Server running at http://${host}:${port} (DB: ${db.getMode()})`);
+  console.log(`[Ledgerhearth] Server running at http://${host}:${port} (DB: ${db.getMode()})`);
 
   const shutdown = async () => {
-    console.log('\n[myTODOs] Shutting down...');
+    console.log('\n[Ledgerhearth] Shutting down...');
     await close();
     await db.close();
     process.exit(0);
@@ -46,6 +46,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[myTODOs] Startup failed:', err);
+  console.error('[Ledgerhearth] Startup failed:', err);
   process.exit(1);
 });

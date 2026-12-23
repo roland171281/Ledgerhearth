@@ -84,7 +84,7 @@ function parseArgs(argv) {
 }
 
 function help() {
-  console.log(`myTODOs host upgrade
+  console.log(`Ledgerhearth host upgrade
 
 Commands:
   check                         Show version, health and available backups

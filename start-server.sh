@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts the local myTODOs server on http://127.0.0.1:3000.
+# Starts the local Ledgerhearth server on http://127.0.0.1:3000.
 # Uses embedded PostgreSQL via @electric-sql/pglite in ./data/pg-dev when
 # DATABASE_URL is unset (no Podman/Traefik required locally).
 #

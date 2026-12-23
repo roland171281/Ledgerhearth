@@ -7,6 +7,11 @@ const fs = require('fs');
 const WIN_FILE = () => path.join(app.getPath('userData'), 'window.json');
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
 
+/** Keeps the existing Electron settings directory after the package rename. */
+function useLegacyUserDataPath() {
+  app.setPath('userData', path.join(app.getPath('appData'), 'mytodos'));
+}
+
 function loadJson(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
 }
@@ -37,4 +42,4 @@ function getServerUrl() {
   return '';
 }
 
-module.exports = { WIN_FILE, CONFIG_FILE, loadJson, saveJson, normalizeServerUrl, getServerUrl };
+module.exports = { WIN_FILE, CONFIG_FILE, loadJson, saveJson, normalizeServerUrl, getServerUrl, useLegacyUserDataPath };
