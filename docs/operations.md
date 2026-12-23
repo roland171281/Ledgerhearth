@@ -15,7 +15,6 @@ TLS and forwards traffic. For local development, see
 ```sh
 git clone https://github.com/roland171281/Ledgerhearth.git Ledgerhearth
 cd Ledgerhearth
-git checkout roland171281/Hosting
 ```
 
 The repository is named Ledgerhearth. Existing clones using the former
@@ -288,7 +287,7 @@ from public networks. Do not expose the helper on a public interface.
 ### Manual fallback
 
 ```sh
-git pull origin roland171281/Hosting
+git pull origin main
 podman compose up -d --build
 ```
 

@@ -16,7 +16,6 @@ For production, see [operations.md](operations.md).
 ```sh
 git clone https://github.com/roland171281/Ledgerhearth.git Ledgerhearth
 cd Ledgerhearth
-git checkout roland171281/Hosting
 npm ci
 ```
 
