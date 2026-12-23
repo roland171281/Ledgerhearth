@@ -14,6 +14,12 @@ const { useLegacyUserDataPath, getServerUrl } = require('../desktop/config');
 
 const appDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledgerhearth-desktop-'));
 app.setPath('appData', appDataDir);
+const legacyUserDataDir = path.join(appDataDir, 'mytodos');
+fs.mkdirSync(legacyUserDataDir, { recursive: true });
+fs.writeFileSync(path.join(legacyUserDataDir, 'window.json'), JSON.stringify({
+  maximized: false,
+  bounds: { x: 40, y: 30, width: 1024, height: 680 },
+}));
 useLegacyUserDataPath();
 const externalUrls = [];
 shell.openExternal = async (url) => { externalUrls.push(url); };
@@ -33,7 +39,6 @@ app.whenReady().then(async () => {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
-  fs.mkdirSync(app.getPath('userData'), { recursive: true });
   fs.writeFileSync(path.join(app.getPath('userData'), 'config.json'), JSON.stringify({ serverUrl: origin }));
   registerIpc();
   const win = createWindow();
@@ -44,6 +49,10 @@ app.whenReady().then(async () => {
     if (!title.includes('Ledgerhearth')) throw new Error(`Unexpected title: ${title}`);
     if (app.getPath('userData') !== path.join(appDataDir, 'mytodos') || getServerUrl() !== origin) {
       throw new Error('Legacy desktop settings are not loaded');
+    }
+    const bounds = win.getBounds();
+    if (bounds.x !== 40 || bounds.y !== 30 || bounds.width !== 1024 || bounds.height !== 680) {
+      throw new Error(`Saved legacy window bounds were not restored: ${JSON.stringify(bounds)}`);
     }
     if (bridge !== 'object') throw new Error(`Preload bridge missing: ${bridge}`);
 
@@ -70,6 +79,10 @@ app.whenReady().then(async () => {
     console.log(`Desktop smoke OK: ${title}; navigation and IPC guards passed`);
     server.close();
     win.close();
+    const savedState = JSON.parse(fs.readFileSync(path.join(legacyUserDataDir, 'window.json'), 'utf8'));
+    if (savedState.bounds.width !== 1024 || savedState.bounds.height !== 680 || savedState.maximized) {
+      throw new Error(`Window state was not preserved: ${JSON.stringify(savedState)}`);
+    }
     fs.rmSync(appDataDir, { recursive: true, force: true });
     app.exit(0);
   } catch (err) {
