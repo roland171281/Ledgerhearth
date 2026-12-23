@@ -81,6 +81,7 @@ test('update check: can be disabled without network access', async () => {
   const result = await checker.check({ currentVersion: '0.2.0' });
   assert.equal(result.enabled, false);
   assert.equal(result.latest, null);
+  assert.equal(result.repo, 'roland171281/Ledgerhearth');
   assert.equal(checker.peek().enabled, false);
   assert.equal(calls.length, 0);
 });

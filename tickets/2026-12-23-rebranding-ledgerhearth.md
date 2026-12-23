@@ -33,9 +33,37 @@ checks, `./scripts/run-tests.sh all` (243 tests), and the Linux Electron smoke
 test pass. Compose interpolation was also checked for new-name, legacy-name,
 and explicit-empty cases.
 
-Phase 2 remains open for native Windows/macOS upgrades, cross-platform
-deployment checks, and decisions about the public repository and
-domain/trademark review.
+Phase 2 now has native Windows/macOS Electron smoke jobs in CI and uses the
+chosen `roland171281/Ledgerhearth` repository URL for clone instructions, CI,
+and the update-check default. The repository rename/public visibility change
+and real Windows/macOS CI runs remain pending external completion/observation.
+The preliminary naming review is recorded below. It is not legal clearance;
+official register and class-specific similarity review and domain registration
+checks remain open.
+
+## Preliminary naming review (2026-12-23)
+
+The web search did not establish whether `Ledgerhearth` is available as a mark
+or domain. It did surface nearby uses of “Hearth & Ledger” in bookkeeping and
+“Hearth Ledger” for a Valheim guide app. These are leads for comparison, not a
+finding of infringement or a substitute for searching official registers.
+
+The product is distributed as software and a self-hosted web service, so Nice
+Classes 9 (software) and 42 (software and SaaS services) are initial search
+scopes to confirm with counsel. Search the exact and similar forms including
+`Ledgerhearth`, `Ledger Hearth`, `Hearth Ledger`, and phonetic/visual variants
+in Austria, Germany and EU-wide registers. The official Austrian Office offers
+register search and professional similarity search ([see.ip](https://seeip.patentamt.at/en/markesuche),
+[search options](https://www.patentamt.at/en/ip-search/trademark-searches));
+the DPMA notes that its national register does not provide similarity search
+and directs users to EUIPO/WIPO for complete Germany coverage
+([DPMA guidance](https://www.dpma.de/recherchieren/schutzrechte-recherchieren/marken-recherchieren)).
+EUIPO's search guidance says a no-result report is not exhaustive
+([EUIPO availability](https://www.euipo.europa.eu/en/help-centre/tm/faq-search-availability)).
+
+No authoritative registrar result was obtained for a particular TLD. Check
+candidate domains such as `.com` and `.eu` directly before choosing or buying;
+domain status is independent of trademark availability.
 
 ## Ziel
 
@@ -106,13 +134,16 @@ beim Upgrade nutzbar. Es werden keine neuen Abhängigkeiten benötigt.
 
 ### Repository und Veröffentlichung
 
-- [ ] **Phase 2:** Decide the public repository destination before changing
-      clone URLs, CI badge and update-check default (`server/update-check.js`,
-      Compose, `.env.example`, docs). Explicit repository configuration must
-      continue to take precedence.
-- [ ] **Phase 2:** Check domain availability and complete an appropriate
-      similarity and trademark review for relevant countries and goods/services
-      classes before public brand use. Existing research is not legal clearance.
+- [x] **Phase 2:** Choose the existing `roland171281/myTODOs` repository as the
+      public destination and rename it to `Ledgerhearth`. Clone URLs, CI badge,
+      update-check default, Compose and `.env.example` use the new destination.
+      Explicit repository configuration continues to take precedence. The
+      remote rename and visibility change are pending a final review of private
+      repository history and customer-specific material.
+- [ ] **Phase 2:** Check candidate domain availability and complete official
+      similarity/trademark searches for Austria, Germany and the EU in the
+      appropriate goods/services classes. Preliminary web results are not legal
+      clearance or an availability finding.
 
 ## Verifikation und Abnahme
 
@@ -127,9 +158,16 @@ beim Upgrade nutzbar. Es werden keine neuen Abhängigkeiten benötigt.
       are not verified.
 - [x] `npm run test:desktop` passed and `./build-win.sh` produced the renamed
       Windows zip. The artifact has not been run on Windows.
+- [x] **Phase 2:** Add native Windows/macOS Electron smoke jobs to CI; the
+      Linux run still covers the headless path. Native CI results must pass
+      before marking platform verification complete.
 - [x] **Phase 2:** Verify browser setting migration, old links, backups and
       rollback; exercise PGlite data restore and PostgreSQL dump verification
       in the existing upgrade tests. A live deployed PostgreSQL upgrade remains
       a deployment check.
-- [ ] **Phase 2:** Run full cross-platform deployment checks and review legacy
-      identifiers for intentional compatibility and unintended renames.
+- [ ] **Phase 2:** Observe successful native Windows/macOS CI jobs and complete
+      cross-platform deployment/upgrade checks, including a real deployed
+      PostgreSQL upgrade.
+- [ ] **Phase 2:** Review and resolve public exposure of customer-specific
+      examples in the retained private repository history before changing
+      repository visibility.

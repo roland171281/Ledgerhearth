@@ -13,14 +13,13 @@ TLS and forwards traffic. For local development, see
 - Optional outside containers: Node.js 22+ for CLI scripts, Electron, or MCP
 
 ```sh
-git clone https://github.com/roland171281/myTODOs.git Ledgerhearth
+git clone https://github.com/roland171281/Ledgerhearth.git Ledgerhearth
 cd Ledgerhearth
 git checkout roland171281/Hosting
 ```
 
-The current public repository still uses the historical `myTODOs` URL. The
-clone destination uses the current product name; the remote URL will change
-after the repository destination is decided.
+The repository is named Ledgerhearth. Existing clones using the former
+`myTODOs` URL continue to work through GitHub's redirect.
 
 ## Configuration
 
@@ -54,7 +53,7 @@ openssl rand -hex 32
 | `LEDGERHEARTH_COMMIT` (`MYTODOS_COMMIT`) | git HEAD | Server | Build commit shown in `/api/version` |
 | `LEDGERHEARTH_BUILD_TIME` (`MYTODOS_BUILD_TIME`) | unset | Server | Build timestamp shown in `/api/version` |
 | `LEDGERHEARTH_UPDATE_CHECK` (`MYTODOS_UPDATE_CHECK`) | `auto` | Server | `off` disables outbound GitHub update checks |
-| `LEDGERHEARTH_UPDATE_REPO` (`MYTODOS_UPDATE_REPO`) | `roland171281/myTODOs` | Server | GitHub repo used by the admin update check |
+| `LEDGERHEARTH_UPDATE_REPO` (`MYTODOS_UPDATE_REPO`) | `roland171281/Ledgerhearth` | Server | GitHub repo used by the admin update check |
 | `LEDGERHEARTH_UPDATE_TOKEN` (`MYTODOS_UPDATE_TOKEN`) | unset | Server | Read-only GitHub token for private repositories |
 | `LEDGERHEARTH_UPGRADE_HELPER_URL` (`MYTODOS_UPGRADE_HELPER_URL`) | unset | Server | Loopback URL of the optional upgrade helper |
 | `LEDGERHEARTH_UPGRADE_HELPER_TOKEN` (`MYTODOS_UPGRADE_HELPER_TOKEN`) | unset | Server | Bearer token shared with the upgrade helper |

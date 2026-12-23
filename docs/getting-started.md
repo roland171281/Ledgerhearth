@@ -14,15 +14,14 @@ For production, see [operations.md](operations.md).
 ## Install
 
 ```sh
-git clone https://github.com/roland171281/myTODOs.git Ledgerhearth
+git clone https://github.com/roland171281/Ledgerhearth.git Ledgerhearth
 cd Ledgerhearth
 git checkout roland171281/Hosting
 npm ci
 ```
 
-The public GitHub repository still has its historical `myTODOs` name; the
-clone directory uses the current Ledgerhearth product name. See
-[operations.md](operations.md) for the repository destination note.
+The repository is named Ledgerhearth. Existing clones using the former
+`myTODOs` URL continue to work through GitHub's redirect.
 
 > Use `npm ci` for reproducible installs. Use `npm install` only when you
 > intentionally change dependencies or the lockfile.

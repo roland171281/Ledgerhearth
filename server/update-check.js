@@ -1,6 +1,6 @@
 'use strict';
 
-const DEFAULT_REPO = 'roland171281/myTODOs';
+const DEFAULT_REPO = 'roland171281/Ledgerhearth';
 const { getEnv } = require('./config/env');
 
 function normalizeVersion(value) {
@@ -74,12 +74,12 @@ function createUpdateChecker(options = {}) {
     try {
       const headers = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'myTODOS-update-check',
+        'User-Agent': 'Ledgerhearth-update-check',
       };
       if (token) headers.Authorization = `Bearer ${token}`;
       const res = await fetchImpl(url, { headers, signal: controller.signal });
       if (res.status === 404) {
-        throw new Error('GitHub-Repository nicht gefunden oder privat (MYTODOS_UPDATE_TOKEN setzen)');
+        throw new Error('GitHub-Repository nicht gefunden oder privat (LEDGERHEARTH_UPDATE_TOKEN setzen)');
       }
       if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
       return await res.json();
