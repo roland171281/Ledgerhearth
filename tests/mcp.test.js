@@ -139,6 +139,18 @@ test('MCP stdio: initialize, tools/list, priority sort (P1 before P5), CRUD, wor
 
   await mcp.callTool('start_work', { id: taskId });
   await mcp.callTool('log_work', { id: taskId, date: today, hours: 1.5 });
+  const working = JSON.parse((await mcp.callTool('get_task', { id: taskId })).content[0].text);
+  assert.equal(working.list, 'working');
+  assert.equal(working.prevList, 'inbox');
+  assert.equal(working.workHours[today], 1.5);
+  await mcp.callTool('stop_work', { id: taskId });
+  const stopped = JSON.parse((await mcp.callTool('get_task', { id: taskId })).content[0].text);
+  assert.equal(stopped.list, 'inbox');
+  assert.equal(stopped.prevList, 'inbox');
+  await mcp.callTool('log_work', { id: taskId, date: today, remove: true });
+  const removedWork = JSON.parse((await mcp.callTool('get_task', { id: taskId })).content[0].text);
+  assert.equal(removedWork.workHours?.[today], undefined);
+  assert.equal((removedWork.workDays || []).includes(today), false);
   await mcp.callTool('add_comment', { id: taskId, text: 'Notiz via MCP' });
   const withComment = JSON.parse((await mcp.callTool('get_task', { id: taskId })).content[0].text);
   const commentId = withComment.comments.find((c) => c.text === 'Notiz via MCP').id;

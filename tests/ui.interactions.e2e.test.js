@@ -214,6 +214,68 @@ test('UI E2E: Manual drag-and-drop moves Kanban card across columns and reload p
   });
 });
 
+test('UI E2E: sidebar task drops persist work and completion transitions', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const workingTask = await alice('POST', '/api/tasks', { title: 'Drop-Working', list: 'inbox' });
+  const doneTask = await alice('POST', '/api/tasks', { title: 'Drop-Done', list: 'inbox' });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="inbox"]').click();
+    await page.locator('.task[data-task-id="' + workingTask.data.id + '"] .work-btn').click();
+    await page.locator('[data-nav="working"]').click();
+    const workingRow = page.locator('.task[data-task-id="' + workingTask.data.id + '"]');
+    const workingNav = page.locator('[data-nav="working"]');
+    const from = await workingRow.boundingBox();
+    const to = await workingNav.boundingBox();
+    assert.ok(from && to);
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2);
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
+    await page.mouse.up();
+
+    await page.waitForFunction(async (id) => {
+      const response = await fetch('/api/tasks/' + id);
+      const task = await response.json();
+      return task.list === 'working';
+    }, workingTask.data.id);
+    await page.locator('[data-nav="inbox"]').click();
+    await page.locator('.task[data-task-id="' + doneTask.data.id + '"] .check').click();
+    const done = await alice('GET', `/api/tasks/${doneTask.data.id}`);
+    assert.equal(done.data.done, true);
+    assert.ok(done.data.completedAt);
+
+    await page.locator('[data-nav="done"]').click();
+    const doneRow = page.locator('.task[data-task-id="' + doneTask.data.id + '"]');
+    await doneRow.waitFor();
+    const doneBox = await doneRow.boundingBox();
+    const inboxBox = await page.locator('[data-nav="inbox"]').boundingBox();
+    assert.ok(doneBox && inboxBox);
+    await page.mouse.move(doneBox.x + doneBox.width / 2, doneBox.y + doneBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(doneBox.x + doneBox.width / 2 + 12, doneBox.y + doneBox.height / 2);
+    await page.mouse.move(inboxBox.x + inboxBox.width / 2, inboxBox.y + inboxBox.height / 2, { steps: 5 });
+    await page.mouse.up();
+
+    await page.waitForFunction(async (id) => {
+      const response = await fetch('/api/tasks/' + id);
+      const task = await response.json();
+      return task.list === 'inbox' && !task.done && task.completedAt === null;
+    }, doneTask.data.id);
+    await page.reload();
+    const workingSaved = await alice('GET', `/api/tasks/${workingTask.data.id}`);
+    const doneSaved = await alice('GET', `/api/tasks/${doneTask.data.id}`);
+    assert.equal(workingSaved.data.list, 'working');
+    assert.equal(workingSaved.data.prevList, 'inbox');
+    assert.equal(doneSaved.data.list, 'inbox');
+    assert.equal(doneSaved.data.done, false);
+    assert.equal(doneSaved.data.completedAt, null);
+  });
+});
+
 test('UI E2E: Overlay tag chips and TAGS admin rename/merge update tasks and registry', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

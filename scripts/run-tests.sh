@@ -76,6 +76,7 @@ FAST_TESTS=(
   tests/api.system.test.js
   tests/api.tasks.test.js
   tests/api.version.test.js
+  tests/server-startup.test.js
   tests/auth.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/api.document-format.test.js
@@ -99,6 +100,7 @@ FAST_TESTS=(
   tests/update-check.unit.test.js
   tests/system-status.unit.test.js
   tests/upgrade-helper.unit.test.js
+  tests/upgrade-client.unit.test.js
   tests/upgrade.unit.test.js
 )
 
@@ -148,6 +150,7 @@ UNIT_TESTS=(
   tests/update-check.unit.test.js
   tests/system-status.unit.test.js
   tests/upgrade-helper.unit.test.js
+  tests/upgrade-client.unit.test.js
   tests/upgrade.unit.test.js
 )
 
@@ -165,6 +168,7 @@ API_TESTS=(
   tests/api.system.test.js
   tests/api.tasks.test.js
   tests/api.version.test.js
+  tests/server-startup.test.js
   tests/api.document-format.test.js
   tests/db.migrator.test.js
   tests/mcp.test.js

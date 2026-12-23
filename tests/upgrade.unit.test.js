@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const http = require('node:http');
+const { execFileSync } = require('node:child_process');
 
 const {
   CONFIG,
@@ -18,6 +20,7 @@ const {
   restoreLocal,
   composeArgs,
 } = require('../scripts/upgrade.js');
+const { apply } = require('../scripts/upgrade/apply');
 
 test('upgrade: CLI parsing and required flags', () => {
   const opts = parseArgs(['apply', '--to', 'v0.3.0', '--mode', 'podman', '--yes', '--no-fetch']);
@@ -166,6 +169,78 @@ test('upgrade: backup export writes tar.gz for PGlite and gzip for PostgreSQL', 
     assert.equal(require('zlib').gunzipSync(fs.readFileSync(pgOut)).toString('utf8').includes('PostgreSQL database dump'), true);
     assert.equal(pg.bytes > 0, true);
   } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('upgrade: failed target health check restores the verified backup and previous commit', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-upgrade-rollback-'));
+  const original = { ...CONFIG };
+  const dataDir = path.join(root, 'data');
+  const repoDir = path.join(root, 'repo');
+  const stateFile = path.join(root, 'server-state');
+  const startsFile = path.join(root, 'starts');
+  let server;
+
+  try {
+    fs.mkdirSync(repoDir);
+    execFileSync('git', ['init', '-q', repoDir]);
+    execFileSync('git', ['-C', repoDir, 'config', 'user.email', 'upgrade-test@example.invalid']);
+    execFileSync('git', ['-C', repoDir, 'config', 'user.name', 'Upgrade Test']);
+    fs.writeFileSync(path.join(repoDir, 'release.txt'), 'previous');
+    execFileSync('git', ['-C', repoDir, 'add', '.']);
+    execFileSync('git', ['-C', repoDir, 'commit', '-qm', 'previous release']);
+    const previousCommit = execFileSync('git', ['-C', repoDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    fs.writeFileSync(path.join(repoDir, 'release.txt'), 'broken target');
+    execFileSync('git', ['-C', repoDir, 'commit', '-qam', 'target release']);
+    const targetCommit = execFileSync('git', ['-C', repoDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    execFileSync('git', ['-C', repoDir, 'checkout', '-q', previousCommit]);
+
+    fs.mkdirSync(dataDir);
+    fs.writeFileSync(path.join(dataDir, 'database.data'), 'verified-before-upgrade');
+    fs.writeFileSync(stateFile, previousCommit);
+    fs.writeFileSync(startsFile, '0');
+    server = http.createServer((req, res) => {
+      const state = fs.readFileSync(stateFile, 'utf8').trim();
+      if (state === 'down') {
+        res.writeHead(503).end();
+        return;
+      }
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(req.url === '/healthz'
+        ? { ok: true }
+        : { compatible: true, commit: state, appVersion: 'test', schemaVersion: '019' }));
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const statePath = JSON.stringify(stateFile);
+    const startsPath = JSON.stringify(startsFile);
+    const repoPath = JSON.stringify(repoDir);
+
+    Object.assign(CONFIG, {
+      root: repoDir,
+      dataDir,
+      backupDir: path.join(root, 'backups'),
+      pidFile: path.join(root, 'server.pid'),
+      logFile: path.join(root, 'server.log'),
+      versionUrl: `http://127.0.0.1:${address.port}/api/version`,
+      healthUrl: `http://127.0.0.1:${address.port}/healthz`,
+      timeoutMs: 50,
+      stopCmd: `printf down > ${statePath}`,
+      startCmd: `count=$(cat ${startsPath}); count=$((count + 1)); printf %s "$count" > ${startsPath}; if [ "$count" = 1 ]; then printf unhealthy-target > ${statePath}; else git -C ${repoPath} rev-parse HEAD > ${statePath}; fi`,
+    });
+
+    await assert.rejects(apply({ command: 'apply', to: targetCommit, mode: 'local', yes: true, noFetch: true }), /Healthcheck failed/);
+    assert.equal(execFileSync('git', ['-C', repoDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), previousCommit);
+    assert.equal(fs.readFileSync(path.join(repoDir, 'release.txt'), 'utf8'), 'previous');
+    assert.equal(fs.readFileSync(path.join(dataDir, 'database.data'), 'utf8'), 'verified-before-upgrade');
+    assert.equal(fs.readFileSync(startsFile, 'utf8'), '2');
+    const audit = fs.readFileSync(path.join(CONFIG.backupDir, 'upgrade-audit.jsonl'), 'utf8');
+    assert.match(audit, /"action":"apply.failed"/);
+    assert.match(audit, /"action":"rollback.success"/);
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    Object.assign(CONFIG, original);
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
