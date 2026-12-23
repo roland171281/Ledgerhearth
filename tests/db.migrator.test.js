@@ -130,6 +130,48 @@ test('DB-Migrator: refuses a database schema newer than the app', async () => {
   }
 });
 
+test('DB-Migrator: rolls back migration SQL when marker insertion fails, then applies once on retry', async () => {
+  const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
+  try {
+    await db.initSchema();
+    await db.query("DELETE FROM schema_migrations WHERE id = '019_search_documents'");
+    await db.query('DROP TABLE search_documents CASCADE');
+    for (const [table, trigger] of [
+      ['tasks', 'search_tasks_sync'], ['comments', 'search_comments_sync'], ['days', 'search_days_sync'],
+      ['projects', 'search_projects_sync'], ['project_pages', 'search_project_pages_sync'],
+      ['project_comments', 'search_project_comments_sync'], ['projects', 'search_project_membership_cleanup'],
+    ]) await db.query(`DROP TRIGGER ${trigger} ON ${table}`);
+    let injectFailure = true;
+    const failingTransaction = (fn) => db.transaction((tx) => fn({
+      exec: tx.exec,
+      query: async (sql, params = []) => {
+        if (injectFailure && sql.includes('INSERT INTO schema_migrations') && params[0] === '019_search_documents') {
+          injectFailure = false;
+          throw new Error('injected marker insert failure');
+        }
+        return tx.query(sql, params);
+      },
+    }));
+
+    await assert.rejects(
+      runMigrations({ transaction: failingTransaction, query: db.query }),
+      /injected marker insert failure/
+    );
+    const rolledBackTable = await db.query("SELECT to_regclass('search_documents') AS name");
+    const rolledBackMarker = await db.query("SELECT COUNT(*)::int AS n FROM schema_migrations WHERE id = '019_search_documents'");
+    assert.equal(rolledBackTable.rows[0].name, null);
+    assert.equal(rolledBackMarker.rows[0].n, 0);
+
+    await runMigrations({ transaction: db.transaction, query: db.query });
+    const retryTable = await db.query("SELECT to_regclass('search_documents') AS name");
+    const retryMarker = await db.query("SELECT COUNT(*)::int AS n FROM schema_migrations WHERE id = '019_search_documents'");
+    assert.equal(retryTable.rows[0].name, 'search_documents');
+    assert.equal(retryMarker.rows[0].n, 1);
+  } finally {
+    await db.close();
+  }
+});
+
 
 test('DB-Migrator: initSchema refuses a newer database on the normal start path', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-newer-schema-'));

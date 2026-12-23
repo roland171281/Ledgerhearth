@@ -61,7 +61,28 @@ Changed-line gating requires an explicit diff base and additional tooling;
 reports uploaded as CI artifacts should remain private because they contain
 source code.
 
-## Prioritized test gaps (Terra review, 2026-12-23)
+## Baseline run (2026-12-23)
+
+The first post-follow-up full coverage run completed successfully on the
+Hosting branch, including all 240 tests in 68 runner files, the Electron
+desktop smoke, and the Node/browser/desktop LCOV validation.
+
+| Metric | Result |
+| --- | ---: |
+| Statements | 87.92% (27,304 / 31,053) |
+| Lines | 87.92% (27,304 / 31,053) |
+| Branches | 73.69% (7,638 / 10,365) |
+| Functions | 84.88% (1,573 / 1,853) |
+
+Command: `ELECTRON_BIN=/home/roland/.local/share/pi-node/current/bin/node npm run test:coverage`.
+The first run using Electron as the Node test runtime
+stalled in `tests/api.auth.test.js`; rerunning with the installed Node 22
+runtime completed. Desktop smoke still ran under Electron. No coverage gate
+was introduced. The generated `coverage/` report is ignored and local.
+
+## Prioritized coverage work (Terra review, 2026-12-23)
+
+The following seven earlier priorities were implemented in commit `d420977`:
 
 1. **Desktop navigation and IPC security** — extend `tests/desktop.smoke.js`
    to exercise production window navigation and IPC boundaries. Assert that
@@ -89,9 +110,30 @@ source code.
    remove a work log. Assert original-list restoration and persisted hours or
    day removal.
 
-Treat `server/index.js` at 0% as a real entry-point coverage gap. Treat 0% in
-`desktop/preload.js` as an instrumentation boundary until renderer coverage is
-collected; the desktop smoke currently verifies its bridge but not renderer
-coverage. Interpret aggregate totals alongside component and file-level
-reports, since strong server/browser coverage can mask desktop and operator
-script gaps.
+The next five priorities from Terra's follow-up audit were implemented and
+included in the baseline above:
+
+1. **PostgreSQL backup integrity and restore** — `tests/upgrade.unit.test.js`
+   tampers with a dump, verifies rejection before destructive commands, and
+   exercises successful restore and failed `psql`. This exposed and fixed a
+   production gap: `scripts/upgrade/backup.js` now checks both manifest hash
+   and byte count before PostgreSQL restore.
+2. **Project membership revocation** — `tests/api.project-sharing.test.js`
+   verifies removed members lose task, page, attachment, and mutation access
+   while a remaining member retains access.
+3. **Migration failure atomicity** — `tests/db.migrator.test.js` injects a
+   marker-write failure after migration SQL, verifies rollback of schema and
+   marker, and verifies a retry applies the migration once.
+4. **SSE delivery and lifecycle** — `tests/sse.unit.test.js` covers
+   user-isolated delivery, source-client exclusion, disconnect cleanup, and
+   shutdown; `tests/sse.api.test.js` covers authenticated delivery to a peer.
+5. **Upgrade failure handling** — `tests/upgrade.unit.test.js` covers
+   pre-backup failure/restart, rollback health-check failure, audit entries,
+   and lock cleanup.
+
+The new startup integration test executes 49 of 51 lines in `server/index.js`
+(96.08%). `desktop/preload.js` remains at 0 of 11 lines because the smoke test
+does not collect renderer-process coverage; treat it as an instrumentation
+boundary until that process is instrumented. Interpret aggregate totals
+alongside component and file-level reports, since strong server/browser
+coverage can mask desktop and operator-script gaps.

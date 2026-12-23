@@ -276,3 +276,43 @@ test('Projects pages: optional, owner-managed and independent from description',
     await srv.close();
   }
 });
+
+test('Projects sharing: revoked member loses task, page, attachment and mutation access', async () => {
+  const srv = await startTestServer();
+  try {
+    const owner = createCookieClient(srv.baseUrl);
+    await owner('POST', '/api/auth/setup', { username: 'owner', password: 'secret' });
+    const bob = await srv.store.createUser({ username: 'revoked', password: 'secret' });
+    await srv.store.createUser({ username: 'remaining', password: 'secret' });
+    const revoked = createCookieClient(srv.baseUrl);
+    const remaining = createCookieClient(srv.baseUrl);
+    await revoked('POST', '/api/auth/login', { username: 'revoked', password: 'secret' });
+    await remaining('POST', '/api/auth/login', { username: 'remaining', password: 'secret' });
+    const project = (await owner('POST', '/api/projects', { name: 'Revocation' })).data;
+    await owner('POST', `/api/projects/${project.id}/members`, { username: 'revoked', role: 'editor' });
+    await owner('POST', `/api/projects/${project.id}/members`, { username: 'remaining', role: 'viewer' });
+    const task = (await owner('POST', '/api/tasks', { title: 'Shared task', projectId: project.id })).data;
+    const page = (await owner('POST', `/api/projects/${project.id}/pages`, { title: 'Shared page', content: '<p>Visible</p>' })).data;
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=';
+    const attachment = (await owner('POST', '/api/attachments', {
+      mime: 'image/png', base64: png, filename: 'shared.png', projectId: project.id,
+    })).data;
+
+    assert.equal((await revoked('GET', `/api/tasks/${task.id}`)).status, 200);
+    assert.equal((await revoked('GET', `/api/project-pages/${page.id}`)).status, 200);
+    assert.equal((await revoked('GET', attachment.url)).status, 200);
+    assert.equal((await owner('DELETE', `/api/projects/${project.id}/members/${bob.id}`)).status, 200);
+
+    assert.equal((await revoked('GET', '/api/state')).data.projects.some((item) => item.id === project.id), false);
+    assert.equal((await revoked('GET', `/api/tasks/${task.id}`)).status, 404);
+    assert.equal((await revoked('PATCH', `/api/tasks/${task.id}`, { title: 'Forbidden' })).status, 404);
+    assert.equal((await revoked('GET', `/api/project-pages/${page.id}`)).status, 404);
+    assert.equal((await revoked('PATCH', `/api/project-pages/${page.id}`, { content: '<p>Forbidden</p>' })).status, 404);
+    assert.equal((await revoked('GET', attachment.url)).status, 404);
+    assert.equal((await remaining('GET', `/api/tasks/${task.id}`)).status, 200);
+    assert.equal((await remaining('GET', `/api/project-pages/${page.id}`)).status, 200);
+    assert.equal((await remaining('GET', attachment.url)).status, 200);
+  } finally {
+    await srv.close();
+  }
+});

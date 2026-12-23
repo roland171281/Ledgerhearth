@@ -20,7 +20,8 @@ const {
   restoreLocal,
   composeArgs,
 } = require('../scripts/upgrade.js');
-const { apply } = require('../scripts/upgrade/apply');
+const { apply, rollback } = require('../scripts/upgrade/apply');
+const { restorePodman } = require('../scripts/upgrade/backup');
 
 test('upgrade: CLI parsing and required flags', () => {
   const opts = parseArgs(['apply', '--to', 'v0.3.0', '--mode', 'podman', '--yes', '--no-fetch']);
@@ -83,6 +84,43 @@ test('upgrade: PostgreSQL dumps must be non-empty and recognizable', () => {
     fs.writeFileSync(bad, 'not a dump');
     assert.throws(() => verifySqlDump(bad), /verification failed/);
   } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('upgrade: PostgreSQL manifest detects tampering and restore verifies before destructive commands', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-upgrade-postgres-'));
+  const original = { ...CONFIG };
+  const calls = path.join(root, 'calls.log');
+  const compose = path.join(root, 'compose');
+  const dump = path.join(root, 'database.sql');
+  try {
+    fs.writeFileSync(dump, '-- PostgreSQL database dump\n' + 'x'.repeat(200));
+    const verified = verifySqlDump(dump);
+    const manifest = { kind: 'postgres', file: dump, hash: verified.hash, bytes: verified.bytes };
+    fs.writeFileSync(compose, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$TEST_COMPOSE_CALLS"\ncase "$*" in *psql*) [ "$TEST_FAIL_PSQL" = 1 ] && exit 1 ;; esac\nexit 0\n');
+    fs.chmodSync(compose, 0o755);
+    Object.assign(CONFIG, { root, composeCmd: [compose], composeProject: null, composeFile: null, composeAppService: 'app' });
+    process.env.TEST_COMPOSE_CALLS = calls;
+    assert.deepEqual(verifyBackup(manifest), verified);
+
+    fs.appendFileSync(dump, '-- tampered after backup --\n');
+    await assert.rejects(restorePodman(manifest), /hash differs/);
+    assert.equal(fs.existsSync(calls), false, 'unverified dump must not reach database stop/drop/restore commands');
+    fs.writeFileSync(dump, '-- PostgreSQL database dump\n' + 'x'.repeat(200));
+
+    await restorePodman(manifest);
+    process.env.TEST_FAIL_PSQL = '1';
+    await assert.rejects(restorePodman(manifest), /psql restore failed/);
+    process.env.TEST_FAIL_PSQL = '';
+    const commands = fs.readFileSync(calls, 'utf8');
+    assert.equal((commands.match(/stop app/g) || []).length, 2);
+    assert.equal((commands.match(/dropdb/g) || []).length, 2);
+    assert.equal((commands.match(/ON_ERROR_STOP=1/g) || []).length, 2);
+  } finally {
+    delete process.env.TEST_COMPOSE_CALLS;
+    delete process.env.TEST_FAIL_PSQL;
+    Object.assign(CONFIG, original);
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
@@ -238,6 +276,104 @@ test('upgrade: failed target health check restores the verified backup and previ
     const audit = fs.readFileSync(path.join(CONFIG.backupDir, 'upgrade-audit.jsonl'), 'utf8');
     assert.match(audit, /"action":"apply.failed"/);
     assert.match(audit, /"action":"rollback.success"/);
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    Object.assign(CONFIG, original);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('upgrade: failed pre-backup step restarts the live local server once and releases its lock', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-upgrade-prebackup-'));
+  const original = { ...CONFIG };
+  const repoDir = path.join(root, 'repo');
+  const stateFile = path.join(root, 'state');
+  const startsFile = path.join(root, 'starts');
+  let server;
+  try {
+    fs.mkdirSync(repoDir);
+    execFileSync('git', ['init', '-q', repoDir]);
+    execFileSync('git', ['-C', repoDir, 'config', 'user.email', 'upgrade-test@example.invalid']);
+    execFileSync('git', ['-C', repoDir, 'config', 'user.name', 'Upgrade Test']);
+    fs.writeFileSync(path.join(repoDir, 'release.txt'), 'old');
+    execFileSync('git', ['-C', repoDir, 'add', '.']);
+    execFileSync('git', ['-C', repoDir, 'commit', '-qm', 'old']);
+    const oldCommit = execFileSync('git', ['-C', repoDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    fs.writeFileSync(stateFile, oldCommit);
+    fs.writeFileSync(startsFile, '0');
+    server = http.createServer((req, res) => {
+      if (fs.readFileSync(stateFile, 'utf8').trim() === 'down') return res.writeHead(503).end();
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(req.url === '/healthz' ? { ok: true } : {
+        compatible: true, commit: oldCommit, appVersion: 'test', schemaVersion: '019',
+      }));
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const q = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+    Object.assign(CONFIG, {
+      root: repoDir, dataDir: path.join(root, 'missing-data'), backupDir: path.join(root, 'backups'),
+      pidFile: path.join(root, 'pid'), versionUrl: `http://127.0.0.1:${address.port}/api/version`,
+      healthUrl: `http://127.0.0.1:${address.port}/healthz`, timeoutMs: 50,
+      stopCmd: `printf down > ${q(stateFile)}`,
+      startCmd: `n=$(cat ${q(startsFile)}); n=$((n + 1)); printf %s "$n" > ${q(startsFile)}; printf %s ${q(oldCommit)} > ${q(stateFile)}`,
+    });
+
+    await assert.rejects(apply({ command: 'apply', to: oldCommit, mode: 'local', yes: true, noFetch: true }), /PGlite data directory missing/);
+    assert.equal(fs.readFileSync(startsFile, 'utf8'), '1');
+    assert.equal(fs.existsSync(path.join(CONFIG.backupDir, '.upgrade.lock')), false);
+    assert.match(fs.readFileSync(path.join(CONFIG.backupDir, 'upgrade-audit.jsonl'), 'utf8'), /"action":"apply.failed"/);
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    Object.assign(CONFIG, original);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('upgrade: failed rollback health check is audited and releases its lock', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mytodos-rollback-failure-'));
+  const original = { ...CONFIG };
+  const repoDir = path.join(root, 'repo');
+  const dataDir = path.join(root, 'data');
+  const backupDir = path.join(root, 'backup', 'pglite');
+  const stateFile = path.join(root, 'state');
+  let server;
+  try {
+    fs.mkdirSync(repoDir);
+    execFileSync('git', ['init', '-q', repoDir]);
+    execFileSync('git', ['-C', repoDir, 'config', 'user.email', 'upgrade-test@example.invalid']);
+    execFileSync('git', ['-C', repoDir, 'config', 'user.name', 'Upgrade Test']);
+    fs.writeFileSync(path.join(repoDir, 'release.txt'), 'old');
+    execFileSync('git', ['-C', repoDir, 'add', '.']);
+    execFileSync('git', ['-C', repoDir, 'commit', '-qm', 'old']);
+    const oldCommit = execFileSync('git', ['-C', repoDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    fs.mkdirSync(backupDir, { recursive: true });
+    fs.writeFileSync(path.join(backupDir, 'data'), 'verified');
+    fs.mkdirSync(dataDir);
+    fs.writeFileSync(path.join(dataDir, 'data'), 'corrupt');
+    const manifest = { kind: 'pglite', copy: backupDir, hash: hashDir(backupDir), fromCommit: oldCommit, files: 1 };
+    fs.writeFileSync(stateFile, oldCommit);
+    server = http.createServer((req, res) => {
+      if (fs.readFileSync(stateFile, 'utf8').trim() === 'down') return res.writeHead(503).end();
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(req.url === '/healthz' ? { ok: true } : {
+        compatible: true, commit: 'wrong-after-rollback', appVersion: 'test', schemaVersion: '019',
+      }));
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const q = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+    Object.assign(CONFIG, {
+      root: repoDir, dataDir, backupDir: path.join(root, 'backups'), pidFile: path.join(root, 'pid'),
+      versionUrl: `http://127.0.0.1:${address.port}/api/version`, healthUrl: `http://127.0.0.1:${address.port}/healthz`,
+      timeoutMs: 50, stopCmd: `printf down > ${q(stateFile)}`,
+      startCmd: `printf wrong-after-rollback > ${q(stateFile)}`,
+    });
+
+    await assert.rejects(rollback({ mode: 'local', manifest, yes: true, automatic: true }), /Healthcheck failed/);
+    assert.equal(fs.readFileSync(path.join(dataDir, 'data'), 'utf8'), 'verified');
+    assert.equal(fs.existsSync(path.join(CONFIG.backupDir, '.upgrade.lock')), false);
+    assert.match(fs.readFileSync(path.join(CONFIG.backupDir, 'upgrade-audit.jsonl'), 'utf8'), /"action":"rollback.failed"/);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     Object.assign(CONFIG, original);

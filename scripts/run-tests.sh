@@ -72,6 +72,7 @@ FAST_TESTS=(
   tests/api.misc.test.js
   tests/api.projects.test.js
   tests/api.project-sharing.test.js
+  tests/sse.api.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
   tests/api.tasks.test.js
@@ -93,6 +94,7 @@ FAST_TESTS=(
   tests/mcp.http.test.js
   tests/migration.test.js
   tests/settings.unit.test.js
+  tests/sse.unit.test.js
   tests/store.unit.test.js
   tests/themes.unit.test.js
   tests/today.unit.test.js
@@ -144,6 +146,7 @@ UNIT_TESTS=(
   tests/font-size.unit.test.js
   tests/i18n.test.js
   tests/settings.unit.test.js
+  tests/sse.unit.test.js
   tests/store.unit.test.js
   tests/themes.unit.test.js
   tests/today.unit.test.js
@@ -164,6 +167,7 @@ API_TESTS=(
   tests/api.misc.test.js
   tests/api.projects.test.js
   tests/api.project-sharing.test.js
+  tests/sse.api.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
   tests/api.tasks.test.js

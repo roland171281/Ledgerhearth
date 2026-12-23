@@ -150,7 +150,10 @@ function verifyBackup(manifest) {
     return { hash, files: listFiles(manifest.copy).length };
   }
   if (manifest.kind === 'postgres') {
-    return verifySqlDump(manifest.file);
+    const verified = verifySqlDump(manifest.file);
+    if (verified.hash !== manifest.hash) fail('Backup verification failed: SQL dump hash differs');
+    if (verified.bytes !== manifest.bytes) fail('Backup verification failed: SQL dump size differs');
+    return verified;
   }
   fail(`Unknown backup kind: ${manifest.kind}`);
 }
@@ -167,6 +170,7 @@ async function restoreLocal(manifest) {
 }
 
 async function restorePodman(manifest) {
+  verifyBackup(manifest);
   log('stopping app and restoring PostgreSQL database');
   run(CONFIG.composeCmd[0], composeArgs(['stop', CONFIG.composeAppService]));
   run(CONFIG.composeCmd[0], composeArgs(['up', '-d', 'db']));
