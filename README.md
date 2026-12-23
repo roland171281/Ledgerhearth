@@ -1,4 +1,4 @@
-# Ledgerhearth (Hosting Edition)
+# Ledgerhearth
 
 **A multi-user GTD app for web and desktop that helps you capture, plan, and finish your work — and then gets out of your way.**
 

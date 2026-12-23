@@ -1,8 +1,8 @@
 # Migrating legacy local data
 
 The original single-user version stored everything in `data/data.json` and
-`data/attachments/`. The Hosting edition stores tasks in PostgreSQL and images
-in the database.
+`data/attachments/`. The current server-backed version stores tasks in
+PostgreSQL and images in the database.
 
 Use this migration only when moving from the legacy local version.
 
