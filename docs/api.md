@@ -91,7 +91,7 @@ curl -b cookies.txt http://127.0.0.1:3000/api/state
 Bearer request:
 
 ```sh
-curl -H "Authorization: Bearer $MYTODOS_API_TOKEN" \
+curl -H "Authorization: Bearer $LEDGERHEARTH_API_TOKEN" \
   http://127.0.0.1:3000/api/state
 ```
 
@@ -121,16 +121,18 @@ tokens are rejected even when they belong to an admin.
 
 `GET /api/admin/system` never contacts GitHub. The explicit
 `POST /api/admin/system/update-check` does, with a short cache and fail-silent
-error handling. Set `MYTODOS_UPDATE_CHECK=off` to disable outbound checks, and
-`MYTODOS_UPDATE_REPO=owner/repo` to use a fork. The response contains release
+error handling. Set `LEDGERHEARTH_UPDATE_CHECK=off` to disable outbound checks,
+and `LEDGERHEARTH_UPDATE_REPO=owner/repo` to use a fork. Their `MYTODOS_*` aliases
+remain supported. The response contains release
 notes and the exact host upgrade command; the web app never executes it.
 
 One-click upgrades are opt-in. `POST /api/admin/system/upgrade` requires the
 admin's current password, `X-MyTODOS-Confirm: upgrade`, the database-matching
 mode (`local` for PGlite, `podman` for PostgreSQL), and a validated release tag.
 It talks only to the loopback helper configured with
-`MYTODOS_UPGRADE_HELPER_URL`/`MYTODOS_UPGRADE_HELPER_TOKEN`. Without that helper
-it returns `503 UPGRADE_HELPER_DISABLED`; the command-only workflow remains
+`LEDGERHEARTH_UPGRADE_HELPER_URL`/`LEDGERHEARTH_UPGRADE_HELPER_TOKEN`. Their
+`MYTODOS_*` aliases remain supported. Without that helper it returns
+`503 UPGRADE_HELPER_DISABLED`; the command-only workflow remains
 available.
 
 The first setup user is an admin. The last active admin cannot be demoted,

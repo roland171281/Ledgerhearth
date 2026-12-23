@@ -13,10 +13,14 @@ TLS and forwards traffic. For local development, see
 - Optional outside containers: Node.js 22+ for CLI scripts, Electron, or MCP
 
 ```sh
-git clone https://github.com/roland171281/myTODOs.git
-cd myTODOs
+git clone https://github.com/roland171281/myTODOs.git Ledgerhearth
+cd Ledgerhearth
 git checkout roland171281/Hosting
 ```
+
+The current public repository still uses the historical `myTODOs` URL. The
+clone destination uses the current product name; the remote URL will change
+after the repository destination is decided.
 
 ## Configuration
 
@@ -264,8 +268,8 @@ The installer creates a token in `data/upgrade-helper.token` (mode 600), writes
 For Podman, add the printed lines to `.env`:
 
 ```env
-MYTODOS_UPGRADE_HELPER_URL=http://host.containers.internal:3010
-MYTODOS_UPGRADE_HELPER_TOKEN=<printed-token>
+LEDGERHEARTH_UPGRADE_HELPER_URL=http://host.containers.internal:3010
+LEDGERHEARTH_UPGRADE_HELPER_TOKEN=<printed-token>
 ```
 
 For local/native, `start-server.sh` already generates the token and starts the
@@ -279,7 +283,7 @@ header, same-origin, and is rate-limited. It writes
 `backups/upgrade-helper-audit.jsonl`.
 
 For Podman, the helper binds to the host and allows the private container
-networks listed in `MYTODOS_HELPER_ALLOWED_CIDRS`. Keep port 3010 firewalled
+networks listed in `LEDGERHEARTH_HELPER_ALLOWED_CIDRS`. Keep port 3010 firewalled
 from public networks. Do not expose the helper on a public interface.
 
 ### Manual fallback

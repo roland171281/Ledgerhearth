@@ -74,16 +74,16 @@ The runner uses Electron as the Node runtime. A system `node` is not required.
 | Blank window | Check `desktop/` and `public/` are present; inspect the developer console |
 | Connect dialog loops | URL must be reachable and use `http://` or `https://` |
 | `ERR_FAILED` headless | Use `xvfb-run` and `--no-sandbox` |
-| Screenshot button does nothing | Install a supported screenshot tool or set `MYTODOS_SCREENSHOT_CMD` |
+| Screenshot button does nothing | Install a supported screenshot tool or set `LEDGERHEARTH_SCREENSHOT_CMD` (`MYTODOS_SCREENSHOT_CMD` remains supported) |
 | Window off-screen | Delete `userData/window.json` |
 
 ## MCP
 
 | Symptom | Fix |
 |---|---|
-| `MYTODOS_API_TOKEN ist nicht gesetzt` | Set the env var in `mcp.json` |
+| `LEDGERHEARTH_API_TOKEN ist nicht gesetzt` | Set `LEDGERHEARTH_API_TOKEN` in `mcp.json` (`MYTODOS_API_TOKEN` remains supported) |
 | 401 | Token revoked/wrong; create a new one |
-| Connection refused | Check `MYTODOS_API_URL` and server health |
+| Connection refused | Check `LEDGERHEARTH_API_URL` and server health |
 | Changes do not show live | Check SSE/Traefik buffering |
 | History actor is not `(mcp)` | Use a bearer token, not a session cookie |
 

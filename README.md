@@ -15,9 +15,6 @@ a central PostgreSQL database, and an MCP server for AI assistants.
 > The original local single-user version (`data/data.json`, no server) is
 > preserved on the `main` branch.
 
-> The screenshots below predate the Ledgerhearth rename and show the former
-> myTODOs branding.
-
 ![Ledgerhearth inbox with sidebar](docs/screenshots/inbox-sidebar.png)
 
 | Overview | Task overlay |

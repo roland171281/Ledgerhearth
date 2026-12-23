@@ -25,12 +25,12 @@ Tokens can be revoked at any time in the same dialog.
 ```json
 {
   "mcpServers": {
-    "mytodos": {
+    "ledgerhearth": {
       "command": "node",
-      "args": ["/absolute/path/to/myTODOs/mcp-server.js"],
+      "args": ["/absolute/path/to/Ledgerhearth/mcp-server.js"],
       "env": {
-        "MYTODOS_API_URL": "https://todos.example.org",
-        "MYTODOS_API_TOKEN": "mtd_..."
+        "LEDGERHEARTH_API_URL": "https://todos.example.org",
+        "LEDGERHEARTH_API_TOKEN": "mtd_..."
       }
     }
   }
@@ -44,8 +44,8 @@ existing configurations keep working.
 
 | Variable | Required | Meaning |
 |---|---|---|
-| `MYTODOS_API_URL` | no | REST base URL, default `http://127.0.0.1:3000` |
-| `MYTODOS_API_TOKEN` | yes | Bearer token created in the account modal |
+| `LEDGERHEARTH_API_URL` (`MYTODOS_API_URL`) | no | REST base URL, default `http://127.0.0.1:3000` |
+| `LEDGERHEARTH_API_TOKEN` (`MYTODOS_API_TOKEN`) | yes | Bearer token created in the account modal |
 
 ## 3. Remote MCP (Streamable HTTP)
 
@@ -75,7 +75,7 @@ Initialize example:
 
 ```sh
 curl -sS https://todos.example.org/mcp \
-  -H "Authorization: Bearer $MYTODOS_API_TOKEN" \
+  -H "Authorization: Bearer $LEDGERHEARTH_API_TOKEN" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"my-client","version":"1"}}}'
@@ -89,13 +89,16 @@ third-party/cloud clients, OAuth 2.1 can be added separately.
 ## 4. Test manually
 
 ```sh
-MYTODOS_API_URL=https://todos.example.org \
-MYTODOS_API_TOKEN=mtd_... \
+LEDGERHEARTH_API_URL=https://todos.example.org \
+LEDGERHEARTH_API_TOKEN=mtd_... \
 node mcp-server.js
 ```
 
-The process speaks JSON-RPC over stdin/stdout. Send a line-delimited request such
-as `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`.
+The previous `MYTODOS_API_URL` and `MYTODOS_API_TOKEN` names remain supported.
+The `ledgerhearth` client key and new variable names are preferred for new
+configurations. The process speaks JSON-RPC over stdin/stdout. Send a
+line-delimited request such as
+`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`.
 
 ## Tool reference
 
@@ -255,11 +258,11 @@ Log two hours for today:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `MYTODOS_API_TOKEN ist nicht gesetzt` | Missing env | Create a token and set it |
+| `LEDGERHEARTH_API_TOKEN ist nicht gesetzt` | Missing env | Create a token and set it; `MYTODOS_API_TOKEN` remains accepted |
 | 401 | Token revoked/wrong | Create a new token |
 | 401 on `/mcp` with a cookie | Remote MCP requires bearer auth | Send `Authorization: Bearer mtd_...` |
 | 405 on `/mcp` | GET/DELETE used | Use `POST /mcp` |
-| Connection refused | Wrong URL/server down | Check `MYTODOS_API_URL` and `/healthz` |
+| Connection refused | Wrong URL/server down | Check `LEDGERHEARTH_API_URL` and `/healthz` |
 | No live UI updates | SSE buffered/blocked | Check Traefik `flushInterval: -1` |
 | History actor missing | Using a cookie instead of bearer | MCP must send `Authorization: Bearer ...` |
 

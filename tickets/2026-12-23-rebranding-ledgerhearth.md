@@ -33,9 +33,9 @@ checks, `./scripts/run-tests.sh all` (243 tests), and the Linux Electron smoke
 test pass. Compose interpolation was also checked for new-name, legacy-name,
 and explicit-empty cases.
 
-Phase 2 remains open for refreshing old screenshots and reviewing the icon,
-native Windows/macOS upgrades, cross-platform deployment checks, and decisions
-about the public repository and domain/trademark review.
+Phase 2 remains open for native Windows/macOS upgrades, cross-platform
+deployment checks, and decisions about the public repository and
+domain/trademark review.
 
 ## Ziel
 
@@ -55,12 +55,16 @@ beim Upgrade nutzbar. Es werden keine neuen Abhängigkeiten benötigt.
       `mcp/`, `scripts/`, Startskripte).
 - [x] Paketname und Beschreibung in `package.json` und `package-lock.json`
       sowie den Namen des Windows-Pakets und dessen Verzeichnis anpassen.
-- [ ] **Phase 2:** Replace screenshots that still show myTODOs and review
+- [x] **Phase 2:** Replace screenshots that still show myTODOs and review
       remaining public documentation/examples for old visible product names.
       Historical tickets may retain the old name unless they mislead active
-      instructions.
-- [ ] **Phase 2:** Review the existing icon/favicon for fit. A new logo or
-      additional brand assets require a separate design decision.
+      instructions. All five README screenshots now show the Ledgerhearth
+      identity and current UI, captured using isolated demo data. Active setup,
+      desktop, MCP, API and operations docs use the new names and explain the
+      legacy repository URL and compatibility identifiers.
+- [x] **Phase 2:** Review the existing icon/favicon for fit. The existing
+      flame-and-hearth mark matches the current wordmark; no new assets were
+      needed.
 
 ### Konfiguration und Schnittstellen
 

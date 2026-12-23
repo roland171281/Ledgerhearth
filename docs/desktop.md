@@ -11,9 +11,9 @@ running server (local or remote).
 ```sh
 ./start.sh
 # or
-MYTODOS_URL=http://127.0.0.1:3000 npm start
+LEDGERHEARTH_URL=http://127.0.0.1:3000 npm start
 # or
-MYTODOS_URL=https://todos.example.org npm start
+LEDGERHEARTH_URL=https://todos.example.org npm start
 ```
 
 `start.sh` uses the Electron binary from `node_modules` and passes
@@ -65,8 +65,9 @@ The renderer can request:
 
 On Linux the launcher tries the desktop-specific tool (Niri, GNOME, KDE, XFCE)
 and common fallbacks (flameshot, spectacle, grim/slurp, maim). Override the whole
-command with `MYTODOS_SCREENSHOT_CMD`. Without a tool, the UI falls back to
-"image from clipboard".
+command with `LEDGERHEARTH_SCREENSHOT_CMD`. The legacy
+`MYTODOS_SCREENSHOT_CMD` name remains supported. Without a tool, the UI falls
+back to "image from clipboard".
 
 ## Windows package
 
@@ -104,7 +105,7 @@ CI runs the same test after the normal suites.
 | Connect dialog loops | Verify the URL is reachable and uses `http(s)://` |
 | `ERR_FAILED` under headless Linux | Run with `xvfb-run` and `--no-sandbox` |
 | Login works in browser but not desktop | Check `COOKIE_SECURE`/`TRUST_PROXY` and the server URL scheme |
-| Screenshot button does nothing | Install a supported tool or set `MYTODOS_SCREENSHOT_CMD` |
+| Screenshot button does nothing | Install a supported tool or set `LEDGERHEARTH_SCREENSHOT_CMD` (legacy alias: `MYTODOS_SCREENSHOT_CMD`) |
 | Window position off-screen | Delete `userData/window.json` and restart |
 
 See [troubleshooting.md](troubleshooting.md) for server-side issues.

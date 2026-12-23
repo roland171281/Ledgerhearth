@@ -14,11 +14,15 @@ For production, see [operations.md](operations.md).
 ## Install
 
 ```sh
-git clone https://github.com/roland171281/myTODOs.git
-cd myTODOs
+git clone https://github.com/roland171281/myTODOs.git Ledgerhearth
+cd Ledgerhearth
 git checkout roland171281/Hosting
 npm ci
 ```
+
+The public GitHub repository still has its historical `myTODOs` name; the
+clone directory uses the current Ledgerhearth product name. See
+[operations.md](operations.md) for the repository destination note.
 
 > Use `npm ci` for reproducible installs. Use `npm install` only when you
 > intentionally change dependencies or the lockfile.
@@ -57,7 +61,7 @@ The Electron client is a thin client and expects a running server:
 ```sh
 ./start.sh
 # or
-MYTODOS_URL=http://127.0.0.1:3000 npm start
+LEDGERHEARTH_URL=http://127.0.0.1:3000 npm start
 ```
 
 The first start without a configured URL shows the connect dialog. The URL is
