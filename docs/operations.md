@@ -47,25 +47,36 @@ openssl rand -hex 32
 | `BOOTSTRAP_USER` | unset | Server | Create this user on startup |
 | `BOOTSTRAP_PASSWORD` | unset | Server | Password for bootstrap user |
 | `BOOTSTRAP_DISPLAY_NAME` | username | Server | Display name for bootstrap user |
-| `MYTODOS_COMMIT` | git HEAD | Server | Build commit shown in `/api/version` |
-| `MYTODOS_BUILD_TIME` | unset | Server | Build timestamp shown in `/api/version` |
-| `MYTODOS_UPDATE_CHECK` | `auto` | Server | `off` disables outbound GitHub update checks |
-| `MYTODOS_UPDATE_REPO` | `roland171281/myTODOs` | Server | GitHub repo used by the admin update check |
-| `MYTODOS_UPDATE_TOKEN` | unset | Server | Read-only GitHub token for private repositories |
-| `MYTODOS_UPGRADE_HELPER_URL` | unset | Server | Loopback URL of the optional upgrade helper |
-| `MYTODOS_UPGRADE_HELPER_TOKEN` | unset | Server | Bearer token shared with the upgrade helper |
-| `MYTODOS_HELPER_TOKEN` | required | Helper | Bearer token for the host upgrade helper |
-| `MYTODOS_HELPER_HOST` | `127.0.0.1` | Helper | Listen address; keep loopback |
-| `MYTODOS_HELPER_PORT` | `3010` | Helper | Helper port |
-| `MYTODOS_HELPER_ALLOWED_CIDRS` | unset | Helper | Private CIDRs allowed when the helper is not loopback-only |
-| `MYTODOS_URL` | unset | Electron | Initial server URL |
-| `MYTODOS_API_URL` | `http://127.0.0.1:3000` | MCP | REST base URL |
-| `MYTODOS_API_TOKEN` | unset | MCP | Bearer token |
-| `MYTODOS_SCREENSHOT_CMD` | unset | Electron | Custom screenshot command |
+| `LEDGERHEARTH_COMMIT` (`MYTODOS_COMMIT`) | git HEAD | Server | Build commit shown in `/api/version` |
+| `LEDGERHEARTH_BUILD_TIME` (`MYTODOS_BUILD_TIME`) | unset | Server | Build timestamp shown in `/api/version` |
+| `LEDGERHEARTH_UPDATE_CHECK` (`MYTODOS_UPDATE_CHECK`) | `auto` | Server | `off` disables outbound GitHub update checks |
+| `LEDGERHEARTH_UPDATE_REPO` (`MYTODOS_UPDATE_REPO`) | `roland171281/myTODOs` | Server | GitHub repo used by the admin update check |
+| `LEDGERHEARTH_UPDATE_TOKEN` (`MYTODOS_UPDATE_TOKEN`) | unset | Server | Read-only GitHub token for private repositories |
+| `LEDGERHEARTH_UPGRADE_HELPER_URL` (`MYTODOS_UPGRADE_HELPER_URL`) | unset | Server | Loopback URL of the optional upgrade helper |
+| `LEDGERHEARTH_UPGRADE_HELPER_TOKEN` (`MYTODOS_UPGRADE_HELPER_TOKEN`) | unset | Server | Bearer token shared with the upgrade helper |
+| `LEDGERHEARTH_HELPER_TOKEN` (`MYTODOS_HELPER_TOKEN`) | required | Helper | Bearer token for the host upgrade helper |
+| `LEDGERHEARTH_HELPER_HOST` (`MYTODOS_HELPER_HOST`) | `127.0.0.1` | Helper | Listen address; keep loopback |
+| `LEDGERHEARTH_HELPER_PORT` (`MYTODOS_HELPER_PORT`) | `3010` | Helper | Helper port |
+| `LEDGERHEARTH_HELPER_ALLOWED_CIDRS` (`MYTODOS_HELPER_ALLOWED_CIDRS`) | unset | Helper | Private CIDRs allowed when the helper is not loopback-only |
+| `LEDGERHEARTH_URL` (`MYTODOS_URL`) | unset | Electron | Initial server URL |
+| `LEDGERHEARTH_API_URL` (`MYTODOS_API_URL`) | `http://127.0.0.1:3000` | MCP | REST base URL |
+| `LEDGERHEARTH_API_TOKEN` (`MYTODOS_API_TOKEN`) | unset | MCP | Bearer token |
+| `LEDGERHEARTH_SCREENSHOT_CMD` (`MYTODOS_SCREENSHOT_CMD`) | unset | Electron | Custom screenshot command |
 | `CHROME_BIN` | `/usr/bin/google-chrome-stable` | Tests | Chrome for Playwright |
 | `ELECTRON_BIN` | `node_modules/electron/dist/electron` | Tests | Node runtime |
 
 The authoritative template is [`.env.example`](../.env.example).
+All `LEDGERHEARTH_*` settings have a corresponding `MYTODOS_*` compatibility
+name with the same suffix. The Ledgerhearth name takes precedence when both
+are present, even when its value is empty; an unset value falls back to the
+legacy name, then to the documented default. This lets deployments migrate
+one setting at a time.
+
+`start-server.sh` also accepts `LEDGERHEARTH_SESSION_SECRET_FILE`,
+`LEDGERHEARTH_HELPER_TOKEN_FILE`, `LEDGERHEARTH_HELPER_PID_FILE`,
+`LEDGERHEARTH_HELPER_LOG`, and `LEDGERHEARTH_HELPER_AUTOSTART`, each with the
+matching `MYTODOS_*` fallback. These control local secret/token storage and
+the helper process; their defaults and existing filenames are unchanged.
 
 ## `TRUST_PROXY` and `COOKIE_SECURE`
 
@@ -199,12 +210,15 @@ prints the plan without changing anything. The script takes a lock in
 `backups/.upgrade.lock`, writes `backups/upgrade-audit.jsonl`, and aborts on a
 dirty worktree.
 
-Environment overrides: `MYTODOS_ROOT`, `MYTODOS_BACKUP_DIR`,
-`MYTODOS_DATA_DIR`, `MYTODOS_PID_FILE`, `MYTODOS_HEALTH_URL`,
-`MYTODOS_VERSION_URL`, `MYTODOS_START_CMD`, `MYTODOS_STOP_CMD`,
-`MYTODOS_COMPOSE_CMD`, `MYTODOS_COMPOSE_APP_SERVICE`,
-`MYTODOS_UPGRADE_TIMEOUT_MS`. If the admin System tab should show backups, the
-web process needs the same `MYTODOS_BACKUP_DIR` as the upgrade script.
+Environment overrides: `LEDGERHEARTH_ROOT`, `LEDGERHEARTH_BACKUP_DIR`,
+`LEDGERHEARTH_DATA_DIR`, `LEDGERHEARTH_PID_FILE`, `LEDGERHEARTH_HEALTH_URL`,
+`LEDGERHEARTH_VERSION_URL`, `LEDGERHEARTH_START_CMD`, `LEDGERHEARTH_STOP_CMD`,
+`LEDGERHEARTH_COMPOSE_CMD`, `LEDGERHEARTH_COMPOSE_PROJECT`,
+`LEDGERHEARTH_COMPOSE_FILE`, `LEDGERHEARTH_COMPOSE_APP_SERVICE`,
+`LEDGERHEARTH_SERVER_LOG`, `LEDGERHEARTH_UPGRADE_TIMEOUT_MS`, and
+`LEDGERHEARTH_UPGRADE_MODE` (each accepts its `MYTODOS_*` legacy alias).
+If the admin System tab should show backups, the web process needs the same
+`LEDGERHEARTH_BACKUP_DIR` as the upgrade script.
 
 ### Maintenance page
 

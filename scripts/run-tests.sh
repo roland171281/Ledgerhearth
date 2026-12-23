@@ -80,6 +80,7 @@ FAST_TESTS=(
   tests/server-startup.test.js
   tests/auth.unit.test.js
   tests/browser-coverage.unit.test.js
+  tests/config-env.unit.test.js
   tests/api.document-format.test.js
   tests/db.migrator.test.js
   tests/documents.unit.test.js
@@ -139,6 +140,7 @@ E2E_TESTS=(
 UNIT_TESTS=(
   tests/auth.unit.test.js
   tests/browser-coverage.unit.test.js
+  tests/config-env.unit.test.js
   tests/documents.unit.test.js
   tests/documents.links.unit.test.js
   tests/documents.blocks.unit.test.js

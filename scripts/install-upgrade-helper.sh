@@ -9,8 +9,10 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/mytodos"
 ENV_FILE="$CONFIG_DIR/upgrade-helper.env"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 UNIT_FILE="$UNIT_DIR/mytodos-upgrade-helper.service"
-DATA_DIR="${MYTODOS_DATA_DIR:-$DIR/data}"
-TOKEN_FILE="${MYTODOS_HELPER_TOKEN_FILE:-$DATA_DIR/upgrade-helper.token}"
+DATA_DIR="${LEDGERHEARTH_DATA_DIR-${MYTODOS_DATA_DIR:-$DIR/data}}"
+TOKEN_FILE="${LEDGERHEARTH_HELPER_TOKEN_FILE-${MYTODOS_HELPER_TOKEN_FILE:-$DATA_DIR/upgrade-helper.token}}"
+[ -n "$DATA_DIR" ] || DATA_DIR="$DIR/data"
+[ -n "$TOKEN_FILE" ] || TOKEN_FILE="$DATA_DIR/upgrade-helper.token"
 MODE="local"
 
 for arg in "$@"; do
@@ -52,11 +54,11 @@ else
 fi
 
 (umask 077; cat > "$ENV_FILE" <<EOF
-MYTODOS_HELPER_TOKEN=$TOKEN
-MYTODOS_HELPER_HOST=$HELPER_HOST
-MYTODOS_HELPER_PORT=3010
-MYTODOS_HELPER_ALLOWED_CIDRS=$ALLOWED_CIDRS
-MYTODOS_BACKUP_DIR=$DIR/backups
+LEDGERHEARTH_HELPER_TOKEN=$TOKEN
+LEDGERHEARTH_HELPER_HOST=$HELPER_HOST
+LEDGERHEARTH_HELPER_PORT=3010
+LEDGERHEARTH_HELPER_ALLOWED_CIDRS=$ALLOWED_CIDRS
+LEDGERHEARTH_BACKUP_DIR=$DIR/backups
 EOF
 )
 chmod 600 "$ENV_FILE"
@@ -88,11 +90,11 @@ echo "Systemd unit: $UNIT_FILE"
 echo "Env file:     $ENV_FILE"
 echo
 echo "App configuration:"
-echo "  MYTODOS_UPGRADE_HELPER_URL=$APP_URL"
-echo "  MYTODOS_UPGRADE_HELPER_TOKEN=$TOKEN"
+echo "  LEDGERHEARTH_UPGRADE_HELPER_URL=$APP_URL"
+echo "  LEDGERHEARTH_UPGRADE_HELPER_TOKEN=$TOKEN"
 if [ "$MODE" = "podman" ]; then
   echo
   echo "Add both lines to .env, then recreate the app container."
   echo "The helper is reachable from the Podman network; restrict port 3010"
-  echo "with the host firewall and keep MYTODOS_HELPER_ALLOWED_CIDRS narrow."
+  echo "with the host firewall and keep LEDGERHEARTH_HELPER_ALLOWED_CIDRS narrow."
 fi

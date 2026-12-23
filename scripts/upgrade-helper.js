@@ -14,6 +14,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const { getEnv } = require('../server/config/env');
 
 const ROOT = path.resolve(__dirname, '..');
 const TAG_RE = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -102,17 +103,17 @@ function readJsonBody(req, maxBytes = 16 * 1024) {
 }
 
 function createUpgradeHelper(options = {}) {
-  const token = options.token || process.env.MYTODOS_HELPER_TOKEN;
-  if (!token) throw new Error('MYTODOS_HELPER_TOKEN is required');
-  const host = options.host || process.env.MYTODOS_HELPER_HOST || '127.0.0.1';
-  const port = Number(options.port || process.env.MYTODOS_HELPER_PORT || 3010);
+  const token = options.token || getEnv('MYTODOS_HELPER_TOKEN');
+  if (!token) throw new Error('LEDGERHEARTH_HELPER_TOKEN (or MYTODOS_HELPER_TOKEN) is required');
+  const host = options.host || getEnv('MYTODOS_HELPER_HOST') || '127.0.0.1';
+  const port = Number(options.port || getEnv('MYTODOS_HELPER_PORT') || 3010);
   const root = options.root || ROOT;
-  const backupDir = options.backupDir || process.env.MYTODOS_BACKUP_DIR || path.join(root, 'backups');
+  const backupDir = options.backupDir || getEnv('MYTODOS_BACKUP_DIR') || path.join(root, 'backups');
   const auditFile = options.auditFile || path.join(backupDir, 'upgrade-helper-audit.jsonl');
   const logFile = options.logFile || path.join(backupDir, 'upgrade-helper.log');
   const runUpgrade = options.runUpgrade || null;
   const allowedCidrs = options.allowedCidrs
-    || String(process.env.MYTODOS_HELPER_ALLOWED_CIDRS || '')
+    || String(getEnv('MYTODOS_HELPER_ALLOWED_CIDRS') || '')
       .split(',')
       .map((value) => value.trim())
       .filter(Boolean);
@@ -220,7 +221,7 @@ function createUpgradeHelper(options = {}) {
           const started = startJob(
             [path.join(root, 'scripts', 'upgrade.js'), 'backup', '--mode', body.mode],
             { action: 'backup', mode: body.mode, backupDir },
-            backupDir ? { MYTODOS_BACKUP_DIR: backupDir } : {}
+            backupDir ? { MYTODOS_BACKUP_DIR: backupDir, LEDGERHEARTH_BACKUP_DIR: backupDir } : {}
           );
           return send(res, 202, { job: started });
         } catch (err) {
@@ -259,8 +260,8 @@ function createUpgradeHelper(options = {}) {
 
 async function main() {
   const helper = createUpgradeHelper();
-  const host = process.env.MYTODOS_HELPER_HOST || '127.0.0.1';
-  const port = Number(process.env.MYTODOS_HELPER_PORT || 3010);
+  const host = getEnv('MYTODOS_HELPER_HOST') || '127.0.0.1';
+  const port = Number(getEnv('MYTODOS_HELPER_PORT') || 3010);
   await new Promise((resolve, reject) => {
     helper.server.once('error', reject);
     helper.server.listen(port, host, resolve);

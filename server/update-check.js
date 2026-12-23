@@ -1,6 +1,7 @@
 'use strict';
 
 const DEFAULT_REPO = 'roland171281/myTODOs';
+const { getEnv } = require('./config/env');
 
 function normalizeVersion(value) {
   return String(value || '').trim().replace(/^v/i, '');
@@ -52,14 +53,14 @@ function compareVersions(a, b) {
  * fail-silent: an unreachable GitHub must never break the admin UI.
  */
 function createUpdateChecker(options = {}) {
-  const repo = options.repo || process.env.MYTODOS_UPDATE_REPO || DEFAULT_REPO;
+  const repo = options.repo || getEnv('MYTODOS_UPDATE_REPO') || DEFAULT_REPO;
   const enabled = options.enabled !== undefined
     ? options.enabled
-    : !/^(off|0|false|no)$/i.test(String(process.env.MYTODOS_UPDATE_CHECK || ''));
+    : !/^(off|0|false|no)$/i.test(String(getEnv('MYTODOS_UPDATE_CHECK') || ''));
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const token = options.token !== undefined
     ? options.token
-    : (process.env.MYTODOS_UPDATE_TOKEN || process.env.GITHUB_TOKEN || null);
+    : (getEnv('MYTODOS_UPDATE_TOKEN') || process.env.GITHUB_TOKEN || null);
   const cacheMs = Number(options.cacheMs || 10 * 60 * 1000);
   const errorCacheMs = Number(options.errorCacheMs || 60 * 1000);
   const timeoutMs = Number(options.timeoutMs || 5000);

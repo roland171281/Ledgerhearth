@@ -1,6 +1,7 @@
 'use strict';
 
 const { ERROR_CODES, HttpError } = require('./errors');
+const { getEnv } = require('./config/env');
 
 /**
  * Narrow client for the host-side upgrade helper.
@@ -10,8 +11,8 @@ const { ERROR_CODES, HttpError } = require('./errors');
  * spawn/stop/backup/rollback logic.
  */
 function createUpgradeClient(options = {}) {
-  const baseUrl = options.baseUrl || process.env.MYTODOS_UPGRADE_HELPER_URL || '';
-  const token = options.token || process.env.MYTODOS_UPGRADE_HELPER_TOKEN || '';
+  const baseUrl = options.baseUrl || getEnv('MYTODOS_UPGRADE_HELPER_URL') || '';
+  const token = options.token || getEnv('MYTODOS_UPGRADE_HELPER_TOKEN') || '';
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const enabled = Boolean(baseUrl && token && typeof fetchImpl === 'function');
 

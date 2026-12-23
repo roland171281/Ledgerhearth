@@ -5,6 +5,7 @@ const { spawn, execSync } = require('child_process');
 const path = require('path');
 const { CONFIG_FILE, normalizeServerUrl, saveJson, getServerUrl } = require('./config');
 const { getMainWindow, CONNECT_FILE } = require('./window');
+const { getEnv } = require('../server/config/env');
 
 function registerIpc() {
   ipcMain.handle('open-external', (_e, url) => {
@@ -29,7 +30,7 @@ function registerIpc() {
   // Start the system screenshot tool (the button then waits for a new image in the clipboard).
   // Optionally overridable: MYTODOS_SCREENSHOT_CMD environment variable (executed via shell).
   ipcMain.handle('launch-screenshot', async () => {
-    const custom = (process.env.MYTODOS_SCREENSHOT_CMD || '').trim();
+    const custom = (getEnv('MYTODOS_SCREENSHOT_CMD') || '').trim();
     if (custom) {
       spawn(process.platform === 'win32' ? 'cmd.exe' : 'sh',
         process.platform === 'win32' ? ['/d', '/s', '/c', custom] : ['-c', custom],

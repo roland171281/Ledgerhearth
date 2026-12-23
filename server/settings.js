@@ -1,12 +1,14 @@
 'use strict';
 
 const path = require('path');
+const { getEnv } = require('./config/env');
 
 const ROOT = path.resolve(__dirname, '..');
 
 function defaultBackupDir() {
-  return process.env.MYTODOS_BACKUP_DIR
-    ? path.resolve(process.env.MYTODOS_BACKUP_DIR)
+  const configured = getEnv('MYTODOS_BACKUP_DIR');
+  return configured
+    ? path.resolve(configured)
     : path.join(ROOT, 'backups');
 }
 

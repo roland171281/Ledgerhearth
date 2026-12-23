@@ -1,6 +1,7 @@
 'use strict';
 
 const { execFileSync } = require('child_process');
+const { getEnv } = require('./config/env');
 const path = require('path');
 const pkg = require('../package.json');
 const {
@@ -13,7 +14,7 @@ const {
 const APP_VERSION = pkg.version;
 
 function readGitCommit() {
-  if (process.env.MYTODOS_COMMIT) return String(process.env.MYTODOS_COMMIT).trim();
+  if (getEnv('MYTODOS_COMMIT')) return String(getEnv('MYTODOS_COMMIT')).trim();
   try {
     return execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
       cwd: path.join(__dirname, '..'),
@@ -26,7 +27,7 @@ function readGitCommit() {
 }
 
 const COMMIT = readGitCommit();
-const BUILD_TIME = process.env.MYTODOS_BUILD_TIME || null;
+const BUILD_TIME = getEnv('MYTODOS_BUILD_TIME') || null;
 
 function minCompatibleSchema() {
   const files = listMigrationFiles();

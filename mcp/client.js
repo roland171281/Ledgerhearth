@@ -1,7 +1,9 @@
 'use strict';
 
-const API_URL = String(process.env.MYTODOS_API_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
-const API_TOKEN = String(process.env.MYTODOS_API_TOKEN || '').trim();
+const { getEnv } = require('../server/config/env');
+
+const API_URL = String(getEnv('MYTODOS_API_URL') || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+const API_TOKEN = String(getEnv('MYTODOS_API_TOKEN') || '').trim();
 
 const LISTS = ['inbox', 'working', 'backlog', 'waiting', 'done'];
 const LIST_NAMES = { inbox: 'INBOX', working: 'WORKING ON', backlog: 'BACKLOG', waiting: 'WAITING', done: 'DONE' };
@@ -23,7 +25,7 @@ function createApiClient({ baseUrl = API_URL, token = API_TOKEN } = {}) {
 
   async function api(method, path, body) {
     if (!bearer) {
-      throw new Error('MYTODOS_API_TOKEN ist nicht gesetzt (Token in der App unter "Konto" erzeugen).');
+      throw new Error('LEDGERHEARTH_API_TOKEN (oder MYTODOS_API_TOKEN) ist nicht gesetzt (Token in der App unter "Konto" erzeugen).');
     }
     const headers = { Authorization: `Bearer ${bearer}` };
     let payload;

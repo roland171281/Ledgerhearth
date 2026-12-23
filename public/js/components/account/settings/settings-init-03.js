@@ -134,7 +134,7 @@ export function runSettingsInit03(__ctx, __lc) {
         cp.onclick = () => { navigator.clipboard?.writeText(created.token); cp.textContent = __ctx.tr('Kopiert ✓'); };
         const hint = document.createElement('div');
         hint.className = 'tok-hint';
-        hint.textContent = __ctx.tr('Nur jetzt sichtbar — als MYTODOS_API_TOKEN für mcp-server.js verwenden.');
+        hint.textContent = __ctx.tr('Nur jetzt sichtbar — als LEDGERHEARTH_API_TOKEN (oder MYTODOS_API_TOKEN) für mcp-server.js verwenden.');
         box.append(txt, cp, hint);
         __lc.loadTokens();
       };

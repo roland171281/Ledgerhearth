@@ -8,13 +8,14 @@ const path = require('path');
 const crypto = require('crypto');
 const http = require('http');
 const { spawn, spawnSync } = require('child_process');
+const { getEnv } = require('../../server/config/env');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_HEALTH_URL = 'http://127.0.0.1:3000/healthz';
 const DEFAULT_VERSION_URL = 'http://127.0.0.1:3000/api/version';
 
 function envPath(name, fallback) {
-  const value = process.env[name];
+  const value = getEnv(name);
   return value ? path.resolve(value) : fallback;
 }
 
@@ -22,19 +23,19 @@ const CONFIG = {
   root: envPath('MYTODOS_ROOT', ROOT),
   backupDir: envPath('MYTODOS_BACKUP_DIR', path.join(ROOT, 'backups')),
   dataDir: envPath('MYTODOS_DATA_DIR', path.join(ROOT, 'data', 'pg-dev')),
-  pidFile: process.env.MYTODOS_PID_FILE || '/tmp/mytodos-server.pid',
-  logFile: process.env.MYTODOS_SERVER_LOG || '/tmp/mytodos-server.log',
-  healthUrl: process.env.MYTODOS_HEALTH_URL || DEFAULT_HEALTH_URL,
-  versionUrl: process.env.MYTODOS_VERSION_URL || DEFAULT_VERSION_URL,
-  startCmd: process.env.MYTODOS_START_CMD || null,
-  stopCmd: process.env.MYTODOS_STOP_CMD || null,
-  composeCmd: (process.env.MYTODOS_COMPOSE_CMD || 'podman compose').split(/\s+/).filter(Boolean),
-  composeAppService: process.env.MYTODOS_COMPOSE_APP_SERVICE || 'app',
-  composeProject: process.env.MYTODOS_COMPOSE_PROJECT || null,
-  composeFile: process.env.MYTODOS_COMPOSE_FILE
-    ? path.resolve(process.env.MYTODOS_COMPOSE_FILE)
+  pidFile: getEnv('MYTODOS_PID_FILE') || '/tmp/mytodos-server.pid',
+  logFile: getEnv('MYTODOS_SERVER_LOG') || '/tmp/mytodos-server.log',
+  healthUrl: getEnv('MYTODOS_HEALTH_URL') || DEFAULT_HEALTH_URL,
+  versionUrl: getEnv('MYTODOS_VERSION_URL') || DEFAULT_VERSION_URL,
+  startCmd: getEnv('MYTODOS_START_CMD') || null,
+  stopCmd: getEnv('MYTODOS_STOP_CMD') || null,
+  composeCmd: (getEnv('MYTODOS_COMPOSE_CMD') || 'podman compose').split(/\s+/).filter(Boolean),
+  composeAppService: getEnv('MYTODOS_COMPOSE_APP_SERVICE') || 'app',
+  composeProject: getEnv('MYTODOS_COMPOSE_PROJECT') || null,
+  composeFile: getEnv('MYTODOS_COMPOSE_FILE')
+    ? path.resolve(getEnv('MYTODOS_COMPOSE_FILE'))
     : null,
-  timeoutMs: Number(process.env.MYTODOS_UPGRADE_TIMEOUT_MS || 90_000),
+  timeoutMs: Number(getEnv('MYTODOS_UPGRADE_TIMEOUT_MS') || 90_000),
 };
 
 function nowIso() {
@@ -62,7 +63,7 @@ function sleep(ms) {
 function parseArgs(argv) {
   const first = argv[0] || 'help';
   const command = first === '--help' || first === '-h' ? 'help' : first;
-  const opts = { command, mode: process.env.MYTODOS_UPGRADE_MODE || 'local' };
+  const opts = { command, mode: getEnv('MYTODOS_UPGRADE_MODE') || 'local' };
   for (let i = command === 'help' && first !== 'help' ? 0 : 1; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--mode') opts.mode = argv[++i];
@@ -101,10 +102,13 @@ Options:
   --yes                         Required for apply/rollback
 
 Environment:
-  MYTODOS_ROOT, MYTODOS_BACKUP_DIR, MYTODOS_DATA_DIR, MYTODOS_PID_FILE,
-  MYTODOS_HEALTH_URL, MYTODOS_VERSION_URL, MYTODOS_START_CMD,
-  MYTODOS_STOP_CMD, MYTODOS_COMPOSE_CMD, MYTODOS_COMPOSE_APP_SERVICE,
-  MYTODOS_UPGRADE_TIMEOUT_MS
+  LEDGERHEARTH_ROOT, LEDGERHEARTH_BACKUP_DIR, LEDGERHEARTH_DATA_DIR,
+  LEDGERHEARTH_PID_FILE, LEDGERHEARTH_SERVER_LOG, LEDGERHEARTH_HEALTH_URL,
+  LEDGERHEARTH_VERSION_URL, LEDGERHEARTH_START_CMD, LEDGERHEARTH_STOP_CMD,
+  LEDGERHEARTH_COMPOSE_CMD, LEDGERHEARTH_COMPOSE_PROJECT,
+  LEDGERHEARTH_COMPOSE_FILE, LEDGERHEARTH_COMPOSE_APP_SERVICE,
+  LEDGERHEARTH_UPGRADE_TIMEOUT_MS, LEDGERHEARTH_UPGRADE_MODE
+  (matching MYTODOS_* names remain supported)
 `);
 }
 

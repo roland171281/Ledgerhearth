@@ -1,6 +1,7 @@
 # Rebranding: myTODOs wird Ledgerhearth
 
-Status: Phase 1 abgeschlossen und lokal verifiziert; Phase 2 offen.
+Status: Phase 1 abgeschlossen und lokal verifiziert; Phase 2 Kompatibilität
+implementiert, visuelle und Veröffentlichungsprüfungen offen.
 Der Produktname **Ledgerhearth** ist gewählt. Dieses Ticket
 erfasst die Umstellung und die Kompatibilität bestehender Installationen.
 
@@ -19,6 +20,22 @@ continued token-based tool access.
 Phase 1 is closed for the tested source/build scope. Updating old screenshots,
 platform-specific installation checks, and broad legacy-interface migration
 remain Phase 2 work.
+
+## Phase 2 compatibility progress (2026-12-23)
+
+The technical compatibility work is implemented in Hosting: `LEDGERHEARTH_*`
+names now take precedence over their `MYTODOS_*` aliases across runtime
+configuration, startup and upgrade scripts, and Compose. An explicitly empty
+new value wins; otherwise the legacy value and then the default apply. Existing
+confirmation headers, URI links, tokens, cookies, browser storage, data paths,
+backup manifests and SQL identifiers are retained. The API compatibility
+checks, `./scripts/run-tests.sh all` (243 tests), and the Linux Electron smoke
+test pass. Compose interpolation was also checked for new-name, legacy-name,
+and explicit-empty cases.
+
+Phase 2 remains open for refreshing old screenshots and reviewing the icon,
+native Windows/macOS upgrades, cross-platform deployment checks, and decisions
+about the public repository and domain/trademark review.
 
 ## Ziel
 
@@ -47,38 +64,41 @@ beim Upgrade nutzbar. Es werden keine neuen Abhängigkeiten benötigt.
 
 ### Konfiguration und Schnittstellen
 
-- [ ] **Phase 2:** Add `LEDGERHEARTH_*` environment aliases for existing
+- [x] **Phase 2:** Add `LEDGERHEARTH_*` environment aliases for existing
       `MYTODOS_*` settings across server, desktop, MCP, startup and upgrade
       scripts, Compose and examples. Keep old names as fallbacks, define
       precedence and empty-value behavior, and document the transition.
+      The new name wins when set, including an explicit empty value; otherwise
+      the old name and then the default are used. Unit coverage exercises all
+      three cases.
 - [x] MCP-Serverkennung auf Ledgerhearth umstellen; bestehende
       Tool-Namen, MCP-Konfigurationen und API-Tokens bleiben nutzbar.
-- [ ] **Phase 2:** Keep accepting `X-MyTODOS-Confirm` for backup and upgrade. If a
+- [x] **Phase 2:** Keep accepting `X-MyTODOS-Confirm` for backup and upgrade. If a
       new header is introduced, support and document both variants while
       retaining existing protections.
-- [ ] **Phase 2:** Keep reading stored `mytodos://page/` links. A new
+- [x] **Phase 2:** Keep reading stored `mytodos://page/` links. A new
       URI namespace must not invalidate existing links; this does not add
       unimplemented MCP resources.
-- [ ] **Phase 2:** Keep accepting existing `mtd_` tokens and `mytodos_session` cookies;
+- [x] **Phase 2:** Keep accepting existing `mtd_` tokens and `mytodos_session` cookies;
       do not force token rotation or re-login solely because of the rename.
 
 ### Installationen und Daten
 
-- [ ] **Phase 2:** Preserve browser settings under existing `mytodos` storage keys.
+- [x] **Phase 2:** Preserve browser settings under existing `mytodos` storage keys.
       If new keys are introduced, migrate existing values once and define precedence.
-      Consider the `mytodos-shot:` screenshot scheme and its related setting.
+      The existing `mytodos-shot:` scheme and `mytodos-shot-scheme` setting
+      remain supported.
 - [x] Electron `userData` path remains `mytodos` after the package rename.
       Linux desktop smoke covers saved server URL and window geometry. Add
       native Windows/macOS upgrade checks in Phase 2.
-- [ ] **Phase 2:** Preserve existing PostgreSQL database names/users, Compose projects and
+- [x] **Phase 2:** Preserve existing PostgreSQL database names/users, Compose projects and
       volumes, PGlite data paths, PID files, helper configuration and systemd
       service names. Introduce new defaults only with a documented, tested
-      upgrade path.
-- [ ] **Phase 2:** Keep listing and restoring old backups and manifests;
+      upgrade path. No storage names or defaults were changed.
+- [x] **Phase 2:** Keep listing and restoring old backups and manifests;
       renamed backup files must not break discovery or rollback.
-- [ ] **Phase 2:** Keep published SQL migrations and existing SQL functions
-      unchanged. Add migrations only when needed and with an upgrade test for
-      existing databases.
+- [x] **Phase 2:** Keep published SQL migrations and existing SQL functions
+      unchanged. No database migration or function rename was introduced.
 
 ### Repository und Veröffentlichung
 
@@ -96,14 +116,16 @@ beim Upgrade nutzbar. Es werden keine neuen Abhängigkeiten benötigt.
       display were reviewed. The desktop smoke test passes in the Linux runtime.
 - [x] MCP handshake returns the Ledgerhearth identity; existing bearer-token
       access and tool discovery pass the MCP integration test.
-- [ ] **Phase 2:** Test old/new environment variables and precedence, legacy
+- [x] **Phase 2:** Test old/new environment variables and precedence, legacy
       confirmation headers, tokens, cookies, browser settings and document links.
 - [x] The Linux desktop smoke test proves preservation of the old user-data
       path, saved server URL and window geometry. Native Windows/macOS upgrades
       are not verified.
 - [x] `npm run test:desktop` passed and `./build-win.sh` produced the renamed
       Windows zip. The artifact has not been run on Windows.
-- [ ] **Phase 2:** Verify browser setting migration, old links, backups and
-      rollback; upgrade existing PGlite and PostgreSQL installations.
+- [x] **Phase 2:** Verify browser setting migration, old links, backups and
+      rollback; exercise PGlite data restore and PostgreSQL dump verification
+      in the existing upgrade tests. A live deployed PostgreSQL upgrade remains
+      a deployment check.
 - [ ] **Phase 2:** Run full cross-platform deployment checks and review legacy
       identifiers for intentional compatibility and unintended renames.

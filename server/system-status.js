@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { getEnv } = require('./config/env');
 
 function readJson(file) {
   try {
@@ -36,7 +37,7 @@ function readAuditTail(file, maxBytes = 512 * 1024) {
 
 function createSystemStatus(options = {}) {
   const root = options.root || path.resolve(__dirname, '..');
-  const backupDir = options.backupDir || process.env.MYTODOS_BACKUP_DIR || path.join(root, 'backups');
+  const backupDir = options.backupDir || getEnv('MYTODOS_BACKUP_DIR') || path.join(root, 'backups');
   const auditFile = options.auditFile || path.join(backupDir, 'upgrade-audit.jsonl');
 
   function readBackups(dir = backupDir) {

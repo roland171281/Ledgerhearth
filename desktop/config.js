@@ -3,6 +3,7 @@
 const { app } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { getEnv } = require('../server/config/env');
 
 const WIN_FILE = () => path.join(app.getPath('userData'), 'window.json');
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
@@ -32,8 +33,9 @@ function normalizeServerUrl(raw) {
 }
 
 function getServerUrl() {
-  if (process.env.MYTODOS_URL) {
-    try { return normalizeServerUrl(process.env.MYTODOS_URL); } catch {}
+  const configuredUrl = getEnv('MYTODOS_URL');
+  if (configuredUrl) {
+    try { return normalizeServerUrl(configuredUrl); } catch {}
   }
   const cfg = loadJson(CONFIG_FILE());
   if (cfg.serverUrl) {
