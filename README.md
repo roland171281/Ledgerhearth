@@ -12,9 +12,6 @@ a central PostgreSQL database, and an MCP server for AI assistants.
 > 🖥️ Electron thin client · 👥 Multi-user login and API tokens ·
 > 🔄 Live sync via SSE
 
-> The original local single-user version (`data/data.json`, no server) is
-> preserved on the `main` branch.
-
 ![Ledgerhearth inbox with sidebar](docs/screenshots/inbox-sidebar.png)
 
 | Overview | Task overlay |
