@@ -36,9 +36,12 @@ and explicit-empty cases.
 Phase 2 now has native Windows/macOS Electron smoke jobs in CI and uses the
 chosen `roland171281/Ledgerhearth` repository URL for clone instructions, CI,
 and the update-check default. The repository was renamed while still private;
-public visibility remains pending review of customer-specific material in the
-retained history. Native Windows and macOS Electron smoke jobs passed after
-making the restore-position assertion tolerant of macOS's one-pixel rounding.
+the owner then approved making it public with the existing customer-specific
+authorization example retained. `Hosting` was fast-forwarded into `main`, and
+the package and lockfile now report version `2.0.0`. Native Windows and macOS
+Electron smoke jobs passed after making the restore-position assertion tolerant
+of macOS's one-pixel rounding. The full local `npm test` run passed (243 tests);
+GitHub Actions for the merged `2.0.0` head are running.
 The preliminary naming review is recorded below. It is not legal clearance;
 official register and class-specific similarity review and domain registration
 checks remain open.
@@ -136,12 +139,11 @@ beim Upgrade nutzbar. Es werden keine neuen Abhängigkeiten benötigt.
 
 ### Repository und Veröffentlichung
 
-- [x] **Phase 2:** Choose the existing `roland171281/myTODOs` repository as the
-      public destination and rename it to `Ledgerhearth`. Clone URLs, CI badge,
-      update-check default, Compose and `.env.example` use the new destination.
-      Explicit repository configuration continues to take precedence. The
-      repository was renamed while still private; visibility remains pending a
-      final review of customer-specific material in retained Git history.
+- [x] **Phase 2:** Make the existing `roland171281/myTODOs` repository public
+      and rename it to `Ledgerhearth`. Clone URLs, CI badge, update-check
+      default, Compose and `.env.example` use the new destination. Explicit
+      repository configuration continues to take precedence. The owner
+      confirmed that the authorization ticket example may remain in history.
 - [ ] **Phase 2:** Check candidate domain availability and complete official
       similarity/trademark searches for Austria, Germany and the EU in the
       appropriate goods/services classes. Preliminary web results are not legal
@@ -168,8 +170,7 @@ beim Upgrade nutzbar. Es werden keine neuen Abhängigkeiten benötigt.
       a deployment check.
 - [x] **Phase 2:** Native Windows and macOS Electron smoke jobs pass in GitHub
       Actions, alongside the Linux desktop smoke test.
+- [x] **Phase 2:** Set `package.json` and `package-lock.json` to `2.0.0`,
+      fast-forward `Hosting` into `main`, and push `main`.
 - [ ] **Phase 2:** Complete cross-platform deployment/upgrade checks, including
       a real deployed PostgreSQL upgrade.
-- [ ] **Phase 2:** Review and resolve public exposure of customer-specific
-      examples in the retained private repository history before changing
-      repository visibility.
