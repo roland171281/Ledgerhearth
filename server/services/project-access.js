@@ -1,6 +1,6 @@
 'use strict';
 
-/** Central project/task authorization. All queries are caller-scoped by user. */
+/** Project membership and task-owner access helpers used by repository checks. */
 function createProjectAccess(db) {
   async function roleFor(q, userId, projectId) {
     if (!userId || !projectId) return null;

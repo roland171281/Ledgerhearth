@@ -1,0 +1,250 @@
+'use strict';
+
+/** Direct page and task repository authorization regression tests. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createPagesRepo } = require('../server/repositories/pages-repo');
+const { createTaskRepo } = require('../server/repositories/task-repo');
+
+test('pages repositories cover document format conflicts, fallback conversion and DB races', async () => {
+  let page = null;
+  let insertError = null;
+  let throwFalsyError = false;
+  let deleteCount = 1;
+  let access = { read: true, write: true };
+  let vanishAfterUpdate = false;
+  const mutations = [];
+  const positionWrites = [];
+  const db = {
+    async transaction(fn) { return fn(this); },
+    async query(sql, params = []) {
+      if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim())) mutations.push({ sql, params });
+      if (sql.startsWith('SELECT') && sql.includes('FROM pages WHERE id = $1')) return { rows: page?.id === params[0] ? [page] : [] };
+      if (sql.startsWith('SELECT') && (sql.includes('FROM pages WHERE owner_id = $1') || sql.includes('FROM pages WHERE owner_id = ANY'))) {
+        return { rows: page?.owner_id === params[0] || params[0]?.includes?.(page?.owner_id) ? [page] : [] };
+      }
+      if (sql.includes('SELECT id, title FROM pages')) return { rows: page ? [{ id: page.id, title: page.title }] : [] };
+      if (sql.includes('SELECT COALESCE(MAX(position)')) return { rows: [{ next: 0 }] };
+      if (sql.startsWith('INSERT INTO pages')) {
+        if (throwFalsyError) throw null;
+        if (insertError) throw insertError;
+        page = { id: params[0], owner_id: params[1], title: params[2], content: params[3], content_format: params[4], content_doc: params[5] ? JSON.parse(params[5]) : null, revision: 1, position: params[6] };
+        return { rows: [] };
+      }
+      if (sql.startsWith('UPDATE pages')) {
+        if (sql.includes('position = $')) {
+          positionWrites.push({ sql, params });
+          if (page) page.position = sql.includes('updated_by = $1') ? params.at(-2) : params[0];
+          return { rows: [] };
+        }
+        if (vanishAfterUpdate) page = null;
+        if (page) {
+          page.content_format = params[1];
+          page.content_doc = params[2] ? JSON.parse(params[2]) : null;
+          page.content = params[3];
+          page.revision += 1;
+        }
+        return { rows: [] };
+      }
+      if (sql.startsWith('DELETE FROM pages')) return { rowCount: deleteCount, rows: [] };
+      return { rows: [] };
+    },
+  };
+  const repo = createPagesRepo(db, { table: 'pages', ownerColumn: 'owner_id', resolveAccess: async () => access });
+
+  await assert.rejects(() => repo.createPage('u1', 'u1', { contentFormat: 'html', doc: { version: 1, blocks: [] } }), { status: 400 });
+  const empty = await repo.createPage('u1', 'u1', { contentFormat: 'blocks' });
+  assert.equal(empty.contentFormat, 'blocks');
+  page = { ...page, content_format: 'blocks', content_doc: null };
+  const recovered = await repo.updatePage('u1', page.id, { title: 'Recovered' });
+  assert.equal(recovered.contentFormat, 'blocks');
+
+  page = { id: 'legacy', owner_id: 'u1', title: 'Legacy', content: '<p>Legacy</p>', content_format: 'html', content_doc: null, revision: 1, position: 0 };
+  await assert.rejects(() => repo.updatePage('u1', 'legacy', { contentFormat: 'blocks', content: '<p>Bad</p>' }), { status: 400 });
+  await assert.rejects(() => repo.updatePage('u1', 'legacy', { doc: { version: 1, blocks: [] }, content: '<p>Bad</p>' }), { status: 400 });
+  const converted = await repo.updatePage('u1', 'legacy', { contentFormat: 'blocks' });
+  assert.equal(converted.contentFormat, 'blocks');
+  const invalidPosition = await repo.updatePage('u1', 'legacy', { position: 'invalid' });
+  assert.equal(invalidPosition.position, 0);
+  assert.equal(positionWrites.at(-1).params.at(-2), 0);
+  const validPosition = await repo.updatePage('u1', 'legacy', { position: 4 });
+  assert.equal(validPosition.position, 4);
+  assert.equal(positionWrites.at(-1).params.at(-2), 4);
+  page = { ...page, content_format: 'blocks', content_doc: null };
+  await assert.rejects(() => repo.updatePage('u1', 'legacy', { content: '<p>Bad</p>' }), { status: 400 });
+  await assert.rejects(() => repo.updatePage('u1', 'legacy', { contentFormat: 'html' }), { status: 400 });
+
+  insertError = { code: '23503', message: 'foreign key constraint' };
+  await assert.rejects(() => repo.createPage('u1', 'u1', { title: 'Race' }), { status: 404 });
+  insertError = { message: 'foreign key constraint' };
+  await assert.rejects(() => repo.createPage('u1', 'u1', { title: 'Race by text' }), { status: 404 });
+  insertError = null;
+  throwFalsyError = true;
+  await assert.rejects(() => repo.createPage('u1', 'u1', { title: 'Falsy database error' }));
+  throwFalsyError = false;
+  insertError = { code: 'XX000', message: 'database unavailable' };
+  await assert.rejects(() => repo.createPage('u1', 'u1', { title: 'Failure' }), (err) => err.message === 'database unavailable');
+  insertError = { code: 'XX000', message: '' };
+  await assert.rejects(() => repo.createPage('u1', 'u1', { title: 'Empty database message' }));
+  insertError = null;
+  page = { id: 'legacy', owner_id: 'u1', title: 'Legacy', content: '<p>Legacy</p>', content_format: 'html', content_doc: null, revision: 1, position: 0 };
+  deleteCount = 0;
+  assert.equal(await repo.deletePage('u1', 'missing'), false);
+  assert.equal(await repo.deletePage('u1', 'legacy'), false);
+  await assert.rejects(() => repo.reorderPages('u1', 'u1', 'legacy'), { status: 400 });
+  assert.deepEqual(await repo.listPagesForOwnerIds(db, []), []);
+  assert.deepEqual(await repo.listPagesForOwnerIds(db, null), []);
+  await repo.updatePage('u1', 'missing', { title: 'missing' }).then(
+    () => assert.fail('missing page should be rejected'),
+    (err) => assert.equal(err.status, 404)
+  );
+  assert.deepEqual((await repo.reorderPages('u1', 'u1', [])).map((item) => item.id), ['legacy']);
+  assert.deepEqual(positionWrites.at(-1).params, [0, 'u1', 'legacy', 'u1']);
+  assert.deepEqual((await repo.reorderPages('u1', 'u1', ['legacy', 'legacy', 'unknown'])).map((item) => item.id), ['legacy']);
+  assert.deepEqual(positionWrites.at(-1).params, [0, 'u1', 'legacy', 'u1']);
+  page = { id: 'legacy', owner_id: null, title: '', content: '', content_format: 'html', content_doc: null, revision: 0, position: 0 };
+  await assert.rejects(() => repo.getPage('u1', 'missing'), { status: 404 });
+  assert.equal((await repo.getPage('u1', 'legacy')).ownerId, null);
+  vanishAfterUpdate = true;
+  assert.equal(await repo.updatePage('u1', 'legacy', { title: 'Raced delete' }), null);
+  vanishAfterUpdate = false;
+  access = { read: false, write: false };
+  await assert.rejects(() => repo.listPages('u1', 'u1'), { status: 404 });
+  await assert.rejects(() => repo.getPage('u1', 'legacy'), { status: 404 });
+  access = null;
+  await assert.rejects(() => repo.listPages('u1', 'u1'), { status: 404 });
+
+  access = { read: true, write: true };
+  page = { ...page, owner_id: 'u1' };
+  assert.equal((await repo.listPagesForOwnerIds(db, ['u1'])).length, 1);
+  access = { read: true, write: false };
+  mutations.length = 0;
+  await assert.rejects(() => repo.createPage('u1', 'u1', { title: 'Denied' }), { status: 403 });
+  assert.deepEqual(mutations, [], 'a denied page create must not issue an insert');
+  access = { read: true, write: true };
+  let changes = 0;
+  const tracked = createPagesRepo(db, {
+    table: 'pages', ownerColumn: 'owner_id', resolveAccess: async () => access,
+    onChange: async () => { changes += 1; },
+    links: { async syncSource() {}, async cleanupObject() {} },
+  });
+  page = null;
+  const emptyTitle = await tracked.createPage('u1', 'u1', { title: '' });
+  assert.equal(emptyTitle.title, '');
+  await tracked.reorderPages('u1', 'u1', []);
+  deleteCount = 1;
+  assert.equal(await tracked.deletePage('u1', emptyTitle.id), true);
+  assert.equal(changes, 3);
+});
+
+test('task repository denies transfer when the transfer capability is absent', async () => {
+  let canTransfer = false;
+  let canDelete = true;
+  let snapshot = { id: 't1', title: 'Task' };
+  let deleteCount = 0;
+  let taskRow = { user_id: 'u1', owner_id: 'u1', project_id: null };
+  let destinationRole = 'editor';
+  const mutations = [];
+  const taskWrites = [];
+  const relatedWrites = [];
+  const historyWrites = [];
+  const cleanupWrites = [];
+  const db = { async transaction(fn) { return fn(this); }, async query(sql, params = []) {
+    if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim())) mutations.push(sql);
+    if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim())) relatedWrites.push({ sql, params });
+    if (/^(INSERT INTO tasks|UPDATE tasks)\b/.test(sql.trim())) taskWrites.push({ sql, params });
+    return sql.startsWith('DELETE FROM tasks') ? { rows: [], rowCount: deleteCount } : { rows: [] };
+  } };
+  const history = {
+    async buildTaskSnapshotTx() { return snapshot; },
+    async recordHistoryTx() { historyWrites.push('record'); },
+  };
+  const access = {
+    async canEditTask() { return true; },
+    async canTransferTask() { return canTransfer; },
+    async canDeleteTask() { return canDelete; },
+    async taskRow() { return taskRow; },
+    async roleFor() { return destinationRole; },
+  };
+  const tags = { async ensureTag(_tx, _user, name) { return name === 'skip' ? null : name; } };
+  const projects = { async listProjects() { return []; } };
+  const repo = createTaskRepo(db, {
+    history,
+    tags,
+    projects,
+    access,
+  });
+  mutations.length = 0;
+  await assert.rejects(() => repo.updateTask('u1', 't1', { ownerId: 'u2' }), { status: 403 });
+  assert.deepEqual(mutations, [], 'a denied owner transfer must not issue a mutation');
+  const linkedRepo = createTaskRepo(db, {
+    history, tags, projects, access: { ...access, async canTransferTask() { return true; } },
+    links: { async syncSource() {}, async cleanupObject() { cleanupWrites.push('cleanup'); } },
+  });
+  assert.equal(await linkedRepo.createTask('u1', {
+    id: 't2', list: 'done', done: true, createdAt: 'created', completedAt: 'done', prevList: 'inbox',
+    title: 'Task', waitingFor: 'person', due: '2026-12-24', note: 'note', priority: 2, tags: ['tag', 'skip'],
+    subtasks: [{ id: 's1', title: 'Sub', done: true, note: 'n' }, { title: '' }],
+    comments: [{ text: '' }, { text: '  ' }, { id: 'c1', text: 'hello', createdAt: 'created' }, { text: 'auto id' }],
+    workDays: ['2026-12-24', '2026-12-25', 'not-a-date'], workHours: { '2026-12-24': 2 },
+  }), null);
+  const createdTask = taskWrites.find((write) => write.sql.startsWith('INSERT INTO tasks'));
+  assert.equal(createdTask.params[0], 't2');
+  assert.equal(createdTask.params[3], 'done');
+  assert.equal(createdTask.params[4], true);
+  assert.equal(createdTask.params[6], 'done');
+  assert.equal(relatedWrites.filter((write) => write.sql.startsWith('INSERT INTO task_tags')).length, 1);
+  assert.equal(relatedWrites.filter((write) => write.sql.startsWith('INSERT INTO subtasks')).length, 2);
+  assert.equal(relatedWrites.filter((write) => write.sql.startsWith('INSERT INTO comments')).length, 2);
+  assert.equal(relatedWrites.filter((write) => write.sql.startsWith('INSERT INTO work_logs')).length, 2);
+  assert.equal(await linkedRepo.createTask('u1', { list: 'working', prevList: '', workDays: [], workHours: null }), null);
+  assert.equal(await linkedRepo.createTask('u1', { list: 'working' }), null);
+  assert.equal(await linkedRepo.createTask('u1', { done: true }), null);
+  await assert.rejects(() => linkedRepo.updateTask('u1', 't1', { list: 'invalid' }), { status: 400 });
+  await linkedRepo.updateTask('u1', 't1', { completedAt: '2026-12-24' });
+  assert.equal(taskWrites.at(-1).sql.includes('completed_at = $1'), true);
+  assert.equal(taskWrites.at(-1).params[0], '2026-12-24');
+  await linkedRepo.updateTask('u1', 't1', { completedAt: '' });
+  assert.equal(taskWrites.at(-1).sql.includes('completed_at = $1'), true);
+  assert.equal(taskWrites.at(-1).params[0], null, 'empty completion date clears completed_at');
+  assert.equal(await linkedRepo.getTaskById('u1', 'missing'), null);
+  assert.deepEqual(await linkedRepo.updateTask('u1', 't1', { ownerId: 'u2' }), { id: 't1', ownerId: 'u2', ok: true });
+  assert.equal(await linkedRepo.updateTask('u1', 't1', { title: 'Changed', tags: ['tag'], note: 'new' }), null);
+  taskRow = { user_id: 'u1', owner_id: null, project_id: null };
+  await linkedRepo.updateTask('u1', 't1', { tags: ['tag'] });
+  taskRow = { user_id: 'u1', owner_id: 'u1', project_id: 'p1' };
+  await assert.rejects(() => linkedRepo.updateTask('u1', 't1', { ownerId: null }), { status: 400 });
+  destinationRole = 'viewer';
+  const priorWrites = relatedWrites.length;
+  await assert.rejects(() => linkedRepo.updateTask('u1', 't1', { ownerId: 'u2' }), { status: 400 });
+  assert.equal(relatedWrites.length, priorWrites, 'a viewer cannot become a project-task owner');
+  destinationRole = 'editor';
+  assert.deepEqual(await linkedRepo.updateTask('u1', 't1', { ownerId: 'u2' }), { id: 't1', ownerId: 'u2', ok: true });
+  assert.equal(taskWrites.at(-1).params[0], 'u2');
+  snapshot = null;
+  assert.equal(await linkedRepo.updateTask('u1', 't1', { title: 'ignored' }), null);
+  snapshot = { id: 't1' };
+  mutations.length = 0;
+  historyWrites.length = 0;
+  cleanupWrites.length = 0;
+  assert.equal(await linkedRepo.deleteTask('u1', 't1'), false);
+  assert.equal(mutations.some((sql) => sql.startsWith('DELETE FROM tasks')), true, 'delete rowCount is checked after the delete attempt');
+  assert.deepEqual(historyWrites, []);
+  assert.deepEqual(cleanupWrites, []);
+  canDelete = false;
+  deleteCount = 1;
+  mutations.length = 0;
+  assert.equal(await linkedRepo.deleteTask('u1', 't1'), false);
+  assert.deepEqual(mutations, [], 'a denied delete must not issue SQL mutations');
+  canDelete = true;
+  snapshot = null;
+  mutations.length = 0;
+  historyWrites.length = 0;
+  cleanupWrites.length = 0;
+  assert.equal(await linkedRepo.deleteTask('u1', 't1'), false);
+  assert.deepEqual(mutations, [], 'missing snapshots must not issue a delete');
+  assert.deepEqual(historyWrites, []);
+  assert.deepEqual(cleanupWrites, []);
+  snapshot = { id: 't1' };
+  assert.equal(await linkedRepo.deleteTask('u1', 't1'), true);
+});

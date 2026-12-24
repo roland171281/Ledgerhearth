@@ -77,8 +77,13 @@ FAST_TESTS=(
   tests/api.system.test.js
   tests/api.tasks.test.js
   tests/api.version.test.js
+  tests/attachment-repository.unit.test.js
   tests/server-startup.test.js
   tests/auth.unit.test.js
+  tests/authorization-coverage.unit.test.js
+  tests/project-access.unit.test.js
+  tests/repository-authorization.unit.test.js
+  tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
   tests/api.document-format.test.js
@@ -138,7 +143,12 @@ E2E_TESTS=(
 )
 
 UNIT_TESTS=(
+  tests/attachment-repository.unit.test.js
   tests/auth.unit.test.js
+  tests/authorization-coverage.unit.test.js
+  tests/project-access.unit.test.js
+  tests/repository-authorization.unit.test.js
+  tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
   tests/documents.unit.test.js

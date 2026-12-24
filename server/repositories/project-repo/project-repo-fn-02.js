@@ -91,88 +91,93 @@ function installProjectRepoFn02(__ctx) {
   
   
     async function addMember(userId, projectId, input = {}) {
-      const ownerRole = await __ctx.roleInTx(__ctx.db, userId, projectId);
-      if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Mitglieder verwalten');
-      const username = String(input.username || '').trim();
-      const role = String(input.role || 'editor');
-      if (!['owner', 'editor', 'viewer'].includes(role)) {
-        throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Ungültige Projektrolle');
-      }
-      const userR = await __ctx.db.query(
-        'SELECT id, username, display_name, is_active FROM users WHERE LOWER(username) = LOWER($1)',
-        [username]
-      );
-      const user = userR.rows[0];
-      if (!user || !user.is_active) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
-      try {
-        await __ctx.db.query(
-          `INSERT INTO project_members (project_id, user_id, role, added_by, created_at)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [projectId, user.id, role, userId, new Date().toISOString()]
+      return __ctx.db.transaction(async (tx) => {
+        await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+        const ownerRole = await __ctx.roleInTx(tx, userId, projectId);
+        if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Mitglieder verwalten');
+        const username = String(input.username || '').trim();
+        const role = String(input.role || 'editor');
+        if (!['owner', 'editor', 'viewer'].includes(role)) {
+          throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Ungültige Projektrolle');
+        }
+        const userR = await tx.query(
+          'SELECT id, username, display_name, is_active FROM users WHERE LOWER(username) = LOWER($1)',
+          [username]
         );
-      } catch (err) {
-        if (__ctx.isUniqueViolation(err)) throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_MEMBER_EXISTS, 'Benutzer ist bereits Mitglied');
-        throw err;
-      }
-      return { id: user.id, role, username: user.username, displayName: user.display_name || user.username };
+        const user = userR.rows[0];
+        if (!user || !user.is_active) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
+        try {
+          await tx.query(
+            `INSERT INTO project_members (project_id, user_id, role, added_by, created_at)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [projectId, user.id, role, userId, new Date().toISOString()]
+          );
+        } catch (err) {
+          if (__ctx.isUniqueViolation(err)) throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_MEMBER_EXISTS, 'Benutzer ist bereits Mitglied');
+          throw err;
+        }
+        return { id: user.id, role, username: user.username, displayName: user.display_name || user.username };
+      });
     }
   
   
   
     async function updateMember(userId, projectId, memberId, input = {}) {
-      const ownerRole = await __ctx.roleInTx(__ctx.db, userId, projectId);
-      if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Rollen ändern');
-      const role = String(input.role || '');
-      if (!['owner', 'editor', 'viewer'].includes(role)) {
-        throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Ungültige Projektrolle');
-      }
-      const curR = await __ctx.db.query(
-        'SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2',
-        [projectId, memberId]
-      );
-      const cur = curR.rows[0];
-      if (!cur) return null;
-      if (cur.role === 'owner' && role !== 'owner') {
-        const c = await __ctx.db.query("SELECT COUNT(*)::int AS n FROM project_members WHERE project_id = $1 AND role = 'owner'", [projectId]);
-        if (Number(c.rows[0].n) <= 1) throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_LAST_OWNER, 'Mindestens ein Owner muss bleiben');
-      }
-      await __ctx.db.query(
-        'UPDATE project_members SET role = $1 WHERE project_id = $2 AND user_id = $3',
-        [role, projectId, memberId]
-      );
-      const userR = await __ctx.db.query('SELECT username, display_name FROM users WHERE id = $1', [memberId]);
-      const u = userR.rows[0] || {};
-      return { id: memberId, role, username: u.username || '', displayName: u.display_name || u.username || '' };
+      return __ctx.db.transaction(async (tx) => {
+        await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+        const ownerRole = await __ctx.roleInTx(tx, userId, projectId);
+        if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Rollen ändern');
+        const role = String(input.role || '');
+        if (!['owner', 'editor', 'viewer'].includes(role)) {
+          throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Ungültige Projektrolle');
+        }
+        const curR = await tx.query(
+          'SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2',
+          [projectId, memberId]
+        );
+        const cur = curR.rows[0];
+        if (!cur) return null;
+        if (cur.role === 'owner' && role !== 'owner') {
+          const c = await tx.query("SELECT COUNT(*)::int AS n FROM project_members WHERE project_id = $1 AND role = 'owner'", [projectId]);
+          if (Number(c.rows[0].n) <= 1) throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_LAST_OWNER, 'Mindestens ein Owner muss bleiben');
+        }
+        await tx.query(
+          'UPDATE project_members SET role = $1 WHERE project_id = $2 AND user_id = $3',
+          [role, projectId, memberId]
+        );
+        const userR = await tx.query('SELECT username, display_name FROM users WHERE id = $1', [memberId]);
+        const u = userR.rows[0] || {};
+        return { id: memberId, role, username: u.username || '', displayName: u.display_name || u.username || '' };
+      });
     }
-  
-  
-  
+
     async function removeMember(userId, projectId, memberId) {
-      const ownerRole = await __ctx.roleInTx(__ctx.db, userId, projectId);
-      if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Mitglieder entfernen');
-      const curR = await __ctx.db.query(
-        'SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2',
-        [projectId, memberId]
-      );
-      const cur = curR.rows[0];
-      if (!cur) return false;
-      if (cur.role === 'owner') {
-        const c = await __ctx.db.query("SELECT COUNT(*)::int AS n FROM project_members WHERE project_id = $1 AND role = 'owner'", [projectId]);
-        if (Number(c.rows[0].n) <= 1) throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_LAST_OWNER, 'Mindestens ein Owner muss bleiben');
-      }
-      const t = await __ctx.db.query(
-        'SELECT COUNT(*)::int AS n FROM tasks WHERE project_id = $1 AND (owner_id = $2 OR (owner_id IS NULL AND user_id = $2))',
-        [projectId, memberId]
-      );
-      if (Number(t.rows[0].n) > 0) {
-        throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_MEMBER_HAS_TASKS, 'Mitglied besitzt noch Aufgaben in diesem Projekt');
-      }
-      const r = await __ctx.db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [projectId, memberId]);
-      return r.rowCount > 0;
+      return __ctx.db.transaction(async (tx) => {
+        await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+        const ownerRole = await __ctx.roleInTx(tx, userId, projectId);
+        if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Mitglieder entfernen');
+        const curR = await tx.query(
+          'SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2',
+          [projectId, memberId]
+        );
+        const cur = curR.rows[0];
+        if (!cur) return false;
+        if (cur.role === 'owner') {
+          const c = await tx.query("SELECT COUNT(*)::int AS n FROM project_members WHERE project_id = $1 AND role = 'owner'", [projectId]);
+          if (Number(c.rows[0].n) <= 1) throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_LAST_OWNER, 'Mindestens ein Owner muss bleiben');
+        }
+        const t = await tx.query(
+          'SELECT COUNT(*)::int AS n FROM tasks WHERE project_id = $1 AND (owner_id = $2 OR (owner_id IS NULL AND user_id = $2))',
+          [projectId, memberId]
+        );
+        if (Number(t.rows[0].n) > 0) {
+          throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_MEMBER_HAS_TASKS, 'Mitglied besitzt noch Aufgaben in diesem Projekt');
+        }
+        const r = await tx.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [projectId, memberId]);
+        return r.rowCount > 0;
+      });
     }
-  
-  
-  
+
     async function listShareCandidates(userId, projectId) {
       if ((await __ctx.roleInTx(__ctx.db, userId, projectId)) !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Benutzer suchen');
       const r = await __ctx.db.query(

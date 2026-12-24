@@ -1,0 +1,148 @@
+'use strict';
+
+/** Real PostgreSQL concurrency checks for project membership ownership. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createDatabase } = require('../server/db');
+const { createStore } = require('../server/store');
+
+const connectionString = process.env.AUTHORIZATION_DATABASE_URL;
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
+}
+
+async function waitForLockWait(db, applicationName, expectedWaiters = 1) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const result = await db.query(
+      "SELECT COUNT(*)::int AS waiting FROM pg_stat_activity WHERE application_name = $1 AND wait_event_type = 'Lock'",
+      [applicationName]
+    );
+    if (Number(result.rows[0].waiting) >= expectedWaiters) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.fail('Membership update never waited for the project row lock');
+}
+
+async function queueUnderProjectLock(db, projectId, applicationName, operations) {
+  const releaseLock = deferred();
+  const lockEntered = deferred();
+  const holder = db.transaction(async (tx) => {
+    await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+    lockEntered.resolve();
+    await releaseLock.promise;
+  });
+  holder.catch(lockEntered.reject);
+  await lockEntered.promise;
+  const queued = [];
+  try {
+    for (const operation of operations) {
+      queued.push(operation());
+      await waitForLockWait(db, applicationName, queued.length);
+    }
+  } finally {
+    releaseLock.resolve();
+    await holder.catch(() => {});
+    await Promise.allSettled(queued);
+  }
+  return Promise.allSettled(queued);
+}
+
+function assertOneMembershipChangeSucceeded(results) {
+  assert.equal(results.filter((result) => result.status === 'fulfilled' && result.value !== false).length, 1);
+  const rejected = results.filter((result) => result.status === 'rejected');
+  assert.equal(rejected.length, 1, 'the operation losing the membership race must be denied');
+  assert.equal(rejected[0].reason.status, 403);
+  assert.equal(rejected[0].reason.code, 'PROJECT_FORBIDDEN');
+}
+
+async function createSharedProject(store, owner, member, suffix) {
+  const project = await store.createProject(owner.id, { name: `Authorization ${suffix}` });
+  await store.addMember(owner.id, project.id, { username: member.username, role: 'owner' });
+  return project;
+}
+
+async function countOwners(db, projectId) {
+  const result = await db.query(
+    "SELECT COUNT(*)::int AS owners FROM project_members WHERE project_id = $1 AND role = 'owner'",
+    [projectId]
+  );
+  return Number(result.rows[0].owners);
+}
+
+async function memberRoles(db, projectId) {
+  const result = await db.query('SELECT role FROM project_members WHERE project_id = $1 ORDER BY role', [projectId]);
+  return result.rows.map((row) => row.role);
+}
+
+async function assertOwnerDemotionOrder(db, project, applicationName, operations, label) {
+  const results = await queueUnderProjectLock(db, project.id, applicationName, operations);
+  assertOneMembershipChangeSucceeded(results);
+  assert.equal(await countOwners(db, project.id), 1, label);
+  assert.deepEqual(await memberRoles(db, project.id), ['owner', 'viewer'], 'both membership rows persist after demotion');
+}
+
+async function raceOwnerDemotions(store, db, project, users, applicationName) {
+  const demoteAlice = () => store.updateMember(users[1], project.id, users[0], { role: 'viewer' });
+  const demoteBob = () => store.updateMember(users[0], project.id, users[1], { role: 'viewer' });
+  await assertOwnerDemotionOrder(db, project, applicationName, [demoteBob, demoteAlice], 'first-order demotions retain one owner');
+  const ownerId = (await db.query("SELECT user_id FROM project_members WHERE project_id = $1 AND role = 'owner'", [project.id])).rows[0].user_id;
+  const otherId = users.find((id) => id !== ownerId);
+  await store.updateMember(ownerId, project.id, otherId, { role: 'owner' });
+  await assertOwnerDemotionOrder(db, project, applicationName, [demoteAlice, demoteBob], 'reverse-order demotions retain one owner');
+}
+
+async function assertMemberRemovalOrder(db, project, applicationName, operations, label) {
+  const results = await queueUnderProjectLock(db, project.id, applicationName, operations);
+  assertOneMembershipChangeSucceeded(results);
+  assert.equal(await countOwners(db, project.id), 1, label);
+  assert.deepEqual(await memberRoles(db, project.id), ['owner'], 'the surviving owner is persisted alone');
+}
+
+async function raceMemberRemovals(store, db, project, users, names, applicationName) {
+  const removeAlice = () => store.removeMember(users[0], project.id, users[1]);
+  const removeBob = () => store.removeMember(users[1], project.id, users[0]);
+  await assertMemberRemovalOrder(db, project, applicationName, [removeAlice, removeBob], 'first-order removals retain one owner');
+  const ownerId = (await db.query("SELECT user_id FROM project_members WHERE project_id = $1 AND role = 'owner'", [project.id])).rows[0].user_id;
+  const missingMember = users.find((id) => id !== ownerId);
+  const username = missingMember === users[0] ? names[0] : names[1];
+  await store.addMember(ownerId, project.id, { username, role: 'owner' });
+  const removeFirst = () => store.removeMember(ownerId, project.id, missingMember);
+  const removeSecond = () => store.removeMember(missingMember, project.id, ownerId);
+  await assertMemberRemovalOrder(db, project, applicationName, [removeSecond, removeFirst], 'reverse-order removals retain one owner');
+}
+
+test('PostgreSQL serializes owner demotion and member removal per project', {
+  skip: !connectionString && process.env.CI !== 'true',
+}, async () => {
+  assert.ok(connectionString, 'AUTHORIZATION_DATABASE_URL must be set in CI');
+  const applicationName = `ledger-auth-${process.pid}`;
+  const databaseUrl = new URL(connectionString);
+  databaseUrl.searchParams.set('application_name', applicationName);
+  const db = createDatabase({ databaseUrl: databaseUrl.toString() });
+  const store = createStore(db);
+  const suffix = `${process.pid}-${Date.now()}`;
+  const users = [];
+  const projects = [];
+  try {
+    await db.initSchema();
+    assert.equal(db.getMode(), 'pg', 'the integration test must use PostgreSQL, never PGlite');
+    const version = await db.query('SHOW server_version_num');
+    assert.ok(Number(version.rows[0].server_version_num) >= 170000, 'authorization race checks require PostgreSQL 17');
+    const alice = await store.createUser({ username: `auth-a-${suffix}`, password: 'StrongPass!234' });
+    const bob = await store.createUser({ username: `auth-b-${suffix}`, password: 'StrongPass!234' });
+    users.push(alice.id, bob.id);
+
+    const project = await createSharedProject(store, alice, bob, suffix);
+    projects.push(project.id);
+    await raceOwnerDemotions(store, db, project, users, applicationName);
+    await raceMemberRemovals(store, db, project, users, [alice.username, bob.username], applicationName);
+  } finally {
+    if (projects.length) await db.query('DELETE FROM projects WHERE id = ANY($1::text[])', [projects]);
+    if (users.length) await db.query('DELETE FROM users WHERE id = ANY($1::text[])', [users]);
+    await db.close();
+  }
+});

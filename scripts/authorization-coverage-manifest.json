@@ -1,0 +1,414 @@
+{
+  "files": [
+    "server/services/project-access.js",
+    "server/repositories/task-repo/task-repo-fn-02.js",
+    "server/repositories/project-repo/project-repo-fn-01.js",
+    "server/repositories/project-repo/project-repo-fn-02.js",
+    "server/repositories/comment-repo.js",
+    "server/repositories/subtask-repo.js",
+    "server/repositories/attachment-repo.js",
+    "server/repositories/pages-repo/pages-repo-fn-01.js",
+    "server/repositories/pages-repo/pages-repo-fn-02.js"
+  ],
+  "semanticChecks": [
+    {
+      "source": "server/services/project-access.js",
+      "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js"],
+      "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior."
+    },
+    {
+      "source": "server/repositories/task-repo/task-repo-fn-02.js",
+      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.tasks.test.js"],
+      "rationale": "Task write, transfer, and delete authorization paths are asserted at repository and API layers."
+    },
+    {
+      "source": "server/repositories/project-repo/project-repo-fn-01.js",
+      "tests": ["tests/repository-authorization.unit.test.js", "tests/api.project-sharing.test.js"],
+      "rationale": "Project assignment and ownership guards are asserted at repository and API layers."
+    },
+    {
+      "source": "server/repositories/comment-repo.js",
+      "tests": ["tests/project-access.unit.test.js", "tests/api.tasks.test.js"],
+      "rationale": "Comment repository scoping and task comment access are tested directly and through REST."
+    },
+    {
+      "source": "server/repositories/subtask-repo.js",
+      "tests": ["tests/repository-authorization.unit.test.js", "tests/api.tasks.test.js"],
+      "rationale": "Subtask mutation authorization and persistence are covered in repository and API tests."
+    },
+    {
+      "source": "server/repositories/attachment-repo.js",
+      "tests": ["tests/attachment-repository.unit.test.js", "tests/api.attachments.test.js"],
+      "rationale": "Attachment storage scope and authenticated retrieval behavior are exercised directly and through REST."
+    },
+    {
+      "source": "server/repositories/pages-repo/pages-repo-fn-01.js",
+      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.projects.test.js"],
+      "rationale": "Page access, creation, and update paths are covered in repository and project API tests."
+    },
+    {
+      "source": "server/repositories/pages-repo/pages-repo-fn-02.js",
+      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.projects.test.js"],
+      "rationale": "Page reorder and delete authorization paths are covered in repository and project API tests."
+    },
+    {
+      "source": "server/app.js",
+      "tests": [
+        "tests/api.auth.test.js",
+        "tests/mcp.http.test.js"
+      ],
+      "rationale": "Protected REST and MCP dispatch authentication is exercised in the transport suites."
+    },
+    {
+      "source": "server/auth/middleware.js",
+      "tests": [
+        "tests/api.auth.test.js"
+      ],
+      "rationale": "Authentication and active-account checks are exercised at the protected API boundary."
+    },
+    {
+      "source": "server/store.js",
+      "tests": [
+        "tests/api.project-sharing.test.js",
+        "tests/store.unit.test.js"
+      ],
+      "rationale": "Store capability wiring is covered through shared-project API behavior and store tests."
+    },
+    {
+      "source": "server/repositories/task-repo/task-repo-fn-01.js",
+      "tests": [
+        "tests/api.tasks.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Task read projections and shared-task access are integration assertions in these suites."
+    },
+    {
+      "source": "server/repositories/task-repo/task-repo-fn-03.js",
+      "tests": [
+        "tests/api.history.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Live and trash restore ownership behavior is asserted through the history API."
+    },
+    {
+      "source": "server/repositories/history-repo.js",
+      "tests": [
+        "tests/api.history.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "History and trash visibility are tested with multiple actors."
+    },
+    {
+      "source": "server/repositories/project-journal-repo.js",
+      "tests": [
+        "tests/api.projects.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Project comments and history are exercised with membership roles."
+    },
+    {
+      "source": "server/repositories/diary-repo.js",
+      "tests": [
+        "tests/api.tasks.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Actor-owned work logs and project-time projections are exercised with personal and shared tasks."
+    },
+    {
+      "source": "server/repositories/tag-repo.js",
+      "tests": [
+        "tests/api.tags.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Tag registry and shared-task tag behavior are covered across tag and membership API suites."
+    },
+    {
+      "source": "server/repositories/search-repo.js",
+      "tests": [
+        "tests/api.search.test.js"
+      ],
+      "rationale": "Search visibility and project-member filtering are tested through REST."
+    },
+    {
+      "source": "server/repositories/project-repo.js",
+      "tests": [
+        "tests/api.project-sharing.test.js",
+        "tests/repository-authorization.unit.test.js"
+      ],
+      "rationale": "Project membership and owner protections are covered at API and repository layers."
+    },
+    {
+      "source": "server/repositories/project-repo/project-repo-fn-02.js",
+      "tests": [
+        "tests/api.project-sharing.test.js",
+        "tests/repository-authorization.unit.test.js",
+        "tests/authorization-postgres.test.js"
+      ],
+      "rationale": "Membership mutation behavior and per-project owner serialization are covered by API, unit, and PostgreSQL concurrency suites."
+    },
+    {
+      "source": "server/services/link-service/link-service-core.js",
+      "tests": [
+        "tests/api.links.test.js",
+        "tests/documents.links.unit.test.js"
+      ],
+      "rationale": "Typed-link resolution and cleanup are covered at API and document layers."
+    },
+    {
+      "source": "server/services/link-service/link-service-queries.js",
+      "tests": [
+        "tests/api.links.test.js"
+      ],
+      "rationale": "Link listing and backlink visibility are exercised through the API."
+    },
+    {
+      "source": "server/routes/task-routes.js",
+      "tests": [
+        "tests/api.tasks.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Task and work-log route authorization is checked through API requests."
+    },
+    {
+      "source": "server/routes/project-routes.js",
+      "tests": [
+        "tests/api.projects.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Project access, sharing, and history route permissions are checked through API requests."
+    },
+    {
+      "source": "server/routes/pages-routes.js",
+      "tests": [
+        "tests/api.project-sharing.test.js",
+        "tests/api.projects.test.js"
+      ],
+      "rationale": "Page access and page ordering are exercised through project membership API flows."
+    },
+    {
+      "source": "server/routes/history-routes.js",
+      "tests": [
+        "tests/api.history.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "History and restore guards are exercised with owners and non-owners."
+    },
+    {
+      "source": "server/routes/diary-routes.js",
+      "tests": [
+        "tests/api.project-sharing.test.js",
+        "tests/api.misc.test.js"
+      ],
+      "rationale": "Diary extras and project-time authorization are asserted through the API suites."
+    },
+    {
+      "source": "server/routes/state-routes.js",
+      "tests": [
+        "tests/api.auth.test.js",
+        "tests/api.project-sharing.test.js",
+        "tests/api.search.test.js"
+      ],
+      "rationale": "Authenticated state projection and multi-actor isolation are exercised at the API boundary."
+    },
+    {
+      "source": "server/routes/link-routes.js",
+      "tests": [
+        "tests/api.links.test.js"
+      ],
+      "rationale": "Link resolution and backlink access are exercised through REST."
+    },
+    {
+      "source": "server/routes/search-routes.js",
+      "tests": [
+        "tests/api.search.test.js"
+      ],
+      "rationale": "Search request authorization and input validation are tested through REST."
+    },
+    {
+      "source": "server/routes/admin/admin-routes-fn-01.js",
+      "tests": [
+        "tests/api.admin.test.js"
+      ],
+      "rationale": "Cookie-only admin and self-action guards are covered by admin API tests."
+    },
+    {
+      "source": "server/routes/admin/admin-routes-fn-02.js",
+      "tests": [
+        "tests/api.admin.test.js"
+      ],
+      "rationale": "Admin actions, account status changes, and admin-only operations are covered by admin API tests."
+    },
+    {
+      "source": "mcp/tools/handlers.js",
+      "tests": [
+        "tests/mcp.test.js",
+        "tests/mcp.http.test.js"
+      ],
+      "rationale": "MCP tool dispatch uses the shared authenticated API and is exercised in both transports."
+    },
+    {
+      "source": "mcp/tools/project-handlers.js",
+      "tests": [
+        "tests/mcp.projects.test.js",
+        "tests/mcp.test.js"
+      ],
+      "rationale": "MCP project operations are exercised for membership and resource access."
+    },
+    {
+      "source": "mcp/tools/search-handler.js",
+      "tests": [
+        "tests/mcp.search.test.js"
+      ],
+      "rationale": "MCP search delegates to the shared REST policy path and has a dedicated contract test."
+    },
+    {
+      "source": "desktop/ipc.js",
+      "tests": [
+        "tests/desktop.smoke.js"
+      ],
+      "rationale": "Desktop IPC boundary guards are exercised by the separately registered desktop smoke suite."
+    },
+    {
+      "source": "server/routes/attachment-routes.js",
+      "tests": [
+        "tests/api.attachments.test.js"
+      ],
+      "rationale": "Route authorization is tested through API; MIME and base64 branches are transport validation, so this mixed file is not in the authorization-only 100% metric."
+    },
+    {
+      "source": "server/auth/session.js",
+      "tests": [
+        "tests/api.auth.test.js"
+      ],
+      "rationale": "Session signatures and session-version revocation are exercised through authenticated API flows."
+    },
+    {
+      "source": "server/routes/auth-routes.js",
+      "tests": [
+        "tests/api.auth.test.js",
+        "tests/api.admin.test.js"
+      ],
+      "rationale": "Setup, login, logout, token, password and account-session boundaries are exercised through authentication and admin APIs."
+    },
+    {
+      "source": "server/repositories/pages-repo.js",
+      "tests": [
+        "tests/api.projects.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Page repository access wiring is exercised through project page CRUD and membership APIs."
+    },
+    {
+      "source": "server/services/sse-hub.js",
+      "tests": [
+        "tests/sse.unit.test.js",
+        "tests/sse.api.test.js"
+      ],
+      "rationale": "Per-user event subscription and delivery isolation are covered by hub and API tests."
+    },
+    {
+      "source": "server/routes/tag-routes.js",
+      "tests": [
+        "tests/api.tags.test.js"
+      ],
+      "rationale": "Tag route authentication and user-scoped operations are exercised through tag API tests."
+    },
+    {
+      "source": "mcp/http.js",
+      "tests": [
+        "tests/mcp.http.test.js"
+      ],
+      "rationale": "Streamable HTTP MCP authentication, token revocation and user isolation are tested through the HTTP transport suite."
+    },
+    {
+      "source": "server/auth/rate-limit.js",
+      "tests": [
+        "tests/api.auth.test.js"
+      ],
+      "rationale": "Authentication rate-limit decisions are exercised through login API cases."
+    },
+    {
+      "source": "server/repositories/user-repo.js",
+      "tests": [
+        "tests/api.auth.test.js",
+        "tests/api.admin.test.js"
+      ],
+      "rationale": "User repository composition is exercised by authentication and administration flows."
+    },
+    {
+      "source": "server/repositories/user-repo/user-repo-fn-01.js",
+      "tests": [
+        "tests/api.auth.test.js",
+        "tests/api.admin.test.js"
+      ],
+      "rationale": "User credential and session operations are exercised by authentication and administration flows."
+    },
+    {
+      "source": "server/repositories/user-repo/user-repo-fn-02.js",
+      "tests": [
+        "tests/api.admin.test.js"
+      ],
+      "rationale": "User status, token, and administrative persistence paths are exercised through admin APIs."
+    },
+    {
+      "source": "server/repositories/task-repo.js",
+      "tests": [
+        "tests/api.tasks.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Task repository composition is exercised by private and shared task API flows."
+    },
+    {
+      "source": "server/repositories/task-repo/task-repo-init-01.js",
+      "tests": [
+        "tests/pages-task-authorization.unit.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Legacy assignment fallback wiring is exercised alongside the task repository authorization behavior."
+    },
+    {
+      "source": "server/services/link-service.js",
+      "tests": [
+        "tests/api.links.test.js",
+        "tests/documents.links.unit.test.js"
+      ],
+      "rationale": "Link service composition and ACL-aware query wiring are exercised through API and document link tests."
+    },
+    {
+      "source": "server/repositories/pages-repo/pages-repo-init-01.js",
+      "tests": [
+        "tests/api.projects.test.js",
+        "tests/api.project-sharing.test.js"
+      ],
+      "rationale": "Page repository dependency wiring is exercised through project page API flows."
+    },
+    {
+      "source": "server/routes/admin-routes.js",
+      "tests": [
+        "tests/api.admin.test.js"
+      ],
+      "rationale": "Admin route composition and cookie-only user administration are exercised through admin API tests."
+    },
+    {
+      "source": "mcp/server.js",
+      "tests": [
+        "tests/mcp.test.js"
+      ],
+      "rationale": "The stdio MCP transport is exercised through authenticated tool and invalid-token API tests."
+    },
+    {
+      "source": "desktop/window.js",
+      "tests": [
+        "tests/desktop.smoke.js"
+      ],
+      "rationale": "Window navigation guards and external URL handling are exercised in Electron smoke."
+    },
+    {
+      "source": "desktop/preload.js",
+      "tests": [
+        "tests/desktop.smoke.js"
+      ],
+      "rationale": "The real preload bridge is exercised in Electron smoke."
+    }
+  ]
+}

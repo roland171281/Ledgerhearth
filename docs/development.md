@@ -106,17 +106,49 @@ can hang in some environments. Use `--verbose` for full TAP output.
 
 `npm run test:coverage` runs the complete test runner and desktop smoke test,
 then writes combined V8 coverage reports to `coverage/` (text summary, HTML,
-and LCOV). CI uploads these reports as a private seven-day artifact; coverage
-percentages do not fail the build. C8 collects server, MCP, desktop, script,
-and frontend modules; desktop smoke runs inside the same C8 process, and the
-shared Playwright helper adds Chromium coverage for first-party `public/js/`
-modules. Playwright notes that coverage can still
+and LCOV). CI uploads these reports as a seven-day artifact, with access
+controlled by the repository's visibility and permissions. C8 collects
+server, MCP, desktop, script, and frontend modules; desktop smoke runs inside
+the same C8 process, and the shared Playwright helper adds Chromium coverage
+for first-party `public/js/` modules. Playwright notes that coverage can still
 reset during navigation even when reset is disabled, so browser figures may
 undercount scripts across full page navigations. Vendor code and tests are
-excluded, and `all` includes unvisited application modules in the report.
-Open `coverage/index.html` for file-level details. The first run is a baseline:
-no percentage threshold is enforced until the team has reviewed the measured
-scope and current coverage.
+excluded, and `all` includes unvisited application modules in the report. The
+coverage command requires Node.js 22 or newer on `PATH`; set `NODE_BIN` to an
+explicit Node executable when it is installed elsewhere.
+Open `coverage/index.html` for the whole-application report and
+`coverage/authorization/index.html` for the focused report. The `files` list
+in `scripts/authorization-coverage-manifest.json` is the strict metric scope:
+each listed file must reach 100% statements, branches, functions, and lines.
+This is full-file coverage of auth-relevant modules, so ordinary business
+branches in a listed module count too. Mixed files stay outside that metric
+list when non-authorization branches would make its scope misleading.
+`semanticChecks` is a reviewed map from other auth-relevant source files to
+test suites and rationale; it does not prove that every mapped authorization
+decision has a named assertion or has 100% coverage. The checker verifies the
+map against the reviewed source inventory, file existence, and suite entries
+that the full runner actually executes. The test `semantic authorization
+inventory includes every reviewed decision source and its suites` protects
+the inventory from accidental removal.
+
+Keep the C8 `include` list equal to the manifest `files` list. Exclusions are
+forbidden in the focused config, and its extension and output paths are checked
+explicitly. The checker rejects missing, duplicate, or unexecuted manifest
+records and requires full line execution in LCOV before the native C8 threshold
+check runs. The focused run reads the same `coverage/tmp` data as the full run
+and writes HTML and LCOV into `coverage/authorization/`. Unit tests exercise
+the real C8 report threshold with an unvisited file, an uncovered branch, and a
+fully covered control case. The whole-application aggregate remains
+informational and has no percentage threshold. A separate PostgreSQL 17 CI
+service runs `tests/authorization-postgres.test.js`, which verifies serialized
+membership writes and last-owner invariants under real row-lock contention.
+Its coverage data is collected into the shared `coverage/tmp` directory used
+by both reports; it adds no files to the nine-file focused include list. Local
+runs skip it when `AUTHORIZATION_DATABASE_URL` is unset; CI fails with a clear
+assertion if the variable is missing. Set it to a PostgreSQL 17 database to run
+it locally.
+This coverage gate does not complete the separate authorization matrix or all
+persistence assertions in the central authorization ticket.
 
 Remote MCP is covered by `tests/mcp.http.test.js` (Streamable HTTP handshake,
 tools, per-user isolation, revoked tokens). Local stdio MCP remains covered by

@@ -18,6 +18,7 @@
     "test:static": "./scripts/run-tests.sh static",
     "test:list": "./scripts/run-tests.sh list",
     "test:coverage": "./scripts/run-coverage.sh",
+    "test:authorization-postgres": "./scripts/run-authorization-postgres.sh",
     "test:desktop": "xvfb-run -a electron tests/desktop.smoke.js --no-sandbox",
     "test:desktop:native": "electron tests/desktop.smoke.js --no-sandbox"
   },

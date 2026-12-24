@@ -23,6 +23,9 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     assert.match(up.data.id, /^att/);
     assert.equal(up.data.url, `/api/attachments/${up.data.id}`);
     assert.equal(up.data.mime, 'image/png');
+    const generatedName = await alice('POST', '/api/attachments', { mime: 'image/png', base64: payload });
+    assert.equal(generatedName.status, 201);
+    assert.match(generatedName.data.filename, /^img-\d+\.png$/);
 
     // Fetching returns the original bytes and the correct Content-Type.
     const got = await alice('GET', up.data.url);
@@ -41,7 +44,15 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     // Invalid MIME type is rejected.
     const badMime = await alice('POST', '/api/attachments', { mime: 'application/pdf', base64: payload });
     assert.equal(badMime.status, 400);
+    assert.equal(badMime.data.code, 'UNSUPPORTED_MEDIA_TYPE');
     assert.match(String(badMime.data.error), /Unsupported image type/);
+    const missingMime = await alice('POST', '/api/attachments', { base64: payload });
+    assert.equal(missingMime.status, 400);
+    assert.equal(missingMime.data.code, 'UNSUPPORTED_MEDIA_TYPE');
+    const stored = await srv.db.query('SELECT COUNT(*)::int AS count FROM attachments WHERE user_id = $1', [
+      (await srv.store.getUserByUsername('alice')).id,
+    ]);
+    assert.equal(stored.rows[0].count, 2, 'invalid MIME requests must not create attachment rows');
 
     // Empty data is rejected.
     const empty = await alice('POST', '/api/attachments', { mime: 'image/png', base64: '' });
@@ -50,6 +61,7 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     // Unknown attachment ID => 404.
     const missing = await alice('GET', '/api/attachments/att_gibt_es_nicht');
     assert.equal(missing.status, 404);
+    assert.equal((await alice('GET', '/api/attachments')).status, 404, 'unmatched attachment routes fall through');
   } finally {
     await srv.close();
   }

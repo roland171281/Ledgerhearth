@@ -30,6 +30,13 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
 
     const bobMember = await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'owner' });
     assert.equal(bobMember.status, 201);
+    const invalidRole = await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'invalid' });
+    assert.equal(invalidRole.status, 400);
+    assert.equal(invalidRole.data.code, 'VALIDATION_ERROR');
+    const duplicateMember = await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'editor' });
+    assert.equal(duplicateMember.status, 409);
+    assert.equal(duplicateMember.data.code, 'PROJECT_MEMBER_EXISTS');
+    assert.equal((await alice('GET', `/api/projects/${project.id}/members`)).data.members.find((member) => member.id === bob.id).role, 'owner');
     const carolMember = await alice('POST', `/api/projects/${project.id}/members`, { username: 'carol', role: 'viewer' });
     assert.equal(carolMember.status, 201);
 
@@ -120,6 +127,10 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     const blockedRemove = await alice('DELETE', `/api/projects/${project.id}/members/${carol.id}`);
     assert.equal(blockedRemove.status, 409);
     assert.equal(blockedRemove.data.code, 'PROJECT_MEMBER_HAS_TASKS');
+    const invalidMemberRole = await alice('PATCH', `/api/projects/${project.id}/members/${bob.id}`, { role: 'invalid' });
+    assert.equal(invalidMemberRole.status, 400);
+    assert.equal(invalidMemberRole.data.code, 'VALIDATION_ERROR');
+    assert.equal((await alice('GET', `/api/projects/${project.id}/members`)).data.members.find((member) => member.id === bob.id).role, 'owner');
 
     // Work logs stay with the worker after a personal task changes owner.
     const personal = (await bobClient('POST', '/api/tasks', { title: 'Persönliche Arbeit' })).data;
