@@ -15,6 +15,22 @@ async function setupAdmin(srv) {
   return { alice, adminId: setup.data.user.id };
 }
 
+async function setupAdminAndMember(srv) {
+  const { alice } = await setupAdmin(srv);
+  const created = await alice('POST', '/api/admin/users', {
+    username: 'matrix-bob', password: 'temporary123', displayName: 'Matrix Bob',
+  });
+  assert.equal(created.status, 201);
+  const member = createCookieClient(srv.baseUrl);
+  assert.equal((await member('POST', '/api/auth/login', {
+    username: 'matrix-bob', password: 'temporary123',
+  })).status, 200);
+  assert.equal((await member('POST', '/api/auth/password', {
+    oldPassword: 'temporary123', newPassword: 'matrix-bob-password',
+  })).status, 200);
+  return { admin: alice, member, memberId: created.data.user.id };
+}
+
 test('Admin: local user lifecycle, roles, sessions, tokens, deletion and audit', async () => {
   const srv = await startTestServer();
   try {
@@ -71,6 +87,7 @@ test('Admin: local user lifecycle, roles, sessions, tokens, deletion and audit',
       headers: { Authorization: `Bearer ${adminToken.data.token}` },
     });
     assert.equal(tokenAdmin.status, 403);
+    assert.equal((await tokenAdmin.json()).code, 'FORBIDDEN');
 
     // Revoking sessions invalidates other devices immediately.
     const bobOther = createCookieClient(srv.baseUrl);
@@ -127,12 +144,19 @@ test('Admin: local user lifecycle, roles, sessions, tokens, deletion and audit',
     })).status, 200);
     const task = await bobFresh('POST', '/api/tasks', { title: 'Bob task' });
     assert.equal(task.status, 201);
+    const deleteToken = await bobFresh('POST', '/api/auth/tokens', { label: 'deleted-user-token' });
+    assert.equal(deleteToken.status, 201);
     const deleted = await alice('DELETE', `/api/admin/users/${bobId}`);
     assert.equal(deleted.status, 200);
     assert.equal((await alice('GET', '/api/admin/users')).data.users.some((u) => u.id === bobId), false);
     assert.equal((await createCookieClient(srv.baseUrl)('POST', '/api/auth/login', {
       username: 'bob', password: 'bobpass2',
     })).status, 401);
+    const deletedBearer = await fetch(srv.baseUrl + '/api/state', {
+      headers: { Authorization: `Bearer ${deleteToken.data.token}` },
+    });
+    assert.equal(deletedBearer.status, 401);
+    assert.equal((await deletedBearer.json()).code, 'AUTH_REQUIRED');
     const remaining = await srv.db.query('SELECT COUNT(*)::int AS cnt FROM tasks WHERE user_id = $1', [bobId]);
     assert.equal(Number(remaining.rows[0].cnt), 1);
 
@@ -156,6 +180,47 @@ test('Admin: local user lifecycle, roles, sessions, tokens, deletion and audit',
     for (const action of ['user.create', 'user.role_change', 'user.sessions_revoke', 'user.tokens_revoke', 'user.password_reset', 'user.deactivate', 'user.delete']) {
       assert.equal(actions.has(action), true, `missing audit action ${action}`);
     }
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Authorization matrix: non-admin cannot create administrator-managed users', async () => {
+  const srv = await startTestServer();
+  try {
+    const { member, memberId } = await setupAdminAndMember(srv);
+    const deniedUser = await member('POST', '/api/admin/users', {
+      username: 'matrix-intruder', password: 'another123', displayName: 'Intruder',
+    });
+    assert.equal(deniedUser.status, 403);
+    assert.equal(deniedUser.data.code, 'FORBIDDEN');
+    assert.equal((await srv.db.query('SELECT id FROM users WHERE username = $1', ['matrix-intruder'])).rows.length, 0);
+    const audit = await srv.db.query(
+      'SELECT COUNT(*)::int AS count FROM audit_log WHERE action = $1 AND actor_user_id = $2',
+      ['user.create', memberId],
+    );
+    assert.equal(audit.rows[0].count, 0);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Authorization matrix: admin role does not grant another user task access', async () => {
+  const srv = await startTestServer();
+  try {
+    const { admin, member } = await setupAdminAndMember(srv);
+    const task = await member('POST', '/api/tasks', { title: 'Private member task' });
+    assert.equal(task.status, 201);
+    const adminState = await admin('GET', '/api/state');
+    assert.equal(adminState.data.tasks.some((item) => item.id === task.data.id), false);
+    const read = await admin('GET', `/api/tasks/${task.data.id}`);
+    assert.equal(read.status, 404);
+    assert.equal(read.data.code, 'NOT_FOUND');
+    const write = await admin('PATCH', `/api/tasks/${task.data.id}`, { title: 'Unauthorized edit' });
+    assert.equal(write.status, 404);
+    assert.equal(write.data.code, 'NOT_FOUND');
+    const stored = await srv.db.query('SELECT title FROM tasks WHERE id = $1', [task.data.id]);
+    assert.equal(stored.rows[0].title, 'Private member task');
   } finally {
     await srv.close();
   }

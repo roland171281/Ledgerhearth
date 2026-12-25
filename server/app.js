@@ -132,6 +132,9 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
         if (!session || session.authType !== 'token') {
           return sendError(res, 401, ERROR_CODES.AUTH_REQUIRED, 'MCP erfordert ein Bearer-Token');
         }
+        if (session.user.must_change_password) {
+          return sendError(res, 403, ERROR_CODES.PASSWORD_CHANGE_REQUIRED, 'Bitte zuerst das Passwort ändern');
+        }
         if (!mcpRateLimiter.check(session.user.id)) {
           return sendError(res, 429, ERROR_CODES.RATE_LIMITED, 'Zu viele MCP-Anfragen. Bitte später erneut versuchen.');
         }

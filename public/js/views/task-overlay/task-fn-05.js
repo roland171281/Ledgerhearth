@@ -29,26 +29,27 @@ export function installTaskFn05(__ctx) {
           listEl.innerHTML = `<div class="c-empty">${__ctx.tr('Noch keine Änderungen protokolliert')}</div>`;
           return;
         }
-        for (const entry of history) {
+        for (const [index, entry] of history.entries()) {
+          const displayRev = entry.displayRev ?? entry.rev;
           const item = document.createElement('div');
           item.className = 'h-item';
           const head = document.createElement('div');
           head.className = 'h-head';
           const meta = document.createElement('span');
           meta.className = 'h-meta';
-          meta.textContent = `#${entry.rev} · ${__ctx.fmtTime(entry.changedAt)} · ${entry.actor}`;
+          meta.textContent = `#${displayRev} · ${__ctx.fmtTime(entry.changedAt)} · ${entry.actor}`;
           const btns = document.createElement('span');
           btns.className = 'h-btns';
           const viewBtn = document.createElement('button');
           viewBtn.textContent = __ctx.tr('Ansehen');
           viewBtn.onclick = () => __ctx.openRevisionPreview(t, entry);
           btns.appendChild(viewBtn);
-          if (entry.rev < history[0].rev) {
+          if (index > 0 && entry.action !== 'delete') {
             const restBtn = document.createElement('button');
             restBtn.textContent = __ctx.tr('Wiederherstellen');
             restBtn.onclick = () => {
-              __ctx.askConfirm(__ctx.tr('Revision #{rev} vom {date} wiederherstellen?', { rev: entry.rev, date: __ctx.fmtTime(entry.changedAt) }), async () => {
-                await __ctx.api.restoreTask(t.id, entry.rev);
+              __ctx.askConfirm(__ctx.tr('Revision #{rev} vom {date} wiederherstellen?', { rev: displayRev, date: __ctx.fmtTime(entry.changedAt) }), async () => {
+                await __ctx.api.restoreTask(t.id, entry.id);
                 await __ctx.loadAllData();
                 __ctx.render();
                 if (!c.classList.contains('collapsed')) refresh();
@@ -104,12 +105,13 @@ export function installTaskFn05(__ctx) {
   function openRevisionPreview(t, entry) {
     document.querySelector('.rev-preview-backdrop')?.remove();
     const s = entry.snapshot || {};
+    const displayRev = entry.displayRev ?? entry.rev;
     const bd = document.createElement('div');
     bd.className = 'confirm-backdrop rev-preview-backdrop';
     bd.innerHTML = `
       <div class="rev-preview-box">
         <div class="rev-banner">
-          <span>${__ctx.iconSvg('clock', 'icon-accent button-icon')}${__ctx.tr('Vorschau Revision #{rev} · {time} ({actor})', { rev: entry.rev, time: __ctx.fmtTime(entry.changedAt), actor: entry.actor })}</span>
+          <span>${__ctx.iconSvg('clock', 'icon-accent button-icon')}${__ctx.tr('Vorschau Revision #{rev} · {time} ({actor})', { rev: displayRev, time: __ctx.fmtTime(entry.changedAt), actor: entry.actor })}</span>
           <span class="spacer"></span>
           <button id="rev-restore">${__ctx.tr('Diesen Stand wiederherstellen')}</button>
           <button id="rev-close">${__ctx.tr('Schließen')}</button>
@@ -156,8 +158,9 @@ export function installTaskFn05(__ctx) {
     const close = () => bd.remove();
     bd.querySelector('#rev-close').onclick = close;
     bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
+    bd.querySelector('#rev-restore').hidden = entry.action === 'delete';
     bd.querySelector('#rev-restore').onclick = async () => {
-      await __ctx.api.restoreTask(t.id, entry.rev);
+      await __ctx.api.restoreTask(t.id, entry.id);
       await __ctx.loadAllData();
       close();
       __ctx.render();

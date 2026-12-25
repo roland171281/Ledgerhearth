@@ -55,6 +55,32 @@ test('project access resolves task owner, project member and detached task rules
   assert.equal(await access.canTransferTask(q, 'u1', 'missing'), false);
 });
 
+test('project access locks a task project before authorization checks', async () => {
+  const calls = [];
+  const projectLocks = [];
+  let projectId = 'p1';
+  const q = { async query(sql, params = []) {
+    calls.push(sql);
+    if (sql === TASK_SQL) return { rows: [{ id: 't1', project_id: projectId }] };
+    if (sql.includes('FOR UPDATE')) projectLocks.push(params[0]);
+    return { rows: [] };
+  } };
+  const access = createProjectAccess(q);
+
+  assert.equal((await access.lockTaskProjectTx(q, 't1', 'p2')).project_id, 'p1');
+  assert.deepEqual(projectLocks, ['p1', 'p2']);
+  calls.length = 0;
+  projectLocks.length = 0;
+  projectId = 'p2';
+  assert.equal((await access.lockTaskProjectTx(q, 't2', 'p1')).project_id, 'p2');
+  assert.deepEqual(projectLocks, ['p1', 'p2'], 'opposite moves acquire project locks in the same order');
+  calls.length = 0;
+  projectLocks.length = 0;
+  projectId = null;
+  assert.equal((await access.lockTaskProjectTx(q, 't1')).project_id, null);
+  assert.deepEqual(calls, [TASK_SQL]);
+});
+
 test('project access lists memberships and normalizes display names', async () => {
   const sql = `SELECT pm.user_id, pm.role, pm.created_at, u.username, u.display_name
        FROM project_members pm JOIN users u ON u.id = pm.user_id

@@ -53,6 +53,7 @@ test('MCP HTTP: handshake, tools, per-user isolation and comment editing', async
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
   });
   assert.equal(noAuth.status, 401);
+  assert.equal((await noAuth.json()).code, 'AUTH_REQUIRED');
 
   // A valid web session cookie must not authenticate /mcp.
   const login = await fetch(srv.baseUrl + '/api/auth/login', {
@@ -68,6 +69,7 @@ test('MCP HTTP: handshake, tools, per-user isolation and comment editing', async
     body: JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'tools/list' }),
   });
   assert.equal(cookieMcp.status, 401);
+  assert.equal((await cookieMcp.json()).code, 'AUTH_REQUIRED');
 
   const init = await rpc(srv, alice.token, {
     jsonrpc: '2.0', id: 1, method: 'initialize',
@@ -131,4 +133,25 @@ test('MCP HTTP: handshake, tools, per-user isolation and comment editing', async
   await alice.client('DELETE', `/api/auth/tokens/${alice.tokenId}`);
   const revoked = await rpc(srv, alice.token, { jsonrpc: '2.0', id: 3, method: 'tools/list' });
   assert.equal(revoked.status, 401);
+});
+
+test('MCP HTTP matrix: forced password change blocks tool dispatch without domain writes', async () => {
+  const srv = await startTestServer();
+  try {
+    const user = await srv.store.createUser({
+      username: 'forced-password', password: 'temporary', mustChangePassword: true,
+    });
+    const token = await srv.store.createApiToken(user.id, 'forced-password');
+    const deniedTitle = 'Must not create through forced-password MCP';
+    const response = await rpc(srv, token.token, {
+      jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'create_task', arguments: { title: deniedTitle, list: 'inbox' } },
+    });
+    assert.equal(response.status, 403);
+    assert.equal(response.json.code, 'PASSWORD_CHANGE_REQUIRED');
+    const tasks = await srv.db.query('SELECT COUNT(*)::int AS count FROM tasks WHERE title = $1', [deniedTitle]);
+    assert.equal(Number(tasks.rows[0].count), 0);
+  } finally {
+    await srv.close();
+  }
 });

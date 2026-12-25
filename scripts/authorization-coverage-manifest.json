@@ -8,18 +8,43 @@
     "server/repositories/subtask-repo.js",
     "server/repositories/attachment-repo.js",
     "server/repositories/pages-repo/pages-repo-fn-01.js",
-    "server/repositories/pages-repo/pages-repo-fn-02.js"
+    "server/repositories/pages-repo/pages-repo-fn-02.js",
+    "server/auth/middleware.js"
   ],
   "semanticChecks": [
     {
       "source": "server/services/project-access.js",
       "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js"],
-      "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior."
+      "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior.",
+      "cases": [
+        {
+          "id": "task.access.project-serialized",
+          "test": "project access locks a task project before authorization checks",
+          "decision": "allow"
+        }
+      ]
     },
     {
       "source": "server/repositories/task-repo/task-repo-fn-02.js",
-      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.tasks.test.js"],
-      "rationale": "Task write, transfer, and delete authorization paths are asserted at repository and API layers."
+      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.tasks.test.js", "tests/api.history.test.js", "tests/authorization-postgres.test.js"],
+      "rationale": "Task write, transfer, delete, and retained lifecycle-ID rules are asserted at repository and API layers.",
+      "cases": [
+        {
+          "id": "task.trash.id-reserved",
+          "test": "Trash tombstones preserve every actor work log through delete and restore",
+          "decision": "deny"
+        },
+        {
+          "id": "task.lifecycle.access-rechecked-after-lock",
+          "test": "task writes recheck access after acquiring the lifecycle lock",
+          "decision": "deny"
+        },
+        {
+          "id": "task.project-move.lock-order",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "allow"
+        }
+      ]
     },
     {
       "source": "server/repositories/project-repo/project-repo-fn-01.js",
@@ -38,8 +63,13 @@
     },
     {
       "source": "server/repositories/attachment-repo.js",
-      "tests": ["tests/attachment-repository.unit.test.js", "tests/api.attachments.test.js"],
-      "rationale": "Attachment storage scope and authenticated retrieval behavior are exercised directly and through REST."
+      "tests": ["tests/attachment-repository.unit.test.js", "tests/api.attachments.test.js", "tests/api.project-sharing.test.js", "tests/api.history.test.js", "tests/authorization-postgres.test.js"],
+      "rationale": "Attachment storage scope, trash visibility, and purge behavior are exercised directly and through REST.",
+      "cases": [
+        { "id": "attachment.task-bound-purge", "test": "Trash purge deletes the lifecycle only for its deleting actor", "decision": "deny" },
+        { "id": "attachment.task-upload-denied", "test": "Projects sharing: owners, editors, viewers and explicit task owner transfer", "decision": "deny" },
+        { "id": "attachment.purge-race", "test": "PostgreSQL serializes task and project authorization races", "decision": "deny" }
+      ]
     },
     {
       "source": "server/repositories/pages-repo/pages-repo-fn-01.js",
@@ -62,9 +92,22 @@
     {
       "source": "server/auth/middleware.js",
       "tests": [
-        "tests/api.auth.test.js"
+        "tests/api.auth.test.js",
+        "tests/auth-boundary.unit.test.js",
+        "tests/mcp.http.test.js"
       ],
-      "rationale": "Authentication and active-account checks are exercised at the protected API boundary."
+      "rationale": "Named bearer and cookie allow/deny cases exercise authentication decisions directly and at the protected API boundary.",
+      "cases": [
+        { "id": "auth.bearer.active", "test": "auth matrix: active bearer allows and takes precedence over a valid cookie", "decision": "allow" },
+        { "id": "auth.bearer.scheme-case", "test": "auth matrix: bearer scheme is case-insensitive", "decision": "allow" },
+        { "id": "auth.bearer.invalid", "test": "auth matrix: invalid or empty bearer denies without cookie fallback", "decision": "deny" },
+        { "id": "auth.bearer.inactive-deleted", "test": "auth matrix: inactive or deleted bearer identity denies", "decision": "deny" },
+        { "id": "auth.cookie.valid", "test": "auth matrix: valid signed cookie allows the active matching session version", "decision": "allow" },
+        { "id": "auth.cookie.unknown-user", "test": "auth matrix: signed cookie for an unknown user denies", "decision": "deny" },
+        { "id": "auth.cookie.invalid-state", "test": "auth matrix: expired, tampered, stale, inactive, or deleted cookie denies", "decision": "deny" },
+        { "id": "auth.rest.unauthenticated", "test": "Auth matrix: unauthenticated REST denial has stable shape and no task side effect", "decision": "deny" },
+        { "id": "auth.mcp.password-gate", "test": "MCP HTTP matrix: forced password change blocks tool dispatch without domain writes", "decision": "deny" }
+      ]
     },
     {
       "source": "server/store.js",
@@ -78,7 +121,9 @@
       "source": "server/repositories/task-repo/task-repo-fn-01.js",
       "tests": [
         "tests/api.tasks.test.js",
-        "tests/api.project-sharing.test.js"
+        "tests/api.project-sharing.test.js",
+        "tests/api.history.test.js",
+        "tests/authorization-postgres.test.js"
       ],
       "rationale": "Task read projections and shared-task access are integration assertions in these suites."
     },
@@ -86,17 +131,25 @@
       "source": "server/repositories/task-repo/task-repo-fn-03.js",
       "tests": [
         "tests/api.history.test.js",
-        "tests/api.project-sharing.test.js"
+        "tests/api.project-sharing.test.js",
+        "tests/ui.views.e2e.test.js"
       ],
-      "rationale": "Live and trash restore ownership behavior is asserted through the history API."
+      "rationale": "Live and trash restore plus deleter-only permanent purge are asserted through the history API.",
+      "cases": [
+        { "id": "task.trash.purge-deleter-only", "test": "Trash purge deletes the lifecycle only for its deleting actor", "decision": "deny" }
+      ]
     },
     {
       "source": "server/repositories/history-repo.js",
       "tests": [
         "tests/api.history.test.js",
-        "tests/api.project-sharing.test.js"
+        "tests/api.project-sharing.test.js",
+        "tests/ui.views.e2e.test.js"
       ],
-      "rationale": "History and trash visibility are tested with multiple actors."
+      "rationale": "History and trash visibility are tested with multiple actors, including private work-log-only revision timing.",
+      "cases": [
+        { "id": "history.worklog-only-private", "test": "Authorization matrix: other readers do not see work-log-only history timing", "decision": "deny" }
+      ]
     },
     {
       "source": "server/repositories/project-journal-repo.js",
@@ -110,9 +163,23 @@
       "source": "server/repositories/diary-repo.js",
       "tests": [
         "tests/api.tasks.test.js",
-        "tests/api.project-sharing.test.js"
+        "tests/api.project-sharing.test.js",
+        "tests/api.history.test.js",
+        "tests/authorization-postgres.test.js"
       ],
-      "rationale": "Actor-owned work logs and project-time projections are exercised with personal and shared tasks."
+      "rationale": "Actor-owned work logs, transactional task lifecycle writes, and project-time projections are exercised with personal and shared tasks.",
+      "cases": [
+        {
+          "id": "worklog.trash-retained-per-actor",
+          "test": "Trash tombstones preserve every actor work log through delete and restore",
+          "decision": "allow"
+        },
+        {
+          "id": "worklog.membership-revocation-serialized",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/repositories/tag-repo.js",
@@ -165,9 +232,13 @@
       "source": "server/routes/task-routes.js",
       "tests": [
         "tests/api.tasks.test.js",
-        "tests/api.project-sharing.test.js"
+        "tests/api.project-sharing.test.js",
+        "tests/api.admin.test.js"
       ],
-      "rationale": "Task and work-log route authorization is checked through API requests."
+      "rationale": "Task and work-log route authorization is checked through API requests, including admin role isolation from another user's task.",
+      "cases": [
+        { "id": "task.admin.no-implicit-access", "test": "Authorization matrix: admin role does not grant another user task access", "decision": "deny" }
+      ]
     },
     {
       "source": "server/routes/project-routes.js",
@@ -189,9 +260,15 @@
       "source": "server/routes/history-routes.js",
       "tests": [
         "tests/api.history.test.js",
-        "tests/api.project-sharing.test.js"
+        "tests/api.project-sharing.test.js",
+        "tests/ui.views.e2e.test.js"
       ],
-      "rationale": "History and restore guards are exercised with owners and non-owners."
+      "rationale": "History, restore, and permanent-purge guards are exercised with owners and non-owners.",
+      "cases": [
+        { "id": "history.route.worklog-only-private", "test": "Authorization matrix: other readers do not see work-log-only history timing", "decision": "deny" },
+        { "id": "history.route.purge-deleter-only", "test": "Trash purge deletes the lifecycle only for its deleting actor", "decision": "deny" },
+        { "id": "history.route.purge-ui-deleter-only", "test": "UI E2E: deleting actor can permanently purge a trash task", "decision": "allow" }
+      ]
     },
     {
       "source": "server/routes/diary-routes.js",
@@ -229,14 +306,20 @@
       "tests": [
         "tests/api.admin.test.js"
       ],
-      "rationale": "Cookie-only admin and self-action guards are covered by admin API tests."
+      "rationale": "Cookie-only admin and self-action guards are covered by admin API tests.",
+      "cases": [
+        { "id": "admin.member.create-denied", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" }
+      ]
     },
     {
       "source": "server/routes/admin/admin-routes-fn-02.js",
       "tests": [
         "tests/api.admin.test.js"
       ],
-      "rationale": "Admin actions, account status changes, and admin-only operations are covered by admin API tests."
+      "rationale": "Admin actions, account status changes, and admin-only operations are covered by admin API tests.",
+      "cases": [
+        { "id": "admin.member.create-denied.route", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" }
+      ]
     },
     {
       "source": "mcp/tools/handlers.js",
@@ -271,9 +354,13 @@
     {
       "source": "server/routes/attachment-routes.js",
       "tests": [
-        "tests/api.attachments.test.js"
+        "tests/api.attachments.test.js",
+        "tests/api.project-sharing.test.js"
       ],
-      "rationale": "Route authorization is tested through API; MIME and base64 branches are transport validation, so this mixed file is not in the authorization-only 100% metric."
+      "rationale": "Task-bound upload authorization and attachment access are covered through API; MIME and base64 branches are outside the authorization-only 100% metric.",
+      "cases": [
+        { "id": "attachment.upload.task-scope", "test": "Projects sharing: owners, editors, viewers and explicit task owner transfer", "decision": "deny" }
+      ]
     },
     {
       "source": "server/auth/session.js",

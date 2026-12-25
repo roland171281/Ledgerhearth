@@ -24,7 +24,7 @@ async function waitForLockWait(db, applicationName, expectedWaiters = 1) {
     if (Number(result.rows[0].waiting) >= expectedWaiters) return;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
-  assert.fail('Membership update never waited for the project row lock');
+  assert.fail('The queued operation never waited for the held database row lock');
 }
 
 async function queueUnderProjectLock(db, projectId, applicationName, operations) {
@@ -49,6 +49,119 @@ async function queueUnderProjectLock(db, projectId, applicationName, operations)
     await Promise.allSettled(queued);
   }
   return Promise.allSettled(queued);
+}
+
+async function queueUnderProjectLocks(db, projectIds, applicationName, operations) {
+  const releaseLock = deferred();
+  const lockEntered = deferred();
+  const orderedProjectIds = [...projectIds].sort();
+  const holder = db.transaction(async (tx) => {
+    for (const projectId of orderedProjectIds) {
+      await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+    }
+    lockEntered.resolve();
+    await releaseLock.promise;
+  });
+  holder.catch(lockEntered.reject);
+  await lockEntered.promise;
+  const queued = [];
+  try {
+    for (const operation of operations) {
+      queued.push(operation());
+      await waitForLockWait(db, applicationName, queued.length);
+    }
+  } finally {
+    releaseLock.resolve();
+    await holder.catch(() => {});
+    await Promise.allSettled(queued);
+  }
+  return Promise.allSettled(queued);
+}
+
+async function queueUnderTaskLifecycleLock(db, taskId, applicationName, operations) {
+  const releaseLock = deferred();
+  const lockEntered = deferred();
+  const holder = db.transaction(async (tx) => {
+    await tx.query('INSERT INTO task_lifecycle_locks (task_id) VALUES ($1) ON CONFLICT DO NOTHING', [taskId]);
+    await tx.query('SELECT task_id FROM task_lifecycle_locks WHERE task_id = $1 FOR UPDATE', [taskId]);
+    lockEntered.resolve();
+    await releaseLock.promise;
+  });
+  holder.catch(lockEntered.reject);
+  await lockEntered.promise;
+  const queued = [];
+  try {
+    for (const operation of operations) {
+      queued.push(operation());
+      await waitForLockWait(db, applicationName, queued.length);
+    }
+  } finally {
+    releaseLock.resolve();
+    await holder.catch(() => {});
+    await Promise.allSettled(queued);
+  }
+  return Promise.allSettled(queued);
+}
+
+async function assertWorkLogDeleteOrder(store, db, project, ownerId, workerId, applicationName, writeFirst) {
+  const task = await store.createTask(ownerId, { title: 'Work-log race', projectId: project.id });
+  const date = writeFirst ? '2026-12-24' : '2026-12-25';
+  const write = () => store.setWorkLog(workerId, task.id, date, 1.25, 'race-test');
+  const remove = () => store.deleteTask(ownerId, task.id, 'race-test');
+  const operations = writeFirst ? [write, remove] : [remove, write];
+  const result = await queueUnderTaskLifecycleLock(db, task.id, applicationName, operations);
+  assert.equal(result.every((item) => item.status === 'fulfilled'), true);
+  assert.equal(result[writeFirst ? 0 : 1].value?.taskId || null, writeFirst ? task.id : null);
+  assert.equal(result[writeFirst ? 1 : 0].value, true);
+  const logs = await db.query('SELECT user_id, hours FROM work_logs WHERE task_id = $1', [task.id]);
+  assert.equal(logs.rows.length, writeFirst ? 1 : 0);
+}
+
+async function assertAttachmentDeleteOrder(store, db, project, ownerId, applicationName, uploadFirst) {
+  const task = await store.createTask(ownerId, { title: 'Attachment lifecycle race', projectId: project.id });
+  const upload = () => store.saveAttachment(ownerId, {
+    filename: 'race.png', mime: 'image/png', buffer: Buffer.from('race'), projectId: project.id, taskId: task.id,
+  });
+  const remove = () => store.deleteTask(ownerId, task.id, 'race-test');
+  const operations = uploadFirst ? [upload, remove] : [remove, upload];
+  const results = await queueUnderTaskLifecycleLock(db, task.id, applicationName, operations);
+  const uploadResult = results[uploadFirst ? 0 : 1];
+  assert.equal(uploadResult.status, uploadFirst ? 'fulfilled' : 'rejected');
+  if (!uploadFirst) assert.equal(uploadResult.reason.code, 'NOT_FOUND');
+  assert.equal(results[uploadFirst ? 1 : 0].value, true);
+  assert.equal(await store.purgeTask(ownerId, task.id), true);
+  const attachments = await db.query('SELECT id FROM attachments WHERE task_id = $1', [task.id]);
+  assert.deepEqual(attachments.rows, [], 'purge removes task attachments created before deletion');
+}
+
+async function assertProjectRevocationOrder(store, db, project, ownerId, workerId, applicationName, writeFirst) {
+  const task = await store.createTask(ownerId, { title: 'Membership work-log race', projectId: project.id });
+  const date = writeFirst ? '2026-12-26' : '2026-12-27';
+  const write = () => store.setWorkLog(workerId, task.id, date, 1.5, 'race-test');
+  const remove = () => store.removeMember(ownerId, project.id, workerId);
+  const operations = writeFirst ? [write, remove] : [remove, write];
+  const results = await queueUnderProjectLock(db, project.id, applicationName, operations);
+
+  assert.equal(results.every((result) => result.status === 'fulfilled'), true);
+  assert.equal(results[writeFirst ? 0 : 1].value?.taskId || null, writeFirst ? task.id : null);
+  assert.equal(results[writeFirst ? 1 : 0].value, true);
+  const logs = await db.query('SELECT user_id, hours FROM work_logs WHERE task_id = $1', [task.id]);
+  assert.equal(logs.rows.length, writeFirst ? 1 : 0);
+}
+
+async function assertOppositeProjectMoves(store, db, owner, firstProject, suffix, applicationName) {
+  const secondProject = await store.createProject(owner.id, { name: `Authorization move ${suffix}` });
+  const firstTask = await store.createTask(owner.id, { title: 'First move', projectId: firstProject.id });
+  const secondTask = await store.createTask(owner.id, { title: 'Second move', projectId: secondProject.id });
+  const results = await queueUnderProjectLocks(db, [firstProject.id, secondProject.id], applicationName, [
+    () => store.updateTask(owner.id, firstTask.id, { projectId: secondProject.id }),
+    () => store.updateTask(owner.id, secondTask.id, { projectId: firstProject.id }),
+  ]);
+
+  assert.equal(results.every((result) => result.status === 'fulfilled'), true);
+  assert.equal((await store.getTaskById(owner.id, firstTask.id)).projectId, secondProject.id);
+  assert.equal((await store.getTaskById(owner.id, secondTask.id)).projectId, firstProject.id);
+  return secondProject.id;
 }
 
 function assertOneMembershipChangeSucceeded(results) {
@@ -115,7 +228,7 @@ async function raceMemberRemovals(store, db, project, users, names, applicationN
   await assertMemberRemovalOrder(db, project, applicationName, [removeSecond, removeFirst], 'reverse-order removals retain one owner');
 }
 
-test('PostgreSQL serializes owner demotion and member removal per project', {
+test('PostgreSQL serializes task and project authorization races', {
   skip: !connectionString && process.env.CI !== 'true',
 }, async () => {
   assert.ok(connectionString, 'AUTHORIZATION_DATABASE_URL must be set in CI');
@@ -138,6 +251,14 @@ test('PostgreSQL serializes owner demotion and member removal per project', {
 
     const project = await createSharedProject(store, alice, bob, suffix);
     projects.push(project.id);
+    projects.push(await assertOppositeProjectMoves(store, db, alice, project, suffix, applicationName));
+    await assertWorkLogDeleteOrder(store, db, project, alice.id, bob.id, applicationName, false);
+    await assertWorkLogDeleteOrder(store, db, project, alice.id, bob.id, applicationName, true);
+    await assertAttachmentDeleteOrder(store, db, project, alice.id, applicationName, false);
+    await assertAttachmentDeleteOrder(store, db, project, alice.id, applicationName, true);
+    await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, false);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
+    await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, true);
     await raceOwnerDemotions(store, db, project, users, applicationName);
     await raceMemberRemovals(store, db, project, users, [alice.username, bob.username], applicationName);
   } finally {

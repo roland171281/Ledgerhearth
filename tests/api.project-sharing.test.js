@@ -94,9 +94,15 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     });
     assert.equal(taskAttachment.status, 201, 'task owners can attach images to their own project tasks');
     assert.equal((await alice('GET', taskAttachment.data.url)).status, 200);
+    assert.equal((await carolClient('POST', '/api/attachments', {
+      mime: 'image/png', base64: png, filename: 'viewer-task.png', projectId: project.id, taskId: task.id,
+    })).status, 403, 'project viewers cannot attach images to another member task');
+    assert.equal((await bobClient('POST', '/api/attachments', {
+      mime: 'image/png', base64: png, filename: 'mismatched-project.png', projectId: 'wrong-project', taskId: task.id,
+    })).status, 403, 'task attachment project scope must match the current task project');
     assert.equal((await bobClient('POST', '/api/attachments', {
       mime: 'image/png', base64: png, filename: 'wrong-task.png', projectId: project.id, taskId: 'missing-task',
-    })).status, 403, 'task ID must identify an editable task in this project');
+    })).status, 404, 'unknown task IDs are concealed on task-bound attachment uploads');
     await alice('PATCH', `/api/projects/${project.id}/members/${bob.id}`, { role: 'owner' });
     const daveClient = createCookieClient(srv.baseUrl);
     await daveClient('POST', '/api/auth/login', { username: 'dave', password: 'geheim' });

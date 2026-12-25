@@ -24,6 +24,17 @@ function installTaskRepoFn02(__ctx) {
       const tagList = __ctx.normTags(input.tags);
   
       await __ctx.db.transaction(async (tx) => {
+        if (input.id) {
+          await __ctx.lockTaskLifecycleTx(tx, id);
+          const retired = await tx.query(
+            "SELECT id FROM task_history WHERE task_id = $1 AND action = 'delete' LIMIT 1",
+            [id]
+          );
+          if (retired.rows[0]) {
+            throw new __ctx.HttpError(409, __ctx.ERROR_CODES.TASK_ID_RESERVED,
+              'Task ID belongs to a retained task lifecycle');
+          }
+        }
         // Only active, owned projects may receive a task (no-op without projectId;
         // legacy clients that never send projectId keep working unchanged).
         const projectId = await __ctx.assertAssignable(tx, userId, input.projectId);
@@ -98,6 +109,7 @@ function installTaskRepoFn02(__ctx) {
     async function updateTask(userId, taskId, patch = {}, actor = 'system') {
       let transferredOwner = null;
       return __ctx.db.transaction(async (tx) => {
+        await __ctx.lockTaskAccessTx(tx, taskId, patch.projectId);
         if (!(await __ctx.access.canEditTask(tx, userId, taskId))) return null;
         const oldSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
         if (!oldSnap) return null;
@@ -187,6 +199,7 @@ function installTaskRepoFn02(__ctx) {
   
     async function deleteTask(userId, taskId, actor = 'system') {
       return __ctx.db.transaction(async (tx) => {
+        await __ctx.lockTaskAccessTx(tx, taskId);
         if (!(await __ctx.access.canDeleteTask(tx, userId, taskId))) return false;
         const oldSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
         if (!oldSnap) return false;

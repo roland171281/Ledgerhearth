@@ -9,12 +9,13 @@ function createAuthManager(store, options = {}) {
 
   async function authenticateRequest(req) {
     const authHeader = req.headers.authorization || '';
-    if (authHeader.startsWith('Bearer ')) {
-      const raw = authHeader.slice(7).trim();
+    const bearerPrefix = authHeader.match(/^Bearer\s+/i)?.[0];
+    if (bearerPrefix) {
+      const raw = authHeader.slice(bearerPrefix.length).trim();
       if (raw) {
         const tokenHash = hashToken(raw);
         const user = await store.getUserByTokenHash(tokenHash);
-        if (user && user.is_active) {
+        if (user && user.is_active && !user.deleted_at) {
           return { user, authType: 'token' };
         }
       }

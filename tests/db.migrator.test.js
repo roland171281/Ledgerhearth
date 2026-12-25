@@ -38,9 +38,12 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
       '017_project_document_format',
       '018_typed_links',
       '019_search_documents',
+      '020_task_history_order',
+      '021_task_attachment_lifecycle',
+      '022_attachment_url_rotation',
     ]);
     const meta1 = await db1.query("SELECT value FROM app_meta WHERE key = 'schema_version'");
-    assert.equal(meta1.rows[0].value, '019');
+    assert.equal(meta1.rows[0].value, '022');
 
     const store1 = createStore(db1);
     const user = await store1.createUser({ username: 'alice', password: 'geheim' });
@@ -54,7 +57,7 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
     const task2 = await db2.query('SELECT priority FROM tasks WHERE id = $1', [task.id]);
     assert.equal(Number(task2.rows[0].priority), 1);
     const count2 = await db2.query('SELECT COUNT(*)::int AS n FROM schema_migrations');
-    assert.equal(count2.rows[0].n, 19); // 001..019
+    assert.equal(count2.rows[0].n, 22); // 001..022
 
     // Legacy marker from pre-migrator databases: 002 is recorded, but not re-applied.
     await db2.query("DELETE FROM schema_migrations WHERE id = '002_priority_invert'");
@@ -70,6 +73,56 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
     await db3.close();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('022_attachment_url_rotation updates legacy project URLs and persisted references', async () => {
+  const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
+  try {
+    await db.initSchema();
+    const store = createStore(db);
+    const user = await store.createUser({ username: 'attachment-owner', password: 'secret' });
+    await db.query('INSERT INTO projects (id, user_id, name) VALUES ($1, $2, $3)', ['project-old', user.id, 'Old']);
+    await db.query(
+      "INSERT INTO project_members (project_id, user_id, role, created_at) VALUES ('project-old', $1, 'owner', NOW())", [user.id]
+    );
+    await db.query(
+      `INSERT INTO attachments (id, user_id, project_id, scope_type, filename, mime, data, created_at)
+       VALUES ('legacy-project-image', $1, 'project-old', 'project', 'old.png', 'image/png', $2, NOW())`,
+      [user.id, Buffer.from('old-image')]
+    );
+    const oldUrl = '/api/attachments/legacy-project-image';
+    await store.createTask(user.id, { id: 'rotation-task', title: 'Rotation', projectId: 'project-old', note: oldUrl });
+    await db.query('UPDATE projects SET description = $1 WHERE id = $2', [oldUrl, 'project-old']);
+    await db.query(
+      `INSERT INTO project_pages (id, project_id, content, content_format, content_doc)
+       VALUES ('rotation-page', 'project-old', $1, 'blocks', $2::jsonb)`,
+      [oldUrl, JSON.stringify({ type: 'doc', content: [{ type: 'image', attrs: { src: oldUrl } }] })]
+    );
+    await db.query(
+      `INSERT INTO task_history (id, user_id, task_id, rev, changed_at, actor, action, changes, snapshot)
+       VALUES ('rotation-history', $1, 'rotation-task', 2, NOW(), 'test', 'update', $2::jsonb, $3::jsonb)`,
+      [user.id, JSON.stringify({ note: { old: oldUrl, new: oldUrl } }), JSON.stringify({ note: oldUrl })]
+    );
+    const migrate = require('../server/db/migrations/022_attachment_url_rotation');
+    await db.transaction((tx) => migrate(tx));
+    const rotated = await db.query('SELECT id, scope_type, url_rotated_at FROM attachments');
+    assert.equal(rotated.rows.length, 1);
+    const newUrl = `/api/attachments/${rotated.rows[0].id}`;
+    assert.notEqual(newUrl, oldUrl);
+    assert.equal(rotated.rows[0].scope_type, 'project');
+    assert.ok(rotated.rows[0].url_rotated_at);
+    const task = await db.query('SELECT note FROM tasks WHERE id = $1', ['rotation-task']);
+    const project = await db.query('SELECT description FROM projects WHERE id = $1', ['project-old']);
+    const page = await db.query('SELECT content, content_doc::text AS doc FROM project_pages WHERE id = $1', ['rotation-page']);
+    const history = await db.query('SELECT snapshot::text AS snapshot, changes::text AS changes FROM task_history WHERE id = $1', ['rotation-history']);
+    for (const value of [task.rows[0].note, project.rows[0].description, page.rows[0].content,
+      page.rows[0].doc, history.rows[0].snapshot, history.rows[0].changes]) {
+      assert.ok(value.includes(newUrl));
+      assert.equal(value.includes(oldUrl), false);
+    }
+  } finally {
+    await db.close();
   }
 });
 

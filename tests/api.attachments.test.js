@@ -31,6 +31,7 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     const got = await alice('GET', up.data.url);
     assert.equal(got.status, 200);
     assert.equal(got.headers.get('content-type'), 'image/png');
+    assert.equal(got.headers.get('cache-control'), 'private, no-store');
     assert.equal(Buffer.from(got.data).toString(), 'fake-png-bytes');
 
     // Security headers: an attachment must not be interpreted as an active page.
@@ -53,6 +54,16 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
       (await srv.store.getUserByUsername('alice')).id,
     ]);
     assert.equal(stored.rows[0].count, 2, 'invalid MIME requests must not create attachment rows');
+    const aliceId = (await srv.store.getUserByUsername('alice')).id;
+    await srv.db.query(
+      'INSERT INTO attachments (id, user_id, filename, mime, data, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
+      ['att_legacy_unclassified', aliceId, 'old.png', 'image/png', Buffer.from('old'), new Date().toISOString()]
+    );
+    assert.equal((await alice('GET', '/api/attachments/att_legacy_unclassified')).status, 404,
+      'legacy attachments remain unavailable until their resource scope is verified');
+    await assert.rejects(() => srv.db.query(
+      "UPDATE attachments SET scope_type = 'task' WHERE id = $1", ['att_legacy_unclassified']
+    ), 'task attachment scope requires a task_id');
 
     // Empty data is rejected.
     const empty = await alice('POST', '/api/attachments', { mime: 'image/png', base64: '' });

@@ -5,6 +5,23 @@ const assert = require('node:assert/strict');
 
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 
+test('Auth matrix: unauthenticated REST denial has stable shape and no task side effect', async () => {
+  const srv = await startTestServer();
+  try {
+    const response = await fetch(srv.baseUrl + '/api/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Denied task' }),
+    });
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).code, 'AUTH_REQUIRED');
+    const tasks = await srv.db.query('SELECT COUNT(*)::int AS count FROM tasks');
+    assert.equal(Number(tasks.rows[0].count), 0);
+  } finally {
+    await srv.close();
+  }
+});
+
 test('Auth: initial setup, session, login, logout, password change, error cases', async () => {
   // This test covers the full auth lifecycle because almost all protected
   // features depend on session/auth working correctly and securely.

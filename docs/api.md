@@ -36,10 +36,10 @@ session cookies for the UI and bearer tokens for MCP/scripts.
   "recordedBuildTime": "2026-12-09T20:00:00.000Z",
   "commit": "abc1234",
   "buildTime": "2026-12-09T20:00:00.000Z",
-  "schemaVersion": "019",
-  "schemaVersionId": "019_search_documents",
-  "latestSchemaVersion": "019",
-  "latestSchemaVersionId": "019_search_documents",
+  "schemaVersion": "022",
+  "schemaVersionId": "022_attachment_url_rotation",
+  "latestSchemaVersion": "022",
+  "latestSchemaVersionId": "022_attachment_url_rotation",
   "minCompatibleSchema": "001",
   "database": "pglite",
   "compatible": true
@@ -280,8 +280,32 @@ demand by the project window.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/tasks/:id/history` | Revision list |
-| `POST` | `/api/tasks/:id/restore` | Restore a revision |
+| `POST` | `/api/tasks/:id/restore` | Restore a live revision by `historyId` (or legacy caller-scoped `rev`); trash restore must select the current delete record |
 | `GET` | `/api/trash` | Deleted tasks |
+| `DELETE` | `/api/trash/:id` | Permanently purge a task from trash (only the deleting actor) |
+
+History entries include a stable `id` and a dense `displayRev`. Actor-local
+`rev` is returned when its number does not expose a filtered private
+work-log-only revision; it is `null` for that actor's remaining entries when
+necessary. A current task owner may restore an eligible visible live revision
+from any actor by `historyId`; legacy `rev` is scoped to the requesting actor.
+Trash restore accepts only the current delete record's `historyId` or its
+legacy `rev`. Restore requests must provide exactly one selector; missing or
+ambiguous selectors return `400 VALIDATION_ERROR`, and unavailable revisions
+return `404 NOT_FOUND`. Delete records from before schema 020 are not eligible
+for trash restore because their task lifecycle provenance cannot be verified.
+Task deletion retains canonical work-log rows for every actor. Each actor sees
+only their own rows as read-only historical diary entries while the task is in
+trash; restore reattaches those rows without rewriting them. Explicit task IDs
+remain reserved while delete history exists. Only the actor who created the
+current delete record may permanently purge it. Purge removes that task's
+history, every actor's retained work logs, and task-bound attachments. Older
+attachments with a recorded `project_id` retain project scope. Other legacy
+attachments without a verified resource binding are quarantined as unavailable
+and left untouched until safely classified. Work logs already
+removed by older cascading deletes cannot be recovered from snapshots. Trash
+entries expose `purgeEligible` so clients can hide the action for other
+readers; the endpoint still enforces the actor check independently.
 
 ## Diary
 
@@ -307,16 +331,28 @@ demand by the project window.
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/api/attachments` | Upload base64 image (JSON body) |
-| `GET` | `/api/attachments/:id` | Download image (user-scoped) |
+| `GET` | `/api/attachments/:id` | Download image when the attachment's personal, project or task scope permits access |
 
 Upload body:
 
 ```json
-{ "mime": "image/png", "base64": "iVBORw0..." }
+{ "mime": "image/png", "base64": "iVBORw0...", "projectId": "optional", "taskId": "optional" }
 ```
 
 Limits: 15 MB JSON body (~10 MB image), image MIME types only. Downloads are
-served with `Content-Security-Policy: default-src 'none'; sandbox`.
+served with `Content-Security-Policy: default-src 'none'; sandbox`. A task-bound
+upload requires task edit access; its image follows that task through project
+moves, Trash, restore, and permanent purge. Uploads without `taskId` are
+project-wide or personal and are not removed by task purge. New downloads use
+`Cache-Control: private, no-store`. A browser may retain an older response
+served with the previous one-year immutable cache policy until that cached
+response expires; the server cannot revoke an already warm browser cache.
+Legacy attachment rows without a verified resource binding return `404`. The
+upgrade rotates IDs for existing project-scoped attachments and rewrites stored
+task, subtask, comment, project, diary, page and history references atomically.
+Unbound rows remain
+quarantined until classified. A browser may retain an older response already
+in its cache until the former cache lifetime expires.
 
 ## Health
 
@@ -342,6 +378,7 @@ No authentication required.
 | `RATE_LIMITED` | 429 | Too many login/setup attempts |
 | `NOT_FOUND` | 404 | Resource not found or not owned |
 | `VALIDATION_ERROR` | 400 | Invalid field/value |
+| `TASK_ID_RESERVED` | 409 | Explicit task ID belongs to a retained deleted-task lifecycle |
 | `REVISION_CONFLICT` | 409 | `expectedRevision` does not match the current page revision; response includes `currentRevision` |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Unsupported upload type |
 | `PAYLOAD_TOO_LARGE` | 413 | Request body too large |

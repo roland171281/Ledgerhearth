@@ -69,16 +69,17 @@ function createStore(db) {
     },
   });
   const tasks = createTaskRepo(db, { history, tags, projects, access: projectAccess, pages: projectPages, links });
+  const { lockTaskAccessTx, ...taskMethods } = tasks;
   const subtasks = createSubtaskRepo(db, { history, access: projectAccess });
   const comments = createCommentRepo(db, { access: projectAccess });
-  const diary = createDiaryRepo(db, { history });
-  const attachments = createAttachmentRepo(db);
+  const diary = createDiaryRepo(db, { history, access: projectAccess, lockTaskAccessTx });
+  const attachments = createAttachmentRepo(db, { access: projectAccess, lockTaskAccessTx });
   const audit = createAuditRepo(db);
   const search = createSearchRepo(db);
 
   return composeStoreParts([
     users,
-    tasks,
+    taskMethods,
     subtasks,
     comments,
     diary,

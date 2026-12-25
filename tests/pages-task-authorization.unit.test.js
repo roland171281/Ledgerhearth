@@ -151,7 +151,9 @@ test('task repository denies transfer when the transfer capability is absent', a
   const cleanupWrites = [];
   const db = { async transaction(fn) { return fn(this); }, async query(sql, params = []) {
     if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim())) mutations.push(sql);
-    if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim())) relatedWrites.push({ sql, params });
+    if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim()) && !sql.includes('task_lifecycle_locks')) {
+      relatedWrites.push({ sql, params });
+    }
     if (/^(INSERT INTO tasks|UPDATE tasks)\b/.test(sql.trim())) taskWrites.push({ sql, params });
     return sql.startsWith('DELETE FROM tasks') ? { rows: [], rowCount: deleteCount } : { rows: [] };
   } };
@@ -176,7 +178,8 @@ test('task repository denies transfer when the transfer capability is absent', a
   });
   mutations.length = 0;
   await assert.rejects(() => repo.updateTask('u1', 't1', { ownerId: 'u2' }), { status: 403 });
-  assert.deepEqual(mutations, [], 'a denied owner transfer must not issue a mutation');
+  assert.equal(mutations.some((sql) => sql.startsWith('UPDATE tasks')), false,
+    'a denied owner transfer must not update the task');
   const linkedRepo = createTaskRepo(db, {
     history, tags, projects, access: { ...access, async canTransferTask() { return true; } },
     links: { async syncSource() {}, async cleanupObject() { cleanupWrites.push('cleanup'); } },
@@ -235,16 +238,45 @@ test('task repository denies transfer when the transfer capability is absent', a
   deleteCount = 1;
   mutations.length = 0;
   assert.equal(await linkedRepo.deleteTask('u1', 't1'), false);
-  assert.deepEqual(mutations, [], 'a denied delete must not issue SQL mutations');
+  assert.equal(mutations.some((sql) => sql.startsWith('DELETE FROM tasks')), false,
+    'a denied delete must not delete the task row');
   canDelete = true;
   snapshot = null;
   mutations.length = 0;
   historyWrites.length = 0;
   cleanupWrites.length = 0;
   assert.equal(await linkedRepo.deleteTask('u1', 't1'), false);
-  assert.deepEqual(mutations, [], 'missing snapshots must not issue a delete');
+  assert.equal(mutations.some((sql) => sql.startsWith('DELETE FROM tasks')), false,
+    'missing snapshots must not delete the task row');
   assert.deepEqual(historyWrites, []);
   assert.deepEqual(cleanupWrites, []);
   snapshot = { id: 't1' };
   assert.equal(await linkedRepo.deleteTask('u1', 't1'), true);
+});
+
+test('task writes recheck access after acquiring the lifecycle lock', async () => {
+  let canDelete = true;
+  let canEdit = true;
+  const calls = [];
+  const db = { async transaction(fn) { return fn(this); }, async query(sql) {
+    calls.push(sql);
+    if (sql.includes('FOR UPDATE')) { canDelete = false; canEdit = false; }
+    return { rows: [], rowCount: 0 };
+  } };
+  const repo = createTaskRepo(db, {
+    history: { async buildTaskSnapshotTx() { throw new Error('denied deletion must not snapshot'); } },
+    tags: {}, projects: {},
+    access: {
+      async canDeleteTask() { calls.push('authorization'); return canDelete; },
+      async canEditTask() { calls.push('authorization'); return canEdit; },
+    },
+  });
+
+  assert.equal(await repo.deleteTask('u1', 't1'), false);
+  assert.equal(calls.findIndex((call) => call.includes('FOR UPDATE')) < calls.indexOf('authorization'), true);
+  assert.equal(calls.some((call) => call.startsWith('DELETE FROM tasks')), false);
+  calls.length = 0;
+  assert.equal(await repo.updateTask('u1', 't1', { title: 'Denied after lock' }), null);
+  assert.equal(calls.findIndex((call) => call.includes('FOR UPDATE')) < calls.indexOf('authorization'), true);
+  assert.equal(calls.some((call) => call.startsWith('UPDATE tasks')), false);
 });

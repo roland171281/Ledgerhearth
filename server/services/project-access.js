@@ -24,6 +24,20 @@ function createProjectAccess(db) {
     return r.rows[0] || null;
   }
 
+  async function lockTaskProjectTx(q, taskId, additionalProjectId = null) {
+    const task = await taskRow(q, taskId);
+    // Stable ordering prevents deadlocks when tasks move between projects concurrently.
+    const projectIds = [...new Set([task?.project_id, additionalProjectId].filter(Boolean).map(String))].sort();
+    for (const projectId of projectIds) {
+      await q.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+    }
+    return task;
+  }
+
+  async function lockProjectTx(q, projectId) {
+    await q.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+  }
+
   async function taskRole(q, userId, task) {
     const ownerId = task.owner_id || task.user_id;
     if (ownerId === userId) return 'owner';
@@ -76,7 +90,7 @@ function createProjectAccess(db) {
   }
   return {
     roleFor, projectIdsFor, taskRow, taskRole,
-    canReadProject, canEditProjectTasks, canManageProject,
+    canReadProject, canEditProjectTasks, canManageProject, lockTaskProjectTx, lockProjectTx,
     canReadTask, canEditTask, canDeleteTask, canTransferTask,
     membersFor,
   };

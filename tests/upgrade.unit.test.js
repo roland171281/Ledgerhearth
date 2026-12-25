@@ -247,7 +247,7 @@ test('upgrade: failed target health check restores the verified backup and previ
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(req.url === '/healthz'
         ? { ok: true }
-        : { compatible: true, commit: state, appVersion: 'test', schemaVersion: '019' }));
+        : { compatible: true, commit: state, appVersion: 'test', schemaVersion: '022' }));
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
@@ -305,7 +305,7 @@ test('upgrade: failed pre-backup step restarts the live local server once and re
       if (fs.readFileSync(stateFile, 'utf8').trim() === 'down') return res.writeHead(503).end();
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(req.url === '/healthz' ? { ok: true } : {
-        compatible: true, commit: oldCommit, appVersion: 'test', schemaVersion: '019',
+        compatible: true, commit: oldCommit, appVersion: 'test', schemaVersion: '022',
       }));
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -357,7 +357,7 @@ test('upgrade: failed rollback health check is audited and releases its lock', a
       if (fs.readFileSync(stateFile, 'utf8').trim() === 'down') return res.writeHead(503).end();
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(req.url === '/healthz' ? { ok: true } : {
-        compatible: true, commit: 'wrong-after-rollback', appVersion: 'test', schemaVersion: '019',
+        compatible: true, commit: 'wrong-after-rollback', appVersion: 'test', schemaVersion: '022',
       }));
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));

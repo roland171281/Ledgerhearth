@@ -121,9 +121,30 @@ function parseExecutedSuites(runnerSource, packageConfig, postgresRunnerSource, 
   return suites;
 }
 
+/** Ensure explicitly mapped policy cases exist as named tests in registered suites. */
+function validateNamedCases(entry, rootDir, allCaseIds) {
+  if (entry.cases === undefined) return;
+  if (!Array.isArray(entry.cases) || entry.cases.length === 0) {
+    throw new Error(`Authorization named cases must be a non-empty array: ${entry.source}`);
+  }
+  const testSources = entry.tests.map((test) => fs.readFileSync(path.join(rootDir, test), 'utf8'));
+  for (const policyCase of entry.cases) {
+    if (typeof policyCase.id !== 'string' || !policyCase.id || allCaseIds.has(policyCase.id) ||
+        typeof policyCase.test !== 'string' || !policyCase.test || !['allow', 'deny'].includes(policyCase.decision)) {
+      throw new Error(`Invalid or duplicate authorization named case: ${entry.source}`);
+    }
+    allCaseIds.add(policyCase.id);
+    const escapedTitle = policyCase.test.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const declaration = new RegExp(`^\\s*test\\(\\s*(?:'${escapedTitle}'|"${escapedTitle}"|\\x60${escapedTitle}\\x60)\\s*,`, 'm');
+    if (!testSources.some((source) => declaration.test(source))) {
+      throw new Error(`Authorization named case has no matching test: ${policyCase.id}`);
+    }
+  }
+}
+
 /**
  * Validate the reviewed semantic authorization inventory and its test suites.
- * @param {{ semanticChecks: Array<{ source: string, tests: string[], rationale: string }> }} manifest Authorization inventory.
+ * @param {{ semanticChecks: Array<{ source: string, tests: string[], rationale: string, cases?: Array<{ id: string, test: string, decision: 'allow'|'deny' }> }> }} manifest Authorization inventory.
  * @param {string[]} requiredSources Exact reviewed source list that must remain represented.
  * @param {string} rootDir Repository root used to resolve source and test paths.
  * @returns {void} Returns when inventory entries and referenced files are valid.
@@ -144,6 +165,7 @@ function validateAuthorizationInventory(manifest, requiredSources, rootDir) {
   const workflowPath = path.join(rootDir, '.github/workflows/ci.yml');
   const workflowSource = fs.readFileSync(workflowPath, 'utf8');
   const registeredSuites = parseExecutedSuites(runnerSource, packageConfig, postgresRunnerSource, coverageRunnerSource, workflowSource);
+  const namedCaseIds = new Set();
   for (const entry of manifest.semanticChecks) {
     if (!Array.isArray(entry.tests) || entry.tests.length === 0 || !entry.rationale?.trim()) {
       throw new Error(`Authorization semantic source lacks tests or rationale: ${entry.source}`);
@@ -160,6 +182,7 @@ function validateAuthorizationInventory(manifest, requiredSources, rootDir) {
     for (const suite of entry.tests) {
       if (!registeredSuites.has(suite)) throw new Error(`Authorization semantic suite is not executed by the full test run: ${suite}`);
     }
+    validateNamedCases(entry, rootDir, namedCaseIds);
   }
 }
 

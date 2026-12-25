@@ -65,6 +65,8 @@ Route order matters: public auth routes run before authentication; all other
 ## Backend: add a migration
 
 Migrations live in `server/db/migrations/` and are applied in filename order.
+They may be SQL files or JavaScript modules when a data migration needs to
+transform stored content with application code.
 
 ```text
 006_my_change.sql
@@ -124,10 +126,13 @@ This is full-file coverage of auth-relevant modules, so ordinary business
 branches in a listed module count too. Mixed files stay outside that metric
 list when non-authorization branches would make its scope misleading.
 `semanticChecks` is a reviewed map from other auth-relevant source files to
-test suites and rationale; it does not prove that every mapped authorization
-decision has a named assertion or has 100% coverage. The checker verifies the
-map against the reviewed source inventory, file existence, and suite entries
-that the full runner actually executes. The test `semantic authorization
+test suites and rationale. Entries may also list named allow/deny cases; the
+checker matches each case to a quoted `test(...)` declaration in the mapped
+test files, but does not parse JavaScript to prove a declaration is active (a
+declaration inside a block comment can match), inspect assertions, or prove
+that every authorization decision has a case or 100% coverage. It verifies
+the map against the reviewed source inventory, file existence, and suite
+entries that the full runner actually executes. The test `semantic authorization
 inventory includes every reviewed decision source and its suites` protects
 the inventory from accidental removal.
 
@@ -141,9 +146,10 @@ the real C8 report threshold with an unvisited file, an uncovered branch, and a
 fully covered control case. The whole-application aggregate remains
 informational and has no percentage threshold. A separate PostgreSQL 17 CI
 service runs `tests/authorization-postgres.test.js`, which verifies serialized
-membership writes and last-owner invariants under real row-lock contention.
+task deletion and work-log writes, project-member revocation, opposing project
+moves, and last-owner invariants under real row-lock contention.
 Its coverage data is collected into the shared `coverage/tmp` directory used
-by both reports; it adds no files to the nine-file focused include list. Local
+by both reports; it adds no files to the ten-file focused include list. Local
 runs skip it when `AUTHORIZATION_DATABASE_URL` is unset; CI fails with a clear
 assertion if the variable is missing. Set it to a PostgreSQL 17 database to run
 it locally.

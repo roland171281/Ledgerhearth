@@ -58,7 +58,7 @@ function schemaIdForVersion(version) {
     const match = name.match(/^(\d+)_/);
     return match && String(Number(match[1])).padStart(3, '0') === String(version);
   });
-  return file ? file.replace(/\.sql$/i, '') : null;
+  return file ? file.replace(/\.(?:sql|js)$/i, '') : null;
 }
 
 /** Records the app version that last started against this database. */

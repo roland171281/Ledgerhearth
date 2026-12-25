@@ -40,7 +40,16 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
   runTaskRepoInit01(__ctx);
 
 
-  return { getState: __ctx.getState, createTask: __ctx.createTask, getTaskById: __ctx.getTaskById, updateTask: __ctx.updateTask, deleteTask: __ctx.deleteTask, restoreTaskRevision: __ctx.restoreTaskRevision };
+  return {
+    getState: __ctx.getState,
+    createTask: __ctx.createTask,
+    getTaskById: __ctx.getTaskById,
+    updateTask: __ctx.updateTask,
+    deleteTask: __ctx.deleteTask,
+    restoreTaskRevision: __ctx.restoreTaskRevision,
+    purgeTask: __ctx.purgeTask,
+    lockTaskAccessTx: __ctx.lockTaskAccessTx,
+  };
 }
 
 module.exports = { createTaskRepo };

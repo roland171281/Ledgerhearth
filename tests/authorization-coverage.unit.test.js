@@ -96,6 +96,12 @@ test('semantic authorization inventory includes every reviewed decision source a
     invalid.semanticChecks[0].tests = [unsafeTest];
     assert.throws(() => validateAuthorizationInventory(invalid, REVIEWED_AUTHORIZATION_SOURCES, root), /(?:does not exist|Invalid authorization inventory path)/);
   }
+  const missingNamedCase = structuredClone(current);
+  missingNamedCase.semanticChecks.find((entry) => entry.source === 'server/auth/middleware.js').cases[0].test = 'auth matrix: missing case';
+  assert.throws(() => validateAuthorizationInventory(missingNamedCase, REVIEWED_AUTHORIZATION_SOURCES, root), /no matching test/);
+  const nonDeclaration = structuredClone(current);
+  nonDeclaration.semanticChecks.find((entry) => entry.source === 'server/auth/middleware.js').cases[0].test = 'makeAuth';
+  assert.throws(() => validateAuthorizationInventory(nonDeclaration, REVIEWED_AUTHORIZATION_SOURCES, root), /no matching test/);
 });
 
 test('semantic inventory rejects suites mentioned only in comments or non-running arrays', () => {

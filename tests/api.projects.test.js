@@ -187,9 +187,12 @@ test('Projects: snapshot/restore keeps projectId, legacy snapshots restore witho
     const rev = hist.data.history[0];
     assert.equal(rev.snapshot.projectId, project.id);
 
-    // Delete + restore from that revision: projectId survives the round-trip.
+    // Trash restore uses its current delete record and preserves projectId.
     await alice('DELETE', `/api/tasks/${task.id}`);
-    const restored = await alice('POST', `/api/tasks/${task.id}/restore`, { rev: rev.rev });
+    const trash = await alice('GET', '/api/trash');
+    const deletion = trash.data.deleted.find((entry) => entry.taskId === task.id);
+    assert.ok(deletion?.historyId);
+    const restored = await alice('POST', `/api/tasks/${task.id}/restore`, { historyId: deletion.historyId });
     assert.equal(restored.status, 200);
     assert.equal(restored.data.projectId, project.id);
 
@@ -252,6 +255,9 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pf
       '017_project_document_format',
       '018_typed_links',
       '019_search_documents',
+      '020_task_history_order',
+      '021_task_attachment_lifecycle',
+      '022_attachment_url_rotation',
     ]);
 
     // Old-style writes (no project_id) still work; the column defaults to NULL.

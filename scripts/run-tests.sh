@@ -77,6 +77,7 @@ FAST_TESTS=(
   tests/api.system.test.js
   tests/api.tasks.test.js
   tests/api.version.test.js
+  tests/auth-boundary.unit.test.js
   tests/attachment-repository.unit.test.js
   tests/server-startup.test.js
   tests/auth.unit.test.js
@@ -144,6 +145,7 @@ E2E_TESTS=(
 
 UNIT_TESTS=(
   tests/attachment-repository.unit.test.js
+  tests/auth-boundary.unit.test.js
   tests/auth.unit.test.js
   tests/authorization-coverage.unit.test.js
   tests/project-access.unit.test.js

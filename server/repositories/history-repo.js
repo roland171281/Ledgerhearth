@@ -13,6 +13,11 @@ const {
  * All write helpers operate on a caller-provided transaction (`tx`).
  */
 function createHistoryRepo(db) {
+  function isPrivateWorkOnlyRevision(changes) {
+    const keys = Object.keys(changes);
+    return keys.length === 1 && keys[0] === 'work';
+  }
+
   async function buildTaskSnapshotTx(tx, userId, taskId) {
     const tR = await tx.query('SELECT * FROM tasks WHERE id = $1', [taskId]);
     const row = tR.rows[0];
@@ -34,6 +39,8 @@ function createHistoryRepo(db) {
 
     return {
       id: row.id,
+      creatorId: row.user_id,
+      ownerId: row.owner_id || row.user_id,
       title: row.title || '',
       list: row.list || 'inbox',
       done: !!row.done,
@@ -114,9 +121,11 @@ function createHistoryRepo(db) {
 
     const nextRev = latest ? Number(latest.rev) + 1 : 1;
     await tx.query(
-      `INSERT INTO task_history (id, user_id, task_id, rev, changed_at, actor, action, changes, snapshot)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)`,
-      [uid('h'), userId, taskId, nextRev, now, String(actor || 'system'), action, JSON.stringify(changes), JSON.stringify(snapshot)]
+      `INSERT INTO task_history (
+         id, user_id, task_id, rev, changed_at, actor, action, changes, snapshot, trash_restore_eligible
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10)`,
+      [uid('h'), userId, taskId, nextRev, now, String(actor || 'system'), action, JSON.stringify(changes),
+        JSON.stringify(snapshot), action === 'delete']
     );
   }
 
@@ -125,53 +134,74 @@ function createHistoryRepo(db) {
       `SELECT id, task_id, user_id, rev, changed_at, actor, action, changes, snapshot
        FROM task_history
        WHERE task_id = $1
-       ORDER BY rev DESC`,
+       ORDER BY history_seq DESC`,
       [taskId]
     );
-    return r.rows.map((row) => {
+    const hiddenUserIds = new Set(r.rows
+      .filter((row) => row.user_id !== userId && isPrivateWorkOnlyRevision(parseJsonCol(row.changes)))
+      .map((row) => row.user_id));
+    const visible = r.rows.flatMap((row) => {
       const changes = parseJsonCol(row.changes);
       const snapshot = parseJsonCol(row.snapshot);
       // Worklogs are personal. Another member may see the task revision, but
       // never the work hours of a different actor.
       if (row.user_id !== userId) {
+        if (isPrivateWorkOnlyRevision(changes)) return [];
         snapshot.workDays = [];
         snapshot.workHours = {};
         delete changes.work;
       }
-      return {
+      return [{
         id: row.id,
         taskId: row.task_id,
-        rev: Number(row.rev),
+        rev: hiddenUserIds.has(row.user_id) ? null : Number(row.rev),
         changedAt: row.changed_at,
         actor: row.actor,
         action: row.action,
         changes,
         snapshot,
-      };
+      }];
     });
+    return visible.map((entry, index) => ({ ...entry, displayRev: visible.length - index }));
   }
 
   async function listDeletedTasks(userId) {
     const r = await db.query(
-      `SELECT h.task_id, h.rev, h.changed_at, h.actor, h.snapshot
+      `SELECT h.id, h.task_id, h.user_id, h.rev, h.changed_at, h.actor, h.snapshot,
+              h.trash_restore_eligible, h.history_seq
        FROM task_history h
-       WHERE h.user_id = $1
+       WHERE (h.user_id = $1 OR h.snapshot->>'ownerId' = $1)
          AND h.action = 'delete'
-         AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = h.task_id AND t.user_id = h.user_id)
+         AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = h.task_id)
          AND h.rev = (
            SELECT MAX(h2.rev) FROM task_history h2 WHERE h2.user_id = h.user_id AND h2.task_id = h.task_id
          )
-       ORDER BY h.changed_at DESC
+         AND NOT EXISTS (
+           SELECT 1 FROM task_history h2
+           WHERE h2.task_id = h.task_id AND h2.history_seq > h.history_seq
+         )
+       ORDER BY h.history_seq DESC
        LIMIT 50`,
       [userId]
     );
-    return r.rows.map((row) => ({
-      taskId: row.task_id,
-      rev: Number(row.rev),
-      deletedAt: row.changed_at,
-      actor: row.actor,
-      snapshot: parseJsonCol(row.snapshot),
-    }));
+    return r.rows.map((row) => {
+      const snapshot = parseJsonCol(row.snapshot);
+      if (row.user_id !== userId) {
+        snapshot.workDays = [];
+        snapshot.workHours = {};
+      }
+      return {
+        taskId: row.task_id,
+        historyId: row.id,
+        rev: row.user_id === userId ? Number(row.rev) : null,
+        deletedAt: row.changed_at,
+        actor: row.actor,
+        restoreEligible: !!row.trash_restore_eligible,
+        purgeEligible: row.user_id === userId,
+        legacyRevEligible: row.user_id === userId,
+        snapshot,
+      };
+    });
   }
 
   return {

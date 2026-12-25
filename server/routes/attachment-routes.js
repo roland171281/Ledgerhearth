@@ -34,17 +34,7 @@ function createAttachmentRoutes({ store }) {
       const filename = body.filename || `img-${Date.now()}${ext}`;
       const projectId = body.projectId ? String(body.projectId) : null;
       const taskId = body.taskId ? String(body.taskId) : null;
-      if (projectId) {
-        const project = await store.getProject(userId, projectId);
-        const task = taskId ? await store.getTaskById(userId, taskId) : null;
-        const canAttachToOwnedTask = task && task.projectId === projectId
-          && ['owner', 'editor'].includes(task.accessRole);
-        if (!project || (!['owner', 'editor'].includes(project.role) && !canAttachToOwnedTask)) {
-          sendError(res, 403, ERROR_CODES.FORBIDDEN, 'Keine Berechtigung für dieses Projekt');
-          return true;
-        }
-      }
-      const saved = await store.saveAttachment(userId, { filename, mime, buffer, projectId });
+      const saved = await store.saveAttachment(userId, { filename, mime, buffer, projectId, taskId });
       sendJson(res, 201, saved);
       return true;
     }
@@ -58,7 +48,7 @@ function createAttachmentRoutes({ store }) {
       res.writeHead(200, {
         'Content-Type': att.mime,
         'Content-Length': att.data.length,
-        'Cache-Control': 'private, max-age=31536000, immutable',
+        'Cache-Control': 'private, no-store',
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; sandbox",
       });
