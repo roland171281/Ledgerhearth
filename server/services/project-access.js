@@ -55,7 +55,8 @@ function createProjectAccess(db) {
   async function authorize(q, { userId, action, resource } = {}) {
     if (!userId || !resource?.id) return false;
     if (resource.type === 'project') {
-      if (!['project.read', 'project.editTasks', 'project.manage', 'project.attachment.upload'].includes(action)) {
+      if (!['project.read', 'project.editTasks', 'project.manage', 'project.attachment.upload',
+        'project.comment.create', 'project.comment.update', 'project.comment.delete'].includes(action)) {
         throw new TypeError(`Unsupported project authorization action: ${action}`);
       }
       const role = await roleFor(q, userId, resource.id);
@@ -63,6 +64,10 @@ function createProjectAccess(db) {
       if (action === 'project.editTasks') return role === 'owner' || role === 'editor';
       if (action === 'project.manage') return role === 'owner';
       if (action === 'project.attachment.upload') return role === 'owner' || role === 'editor';
+      if (action === 'project.comment.create') return !!role;
+      if (action === 'project.comment.update' || action === 'project.comment.delete') {
+        return role === 'owner' || role === 'editor';
+      }
     }
     if (resource.type === 'task') {
       const taskActions = ['task.read', 'task.edit', 'task.transfer', 'task.delete',

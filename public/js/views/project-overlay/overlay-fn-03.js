@@ -39,26 +39,8 @@ export function installOverlayFn03(__ctx) {
           const stamp = document.createElement('span');
           stamp.className = 'stamp';
           stamp.textContent = __ctx.fmtTime(co.createdAt);
-          const edit = document.createElement('button');
-          edit.className = 'comment-edit-btn';
-          edit.title = __ctx.tr('Kommentar bearbeiten');
-          edit.innerHTML = __ctx.iconSvg('pencil-line', 'button-icon');
-          edit.onmousedown = (e) => e.preventDefault();
-          edit.onclick = (e) => {
-            e.preventDefault();
-            __ctx.startCommentEdit({ item, comment: co, textEl: text, rerender: render, update: __ctx.api.updateProjectComment });
-          };
-          const del = document.createElement('button');
-          del.className = 'mini-x';
-          del.title = __ctx.tr('Kommentar löschen');
-          del.textContent = '✕';
-          del.onclick = () => {
-            const project = __ctx.projectById(projectId);
-            if (project) project.comments = (project.comments || []).filter((x) => x.id !== co.id);
-            __ctx.api.deleteProjectComment(co.id).catch((e) => console.error('[deleteProjectComment]', e));
-            render();
-          };
-          item.append(text, stamp, edit, del);
+          item.append(text, stamp);
+          if (co.canEdit) item.append(...buildProjectCommentActions(item, co, text, render, projectId));
           list.appendChild(item);
         }
       };
@@ -84,6 +66,40 @@ export function installOverlayFn03(__ctx) {
       c.querySelector('#project-comments-toggle').onclick = () => c.classList.toggle('collapsed');
       c._renderComments = render;
       render();
+    }
+
+    function buildProjectCommentActions(item, comment, text, rerender, projectId) {
+      const edit = document.createElement('button');
+      edit.className = 'comment-edit-btn';
+      edit.title = __ctx.tr('Kommentar bearbeiten');
+      edit.innerHTML = __ctx.iconSvg('pencil-line', 'button-icon');
+      edit.onmousedown = (e) => e.preventDefault();
+      edit.onclick = (e) => {
+        e.preventDefault();
+        __ctx.startCommentEdit({ item, comment, textEl: text, rerender, update: __ctx.api.updateProjectComment });
+      };
+      const del = document.createElement('button');
+      del.className = 'mini-x';
+      del.title = __ctx.tr('Kommentar löschen');
+      del.textContent = '✕';
+      del.onclick = async () => {
+        del.disabled = true;
+        item.querySelector('.project-comment-error')?.remove();
+        try {
+          await __ctx.api.deleteProjectComment(comment.id);
+          const project = __ctx.projectById(projectId);
+          if (project) project.comments = (project.comments || []).filter((entry) => entry.id !== comment.id);
+          rerender();
+        } catch (error) {
+          const message = document.createElement('small');
+          message.className = 'project-comment-error';
+          message.setAttribute('role', 'status');
+          message.textContent = __ctx.tr('Fehler: {message}', { message: __ctx.i18n.errorMessage(error) });
+          item.appendChild(message);
+          del.disabled = false;
+        }
+      };
+      return [edit, del];
     }
   
   

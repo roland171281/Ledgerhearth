@@ -215,7 +215,6 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     await srv.close();
   }
 });
-
 test('Projects pages: optional, owner-managed and independent from description', async () => {
   const srv = await startTestServer();
   try {

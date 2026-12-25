@@ -45,8 +45,8 @@ function createStore(db) {
   const tags = createTagRepo(db);
   const history = createHistoryRepo(db);
   const users = createUserRepo(db);
-  const projectJournal = createProjectJournalRepo(db);
   const projectAccess = createProjectAccess(db);
+  const projectJournal = createProjectJournalRepo(db, { policy: projectAccess });
   const links = createLinkService(db, { access: projectAccess });
   const projects = createProjectRepo(db, { journal: projectJournal, access: projectAccess, links });
   // Optional project description pages: owner writes, members read, untouched

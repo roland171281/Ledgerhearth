@@ -147,6 +147,10 @@ change it, protected API routes return `403 PASSWORD_CHANGE_REQUIRED`.
 | `GET` | `/api/state` | Full task/day/tag/project state for the user |
 | `GET` | `/api/events` | SSE stream of `data-changed` events |
 
+Project comments in `/api/state` include `canEdit`, which is true only for the
+comment's author while they currently have owner/editor access. Viewers may add
+comments, but cannot edit or delete them.
+
 `/api/events` is an authenticated `text/event-stream`:
 
 ```text
@@ -241,9 +245,9 @@ curl -b cookies.txt \
 | `POST` | `/api/projects/:id/complete` | Complete with zero open tasks; `409 PROJECT_HAS_OPEN_TASKS` otherwise |
 | `POST` | `/api/projects/:id/reopen` | Reopen a completed/archived project |
 | `POST` | `/api/projects/:id/archive` | Archive an active/completed project |
-| `POST` | `/api/projects/:id/comments` | Add a project comment |
-| `PATCH` | `/api/project-comments/:id` | Edit a project comment (`{ text }`) |
-| `DELETE` | `/api/project-comments/:id` | Delete a project comment |
+| `POST` | `/api/projects/:id/comments` | Add a project comment (`{ text }`); any current member, including viewers, may create |
+| `PATCH` | `/api/project-comments/:id` | Edit your own project comment (`{ text }`); requires current owner/editor access, otherwise `403 FORBIDDEN` for readable projects |
+| `DELETE` | `/api/project-comments/:id` | Delete your own project comment; requires current owner/editor access, otherwise `403 FORBIDDEN` for readable projects |
 | `GET` | `/api/projects/:id/history` | Project change history |
 | `GET` | `/api/projects/:id/members` | Project members and roles |
 | `GET` | `/api/projects/:id/share-candidates` | Active users not yet in the project (owner only) |
@@ -369,7 +373,7 @@ No authentication required.
 | `AUTH_REQUIRED` | 401 | No valid session/token |
 | `INVALID_CREDENTIALS` | 401 | Wrong username/password |
 | `SETUP_ALREADY_DONE` | 403 | First user already exists |
-| `FORBIDDEN` | 403 | Admin rights required |
+| `FORBIDDEN` | 403 | The authenticated actor lacks the required capability on a readable resource |
 | `LAST_ADMIN` | 400 | The last active admin cannot be removed |
 | `SELF_ACTION_FORBIDDEN` | 400 | Action not allowed on the current account |
 | `USER_EXISTS` | 400 | Username already exists |

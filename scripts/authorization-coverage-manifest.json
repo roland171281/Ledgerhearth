@@ -14,7 +14,7 @@
   "semanticChecks": [
     {
       "source": "server/services/project-access.js",
-      "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js"],
+      "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js"],
       "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior.",
       "cases": [
         {
@@ -39,6 +39,16 @@
         },
         {
           "id": "policy.attachment.upload-scope",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "deny"
+        },
+        {
+          "id": "policy.project-comment.viewer-creation",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.project-comment.viewer-mutation-denied",
           "test": "shared authorization policy covers project and task action decisions",
           "decision": "deny"
         }
@@ -175,9 +185,54 @@
       "source": "server/repositories/project-journal-repo.js",
       "tests": [
         "tests/api.projects.test.js",
-        "tests/api.project-sharing.test.js"
+        "tests/api.project-sharing.test.js",
+        "tests/api.project-comments.test.js",
+        "tests/project-journal-authorization.unit.test.js",
+        "tests/ui.project-comments.e2e.test.js"
       ],
-      "rationale": "Project comments and history are exercised with membership roles."
+      "rationale": "Project comments and history are exercised with membership roles.",
+      "cases": [
+        {
+          "id": "project-comment.viewer-create",
+          "test": "Authorization matrix: project comments allow viewer creation but require authorship and current write access",
+          "decision": "allow"
+        },
+        {
+          "id": "project-comment.non-author-denied",
+          "test": "Authorization matrix: project comments allow viewer creation but require authorship and current write access",
+          "decision": "deny"
+        },
+        {
+          "id": "project-comment.viewer-edit-denied",
+          "test": "Authorization matrix: project comments allow viewer creation but require authorship and current write access",
+          "decision": "deny"
+        },
+        {
+          "id": "project-comment.demoted-author-denied",
+          "test": "Authorization matrix: project comments allow viewer creation but require authorship and current write access",
+          "decision": "deny"
+        },
+        {
+          "id": "project-comment.readable-denial-forbidden",
+          "test": "project comment mutation returns 403 only after readable-parent authorization",
+          "decision": "deny"
+        },
+        {
+          "id": "project-history.denied-without-read",
+          "test": "project history denial returns no rows and stops before reading history",
+          "decision": "deny"
+        },
+        {
+          "id": "project-comment.ui-viewer-create",
+          "test": "UI E2E: viewers can add project comments without mutation controls",
+          "decision": "allow"
+        },
+        {
+          "id": "project-comment.ui-delete-failure-preserves-view",
+          "test": "UI E2E: failed project comment deletion keeps the visible comment",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/repositories/diary-repo.js",

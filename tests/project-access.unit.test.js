@@ -87,12 +87,23 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('owner', 'project.editTasks', project), true);
   assert.equal(await decide('owner', 'project.manage', project), true);
   assert.equal(await decide('owner', 'project.attachment.upload', project), true);
+  assert.equal(await decide('owner', 'project.comment.create', project), true);
+  assert.equal(await decide('owner', 'project.comment.update', project), true);
+  assert.equal(await decide('owner', 'project.comment.delete', project), true);
+  projectRole = 'editor';
+  assert.equal(await decide('editor', 'project.comment.create', project), true);
+  assert.equal(await decide('editor', 'project.comment.update', project), true);
+  assert.equal(await decide('editor', 'project.comment.delete', project), true);
   projectRole = 'viewer';
   assert.equal(await decide('viewer', 'project.editTasks', project), false);
   assert.equal(await decide('viewer', 'project.manage', project), false);
   assert.equal(await decide('viewer', 'project.attachment.upload', project), false);
+  assert.equal(await decide('viewer', 'project.comment.create', project), true);
+  assert.equal(await decide('viewer', 'project.comment.update', project), false);
+  assert.equal(await decide('viewer', 'project.comment.delete', project), false);
   projectRole = null;
   assert.equal(await decide('outsider', 'project.read', project), false);
+  assert.equal(await decide('outsider', 'project.comment.create', project), false);
   assert.equal(await decide('', 'project.read', project), false);
   assert.equal(await decide('owner', 'project.read', { type: 'project', id: '' }), false);
 

@@ -168,9 +168,9 @@ line-delimited request such as
 | `reopen_project` | Reopen a completed/archived project (owner only) |
 | `archive_project` | Archive a project (owner only) |
 | `get_project_history` | Project journal: create/update/delete revisions with diffs |
-| `add_project_comment` | Add a project journal comment (owner/editor) |
-| `update_project_comment` | Edit your own project comment |
-| `delete_project_comment` | Delete your own project comment |
+| `add_project_comment` | Add a project comment; any current member, including viewers, may create |
+| `update_project_comment` | Edit your own project comment while you have current owner/editor access |
+| `delete_project_comment` | Delete your own project comment while you have current owner/editor access |
 | `list_project_members` | Members with roles (owner/editor/viewer) |
 | `add_project_member` | Share with a user by username (owner only) |
 | `update_project_member` | Change a member role (owner only; last owner protected) |

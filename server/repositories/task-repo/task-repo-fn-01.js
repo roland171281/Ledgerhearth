@@ -10,7 +10,7 @@ function installTaskRepoFn01(__ctx) {
       const ownedOrShared = `SELECT id FROM tasks
         WHERE COALESCE(owner_id, user_id) = $1
            OR project_id IN (SELECT project_id FROM project_members WHERE user_id = $1)`;
-      const [tasksR, subsR, commentsR, workR, taskTagsR, daysR, extrasR, tagsR, projectsList, projectCommentsR] = await Promise.all([
+      const [tasksR, subsR, commentsR, workR, taskTagsR, daysR, extrasR, tagsR, projectsList] = await Promise.all([
         __ctx.db.query(`SELECT t.*, COALESCE(ou.display_name, ou.username, '') AS owner_name
           FROM tasks t LEFT JOIN users ou ON ou.id = COALESCE(t.owner_id, t.user_id)
           WHERE t.id IN (${ownedOrShared}) ORDER BY t.created_at DESC, t.id DESC`, [userId]),
@@ -22,8 +22,13 @@ function installTaskRepoFn01(__ctx) {
         __ctx.db.query('SELECT id, work_date, title, hours, project_id FROM day_extras WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
         __ctx.db.query('SELECT name FROM tags WHERE user_id = $1 ORDER BY name ASC', [userId]),
         __ctx.projects.listProjects(userId),
-        __ctx.db.query('SELECT id, project_id, text, created_at FROM project_comments WHERE project_id IN (SELECT project_id FROM project_members WHERE user_id = $1) ORDER BY created_at ASC, id ASC', [userId]),
       ]);
+      const projectCommentsR = projectsList.length
+        ? await __ctx.db.query(
+          'SELECT id, project_id, user_id, text, created_at FROM project_comments WHERE project_id = ANY($1::text[]) ORDER BY created_at ASC, id ASC',
+          [projectsList.map((project) => project.id)]
+        )
+        : { rows: [] };
   
       const projectRoleById = new Map(projectsList.map((p) => [p.id, p.role]));
       const taskMap = new Map();
@@ -128,11 +133,24 @@ function installTaskRepoFn01(__ctx) {
   
       const tagNames = tagsR.rows.map((r) => r.name);
       const projectMap = new Map(projectsList.map((p) => [p.id, p]));
+      const editableProjects = new Set();
+      for (const project of projectsList) {
+        if (!projectCommentsR.rows.some((comment) => comment.project_id === project.id && comment.user_id === userId)) continue;
+        const allowed = await __ctx.access.authorize(__ctx.db, {
+          userId, action: 'project.comment.update', resource: { type: 'project', id: project.id },
+        });
+        if (allowed) editableProjects.add(project.id);
+      }
       for (const c of projectCommentsR.rows) {
         const p = projectMap.get(c.project_id);
         if (!p) continue;
         if (!p.comments) p.comments = [];
-        p.comments.push({ id: c.id, text: c.text, createdAt: c.created_at });
+        p.comments.push({
+          id: c.id,
+          text: c.text,
+          createdAt: c.created_at,
+          canEdit: c.user_id === userId && editableProjects.has(c.project_id),
+        });
       }
   
       // Optional description pages. Empty arrays keep old projects unchanged and

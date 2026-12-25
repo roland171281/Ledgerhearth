@@ -6,6 +6,11 @@ const assert = require('node:assert/strict');
 const { createSubtaskRepo } = require('../server/repositories/subtask-repo');
 const { createProjectRepo } = require('../server/repositories/project-repo');
 
+test('subtask repository rejects incomplete authorization dependencies', () => {
+  assert.throws(() => createSubtaskRepo({}, {}), TypeError);
+  assert.throws(() => createSubtaskRepo({}, { policy: { authorize() {} } }), TypeError);
+});
+
 test('subtask repository covers permission, missing-row, no-op, update and delete races', async () => {
   let taskExists = true;
   let permission = true;

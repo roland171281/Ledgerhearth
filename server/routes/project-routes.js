@@ -121,6 +121,10 @@ function createProjectRoutes({ store }) {
         return true;
       }
       const history = await store.getProjectHistory(userId, projectId);
+      if (!history) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
+        return true;
+      }
       sendJson(res, 200, { history });
       return true;
     }

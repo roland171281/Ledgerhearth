@@ -71,6 +71,8 @@ FAST_TESTS=(
   tests/api.search.test.js
   tests/api.misc.test.js
   tests/api.projects.test.js
+  tests/api.project-comments.test.js
+  tests/project-journal-authorization.unit.test.js
   tests/api.project-sharing.test.js
   tests/sse.api.test.js
   tests/api.tags.test.js
@@ -123,6 +125,7 @@ E2E_TESTS=(
   tests/ui.interactions.e2e.test.js
   tests/ui.heute-projects.e2e.test.js
   tests/ui.projects.e2e.test.js
+  tests/ui.project-comments.e2e.test.js
   tests/ui.pages.e2e.test.js
   tests/ui.editor.e2e.test.js
   tests/ui.editor-formatting.e2e.test.js
@@ -149,6 +152,7 @@ UNIT_TESTS=(
   tests/auth.unit.test.js
   tests/authorization-coverage.unit.test.js
   tests/project-access.unit.test.js
+  tests/project-journal-authorization.unit.test.js
   tests/repository-authorization.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
@@ -180,6 +184,7 @@ API_TESTS=(
   tests/api.search.test.js
   tests/api.misc.test.js
   tests/api.projects.test.js
+  tests/api.project-comments.test.js
   tests/api.project-sharing.test.js
   tests/sse.api.test.js
   tests/api.tags.test.js
