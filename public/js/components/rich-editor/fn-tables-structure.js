@@ -137,6 +137,12 @@ export function installTablesStructure(__ctx) {
       if (cg) {
         const cols=[...cg.children].filter((c)=>c.tagName==='COL');
         const col=document.createElement('col');
+        // Fixed-width tables need a width for the new column before sizing is applied.
+        const sized = cols.find((existing) => Number(existing.getAttribute('data-width')) > 0);
+        if (sized) {
+          const width = Number(cols[index]?.getAttribute('data-width')) || Number(sized.getAttribute('data-width'));
+          col.setAttribute('data-width', String(width));
+        }
         if (index >= cols.length) cg.appendChild(col); else cols[index].after(col);
       }
       const updated = __ctx.directRowCells(row);
