@@ -84,6 +84,7 @@ FAST_TESTS=(
   tests/api.document-format.test.js
   tests/db.migrator.test.js
   tests/documents.unit.test.js
+  tests/documents.markdown-tables.unit.test.js
   tests/documents.links.unit.test.js
   tests/documents.blocks.unit.test.js
   tests/due-date.unit.test.js
@@ -142,6 +143,7 @@ UNIT_TESTS=(
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
   tests/documents.unit.test.js
+  tests/documents.markdown-tables.unit.test.js
   tests/documents.links.unit.test.js
   tests/documents.blocks.unit.test.js
   tests/due-date.unit.test.js

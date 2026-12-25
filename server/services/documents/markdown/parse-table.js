@@ -14,48 +14,32 @@ function isChecklistText(text) {
   return /^\[( |x|X)\]\s+/.test(text);
 }
 
+/**
+ * Split a Markdown table row into trimmed cells.
+ * @param {unknown} line Row text.
+ * @returns {string[] | null} Cells, or null when the row has no pipe.
+ */
 function splitTableRow(line) {
-  const raw = String(line || '').trim();
-  if (!raw || !raw.includes('|')) return null;
-  let s = raw;
-  if (s.startsWith('|')) s = s.slice(1);
-  if (s.endsWith('|')) {
-    let backslashes = 0;
-    for (let k = s.length - 2; k >= 0 && s[k] === '\\'; k--) backslashes++;
-    if (backslashes % 2 === 0) s = s.slice(0, -1);
-  }
-  const cells = [];
-  let cur = '';
-  for (let k = 0; k < s.length; k++) {
-    const c = s[k];
-    if (c === '\\' && s[k + 1] === '|') {
-      cur += '|';
-      k++;
-      continue;
-    }
-    if (c === '|') {
-      cells.push(cur.trim());
-      cur = '';
-      continue;
-    }
-    cur += c;
-  }
-  cells.push(cur.trim());
-  return cells;
+  const text = String(line || '').trim();
+  if (!text.includes('|')) return null;
+  // An outer closing pipe is structural only after an even run of backslashes.
+  const body = text.replace(/^\|/, '').replace(/(?<!\\)(?:\\\\)*\|$/, (end) => end.slice(0, -1));
+  return body.split(/(?<!\\)\|/).map((cell) => cell.replace(/\\\|/g, '|').trim());
 }
 
+/**
+ * Parse the alignment markers in a Markdown table delimiter row.
+ * @param {unknown} line Delimiter text.
+ * @returns {string[] | null} Per-column alignment, or null for an invalid row.
+ */
 function parseTableDelimiter(line) {
-  const cells = splitTableRow(line);
-  if (!cells || !cells.length) return null;
-  const aligns = [];
-  for (const cell of cells) {
-    if (!/^:?-{3,}:?$/.test(cell)) return null;
-    if (cell.startsWith(':') && cell.endsWith(':')) aligns.push('center');
-    else if (cell.endsWith(':')) aligns.push('right');
-    else if (cell.startsWith(':')) aligns.push('left');
-    else aligns.push('');
-  }
-  return aligns;
+  const markers = splitTableRow(line);
+  if (!markers || markers.some((marker) => !/^:?-{3,}:?$/.test(marker))) return null;
+  return markers.map((marker) => {
+    const left = marker[0] === ':';
+    const right = marker[marker.length - 1] === ':';
+    return left && right ? 'center' : left ? 'left' : right ? 'right' : '';
+  });
 }
 
 function isTableStart(lines, i) {
