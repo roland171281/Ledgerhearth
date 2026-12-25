@@ -1,5 +1,8 @@
 # Ledgerhearth
 
+Ledgerhearth is licensed under the [MIT License](LICENSE). Third-party
+components are subject to their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md).
+
 **A multi-user GTD app for web and desktop that helps you capture, plan, and finish your work — and then gets out of your way.**
 
 [![CI](https://github.com/roland171281/Ledgerhearth/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/roland171281/Ledgerhearth/actions/workflows/ci.yml)
