@@ -149,6 +149,23 @@ async function assertProjectRevocationOrder(store, db, project, ownerId, workerI
   assert.equal(logs.rows.length, writeFirst ? 1 : 0);
 }
 
+async function assertChildRevocationOrder(store, db, project, owner, worker, applicationName, kind, writeFirst) {
+  const task = await store.createTask(owner.id, { title: `${kind} revocation race`, projectId: project.id });
+  const write = kind === 'comment'
+    ? () => store.addComment(worker.id, task.id, { text: 'race comment' })
+    : () => store.addSubtask(worker.id, task.id, { title: 'race subtask' });
+  const remove = () => store.removeMember(owner.id, project.id, worker.id);
+  const operations = writeFirst ? [write, remove] : [remove, write];
+  const results = await queueUnderProjectLock(db, project.id, applicationName, operations);
+
+  assert.equal(results.every((result) => result.status === 'fulfilled'), true);
+  assert.equal(results[writeFirst ? 0 : 1].value !== null, writeFirst);
+  assert.equal(results[writeFirst ? 1 : 0].value, true);
+  const table = kind === 'comment' ? 'comments' : 'subtasks';
+  const rows = await db.query(`SELECT id FROM ${table} WHERE task_id = $1 AND user_id = $2`, [task.id, worker.id]);
+  assert.equal(rows.rows.length, writeFirst ? 1 : 0);
+}
+
 async function assertOppositeProjectMoves(store, db, owner, firstProject, suffix, applicationName) {
   const secondProject = await store.createProject(owner.id, { name: `Authorization move ${suffix}` });
   const firstTask = await store.createTask(owner.id, { title: 'First move', projectId: firstProject.id });
@@ -259,6 +276,15 @@ test('PostgreSQL serializes task and project authorization races', {
     await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, false);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, true);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
+    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'comment', false);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
+    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'comment', true);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
+    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'subtask', false);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
+    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'subtask', true);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'owner' });
     await raceOwnerDemotions(store, db, project, users, applicationName);
     await raceMemberRemovals(store, db, project, users, [alice.username, bob.username], applicationName);
   } finally {

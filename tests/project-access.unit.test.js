@@ -25,6 +25,9 @@ test('project access handles missing IDs and project membership roles', async ()
   assert.equal(await access.canReadProject(q, 'u1', 'p1'), true);
   assert.equal(await access.canEditProjectTasks(q, 'u1', 'p1'), true);
   assert.equal(await access.canManageProject(q, 'u1', 'p1'), false);
+  assert.equal(await access.authorize(q, {
+    userId: 'u1', action: 'project.editTasks', resource: { type: 'project', id: 'p1' },
+  }), true);
 
   const { access: empty, q: emptyQ } = makeAccess();
   assert.equal(await empty.canReadProject(emptyQ, 'u1', 'missing'), false);
@@ -48,11 +51,67 @@ test('project access resolves task owner, project member and detached task rules
   assert.equal(await access.canEditTask(q, 'creator', 't1'), true);
   assert.equal(await access.canDeleteTask(q, 'creator', 't1'), true);
   assert.equal(await access.canTransferTask(q, 'viewer', 't1'), false);
+  assert.equal(await access.authorize(q, {
+    userId: 'viewer', action: 'task.read', resource: { type: 'task', id: 't1' },
+  }), true);
+  assert.equal(await access.authorize(q, {
+    userId: 'viewer', action: 'task.edit', resource: { type: 'task', id: 't1' },
+  }), false);
+  assert.equal(await access.authorize(q, {
+    userId: 'creator', action: 'task.delete', resource: { type: 'task', id: 't1' },
+  }), true);
+  await assert.rejects(() => access.authorize(q, {
+    userId: 'u1', action: 'task.manage', resource: { type: 'task', id: 't1' },
+  }), /Unsupported task authorization action/);
   assert.equal(await access.taskRow(q, 'missing'), null);
   assert.equal(await access.canReadTask(q, 'u1', 'missing'), false);
   assert.equal(await access.canEditTask(q, 'u1', 'missing'), false);
   assert.equal(await access.canDeleteTask(q, 'u1', 'missing'), false);
   assert.equal(await access.canTransferTask(q, 'u1', 'missing'), false);
+});
+
+test('shared authorization policy covers project and task action decisions', async () => {
+  let projectRole = 'owner';
+  let task = { id: 't1', user_id: 'owner', owner_id: 'owner', project_id: 'p1' };
+  const q = { async query(sql, params) {
+    if (sql === ROLE_SQL) return { rows: projectRole && params[1] !== 'outsider' ? [{ role: projectRole }] : [] };
+    if (sql === TASK_SQL) return { rows: task ? [task] : [] };
+    return { rows: [] };
+  } };
+  const access = createProjectAccess(q);
+  const decide = (userId, action, resource) => access.authorize(q, { userId, action, resource });
+  const project = { type: 'project', id: 'p1' };
+  const taskResource = { type: 'task', id: 't1' };
+
+  assert.equal(await decide('owner', 'project.read', project), true);
+  assert.equal(await decide('owner', 'project.editTasks', project), true);
+  assert.equal(await decide('owner', 'project.manage', project), true);
+  projectRole = 'viewer';
+  assert.equal(await decide('viewer', 'project.editTasks', project), false);
+  assert.equal(await decide('viewer', 'project.manage', project), false);
+  projectRole = null;
+  assert.equal(await decide('outsider', 'project.read', project), false);
+  assert.equal(await decide('', 'project.read', project), false);
+  assert.equal(await decide('owner', 'project.read', { type: 'project', id: '' }), false);
+
+  task = { ...task, owner_id: 'owner' };
+  assert.equal(await decide('owner', 'task.read', taskResource), true);
+  assert.equal(await decide('owner', 'task.edit', taskResource), true);
+  assert.equal(await decide('owner', 'task.transfer', taskResource), true);
+  assert.equal(await decide('owner', 'task.delete', taskResource), true);
+  projectRole = 'viewer';
+  assert.equal(await decide('viewer', 'task.read', taskResource), true);
+  assert.equal(await decide('viewer', 'worklog.create', taskResource), true);
+  assert.equal(await decide('viewer', 'worklog.update', taskResource), true);
+  assert.equal(await decide('viewer', 'worklog.delete', taskResource), true);
+  assert.equal(await decide('outsider', 'worklog.create', taskResource), false);
+  assert.equal(await decide('viewer', 'task.edit', taskResource), false);
+  assert.equal(await decide('viewer', 'task.delete', taskResource), false);
+  task = null;
+  assert.equal(await decide('owner', 'task.read', taskResource), false);
+  await assert.rejects(() => decide('owner', 'project.invalid', project), /Unsupported project authorization action/);
+  await assert.rejects(() => decide('owner', 'task.invalid', taskResource), /Unsupported task authorization action/);
+  await assert.rejects(() => decide('owner', 'task.read', { type: 'other', id: 'x' }), /Unsupported authorization resource/);
 });
 
 test('project access locks a task project before authorization checks', async () => {
@@ -97,28 +156,45 @@ test('project access lists memberships and normalizes display names', async () =
   ]);
 });
 
-test('comment repository covers legacy owner fallback and comment result branches', async () => {
-  let taskExists = false;
+test('comment repository requires policy and rechecks parent task write access', async () => {
   let deleteCount = 0;
-  const db = { async query(sql, params) {
-    if (sql.startsWith('SELECT id FROM tasks')) return { rows: taskExists ? [{ id: 't1' }] : [] };
-    if (sql.startsWith('UPDATE comments')) return { rows: params[1] === 'c1' ? [{ id: 'c1', task_id: 't1', text: 'Updated', created_at: 'now' }] : [] };
-    if (sql.startsWith('DELETE FROM comments')) return { rowCount: deleteCount };
+  let canEdit = true;
+  let commentParent = 't1';
+  let reparentOnLock = false;
+  const order = [];
+  const db = { async transaction(fn) { return fn(this); }, async query(sql, params) {
+    if (sql.startsWith('SELECT task_id FROM comments')) return { rows: params[0] === 'c1' ? [{ task_id: commentParent }] : [] };
+    if (sql.startsWith('UPDATE comments')) return { rows: params[1] === 'c1' && params[3] === commentParent ? [{ id: 'c1', task_id: commentParent, text: 'Updated', created_at: 'now' }] : [] };
+    if (sql.startsWith('DELETE FROM comments')) return { rowCount: params[2] === commentParent ? deleteCount : 0 };
     return { rows: [] };
   } };
-  const repo = createCommentRepo(db);
+  const policy = { async authorize() { order.push('authorize'); return canEdit; } };
+  assert.throws(() => createCommentRepo(db), /requires the authorization policy/);
+  const repo = createCommentRepo(db, { policy, async lockTaskAccessTx() {
+    order.push('lock');
+    if (reparentOnLock) { commentParent = 't2'; reparentOnLock = false; }
+  } });
+  canEdit = false;
   assert.equal(await repo.addComment('u1', 't1', { text: 'no access' }), null);
-  taskExists = true;
+  assert.deepEqual(order.splice(0), ['lock', 'authorize']);
+  canEdit = true;
   assert.equal((await repo.addComment('u1', 't1', { text: 'hello', id: 'c1', createdAt: 'now' })).id, 'c1');
   assert.equal(await repo.updateComment('u1', 'missing', { text: 'Updated' }), null);
+  canEdit = false;
+  assert.equal(await repo.updateComment('u1', 'c1', { text: 'denied' }), null);
+  assert.equal(await repo.deleteComment('u1', 'c1'), false);
+  canEdit = true;
   assert.equal((await repo.updateComment('u1', 'c1', { text: 'Updated' })).taskId, 't1');
   assert.equal(await repo.deleteComment('u1', 'c1'), false);
   deleteCount = 1;
   assert.equal(await repo.deleteComment('u1', 'c1'), true);
+  reparentOnLock = true;
+  assert.equal(await repo.updateComment('u1', 'c1', { text: 'stale parent' }), null);
+  commentParent = 't1';
+  reparentOnLock = true;
+  assert.equal(await repo.deleteComment('u1', 'c1'), false);
+  reparentOnLock = false;
+  commentParent = 't1';
   await assert.rejects(() => repo.addComment('u1', 't1', { text: '' }), /Leerer Kommentar/);
   await assert.rejects(() => repo.updateComment('u1', 'c1', { text: '' }), /Leerer Kommentar/);
-  const authorized = createCommentRepo(db, { access: { async canEditTask() { return true; } } });
-  assert.ok((await authorized.addComment('u1', 't1', { text: 'injected' })).id);
-  const denied = createCommentRepo(db, { access: { async canEditTask() { return false; } } });
-  assert.equal(await denied.addComment('u1', 't1', { text: 'denied' }), null);
 });

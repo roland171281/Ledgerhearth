@@ -4,12 +4,17 @@ const { ERROR_CODES, HttpError } = require('../errors');
 const { DATE_RE, uid, clampHours } = require('../domain');
 
 /** Diary: work logs per task/day, day notes and "extras" (work without a task). */
-function createDiaryRepo(db, { history, access, lockTaskAccessTx }) {
+function createDiaryRepo(db, { history, policy, lockTaskAccessTx }) {
+  if (!policy?.authorize || !lockTaskAccessTx) {
+    throw new TypeError('createDiaryRepo requires the authorization policy');
+  }
   async function setWorkLog(userId, taskId, workDate, hours = 0, actor = 'system') {
     if (!DATE_RE.test(String(workDate))) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Invalid date (YYYY-MM-DD expected)');
     return db.transaction(async (tx) => {
       await lockTaskAccessTx(tx, taskId);
-      if (!(await access.canReadTask(tx, userId, taskId))) return null;
+      if (!(await policy.authorize(tx, {
+        userId, action: 'worklog.create', resource: { type: 'task', id: taskId },
+      }))) return null;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
       if (!oldSnap) return null;
       const h = clampHours(hours);
@@ -32,7 +37,9 @@ function createDiaryRepo(db, { history, access, lockTaskAccessTx }) {
     if (!DATE_RE.test(String(workDate))) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Invalid date (YYYY-MM-DD expected)');
     return db.transaction(async (tx) => {
       await lockTaskAccessTx(tx, taskId);
-      if (!(await access.canReadTask(tx, userId, taskId))) return false;
+      if (!(await policy.authorize(tx, {
+        userId, action: 'worklog.delete', resource: { type: 'task', id: taskId },
+      }))) return false;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
       if (!oldSnap) return false;
       const r = await tx.query(

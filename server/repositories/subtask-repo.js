@@ -2,11 +2,28 @@
 
 const { uid } = require('../domain');
 
-/** Subtask CRUD with task-history recording. */
-function createSubtaskRepo(db, { history, access = null }) {
+/**
+ * Create task-scoped subtask operations with history and authorization.
+ * @param {object} db Transaction-capable database client.
+ * @param {object} options Repository dependencies.
+ * @param {object} options.history Task history service.
+ * @param {object} options.policy Mandatory authorization policy.
+ * @returns {object} Subtask repository methods.
+ * @throws {TypeError} When the authorization policy is missing or incomplete.
+ */
+function createSubtaskRepo(db, { history, policy, lockTaskAccessTx }) {
+  if (!policy?.authorize || !lockTaskAccessTx) {
+    throw new TypeError('createSubtaskRepo requires the authorization policy');
+  }
+  async function canEditTask(tx, userId, taskId) {
+    await lockTaskAccessTx(tx, taskId);
+    return policy.authorize(tx, {
+      userId, action: 'task.edit', resource: { type: 'task', id: taskId },
+    });
+  }
   async function addSubtask(userId, taskId, input = {}, actor = 'system') {
     return db.transaction(async (tx) => {
-      if (access && !(await access.canEditTask(tx, userId, taskId))) return null;
+      if (!(await canEditTask(tx, userId, taskId))) return null;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
       if (!oldSnap) return null;
       const posR = await tx.query('SELECT COALESCE(MAX(position), -1)::int AS max_pos FROM subtasks WHERE task_id = $1', [taskId]);
@@ -30,7 +47,7 @@ function createSubtaskRepo(db, { history, access = null }) {
       const curR = await tx.query('SELECT task_id FROM subtasks WHERE id = $1', [subId]);
       if (!curR.rows[0]) return null;
       const taskId = curR.rows[0].task_id;
-      if (access && !(await access.canEditTask(tx, userId, taskId))) return null;
+      if (!(await canEditTask(tx, userId, taskId))) return null;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
 
       const sets = [];
@@ -43,12 +60,13 @@ function createSubtaskRepo(db, { history, access = null }) {
       if (patch.done !== undefined) addSet('done', !!patch.done);
       if (patch.note !== undefined) addSet('note', String(patch.note));
       if (!sets.length) {
-        const r = await tx.query('SELECT id, title, done, note FROM subtasks WHERE id = $1', [subId]);
+        const r = await tx.query('SELECT id, title, done, note FROM subtasks WHERE id = $1 AND task_id = $2', [subId, taskId]);
         return r.rows[0] ? { id: r.rows[0].id, title: r.rows[0].title, done: !!r.rows[0].done, note: r.rows[0].note } : null;
       }
       vals.push(subId);
+      vals.push(taskId);
       const r = await tx.query(
-        `UPDATE subtasks SET ${sets.join(', ')} WHERE id = $${vals.length} RETURNING id, title, done, note`,
+        `UPDATE subtasks SET ${sets.join(', ')} WHERE id = $${vals.length - 1} AND task_id = $${vals.length} RETURNING id, title, done, note`,
         vals
       );
       if (!r.rows[0]) return null;
@@ -63,9 +81,9 @@ function createSubtaskRepo(db, { history, access = null }) {
       const curR = await tx.query('SELECT task_id FROM subtasks WHERE id = $1', [subId]);
       if (!curR.rows[0]) return false;
       const taskId = curR.rows[0].task_id;
-      if (access && !(await access.canEditTask(tx, userId, taskId))) return false;
+      if (!(await canEditTask(tx, userId, taskId))) return false;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
-      const r = await tx.query('DELETE FROM subtasks WHERE id = $1', [subId]);
+      const r = await tx.query('DELETE FROM subtasks WHERE id = $1 AND task_id = $2', [subId, taskId]);
       if (r.rowCount > 0) {
         const newSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
         await history.recordHistoryTx(tx, { userId, taskId, actor, action: 'update', oldSnap, newSnap });
@@ -77,7 +95,7 @@ function createSubtaskRepo(db, { history, access = null }) {
 
   async function reorderSubtasks(userId, taskId, orderedIds = [], actor = 'system') {
     return db.transaction(async (tx) => {
-      if (access && !(await access.canEditTask(tx, userId, taskId))) return false;
+      if (!(await canEditTask(tx, userId, taskId))) return false;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
       if (!oldSnap) return false;
       for (let i = 0; i < orderedIds.length; i++) {

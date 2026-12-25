@@ -21,6 +21,21 @@
           "id": "task.access.project-serialized",
           "test": "project access locks a task project before authorization checks",
           "decision": "allow"
+        },
+        {
+          "id": "policy.project-task.actions",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.project-task.denies",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "deny"
+        },
+        {
+          "id": "policy.worklog.viewer-access",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "allow"
         }
       ]
     },

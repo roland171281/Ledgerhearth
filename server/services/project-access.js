@@ -45,35 +45,56 @@ function createProjectAccess(db) {
     return roleFor(q, userId, task.project_id);
   }
 
-  async function canReadProject(q, userId, projectId) {
-    return !!(await roleFor(q, userId, projectId));
+  /**
+   * Resolve a project/task capability from the shared action policy.
+   * @param {object} q Query-capable database handle or transaction.
+   * @param {{userId: string, action: string, resource: {type: string, id: string}}} request Policy request.
+   * @returns {Promise<boolean>} Whether the actor has the requested capability.
+   * @throws {TypeError} When the resource or action is not part of this policy.
+   */
+  async function authorize(q, { userId, action, resource } = {}) {
+    if (!userId || !resource?.id) return false;
+    if (resource.type === 'project') {
+      if (!['project.read', 'project.editTasks', 'project.manage'].includes(action)) {
+        throw new TypeError(`Unsupported project authorization action: ${action}`);
+      }
+      const role = await roleFor(q, userId, resource.id);
+      if (action === 'project.read') return !!role;
+      if (action === 'project.editTasks') return role === 'owner' || role === 'editor';
+      if (action === 'project.manage') return role === 'owner';
+    }
+    if (resource.type === 'task') {
+      const taskActions = ['task.read', 'task.edit', 'task.transfer', 'task.delete',
+        'worklog.create', 'worklog.update', 'worklog.delete'];
+      if (!taskActions.includes(action)) {
+        throw new TypeError(`Unsupported task authorization action: ${action}`);
+      }
+      const task = await taskRow(q, resource.id);
+      if (!task) return false;
+      const role = await taskRole(q, userId, task);
+      if (action.startsWith('worklog.')) return !!role;
+      if (action === 'task.read') return !!role;
+      if (action === 'task.edit' || action === 'task.transfer') return role === 'owner' || role === 'editor';
+      if (action === 'task.delete') return (task.owner_id || task.user_id) === userId;
+    }
+    throw new TypeError(`Unsupported authorization resource: ${resource.type}`);
   }
-  async function canEditProjectTasks(q, userId, projectId) {
-    const role = await roleFor(q, userId, projectId);
-    return role === 'owner' || role === 'editor';
-  }
-  async function canManageProject(q, userId, projectId) {
-    return (await roleFor(q, userId, projectId)) === 'owner';
-  }
+  const projectDecision = (action) => (q, userId, projectId) =>
+    authorize(q, { userId, action, resource: { type: 'project', id: projectId } });
+  const canReadProject = projectDecision('project.read');
+  const canEditProjectTasks = projectDecision('project.editTasks');
+  const canManageProject = projectDecision('project.manage');
   async function canReadTask(q, userId, taskId) {
-    const task = await taskRow(q, taskId);
-    return !!task && !!(await taskRole(q, userId, task));
+    return authorize(q, { userId, action: 'task.read', resource: { type: 'task', id: taskId } });
   }
   async function canEditTask(q, userId, taskId) {
-    const task = await taskRow(q, taskId);
-    if (!task) return false;
-    const role = await taskRole(q, userId, task);
-    return role === 'owner' || role === 'editor';
+    return authorize(q, { userId, action: 'task.edit', resource: { type: 'task', id: taskId } });
   }
   async function canDeleteTask(q, userId, taskId) {
-    const task = await taskRow(q, taskId);
-    return !!task && (task.owner_id || task.user_id) === userId;
+    return authorize(q, { userId, action: 'task.delete', resource: { type: 'task', id: taskId } });
   }
   async function canTransferTask(q, userId, taskId) {
-    const task = await taskRow(q, taskId);
-    if (!task) return false;
-    const role = await taskRole(q, userId, task);
-    return role === 'owner' || role === 'editor';
+    return authorize(q, { userId, action: 'task.transfer', resource: { type: 'task', id: taskId } });
   }
   async function membersFor(q, projectId) {
     const r = await q.query(
@@ -89,7 +110,7 @@ function createProjectAccess(db) {
     }));
   }
   return {
-    roleFor, projectIdsFor, taskRow, taskRole,
+    authorize, roleFor, projectIdsFor, taskRow, taskRole,
     canReadProject, canEditProjectTasks, canManageProject, lockTaskProjectTx, lockProjectTx,
     canReadTask, canEditTask, canDeleteTask, canTransferTask,
     membersFor,

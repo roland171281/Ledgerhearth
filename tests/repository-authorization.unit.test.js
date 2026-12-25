@@ -13,24 +13,30 @@ test('subtask repository covers permission, missing-row, no-op, update and delet
   let updateReturnsRow = true;
   let deleteCount = 1;
   let emptySubtaskRead = false;
+  let subtaskParent = 't1';
+  let reparentOnLock = false;
   const calls = [];
   const mutationWrites = [];
   const db = { async transaction(fn) { return fn(this); }, async query(sql, params = []) {
     calls.push(sql);
     if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim())) mutationWrites.push({ sql, params });
-    if (sql.startsWith('SELECT task_id FROM subtasks')) return { rows: taskExists ? [{ task_id: 't1' }] : [] };
+    if (sql.startsWith('SELECT task_id FROM subtasks')) return { rows: taskExists ? [{ task_id: subtaskParent }] : [] };
     if (sql.startsWith('SELECT COALESCE(MAX(position)')) return { rows: [{ max_pos: null }] };
     if (sql.startsWith('SELECT id, title, done, note')) return { rows: emptySubtaskRead ? [] : [{ id: 's1', title: 'Sub', done: 1, note: '' }] };
-    if (sql.startsWith('UPDATE subtasks')) return { rows: updateReturnsRow ? [{ id: 's1', title: 'Sub', done: true, note: '' }] : [] };
-    if (sql.startsWith('DELETE FROM subtasks')) return { rowCount: deleteCount };
+    if (sql.startsWith('UPDATE subtasks')) return { rows: updateReturnsRow && params.at(-1) === subtaskParent ? [{ id: 's1', title: 'Sub', done: true, note: '' }] : [] };
+    if (sql.startsWith('DELETE FROM subtasks')) return { rowCount: params[1] === subtaskParent ? deleteCount : 0 };
     return { rows: [] };
   } };
   const history = {
     async buildTaskSnapshotTx() { return snapshot; },
     async recordHistoryTx() { calls.push('history'); },
   };
-  const access = { async canEditTask() { return permission; } };
-  const repo = createSubtaskRepo(db, { history, access });
+  const policy = {
+    async authorize(_tx, request) { assert.equal(request.action, 'task.edit'); return permission; },
+  };
+  const repo = createSubtaskRepo(db, { history, policy, async lockTaskAccessTx() {
+    if (reparentOnLock) { subtaskParent = 't2'; reparentOnLock = false; }
+  } });
 
   permission = false;
   calls.length = 0;
@@ -64,8 +70,8 @@ test('subtask repository covers permission, missing-row, no-op, update and delet
   assert.equal(await repo.updateSubtask('u1', 's1', { done: false }), null);
   updateReturnsRow = true;
   assert.deepEqual(await repo.updateSubtask('u1', 's1', { title: 'Changed', done: false, note: 'note' }), { id: 's1', title: 'Sub', done: true, note: '' });
-  assert.deepEqual(mutationWrites.at(-1).params, ['Changed', false, 'note', 's1']);
-  assert.match(mutationWrites.at(-1).sql, /UPDATE subtasks SET title = \$1, done = \$2, note = \$3 WHERE id = \$4/);
+  assert.deepEqual(mutationWrites.at(-1).params, ['Changed', false, 'note', 's1', 't1']);
+  assert.match(mutationWrites.at(-1).sql, /UPDATE subtasks SET title = \$1, done = \$2, note = \$3 WHERE id = \$4 AND task_id = \$5/);
   deleteCount = 0;
   calls.length = 0;
   assert.equal(await repo.deleteSubtask('u1', 's1'), false);
@@ -73,6 +79,15 @@ test('subtask repository covers permission, missing-row, no-op, update and delet
   deleteCount = 1;
   assert.equal(await repo.deleteSubtask('u1', 's1'), true);
   assert.equal(calls.includes('history'), true, 'a successful delete records history');
+  reparentOnLock = true;
+  calls.length = 0;
+  assert.equal(await repo.updateSubtask('u1', 's1', { title: 'stale parent' }), null);
+  subtaskParent = 't1';
+  reparentOnLock = true;
+  assert.equal(await repo.deleteSubtask('u1', 's1'), false);
+  assert.equal(calls.includes('history'), false, 'a reparented row cannot write history under the stale task');
+  reparentOnLock = false;
+  subtaskParent = 't1';
   snapshot = null;
   assert.equal(await repo.reorderSubtasks('u1', 't1', []), false);
   snapshot = { title: 'task' };
