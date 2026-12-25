@@ -1,0 +1,195 @@
+[
+  {
+    "path": "server/services/history-service.js",
+    "query": "\"stableSubtasks\" \"isCoalescableChangeSet\"",
+    "total_count": 2,
+    "incomplete": false,
+    "items": [
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "server/services/history-service.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/server/services/history-service.js"
+      },
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "server/store.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/server/store.js"
+      }
+    ]
+  },
+  {
+    "path": "server/services/documents/markdown/parse-table.js",
+    "query": "\"splitTableRow\" \"parseTableDelimiter\"",
+    "total_count": 19,
+    "incomplete": false,
+    "items": [
+      {
+        "repository": "kkelly-offical/kkcode",
+        "path": "src/theme/markdown.mjs",
+        "url": "https://github.com/kkelly-offical/kkcode/blob/2c5f839572c5bdc771165408a787d6406d41f7c4/src/theme/markdown.mjs"
+      },
+      {
+        "repository": "metrist38/fefw-recomp",
+        "path": "site/app.js",
+        "url": "https://github.com/metrist38/fefw-recomp/blob/d1c7ce43277f1821ff129168fa95eb97cedb7ad1/site/app.js"
+      },
+      {
+        "repository": "AI-WorkDeck/aiworkdeck",
+        "path": "office-addin/taskpane/lib/markdown.js",
+        "url": "https://github.com/AI-WorkDeck/aiworkdeck/blob/d904e288e98fc52c7294dc572459736f7f318490/office-addin/taskpane/lib/markdown.js"
+      },
+      {
+        "repository": "JacobTheJacobs/vscode-antigravity",
+        "path": "media/agy/markdown.js",
+        "url": "https://github.com/JacobTheJacobs/vscode-antigravity/blob/7c876aafb6996b58e9a5bd15ab0a0cbb37031062/media/agy/markdown.js"
+      },
+      {
+        "repository": "anitoanto/superlight-md",
+        "path": "src/blocks.js",
+        "url": "https://github.com/anitoanto/superlight-md/blob/fc0b189c368ecafab9fe32b87748830bbff87bbe/src/blocks.js"
+      },
+      {
+        "repository": "deepkh/LocalDraftAI",
+        "path": "src/js/markdown.js",
+        "url": "https://github.com/deepkh/LocalDraftAI/blob/bac5c8ee0ec648e0475839e2af052108a0bfb773/src/js/markdown.js"
+      },
+      {
+        "repository": "nomoat/impo",
+        "path": "public/markdown.js",
+        "url": "https://github.com/nomoat/impo/blob/1e7422b0a7d52076b5c48377ede726d6bbec33d9/public/markdown.js"
+      },
+      {
+        "repository": "GSA-TTS/mcp-server-form-demo",
+        "path": "src/web_app/static/app.js",
+        "url": "https://github.com/GSA-TTS/mcp-server-form-demo/blob/235bee9e8ccb8aec5818f684414cab26a1f9e6ff/src/web_app/static/app.js"
+      },
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "server/services/documents/markdown/parse-table.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/server/services/documents/markdown/parse-table.js"
+      },
+      {
+        "repository": "19h/fubix",
+        "path": "web/app.js",
+        "url": "https://github.com/19h/fubix/blob/bb0ca3f822d4448414ce9bfbec6bad774cfb4329/web/app.js"
+      },
+      {
+        "repository": "Nimm0ny/timeline",
+        "path": "ui/src/utils/markdownPreview.js",
+        "url": "https://github.com/Nimm0ny/timeline/blob/842fac5155ea840c86c60541e2a2e9a604a6c5a7/ui/src/utils/markdownPreview.js"
+      },
+      {
+        "repository": "nomoat/tmax-toolkit",
+        "path": "tmux-mobile/public/markdown.js",
+        "url": "https://github.com/nomoat/tmax-toolkit/blob/7a0d655632af1ca59cf8e75205d361e3906cdf97/tmux-mobile/public/markdown.js"
+      },
+      {
+        "repository": "eckucukoglu/markdown_noter",
+        "path": "src/markdown.js",
+        "url": "https://github.com/eckucukoglu/markdown_noter/blob/cf416051871c6b313a96debbbc519a08d8e552d7/src/markdown.js"
+      },
+      {
+        "repository": "mhbzhy-lost/yugang",
+        "path": "renderer-server/markdown-template.mjs",
+        "url": "https://github.com/mhbzhy-lost/yugang/blob/169d9aa7221dce3ad35d6490d59c794fbb1ca832/renderer-server/markdown-template.mjs"
+      },
+      {
+        "repository": "lyu-xg/terrace",
+        "path": "static/app/markdown.js",
+        "url": "https://github.com/lyu-xg/terrace/blob/d7ff155da8317c28fcea2cb4c98bf8a61c6ec514/static/app/markdown.js"
+      },
+      {
+        "repository": "Hawkynt/Hawkynt.github.io",
+        "path": "sz/Applications/Office/markdown-editor/markdown-parser.js",
+        "url": "https://github.com/Hawkynt/Hawkynt.github.io/blob/3b5ffcd647ab7cfb403d11f819848d8a9b3b4304/sz/Applications/Office/markdown-editor/markdown-parser.js"
+      },
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "server/services/documents/markdown/parse-block-core.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/server/services/documents/markdown/parse-block-core.js"
+      },
+      {
+        "repository": "jaykk99/termux-code",
+        "path": "lib/big-task/parser.mjs",
+        "url": "https://github.com/jaykk99/termux-code/blob/dd17ed03a4dfc67d6fdfd100695f3d9b88eaf4fc/lib/big-task/parser.mjs"
+      },
+      {
+        "repository": "xX-its-amit-Xx/just_use_stackoverflow",
+        "path": "results/artifacts/markdown-s3__hybrid__haiku__t3__20261112T101114/src/vendor/commonmark/blocks.js",
+        "url": "https://github.com/xX-its-amit-Xx/just_use_stackoverflow/blob/f95c84cbbb245329e997edf01f3b6b8216536f5b/results/artifacts/markdown-s3__hybrid__haiku__t3__20261112T101114/src/vendor/commonmark/blocks.js"
+      }
+    ]
+  },
+  {
+    "path": "server/services/documents/markdown/render.js",
+    "query": "\"renderInlineMd\" \"renderTableCellMd\"",
+    "total_count": 1,
+    "incomplete": false,
+    "items": [
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "server/services/documents/markdown/render.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/server/services/documents/markdown/render.js"
+      }
+    ]
+  },
+  {
+    "path": "public/js/components/rich-editor/mermaid-selection.js",
+    "query": "\"mermaidSourceForPreview\" \"clearMermaidSelection\"",
+    "total_count": 5,
+    "incomplete": false,
+    "items": [
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "public/js/components/rich-editor/mermaid-selection.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/public/js/components/rich-editor/mermaid-selection.js"
+      },
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "public/js/components/rich-editor.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/public/js/components/rich-editor.js"
+      },
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "public/js/components/rich-editor/mermaid-preview.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/public/js/components/rich-editor/mermaid-preview.js"
+      },
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "public/js/components/rich-editor/mermaid-render.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/public/js/components/rich-editor/mermaid-render.js"
+      },
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "public/js/components/rich-editor/mermaid-clipboard.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/public/js/components/rich-editor/mermaid-clipboard.js"
+      }
+    ]
+  },
+  {
+    "path": "public/js/components/rich-editor/paste-sanitizer.js",
+    "query": "\"pastedMathTex\" \"stripPasteBackgrounds\"",
+    "total_count": 1,
+    "incomplete": false,
+    "items": [
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "public/js/components/rich-editor/paste-sanitizer.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/public/js/components/rich-editor/paste-sanitizer.js"
+      }
+    ]
+  },
+  {
+    "path": "server/services/documents/markdown/inline.js",
+    "query": "\"parseInlineRuns\" \"pushLinebreak\"",
+    "total_count": 1,
+    "incomplete": false,
+    "items": [
+      {
+        "repository": "roland171281/Ledgerhearth",
+        "path": "server/services/documents/markdown/inline.js",
+        "url": "https://github.com/roland171281/Ledgerhearth/blob/f69db28ba3de553269bce192a97fbea8c8c2d7c1/server/services/documents/markdown/inline.js"
+      }
+    ]
+  }
+]
