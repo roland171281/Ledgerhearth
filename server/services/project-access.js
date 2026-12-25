@@ -55,17 +55,18 @@ function createProjectAccess(db) {
   async function authorize(q, { userId, action, resource } = {}) {
     if (!userId || !resource?.id) return false;
     if (resource.type === 'project') {
-      if (!['project.read', 'project.editTasks', 'project.manage'].includes(action)) {
+      if (!['project.read', 'project.editTasks', 'project.manage', 'project.attachment.upload'].includes(action)) {
         throw new TypeError(`Unsupported project authorization action: ${action}`);
       }
       const role = await roleFor(q, userId, resource.id);
       if (action === 'project.read') return !!role;
       if (action === 'project.editTasks') return role === 'owner' || role === 'editor';
       if (action === 'project.manage') return role === 'owner';
+      if (action === 'project.attachment.upload') return role === 'owner' || role === 'editor';
     }
     if (resource.type === 'task') {
       const taskActions = ['task.read', 'task.edit', 'task.transfer', 'task.delete',
-        'worklog.create', 'worklog.update', 'worklog.delete'];
+        'worklog.create', 'worklog.update', 'worklog.delete', 'task.attachment.upload'];
       if (!taskActions.includes(action)) {
         throw new TypeError(`Unsupported task authorization action: ${action}`);
       }
@@ -73,6 +74,7 @@ function createProjectAccess(db) {
       if (!task) return false;
       const role = await taskRole(q, userId, task);
       if (action.startsWith('worklog.')) return !!role;
+      if (action === 'task.attachment.upload') return role === 'owner' || role === 'editor';
       if (action === 'task.read') return !!role;
       if (action === 'task.edit' || action === 'task.transfer') return role === 'owner' || role === 'editor';
       if (action === 'task.delete') return (task.owner_id || task.user_id) === userId;

@@ -36,6 +36,11 @@
           "id": "policy.worklog.viewer-access",
           "test": "shared authorization policy covers project and task action decisions",
           "decision": "allow"
+        },
+        {
+          "id": "policy.attachment.upload-scope",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "deny"
         }
       ]
     },

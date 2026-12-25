@@ -73,7 +73,7 @@ function createStore(db) {
   const subtasks = createSubtaskRepo(db, { history, policy: projectAccess, lockTaskAccessTx });
   const comments = createCommentRepo(db, { policy: projectAccess, lockTaskAccessTx });
   const diary = createDiaryRepo(db, { history, policy: projectAccess, lockTaskAccessTx });
-  const attachments = createAttachmentRepo(db, { access: projectAccess, lockTaskAccessTx });
+  const attachments = createAttachmentRepo(db, { policy: projectAccess, lockTaskAccessTx });
   const audit = createAuditRepo(db);
   const search = createSearchRepo(db);
 
