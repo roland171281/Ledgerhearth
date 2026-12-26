@@ -168,9 +168,6 @@ function installTaskRepoFn02(__ctx) {
           const finalProjectId = patch.projectId !== undefined
             ? (patch.projectId ? String(patch.projectId) : null) : task.project_id;
           const finalOwnerId = nextOwner || task.user_id;
-          if (finalProjectId && !nextOwner) {
-            throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Project tasks require an explicit owner');
-          }
           if (!finalProjectId && finalOwnerId !== currentOwnerId) {
             throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR,
               'Detached tasks cannot be transferred to another owner');

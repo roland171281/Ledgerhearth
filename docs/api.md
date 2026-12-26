@@ -281,7 +281,9 @@ demand by the project window. Moving a task validates its final owner against
 the active destination project in the same transaction. Project owners and
 editors can transfer tasks to active members, including viewers. Only the task
 owner can detach a project task; detached tasks cannot be newly transferred to
-another user.
+another user. Setting `ownerId` to `null` clears an explicit transfer and
+returns ownership to the task creator, who must still be an active member of
+the active project.
 
 ## History and trash
 

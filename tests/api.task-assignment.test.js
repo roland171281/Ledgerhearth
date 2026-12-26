@@ -33,6 +33,13 @@ test('task assignment allows owner detach and atomic transfer to an active viewe
     });
     assert.equal(moved.status, 200);
     assert.deepEqual(moved.data, { id: task.id, ownerId: f.carol.id, ok: true });
+    const createdByAlice = (await f.alice('POST', '/api/tasks', {
+      title: 'Owner clear', projectId: f.destination.id,
+    })).data;
+    assert.equal((await f.alice('PATCH', `/api/tasks/${createdByAlice.id}`, { ownerId: f.carol.id })).status, 200);
+    const cleared = await f.alice('PATCH', `/api/tasks/${createdByAlice.id}`, { ownerId: null });
+    assert.equal(cleared.status, 200);
+    assert.equal(cleared.data.ownerId, f.aliceId);
   } finally { await f.srv.close(); }
 });
 

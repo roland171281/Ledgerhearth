@@ -231,7 +231,8 @@ test('task repository denies transfer when the transfer capability is absent', a
   taskRow = { user_id: 'u1', owner_id: null, project_id: null };
   await linkedRepo.updateTask('u1', 't1', { tags: ['tag'] });
   taskRow = { user_id: 'u1', owner_id: 'u1', project_id: 'p1' };
-  await assert.rejects(() => linkedRepo.updateTask('u1', 't1', { ownerId: null }), { status: 400 });
+  assert.equal(await linkedRepo.updateTask('u1', 't1', { ownerId: null }), null);
+  assert.equal(taskWrites.at(-1).params[0], null, 'clearing a project task owner resets it to its creator');
   const priorWrites = relatedWrites.length;
   assert.deepEqual(await linkedRepo.updateTask('u1', 't1', { ownerId: 'u2' }), { id: 't1', ownerId: 'u2', ok: true });
   assert.equal(taskWrites.at(-1).params[0], 'u2');
