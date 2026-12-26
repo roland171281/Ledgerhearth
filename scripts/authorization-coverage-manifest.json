@@ -71,7 +71,7 @@
     },
     {
       "source": "server/repositories/task-repo/task-repo-fn-02.js",
-      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.tasks.test.js", "tests/api.history.test.js", "tests/authorization-postgres.test.js"],
+      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.tasks.test.js", "tests/api.history.test.js", "tests/api.project-sharing.test.js", "tests/api.task-assignment.test.js", "tests/authorization-postgres.test.js"],
       "rationale": "Task write, transfer, delete, and retained lifecycle-ID rules are asserted at repository and API layers.",
       "cases": [
         {
@@ -88,6 +88,21 @@
           "id": "task.project-move.lock-order",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "allow"
+        },
+        {
+          "id": "task.assignment.owner-destination-denied",
+          "test": "task assignment denies moves that leave the owner outside the destination",
+          "decision": "deny"
+        },
+        {
+          "id": "task.assignment.active-viewer-transfer",
+          "test": "task assignment allows owner detach and atomic transfer to an active viewer",
+          "decision": "allow"
+        },
+        {
+          "id": "task.assignment.inactive-owner-denied",
+          "test": "task assignment rejects an inactive owner without changing the task",
+          "decision": "deny"
         }
       ]
     },

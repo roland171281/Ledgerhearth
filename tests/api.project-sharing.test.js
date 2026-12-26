@@ -137,12 +137,12 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     assert.equal((await daveClient('PATCH', `/api/extras/${viewerProjectTime.data.id}`, { projectId: project.id })).status, 404);
     assert.equal((await daveClient('DELETE', `/api/extras/${viewerProjectTime.data.id}`)).status, 404);
 
-    // A viewer cannot become task owner.
+    // Active project viewers may become task owners.
     const transferToViewer = await alice('PATCH', `/api/tasks/${task.id}`, { ownerId: carol.id });
-    assert.equal(transferToViewer.status, 400);
-    await alice('PATCH', `/api/projects/${project.id}/members/${carol.id}`, { role: 'editor' });
+    assert.equal(transferToViewer.status, 200);
+    assert.equal(transferToViewer.data.ownerId, carol.id);
 
-    // Explicit owner transfer; no assigned_to.
+    // Repeating the explicit transfer remains safe; no assigned_to field is exposed.
     const transferred = await alice('PATCH', `/api/tasks/${task.id}`, { ownerId: carol.id });
     assert.equal(transferred.status, 200);
     assert.equal(transferred.data.ownerId, carol.id);
@@ -164,16 +164,16 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     assert.equal(invalidMemberRole.data.code, 'VALIDATION_ERROR');
     assert.equal((await alice('GET', `/api/projects/${project.id}/members`)).data.members.find((member) => member.id === bob.id).role, 'owner');
 
-    // Work logs stay with the worker after a personal task changes owner.
+    // New transfers cannot assign a detached task to an arbitrary user.
     const personal = (await bobClient('POST', '/api/tasks', { title: 'Persönliche Arbeit' })).data;
     assert.equal((await bobClient('PUT', `/api/tasks/${personal.id}/work/2026-12-15`, { hours: 2 })).status, 200);
-    assert.equal((await bobClient('PATCH', `/api/tasks/${personal.id}`, { ownerId: carol.id })).status, 200);
+    const detachedTransfer = await bobClient('PATCH', `/api/tasks/${personal.id}`, { ownerId: carol.id });
+    assert.equal(detachedTransfer.status, 400);
+    assert.equal(detachedTransfer.data.code, 'VALIDATION_ERROR');
     const bobState = (await bobClient('GET', '/api/state')).data;
-    assert.equal(bobState.tasks.some((t) => t.id === personal.id), false);
-    const historical = (bobState.days['2026-12-15']?.extras || []).find((x) => x.historical && x.taskId === personal.id);
-    assert.ok(historical);
-    assert.equal(historical.title, 'Persönliche Arbeit');
-    assert.equal(historical.hours, 2);
+    assert.equal(bobState.tasks.find((t) => t.id === personal.id).ownerId, bob.id);
+    const personalLog = await srv.db.query('SELECT hours FROM work_logs WHERE task_id = $1 AND user_id = $2', [personal.id, bob.id]);
+    assert.equal(Number(personalLog.rows[0].hours), 2);
 
     const aliceId = (await srv.store.getUserByUsername('alice')).id;
     // Restoring a shared task must not delete or absorb another worker's logs.
@@ -215,6 +215,7 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     await srv.close();
   }
 });
+
 test('Projects pages: optional, editor-managed and independent from description', async () => {
   const srv = await startTestServer();
   try {

@@ -159,7 +159,6 @@ test('task repository denies transfer when the transfer capability is absent', a
   let snapshot = { id: 't1', title: 'Task' };
   let deleteCount = 0;
   let taskRow = { user_id: 'u1', owner_id: 'u1', project_id: null };
-  let destinationRole = 'editor';
   const mutations = [];
   const taskWrites = [];
   const relatedWrites = [];
@@ -171,6 +170,7 @@ test('task repository denies transfer when the transfer capability is absent', a
       relatedWrites.push({ sql, params });
     }
     if (/^(INSERT INTO tasks|UPDATE tasks)\b/.test(sql.trim())) taskWrites.push({ sql, params });
+    if (sql.includes('FROM projects p')) return { rows: [{ eligible: 1 }] };
     return sql.startsWith('DELETE FROM tasks') ? { rows: [], rowCount: deleteCount } : { rows: [] };
   } };
   const history = {
@@ -182,7 +182,6 @@ test('task repository denies transfer when the transfer capability is absent', a
     async canTransferTask() { return canTransfer; },
     async canDeleteTask() { return canDelete; },
     async taskRow() { return taskRow; },
-    async roleFor() { return destinationRole; },
   };
   const tags = { async ensureTag(_tx, _user, name) { return name === 'skip' ? null : name; } };
   const projects = { async listProjects() { return []; } };
@@ -227,17 +226,13 @@ test('task repository denies transfer when the transfer capability is absent', a
   assert.equal(taskWrites.at(-1).sql.includes('completed_at = $1'), true);
   assert.equal(taskWrites.at(-1).params[0], null, 'empty completion date clears completed_at');
   assert.equal(await linkedRepo.getTaskById('u1', 'missing'), null);
-  assert.deepEqual(await linkedRepo.updateTask('u1', 't1', { ownerId: 'u2' }), { id: 't1', ownerId: 'u2', ok: true });
+  await assert.rejects(() => linkedRepo.updateTask('u1', 't1', { ownerId: 'u2' }), { status: 400 });
   assert.equal(await linkedRepo.updateTask('u1', 't1', { title: 'Changed', tags: ['tag'], note: 'new' }), null);
   taskRow = { user_id: 'u1', owner_id: null, project_id: null };
   await linkedRepo.updateTask('u1', 't1', { tags: ['tag'] });
   taskRow = { user_id: 'u1', owner_id: 'u1', project_id: 'p1' };
   await assert.rejects(() => linkedRepo.updateTask('u1', 't1', { ownerId: null }), { status: 400 });
-  destinationRole = 'viewer';
   const priorWrites = relatedWrites.length;
-  await assert.rejects(() => linkedRepo.updateTask('u1', 't1', { ownerId: 'u2' }), { status: 400 });
-  assert.equal(relatedWrites.length, priorWrites, 'a viewer cannot become a project-task owner');
-  destinationRole = 'editor';
   assert.deepEqual(await linkedRepo.updateTask('u1', 't1', { ownerId: 'u2' }), { id: 't1', ownerId: 'u2', ok: true });
   assert.equal(taskWrites.at(-1).params[0], 'u2');
   snapshot = null;

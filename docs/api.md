@@ -277,7 +277,11 @@ Projects can have multiple owners, editors and viewers through
 authorization uses membership roles. Tasks keep their creator in `user_id` and
 carry `ownerId` for explicit ownership transfer. `/api/state` includes projects
 with `role`, `members` and nested `comments`; project history is loaded on
-demand by the project window.
+demand by the project window. Moving a task validates its final owner against
+the active destination project in the same transaction. Project owners and
+editors can transfer tasks to active members, including viewers. Only the task
+owner can detach a project task; detached tasks cannot be newly transferred to
+another user.
 
 ## History and trash
 

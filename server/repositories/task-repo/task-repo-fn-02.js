@@ -103,6 +103,22 @@ function installTaskRepoFn02(__ctx) {
       const state = await __ctx.getState(userId);
       return state.tasks.find((t) => t.id === taskId) || null;
     }
+
+    async function assertActiveProjectOwner(q, projectId, ownerId) {
+      const result = await q.query(
+        `SELECT 1
+         FROM projects p
+         JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $2
+         JOIN users u ON u.id = pm.user_id
+         WHERE p.id = $1 AND p.status = 'active'
+           AND u.is_active = TRUE AND u.deleted_at IS NULL`,
+        [projectId, ownerId]
+      );
+      if (!result.rows[0]) {
+        throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR,
+          'Task owner must be an active member of an active destination project');
+      }
+    }
   
   
   
@@ -113,6 +129,8 @@ function installTaskRepoFn02(__ctx) {
         if (!(await __ctx.access.canEditTask(tx, userId, taskId))) return null;
         const oldSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
         if (!oldSnap) return null;
+        const task = await __ctx.access.taskRow(tx, taskId);
+        const currentOwnerId = task.owner_id || task.user_id;
   
         const sets = ['updated_at = NOW()'];
         const vals = [];
@@ -135,23 +153,36 @@ function installTaskRepoFn02(__ctx) {
         if (patch.prevList !== undefined) addSet('prev_list', patch.prevList ? String(patch.prevList) : null);
         if (patch.projectId !== undefined) {
           // null clears the assignment; a value must be an active editable project.
-          addSet('project_id', await __ctx.assertAssignable(tx, userId, patch.projectId));
+          const projectId = await __ctx.assertAssignable(tx, userId, patch.projectId);
+          if (!projectId && task.project_id && currentOwnerId !== userId) {
+            throw new __ctx.HttpError(403, __ctx.ERROR_CODES.FORBIDDEN,
+              'Only the task owner may detach a project task');
+          }
+          addSet('project_id', projectId);
         }
         if (patch.ownerId !== undefined) {
           if (!(await __ctx.access.canTransferTask(tx, userId, taskId))) {
             throw new __ctx.HttpError(403, __ctx.ERROR_CODES.PROJECT_FORBIDDEN, 'Keine Berechtigung zum Übertragen dieser Aufgabe');
           }
-          const task = await __ctx.access.taskRow(tx, taskId);
           const nextOwner = patch.ownerId ? String(patch.ownerId) : null;
-          if (task.project_id) {
-            if (!nextOwner) throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Projektaufgaben brauchen einen Owner');
-            const role = await __ctx.access.roleFor(tx, nextOwner, task.project_id);
-            if (role !== 'owner' && role !== 'editor') {
-              throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Neuer Owner muss Owner oder Editor im Projekt sein');
-            }
+          const finalProjectId = patch.projectId !== undefined
+            ? (patch.projectId ? String(patch.projectId) : null) : task.project_id;
+          const finalOwnerId = nextOwner || task.user_id;
+          if (finalProjectId && !nextOwner) {
+            throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Project tasks require an explicit owner');
           }
+          if (!finalProjectId && finalOwnerId !== currentOwnerId) {
+            throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR,
+              'Detached tasks cannot be transferred to another owner');
+          }
+          if (finalProjectId) await assertActiveProjectOwner(tx, finalProjectId, finalOwnerId);
           addSet('owner_id', nextOwner);
           if (nextOwner) transferredOwner = nextOwner;
+        }
+
+        if (patch.projectId !== undefined && patch.ownerId === undefined) {
+          const finalProjectId = patch.projectId ? String(patch.projectId) : null;
+          if (finalProjectId) await assertActiveProjectOwner(tx, finalProjectId, currentOwnerId);
         }
   
         if (sets.length > 1) {
