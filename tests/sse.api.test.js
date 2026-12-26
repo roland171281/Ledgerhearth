@@ -69,7 +69,8 @@ test('SSE API delivers same-user mutations to peers and excludes the source clie
   assert.equal(created.status, 201);
   const peerFrame = new TextDecoder().decode((await peerReader.read()).value);
   assert.match(peerFrame, /event: data-changed/);
-  assert.match(peerFrame, /"reason":"task:create"/);
+  const dataLine = peerFrame.split('\n').find((line) => line.startsWith('data: '));
+  assert.deepEqual(Object.keys(JSON.parse(dataLine.slice(6))), ['ts']);
 
   const sourceFrame = await Promise.race([
     sourceReader.read().then((result) => new TextDecoder().decode(result.value || new Uint8Array())),

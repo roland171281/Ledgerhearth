@@ -177,9 +177,17 @@
       "source": "server/app.js",
       "tests": [
         "tests/api.auth.test.js",
-        "tests/mcp.http.test.js"
+        "tests/mcp.http.test.js",
+        "tests/api.misc.test.js"
       ],
-      "rationale": "Protected REST and MCP dispatch authentication is exercised in the transport suites."
+      "rationale": "Protected transport dispatch and resource-free global refresh events are exercised through HTTP suites.",
+      "cases": [
+        {
+          "id": "sse.resource-free-refresh",
+          "test": "SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen Client)",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/auth/middleware.js",

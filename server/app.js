@@ -55,11 +55,10 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
     }
   }
 
-  function notifyChange(req, userId, reason = 'update') {
+  function notifyChange(req) {
     const clientId = String(req.headers['x-client-id'] || '');
-    // MVP shared projects: all connected clients may need a state refetch.
-    // Clients only load their own authorized state; no payload data is leaked.
-    sse.broadcastAll('data-changed', { reason, ts: Date.now() }, clientId);
+    // Global refresh signals contain no resource or mutation details.
+    sse.broadcastAll('data-changed', { ts: Date.now() }, clientId);
   }
 
   const authRoutes = createAuthRoutes({ store, auth, enforceAuthRateLimit });
@@ -155,7 +154,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
       ctx.session = session;
       ctx.userId = session.user.id;
       ctx.actor = `${session.user.username} (${session.authType === 'token' ? 'mcp' : 'web'})`;
-      ctx.notify = (reason) => notifyChange(req, session.user.id, reason);
+      ctx.notify = () => notifyChange(req);
 
       // A temporary password must be changed before the rest of the API is usable.
       if (session.user.must_change_password) {

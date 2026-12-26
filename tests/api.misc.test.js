@@ -143,7 +143,8 @@ test('SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen C
     assert.equal(createRes.status, 201);
 
     const changed = await readUntilEvent('data-changed');
-    assert.match(changed, /task:create/);
+    const dataLine = changed.split('\n').find((line) => line.startsWith('data: '));
+    assert.deepEqual(Object.keys(JSON.parse(dataLine.slice(6))), ['ts']);
 
     // A mutation from the same client (client-a) must NOT arrive as an echo.
     // We trigger a change and verify that no event arrives within a short time.
