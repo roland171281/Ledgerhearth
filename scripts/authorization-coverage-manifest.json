@@ -208,6 +208,7 @@
       "source": "server/repositories/task-repo/task-repo-fn-01.js",
       "tests": [
         "tests/api.tasks.test.js",
+        "tests/api.day-extras.authorization.test.js",
         "tests/api.project-sharing.test.js",
         "tests/api.history.test.js",
         "tests/authorization-postgres.test.js"
@@ -295,6 +296,7 @@
       "source": "server/repositories/diary-repo.js",
       "tests": [
         "tests/api.tasks.test.js",
+        "tests/api.day-extras.authorization.test.js",
         "tests/api.project-sharing.test.js",
         "tests/api.history.test.js",
         "tests/authorization-postgres.test.js"
@@ -308,6 +310,16 @@
         },
         {
           "id": "worklog.membership-revocation-serialized",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
+        },
+        {
+          "id": "day-extra.project-link-revoked",
+          "test": "Authorization matrix: day extras hide revoked project links and allow clearing them",
+          "decision": "deny"
+        },
+        {
+          "id": "day-extra.project-revocation-race",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
         }

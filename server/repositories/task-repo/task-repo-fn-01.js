@@ -111,7 +111,7 @@ function installTaskRepoFn01(__ctx) {
           id: ex.id,
           title: ex.title || '',
           hours: Number(ex.hours || 0),
-          projectId: ex.project_id || null,
+          projectId: projectRoleById.has(ex.project_id) ? ex.project_id : null,
         });
       }
   

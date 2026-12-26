@@ -330,6 +330,11 @@ readers; the endpoint still enforces the actor check independently.
 | `DELETE` | `/api/extras/:id` | Delete an extra |
 
 `:date` is `YYYY-MM-DD`.
+Extras belong to their creator. Linking or changing an extra's project requires
+current project membership and is checked in the same transaction as the write.
+After membership is removed, the creator still sees the personal title and hours,
+but the unreadable project association is omitted from `/api/state`; the creator
+may clear that historical association.
 
 ## Tags
 

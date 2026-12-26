@@ -8,6 +8,17 @@ function createDiaryRepo(db, { history, policy, lockTaskAccessTx }) {
   if (!policy?.authorize || !lockTaskAccessTx) {
     throw new TypeError('createDiaryRepo requires the authorization policy');
   }
+  async function lockProjectsTx(tx, projectIds) {
+    for (const projectId of [...new Set(projectIds.filter(Boolean).map(String))].sort()) {
+      await policy.lockProjectTx(tx, projectId);
+    }
+  }
+
+  async function canReadProject(tx, userId, projectId) {
+    return policy.authorize(tx, {
+      userId, action: 'project.read', resource: { type: 'project', id: projectId },
+    });
+  }
   async function setWorkLog(userId, taskId, workDate, hours = 0, actor = 'system') {
     if (!DATE_RE.test(String(workDate))) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Invalid date (YYYY-MM-DD expected)');
     return db.transaction(async (tx) => {
@@ -75,11 +86,17 @@ function createDiaryRepo(db, { history, policy, lockTaskAccessTx }) {
     const hours = clampHours(input.hours || 0);
     const projectId = input.projectId ? String(input.projectId) : null;
     const createdAt = input.createdAt || new Date().toISOString();
-    await db.query(
-      'INSERT INTO day_extras (id, user_id, work_date, title, hours, project_id, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-      [id, userId, workDate, title, hours, projectId, createdAt]
-    );
-    return { id, date: workDate, title, hours, projectId };
+    return db.transaction(async (tx) => {
+      if (projectId) {
+        await lockProjectsTx(tx, [projectId]);
+        if (!(await canReadProject(tx, userId, projectId))) return null;
+      }
+      await tx.query(
+        'INSERT INTO day_extras (id, user_id, work_date, title, hours, project_id, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [id, userId, workDate, title, hours, projectId, createdAt]
+      );
+      return { id, date: workDate, title, hours, projectId };
+    });
   }
 
   async function updateExtra(userId, extraId, patch = {}) {
@@ -98,13 +115,28 @@ function createDiaryRepo(db, { history, policy, lockTaskAccessTx }) {
       sets.push(`project_id = $${vals.length}`);
     }
     if (!sets.length) return null;
-    vals.push(extraId, userId);
-    const r = await db.query(
-      `UPDATE day_extras SET ${sets.join(', ')} WHERE id = $${vals.length - 1} AND user_id = $${vals.length} RETURNING id, work_date, title, hours, project_id`,
-      vals
-    );
-    if (!r.rows[0]) return null;
-    return { id: r.rows[0].id, date: r.rows[0].work_date, title: r.rows[0].title, hours: Number(r.rows[0].hours) };
+    return db.transaction(async (tx) => {
+      const observed = await tx.query('SELECT project_id FROM day_extras WHERE id = $1 AND user_id = $2', [extraId, userId]);
+      if (!observed.rows[0]) return null;
+      const nextProjectId = patch.projectId ? String(patch.projectId) : null;
+      await lockProjectsTx(tx, [observed.rows[0].project_id, nextProjectId]);
+      const current = await tx.query(
+        'SELECT project_id FROM day_extras WHERE id = $1 AND user_id = $2 FOR UPDATE', [extraId, userId]
+      );
+      if (!current.rows[0]) return null;
+      if ((current.rows[0].project_id || null) !== (observed.rows[0].project_id || null)) {
+        throw new HttpError(409, ERROR_CODES.REVISION_CONFLICT, 'Der Eintrag wurde gleichzeitig geändert');
+      }
+      if (nextProjectId && !(await canReadProject(tx, userId, nextProjectId))) return null;
+      vals.push(extraId, userId);
+      const r = await tx.query(
+        `UPDATE day_extras SET ${sets.join(', ')} WHERE id = $${vals.length - 1} AND user_id = $${vals.length} RETURNING id, work_date, title, hours, project_id`,
+        vals
+      );
+      if (!r.rows[0]) return null;
+      return { id: r.rows[0].id, date: r.rows[0].work_date, title: r.rows[0].title,
+        hours: Number(r.rows[0].hours), projectId: r.rows[0].project_id || null };
+    });
   }
 
   async function deleteExtra(userId, extraId) {

@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createDatabase } = require('../server/db');
 const { createStore } = require('../server/store');
+const { assertDayExtraRevocationOrder } = require('./helpers/authorization-postgres-project-races');
 
 const connectionString = process.env.AUTHORIZATION_DATABASE_URL;
 
@@ -378,6 +379,12 @@ test('PostgreSQL serializes task and project authorization races', {
     await assertProjectEditorWriteRevocationOrder(store, db, project, alice, bob, applicationName, 'description', false);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertProjectEditorWriteRevocationOrder(store, db, project, alice, bob, applicationName, 'description', true);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'viewer' });
+    await assertDayExtraRevocationOrder({ store, db, project, owner: alice, worker: bob,
+      applicationName, writeFirst: false, queueUnderProjectLock });
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'viewer' });
+    await assertDayExtraRevocationOrder({ store, db, project, owner: alice, worker: bob,
+      applicationName, writeFirst: true, queueUnderProjectLock });
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertConcurrentPageUpdatesConflict(store, db, project, alice, bob, applicationName);
     await store.updateMember(alice.id, project.id, bob.id, { role: 'owner' });

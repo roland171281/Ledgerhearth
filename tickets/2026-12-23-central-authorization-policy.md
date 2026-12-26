@@ -130,6 +130,7 @@ Use the existing C8 tooling with explicit authorization includes and native per-
 - Make last-owner membership updates atomic.
 - Apply the same active-owner invariant to role changes, removal, deactivation and soft deletion. Before enforcement, detect and remediate existing projects with no active owner. A project-only lock is insufficient for account deactivation, grants across projects and detached task writes.
 - Implemented slice: admin deactivation and soft deletion now fail with `409 PROJECT_LAST_OWNER` if an affected project would lose its last active owner. Account changes and project membership changes lock the affected user before locking projects; PostgreSQL 17 tests cover both orderings for deactivation/removal and soft-delete/removal. Existing zero-active-owner projects still require the one-time audited operator remediation before release.
+- Implemented slice: project-time extras remain personal after membership removal. Assigning or replacing a project association requires current membership inside the write transaction; `/api/state` hides an unreadable historical project ID while retaining the actor's entry, and the actor can clear that association. API tests and PostgreSQL 17 races cover both write/removal orderings.
 
 ### Phase 4 — Regression Coverage and Migration Cleanup
 
