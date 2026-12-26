@@ -22,7 +22,7 @@ function createProjectRoutes({ store }) {
   });
 
   async function handle({ req, res, method, pathname, userId, actor, notify }) {
-    // Optional project description pages (owner writes, members read).
+    // Optional project description pages (owners/editors write, members read).
     if (await pageRoutes.handle({ req, res, method, pathname, userId, actor, notify })) return true;
 
     if (method === 'GET' && pathname === '/api/projects') {

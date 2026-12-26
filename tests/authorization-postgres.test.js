@@ -79,6 +79,7 @@ async function queueUnderProjectLocks(db, projectIds, applicationName, operation
 }
 
 async function queueUnderTaskLifecycleLock(db, taskId, applicationName, operations) {
+  await db.query('INSERT INTO task_lifecycle_locks (task_id) VALUES ($1) ON CONFLICT DO NOTHING', [taskId]);
   const releaseLock = deferred();
   const lockEntered = deferred();
   const holder = db.transaction(async (tx) => {
@@ -179,6 +180,48 @@ async function assertProjectCommentRevocationOrder(store, db, project, owner, wo
     'SELECT id FROM project_comments WHERE project_id = $1 AND user_id = $2', [project.id, worker.id]
   );
   assert.equal(rows.rows.length, writeFirst ? 1 : 0);
+}
+
+async function assertProjectEditorWriteRevocationOrder(store, db, project, owner, worker, appName, kind, writeFirst) {
+  const previousDescription = kind === 'description'
+    ? (await db.query('SELECT description FROM projects WHERE id = $1', [project.id])).rows[0].description
+    : null;
+  const write = kind === 'page'
+    ? () => store.createProjectPage(worker.id, project.id, { title: 'Editor race page' })
+    : () => store.updateProject(worker.id, project.id, { description: 'Editor race description' });
+  const remove = () => store.removeMember(owner.id, project.id, worker.id);
+  const results = await queueUnderProjectLock(db, project.id, appName, writeFirst ? [write, remove] : [remove, write]);
+
+  const writeResult = results[writeFirst ? 0 : 1];
+  assert.equal(writeResult.status, kind === 'page' && !writeFirst ? 'rejected' : 'fulfilled');
+  if (kind === 'page' && !writeFirst) assert.equal(writeResult.reason.code, 'NOT_FOUND');
+  if (kind === 'description' && !writeFirst) assert.equal(writeResult.value, null);
+  assert.equal(results[writeFirst ? 1 : 0].value, true);
+  if (kind === 'page') {
+    const rows = await db.query('SELECT id FROM project_pages WHERE project_id = $1 AND title = $2', [project.id, 'Editor race page']);
+    assert.equal(rows.rows.length, writeFirst ? 1 : 0);
+  } else {
+    const current = await db.query('SELECT description FROM projects WHERE id = $1', [project.id]);
+    assert.equal(current.rows[0].description, writeFirst ? 'Editor race description' : previousDescription);
+  }
+}
+
+async function assertConcurrentPageUpdatesConflict(store, db, project, owner, editor, applicationName) {
+  const page = await store.createProjectPage(owner.id, project.id, { title: 'Concurrent page' });
+  const update = (title) => () => store.updateProjectPage(editor.id, page.id, {
+    title, expectedRevision: page.revision,
+  });
+  const results = await queueUnderProjectLock(db, project.id, applicationName, [
+    update('First concurrent title'), update('Second concurrent title'),
+  ]);
+
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+  const conflict = results.find((result) => result.status === 'rejected');
+  assert.equal(conflict?.reason.status, 409);
+  assert.equal(conflict?.reason.code, 'REVISION_CONFLICT');
+  const current = await store.listProjectPages(editor.id, project.id);
+  assert.equal(current.find((item) => item.id === page.id).revision, page.revision + 1);
+  assert.ok(['First concurrent title', 'Second concurrent title'].includes(current.find((item) => item.id === page.id).title));
 }
 
 async function assertOppositeProjectMoves(store, db, owner, firstProject, suffix, applicationName) {
@@ -303,9 +346,21 @@ test('PostgreSQL serializes task and project authorization races', {
     await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'subtask', false);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'subtask', true);
-    await store.addMember(alice.id, project.id, { username: bob.username, role: 'owner' });
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
+    await assertProjectEditorWriteRevocationOrder(store, db, project, alice, bob, applicationName, 'page', false);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
+    await assertProjectEditorWriteRevocationOrder(store, db, project, alice, bob, applicationName, 'page', true);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
+    await assertProjectEditorWriteRevocationOrder(store, db, project, alice, bob, applicationName, 'description', false);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
+    await assertProjectEditorWriteRevocationOrder(store, db, project, alice, bob, applicationName, 'description', true);
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
+    await assertConcurrentPageUpdatesConflict(store, db, project, alice, bob, applicationName);
+    await store.updateMember(alice.id, project.id, bob.id, { role: 'owner' });
     await raceOwnerDemotions(store, db, project, users, applicationName);
-    await raceMemberRemovals(store, db, project, users, [alice.username, bob.username], applicationName);
+    const removalProject = await createSharedProject(store, alice, bob, `${suffix}-removal`);
+    projects.push(removalProject.id);
+    await raceMemberRemovals(store, db, removalProject, users, [alice.username, bob.username], applicationName);
   } finally {
     if (projects.length) await db.query('DELETE FROM projects WHERE id = ANY($1::text[])', [projects]);
     if (users.length) await db.query('DELETE FROM users WHERE id = ANY($1::text[])', [users]);

@@ -13,6 +13,7 @@ function runPagesRepoInit01(__ctx) {
   
   
     if (typeof __ctx.resolveAccess !== 'function') throw new Error('createPagesRepo requires resolveAccess');
+    if (typeof __ctx.lockWrite !== 'function') throw new Error('createPagesRepo requires lockWrite');
   
 }
 

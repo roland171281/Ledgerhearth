@@ -97,6 +97,12 @@ function installPagesRepoFn01(__ctx) {
       if (!access.write) throw __ctx.forbidden();
       return access;
     }
+
+
+    async function lockAndRequireWrite(tx, userId, ownerId) {
+      await __ctx.lockWrite(tx, userId, ownerId);
+      return __ctx.requireWrite(tx, userId, ownerId);
+    }
   
   
   
@@ -151,6 +157,7 @@ function installPagesRepoFn01(__ctx) {
       const id = __ctx.uid('pg');
       try {
         return await __ctx.db.transaction(async (tx) => {
+          await __ctx.lockAndRequireWrite(tx, userId, ownerId);
           const before = __ctx.onChange ? await __ctx.metaRows(tx, ownerId) : null;
           const nextR = await tx.query(
             `SELECT COALESCE(MAX(position), -1) + 1 AS next FROM ${__ctx.t} WHERE ${__ctx.oc} = $1`,
@@ -181,7 +188,10 @@ function installPagesRepoFn01(__ctx) {
       }
     }
 
-  return { mapPage, cleanTitle, cleanContent, notFound, forbidden, columns, findPage, listRows, metaRows, requireRead, requireWrite, getPage, listPages, createPage };
+  return {
+    mapPage, cleanTitle, cleanContent, notFound, forbidden, columns, findPage, listRows,
+    metaRows, requireRead, requireWrite, lockAndRequireWrite, getPage, listPages, createPage,
+  };
 }
 
 module.exports = { installPagesRepoFn01 };

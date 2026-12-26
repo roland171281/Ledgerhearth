@@ -240,7 +240,7 @@ curl -b cookies.txt \
 | `GET` | `/api/projects` | Projects with derived open/done counts |
 | `POST` | `/api/projects` | Create a project (`{ name, color?, icon?, description? }`) |
 | `GET` | `/api/projects/:id` | Project detail with counts |
-| `PATCH` | `/api/projects/:id` | Update name/color/icon/description/sort order |
+| `PATCH` | `/api/projects/:id` | Owners may update name/color/icon/description/sort order; editors may update only `description`; mixed editor patches are rejected atomically (`403 PROJECT_FORBIDDEN`) |
 | `DELETE` | `/api/projects/:id` | Delete; tasks are detached |
 | `POST` | `/api/projects/:id/complete` | Complete with zero open tasks; `409 PROJECT_HAS_OPEN_TASKS` otherwise |
 | `POST` | `/api/projects/:id/reopen` | Reopen a completed/archived project |
@@ -255,11 +255,11 @@ curl -b cookies.txt \
 | `PATCH` | `/api/projects/:id/members/:userId` | Change member role; owner only |
 | `DELETE` | `/api/projects/:id/members/:userId` | Remove member; owner only |
 | `GET` | `/api/projects/:id/pages` | Optional pages; members read. Each page includes `content`, `contentFormat` (`html`\|`blocks`), `doc` (when blocks), `revision`, `position`, `updatedAt`, `updatedBy` |
-| `POST` | `/api/projects/:id/pages` | Create a page (`{ title?, content? }` or `{ title?, markdown? \| doc? }`); owner only. Sending `markdown`/`doc` stores `blocks` (Markdown supports LaTeX formulas and GFM pipe tables) |
+| `POST` | `/api/projects/:id/pages` | Create a page (`{ title?, content? }` or `{ title?, markdown? \| doc? }`); owner/editor. Sending `markdown`/`doc` stores `blocks` (Markdown supports LaTeX formulas and GFM pipe tables) |
 | `GET` | `/api/project-pages/:id` | Read one page (same shape as list items); members read, non-members 404 |
-| `PATCH` | `/api/project-pages/:id` | Update page (`title`, `position`, and either legacy `content` or `doc`/`markdown`; optional `expectedRevision`); owner only. Direct `content` writes on `blocks` pages are rejected (`400 VALIDATION_ERROR`); revision mismatch returns `409 REVISION_CONFLICT` with `currentRevision` |
-| `DELETE` | `/api/project-pages/:id` | Delete page; owner only. Empty list returns to the single description |
-| `PATCH` | `/api/projects/:id/pages/order` | Reorder pages (`{ ids }`); owner only |
+| `PATCH` | `/api/project-pages/:id` | Update page (`title`, `position`, and either legacy `content` or `doc`/`markdown`; optional `expectedRevision`); owner/editor. Direct `content` writes on `blocks` pages are rejected (`400 VALIDATION_ERROR`); revision mismatch returns `409 REVISION_CONFLICT` with `currentRevision` |
+| `DELETE` | `/api/project-pages/:id` | Delete page; owner/editor. Empty list returns to the single description |
+| `PATCH` | `/api/projects/:id/pages/order` | Reorder pages (`{ ids }`); owner/editor |
 
 Document pages keep `projects.description` untouched. Existing HTML pages stay
 `contentFormat: "html"` with `content` as their source of truth and `doc: null`.

@@ -215,7 +215,7 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
     await srv.close();
   }
 });
-test('Projects pages: optional, owner-managed and independent from description', async () => {
+test('Projects pages: optional, editor-managed and independent from description', async () => {
   const srv = await startTestServer();
   try {
     const alice = createCookieClient(srv.baseUrl);
@@ -276,12 +276,31 @@ test('Projects pages: optional, owner-managed and independent from description',
     assert.deepEqual(reordered.data.pages.map((p) => p.title), ['Entscheidungen', 'Anforderungen']);
     assert.deepEqual(reordered.data.pages.map((p) => p.position), [0, 1]);
 
-    // Members read; only owner writes. Non-members get 404 everywhere.
+    // Editors can update descriptions and pages, but not owner-only metadata.
     assert.equal((await bob('GET', `/api/projects/${project.id}/pages`)).status, 200);
-    assert.equal((await bob('POST', `/api/projects/${project.id}/pages`, { title: 'Nein' })).status, 403);
-    assert.equal((await bob('PATCH', `/api/project-pages/${p1.data.id}`, { title: 'Nein' })).status, 403);
-    assert.equal((await bob('DELETE', `/api/project-pages/${p1.data.id}`)).status, 403);
-    assert.equal((await bob('PATCH', `/api/projects/${project.id}/pages/order`, { ids: [p1.data.id, p2.data.id] })).status, 403);
+    const editorDescription = await bob('PATCH', `/api/projects/${project.id}`, { description: '<p>Editor description</p>' });
+    assert.equal(editorDescription.status, 200);
+    assert.equal(editorDescription.data.description, '<p>Editor description</p>');
+    const indexedDescription = await alice('GET', '/api/search?q=Editor&types=project');
+    assert.equal(indexedDescription.data.results[0].id, project.id);
+    const mixedEditorPatch = await bob('PATCH', `/api/projects/${project.id}`, {
+      description: '<p>Must roll back</p>', name: 'Editor rename',
+    });
+    assert.equal(mixedEditorPatch.status, 403);
+    assert.equal((await alice('GET', `/api/projects/${project.id}`)).data.description, '<p>Editor description</p>');
+    const deniedOwnerField = await bob('PATCH', `/api/projects/${project.id}`, { name: 'Editor rename' });
+    assert.equal(deniedOwnerField.status, 403);
+    assert.equal(deniedOwnerField.data.code, 'PROJECT_FORBIDDEN');
+    assert.equal((await alice('GET', `/api/projects/${project.id}`)).data.name, 'Mit Seiten');
+    const editorPage = await bob('POST', `/api/projects/${project.id}/pages`, { title: 'Editor page' });
+    assert.equal(editorPage.status, 201);
+    const editorPageUpdate = await bob('PATCH', `/api/project-pages/${editorPage.data.id}`, { title: 'Editor page updated' });
+    assert.equal(editorPageUpdate.status, 200);
+    assert.equal(editorPageUpdate.data.title, 'Editor page updated');
+    assert.equal((await bob('PATCH', `/api/projects/${project.id}/pages/order`, { ids: [editorPage.data.id, p1.data.id, p2.data.id] })).status, 200);
+    assert.equal((await bob('DELETE', `/api/project-pages/${editorPage.data.id}`)).status, 200);
+
+    // Viewers remain read-only; non-members get 404 everywhere.
 
     assert.equal((await carol('GET', `/api/projects/${project.id}/pages`)).status, 200);
     assert.equal((await carol('POST', `/api/projects/${project.id}/pages`, { title: 'Nein' })).status, 403);
@@ -300,13 +319,14 @@ test('Projects pages: optional, owner-managed and independent from description',
     const hist = await alice('GET', `/api/projects/${project.id}/history`);
     assert.equal(hist.status, 200);
     assert.ok(hist.data.history.some((h) => h.changes.pages));
+    assert.ok(hist.data.history.some((h) => h.changes.description?.new === '<p>Editor description</p>'));
 
     // Deleting all pages leaves the description untouched (back to single text).
     assert.equal((await alice('DELETE', `/api/project-pages/${p1.data.id}`)).status, 200);
     assert.equal((await alice('DELETE', `/api/project-pages/${p2.data.id}`)).status, 200);
     const back = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
     assert.deepEqual(back.pages, []);
-    assert.equal(back.description, '<p>Basis neu</p>');
+    assert.equal(back.description, '<p>Editor description</p>');
 
     // Project deletion cascades to pages.
     const cascadeProject = (await alice('POST', '/api/projects', { name: 'Cascade' })).data;

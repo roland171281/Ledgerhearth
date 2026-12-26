@@ -10,9 +10,11 @@ function installPagesRepoFn02(__ctx) {
     async function updatePage(userId, pageId, patch = {}, actor = 'system') {
       const expectedRevision = __ctx.pickExpectedRevision(patch);
       return __ctx.db.transaction(async (tx) => {
+        const observed = await __ctx.findPage(tx, pageId);
+        if (!observed) throw __ctx.notFound();
+        await __ctx.lockAndRequireWrite(tx, userId, observed.owner_id);
         const curRow = await __ctx.findPage(tx, pageId);
-        if (!curRow) throw __ctx.notFound();
-        await __ctx.requireWrite(tx, userId, curRow.owner_id);
+        if (!curRow || curRow.owner_id !== observed.owner_id) throw __ctx.notFound();
         const cur = __ctx.mapPage(curRow);
   
         if (expectedRevision !== null && expectedRevision !== cur.revision) {
@@ -109,11 +111,13 @@ function installPagesRepoFn02(__ctx) {
   
     async function deletePage(userId, pageId, actor = 'system') {
       return __ctx.db.transaction(async (tx) => {
+        const observed = await __ctx.findPage(tx, pageId);
+        if (!observed) return false;
+        await __ctx.lockAndRequireWrite(tx, userId, observed.owner_id);
         const cur = await __ctx.findPage(tx, pageId);
-        if (!cur) return false;
-        await __ctx.requireWrite(tx, userId, cur.owner_id);
+        if (!cur || cur.owner_id !== observed.owner_id) return false;
         const before = __ctx.onChange ? await __ctx.metaRows(tx, cur.owner_id) : null;
-        const r = await tx.query(`DELETE FROM ${__ctx.t} WHERE id = $1`, [pageId]);
+        const r = await tx.query(`DELETE FROM ${__ctx.t} WHERE id = $1 AND ${__ctx.oc} = $2`, [pageId, cur.owner_id]);
         if (r.rowCount === 0) return false;
         await __ctx.links?.cleanupObject(tx, 'project_page', pageId);
         if (__ctx.onChange) {
@@ -132,8 +136,8 @@ function installPagesRepoFn02(__ctx) {
       if (!Array.isArray(ids)) {
         throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'ids muss eine Liste sein');
       }
-      await __ctx.requireWrite(__ctx.db, userId, ownerId);
       return __ctx.db.transaction(async (tx) => {
+        await __ctx.lockAndRequireWrite(tx, userId, ownerId);
         const before = __ctx.onChange ? await __ctx.metaRows(tx, ownerId) : null;
         const rows = await __ctx.listRows(tx, ownerId);
         const known = new Set(rows.map((p) => p.id));

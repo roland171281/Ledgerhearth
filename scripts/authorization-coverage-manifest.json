@@ -18,6 +18,21 @@
       "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior.",
       "cases": [
         {
+          "id": "project.description.editor-allowed",
+          "test": "Projects pages: optional, editor-managed and independent from description",
+          "decision": "allow"
+        },
+        {
+          "id": "project.pages.editor-write",
+          "test": "Projects pages: optional, editor-managed and independent from description",
+          "decision": "allow"
+        },
+        {
+          "id": "project.owner-fields.editor-denied",
+          "test": "Projects pages: optional, editor-managed and independent from description",
+          "decision": "deny"
+        },
+        {
           "id": "task.access.project-serialized",
           "test": "project access locks a task project before authorization checks",
           "decision": "allow"
@@ -78,8 +93,12 @@
     },
     {
       "source": "server/repositories/project-repo/project-repo-fn-01.js",
-      "tests": ["tests/repository-authorization.unit.test.js", "tests/api.project-sharing.test.js"],
-      "rationale": "Project assignment and ownership guards are asserted at repository and API layers."
+      "tests": ["tests/repository-authorization.unit.test.js", "tests/api.project-sharing.test.js", "tests/authorization-postgres.test.js"],
+      "rationale": "Project assignment and ownership guards are asserted at repository and API layers; PostgreSQL tests serialize editor writes with membership revocation.",
+      "cases": [
+        { "id": "project.editor.write-before-revoke", "test": "PostgreSQL serializes task and project authorization races", "decision": "allow" },
+        { "id": "project.editor.write-after-revoke", "test": "PostgreSQL serializes task and project authorization races", "decision": "deny" }
+      ]
     },
     {
       "source": "server/repositories/comment-repo.js",

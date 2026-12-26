@@ -27,6 +27,7 @@ const {
  *
  * - `table` / `ownerColumn` are trusted identifiers supplied at construction.
  * - `resolveAccess(q, userId, ownerId)` returns `{ read, write }` or null.
+ * - `lockWrite(tx, userId, ownerId)` serializes write authorization with revocation.
  * - `onChange(q, { userId, ownerId, actor, before, after })` optionally records
  *   the page metadata change (id + title) in a transaction.
  */
@@ -94,6 +95,7 @@ function createPagesRepo(db, {
   table,
   ownerColumn,
   resolveAccess,
+  lockWrite,
   onChange = null,
   links = null,
   notFoundMessage = 'Nicht gefunden',
@@ -103,6 +105,7 @@ function createPagesRepo(db, {
     table,
     ownerColumn,
     resolveAccess,
+    lockWrite,
     onChange,
     links,
     notFoundMessage,

@@ -13,6 +13,7 @@ test('pages repositories cover document format conflicts, fallback conversion an
   let deleteCount = 1;
   let access = { read: true, write: true };
   let vanishAfterUpdate = false;
+  let lockMutation = null;
   const mutations = [];
   const positionWrites = [];
   const db = {
@@ -50,7 +51,10 @@ test('pages repositories cover document format conflicts, fallback conversion an
       return { rows: [] };
     },
   };
-  const repo = createPagesRepo(db, { table: 'pages', ownerColumn: 'owner_id', resolveAccess: async () => access });
+  const repo = createPagesRepo(db, {
+    table: 'pages', ownerColumn: 'owner_id', resolveAccess: async () => access,
+    lockWrite: async () => { if (lockMutation) page = lockMutation(page); },
+  });
 
   await assert.rejects(() => repo.createPage('u1', 'u1', { contentFormat: 'html', doc: { version: 1, blocks: [] } }), { status: 400 });
   const empty = await repo.createPage('u1', 'u1', { contentFormat: 'blocks' });
@@ -108,6 +112,17 @@ test('pages repositories cover document format conflicts, fallback conversion an
   vanishAfterUpdate = true;
   assert.equal(await repo.updatePage('u1', 'legacy', { title: 'Raced delete' }), null);
   vanishAfterUpdate = false;
+  page = { id: 'legacy', owner_id: 'u1', title: 'Legacy', content: '<p>Legacy</p>', content_format: 'html', content_doc: null, revision: 1, position: 0 };
+  lockMutation = () => null;
+  await assert.rejects(() => repo.updatePage('u1', 'legacy', { title: 'Deleted while waiting' }), { status: 404 });
+  page = { id: 'legacy', owner_id: 'u1', title: 'Legacy', content: '<p>Legacy</p>', content_format: 'html', content_doc: null, revision: 1, position: 0 };
+  assert.equal(await repo.deletePage('u1', 'legacy'), false);
+  lockMutation = (row) => ({ ...row, owner_id: 'other' });
+  await assert.rejects(() => repo.updatePage('u1', 'legacy', { title: 'Moved while waiting' }), { status: 404 });
+  page = { id: 'legacy', owner_id: 'u1', title: 'Legacy', content: '<p>Legacy</p>', content_format: 'html', content_doc: null, revision: 1, position: 0 };
+  assert.equal(await repo.deletePage('u1', 'legacy'), false);
+  lockMutation = null;
+  page = { id: 'legacy', owner_id: 'u1', title: 'Legacy', content: '<p>Legacy</p>', content_format: 'html', content_doc: null, revision: 1, position: 0 };
   access = { read: false, write: false };
   await assert.rejects(() => repo.listPages('u1', 'u1'), { status: 404 });
   await assert.rejects(() => repo.getPage('u1', 'legacy'), { status: 404 });
@@ -125,6 +140,7 @@ test('pages repositories cover document format conflicts, fallback conversion an
   let changes = 0;
   const tracked = createPagesRepo(db, {
     table: 'pages', ownerColumn: 'owner_id', resolveAccess: async () => access,
+    lockWrite: async () => {},
     onChange: async () => { changes += 1; },
     links: { async syncSource() {}, async cleanupObject() {} },
   });

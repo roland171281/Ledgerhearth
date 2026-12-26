@@ -49,7 +49,7 @@ function createStore(db) {
   const projectJournal = createProjectJournalRepo(db, { policy: projectAccess });
   const links = createLinkService(db, { access: projectAccess });
   const projects = createProjectRepo(db, { journal: projectJournal, access: projectAccess, links });
-  // Optional project description pages: owner writes, members read, untouched
+  // Optional project description pages: owners/editors write, members read, untouched
   // projects keep using projects.description.
   const projectPages = createPagesRepo(db, {
     table: 'project_pages',
@@ -57,10 +57,16 @@ function createStore(db) {
     notFoundMessage: 'Projekt nicht gefunden',
     links,
     resolveAccess: async (q, userId, projectId) => {
-      const role = await projectAccess.roleFor(q, userId, projectId);
-      if (!role) return null;
-      return { read: true, write: role === 'owner' };
+      const read = await projectAccess.authorize(q, {
+        userId, action: 'project.read', resource: { type: 'project', id: projectId },
+      });
+      if (!read) return null;
+      const write = await projectAccess.authorize(q, {
+        userId, action: 'project.pages.write', resource: { type: 'project', id: projectId },
+      });
+      return { read, write };
     },
+    lockWrite: (tx, _userId, projectId) => projectAccess.lockProjectTx(tx, projectId),
     onChange: async (tx, { userId, ownerId, actor, before, after }) => {
       await projectJournal.recordProjectHistoryTx(tx, {
         userId, projectId: ownerId, actor, action: 'update',

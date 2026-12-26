@@ -128,8 +128,21 @@ function installProjectRepoFn01(__ctx) {
     async function updateProject(userId, projectId, patch = {}, actor = 'system') {
       try {
         return await __ctx.db.transaction(async (tx) => {
+          await __ctx.access.lockProjectTx(tx, projectId);
           const role = await __ctx.roleInTx(tx, userId, projectId);
-          if (role !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Projektdaten ändern');
+          if (!role) return null;
+          const allowedFields = new Set(['name', 'color', 'icon', 'description', 'sortOrder']);
+          if (Object.keys(patch).some((field) => !allowedFields.has(field))) {
+            throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Unbekanntes Projektfeld');
+          }
+          const ownerFields = ['name', 'color', 'icon', 'sortOrder'];
+          const changesOwnerField = ownerFields.some((field) => patch[field] !== undefined);
+          const canUpdate = changesOwnerField
+            ? role === 'owner'
+            : await __ctx.access.authorize(tx, {
+              userId, action: 'project.description.update', resource: { type: 'project', id: projectId },
+            });
+          if (!canUpdate) throw __ctx.forbidden('Editors may update only the project description');
           const curR = await tx.query('SELECT * FROM projects WHERE id = $1', [projectId]);
           const cur = curR.rows[0];
           if (!cur) return null;

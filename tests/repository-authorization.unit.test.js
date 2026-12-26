@@ -111,6 +111,8 @@ test('project repository covers assignment guards and unique-race translation', 
   const access = {
     async roleFor() { return projectRole; },
     async membersFor() { return []; },
+    async lockProjectTx() {},
+    async authorize(_q, { action }) { return action === 'project.description.update' && projectRole !== null; },
   };
   const db = {
     async transaction(fn) { return fn(this); },
@@ -159,6 +161,7 @@ test('project repository covers assignment guards and unique-race translation', 
   await assert.rejects(() => repo.updateProject('u1', 'p1', { name: 'Denied' }), { status: 403 });
   assert.deepEqual(mutations, [], 'a denied project update must not issue a mutation');
   projectRole = 'owner';
+  await assert.rejects(() => repo.updateProject('u1', 'p1', { unexpected: true }), { status: 400 });
   updateFailure = { code: '23505', message: 'unique' };
   await assert.rejects(() => repo.updateProject('u1', 'p1', { name: 'Renamed' }), { status: 409 });
   updateFailure = null;
@@ -173,7 +176,10 @@ test('project repository covers assignment guards and unique-race translation', 
   await repo.updateProject('u1', 'p1', { sortOrder: 3 });
   assert.ok(projectUpdates.at(-1).params.includes(3));
   projectRow = null;
-  assert.equal(await repo.updateProject('u1', 'missing', { title: 'noop' }), null);
+  projectRole = null;
+  assert.equal(await repo.updateProject('outsider', 'missing', { name: 'noop' }), null);
+  projectRole = 'owner';
+  assert.equal(await repo.updateProject('u1', 'missing', { name: 'noop' }), null);
   projectRow = { id: 'p1', user_id: 'u1', name: 'Project', status: 'archived' };
   assert.equal((await repo.completeProject('u1', 'p1')).invalidState, true);
   projectRow = null;

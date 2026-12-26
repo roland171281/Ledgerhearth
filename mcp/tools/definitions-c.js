@@ -123,7 +123,7 @@ const TOOLS_C = [
   },
   {
     name: 'delete_page',
-    description: 'Delete a project page (owner only).',
+    description: 'Delete a project page (owner or editor).',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'Seiten-ID (pg_...)' } },
@@ -132,7 +132,7 @@ const TOOLS_C = [
   },
   {
     name: 'reorder_pages',
-    description: 'Reorder project pages by page IDs in the desired order (owner only).',
+    description: 'Reorder project pages by page IDs in the desired order (owner or editor).',
     inputSchema: {
       type: 'object',
       properties: {

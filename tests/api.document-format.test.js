@@ -175,9 +175,9 @@ test('Document format API: legacy HTML compatibility, canonical blocks, OCC and 
   const stateLegacy = state.pages.find((p) => p.id === legacy.data.id);
   assert.equal(stateLegacy.contentFormat, 'blocks');
 
-  // Access control: members read, only owner writes, non-members get 404.
+  // Editors write pages; non-members remain concealed with 404.
   assert.equal((await bob('GET', `/api/project-pages/${created.data.id}`)).status, 200);
-  assert.equal((await bob('PATCH', `/api/project-pages/${created.data.id}`, { markdown: 'x' })).status, 403);
+  assert.equal((await bob('PATCH', `/api/project-pages/${created.data.id}`, { markdown: 'x' })).status, 200);
   assert.equal((await dave('GET', `/api/project-pages/${created.data.id}`)).status, 404);
   assert.equal((await dave('PATCH', `/api/project-pages/${created.data.id}`, { markdown: 'x' })).status, 404);
 });
