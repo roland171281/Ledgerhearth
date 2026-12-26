@@ -4,12 +4,15 @@
  * Factory module createProjectRepo: functions (project-repo-fn-02).
  */
 
+const { lockMembershipUsers, requireActiveActor } = require('../membership-lock');
+
 function installProjectRepoFn02(__ctx) {
-  
   
     async function reopenProject(userId, projectId, actor = 'system') {
       try {
         return await __ctx.db.transaction(async (tx) => {
+          await lockMembershipUsers(tx, [userId]);
+          await requireActiveActor(tx, userId);
           const role = await __ctx.roleInTx(tx, userId, projectId);
           if (role !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Projekte wieder öffnen');
           const curR = await tx.query('SELECT * FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
@@ -41,6 +44,8 @@ function installProjectRepoFn02(__ctx) {
   
     async function archiveProject(userId, projectId, actor = 'system') {
       return __ctx.db.transaction(async (tx) => {
+        await lockMembershipUsers(tx, [userId]);
+        await requireActiveActor(tx, userId);
         const role = await __ctx.roleInTx(tx, userId, projectId);
         if (role !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Projekte archivieren');
         const oldProject = await __ctx.getProjectInTx(tx, userId, projectId);
@@ -66,6 +71,8 @@ function installProjectRepoFn02(__ctx) {
   
     async function deleteProject(userId, projectId, actor = 'system') {
       return __ctx.db.transaction(async (tx) => {
+        await lockMembershipUsers(tx, [userId]);
+        await requireActiveActor(tx, userId);
         const role = await __ctx.roleInTx(tx, userId, projectId);
         if (role !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Projekte löschen');
         const before = await __ctx.getProjectInTx(tx, userId, projectId);
@@ -92,7 +99,6 @@ function installProjectRepoFn02(__ctx) {
   
     async function addMember(userId, projectId, input = {}) {
       return __ctx.db.transaction(async (tx) => {
-        await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
         const ownerRole = await __ctx.roleInTx(tx, userId, projectId);
         if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Mitglieder verwalten');
         const username = String(input.username || '').trim();
@@ -101,11 +107,21 @@ function installProjectRepoFn02(__ctx) {
           throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Ungültige Projektrolle');
         }
         const userR = await tx.query(
-          'SELECT id, username, display_name, is_active FROM users WHERE LOWER(username) = LOWER($1)',
+          'SELECT id, username, display_name FROM users WHERE LOWER(username) = LOWER($1)',
           [username]
         );
-        const user = userR.rows[0];
-        if (!user || !user.is_active) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
+        if (!userR.rows[0]) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
+        const userIdToAdd = userR.rows[0].id;
+        await lockMembershipUsers(tx, [userId, userIdToAdd]);
+        await requireActiveActor(tx, userId);
+        await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+        const currentOwnerRole = await __ctx.roleInTx(tx, userId, projectId);
+        if (currentOwnerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Mitglieder verwalten');
+        const currentUser = await tx.query(
+          'SELECT id, username, display_name, is_active, deleted_at FROM users WHERE id = $1 FOR UPDATE', [userIdToAdd]
+        );
+        const user = currentUser.rows[0];
+        if (!user || !user.is_active || user.deleted_at) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
         try {
           await tx.query(
             `INSERT INTO project_members (project_id, user_id, role, added_by, created_at)
@@ -124,6 +140,8 @@ function installProjectRepoFn02(__ctx) {
   
     async function updateMember(userId, projectId, memberId, input = {}) {
       return __ctx.db.transaction(async (tx) => {
+        await lockMembershipUsers(tx, [userId, memberId]);
+        await requireActiveActor(tx, userId);
         await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
         const ownerRole = await __ctx.roleInTx(tx, userId, projectId);
         if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Rollen ändern');
@@ -137,9 +155,17 @@ function installProjectRepoFn02(__ctx) {
         );
         const cur = curR.rows[0];
         if (!cur) return null;
+        const target = await tx.query('SELECT id, is_active, deleted_at FROM users WHERE id = $1 FOR UPDATE', [memberId]);
+        if (role === 'owner' && (!target.rows[0]?.is_active || target.rows[0]?.deleted_at)) {
+          throw new __ctx.HttpError(409, __ctx.ERROR_CODES.USER_INACTIVE, 'Inaktive Benutzer können nicht Projekt-Owner werden');
+        }
         if (cur.role === 'owner' && role !== 'owner') {
-          const c = await tx.query("SELECT COUNT(*)::int AS n FROM project_members WHERE project_id = $1 AND role = 'owner'", [projectId]);
-          if (Number(c.rows[0].n) <= 1) throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_LAST_OWNER, 'Mindestens ein Owner muss bleiben');
+          const c = await tx.query(
+            `SELECT COUNT(*)::int AS n FROM project_members pm JOIN users u ON u.id = pm.user_id
+             WHERE pm.project_id = $1 AND pm.role = 'owner' AND pm.user_id <> $2
+               AND u.is_active = TRUE AND u.deleted_at IS NULL`, [projectId, memberId]
+          );
+          if (Number(c.rows[0].n) === 0) throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_LAST_OWNER, 'Mindestens ein aktiver Owner muss bleiben');
         }
         await tx.query(
           'UPDATE project_members SET role = $1 WHERE project_id = $2 AND user_id = $3',
@@ -153,6 +179,8 @@ function installProjectRepoFn02(__ctx) {
 
     async function removeMember(userId, projectId, memberId) {
       return __ctx.db.transaction(async (tx) => {
+        await lockMembershipUsers(tx, [userId, memberId]);
+        await requireActiveActor(tx, userId);
         await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
         const ownerRole = await __ctx.roleInTx(tx, userId, projectId);
         if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Mitglieder entfernen');
@@ -163,8 +191,12 @@ function installProjectRepoFn02(__ctx) {
         const cur = curR.rows[0];
         if (!cur) return false;
         if (cur.role === 'owner') {
-          const c = await tx.query("SELECT COUNT(*)::int AS n FROM project_members WHERE project_id = $1 AND role = 'owner'", [projectId]);
-          if (Number(c.rows[0].n) <= 1) throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_LAST_OWNER, 'Mindestens ein Owner muss bleiben');
+          const c = await tx.query(
+            `SELECT COUNT(*)::int AS n FROM project_members pm JOIN users u ON u.id = pm.user_id
+             WHERE pm.project_id = $1 AND pm.role = 'owner' AND pm.user_id <> $2
+               AND u.is_active = TRUE AND u.deleted_at IS NULL`, [projectId, memberId]
+          );
+          if (Number(c.rows[0].n) === 0) throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_LAST_OWNER, 'Mindestens ein aktiver Owner muss bleiben');
         }
         const t = await tx.query(
           'SELECT COUNT(*)::int AS n FROM tasks WHERE project_id = $1 AND (owner_id = $2 OR (owner_id IS NULL AND user_id = $2))',

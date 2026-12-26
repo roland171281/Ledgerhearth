@@ -4,8 +4,9 @@
  * Factory module createProjectRepo: functions (project-repo-fn-01).
  */
 
+const { lockMembershipUsers, requireActiveActor } = require('../membership-lock');
+
 function installProjectRepoFn01(__ctx) {
-  
     async function findActiveByName(q, userId, name, excludeId = null) {
       const r = await q.query(
         `SELECT id FROM projects
@@ -95,6 +96,8 @@ function installProjectRepoFn01(__ctx) {
       const id = __ctx.uid('p');
       try {
         return await __ctx.db.transaction(async (tx) => {
+          await lockMembershipUsers(tx, [userId]);
+          await requireActiveActor(tx, userId);
           if (await __ctx.findActiveByName(tx, userId, name)) throw __ctx.nameTakenError();
           await tx.query(
             `INSERT INTO projects (id, user_id, name, color, icon, description, status, sort_order)

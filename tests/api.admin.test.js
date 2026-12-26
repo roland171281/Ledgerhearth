@@ -247,3 +247,63 @@ test('Admin: password change revokes other sessions but keeps the current one', 
     await srv.close();
   }
 });
+
+test('admin account removal denies deactivating or deleting a last active project owner', async () => {
+  const f = await setupOwnerRemovalFixture();
+  try {
+    const deactivate = await f.admin('PATCH', `/api/admin/users/${f.owner.id}`, { isActive: false });
+    assert.equal(deactivate.status, 409);
+    assert.equal(deactivate.data.code, 'PROJECT_LAST_OWNER');
+    const remove = await f.admin('DELETE', `/api/admin/users/${f.owner.id}`);
+    assert.equal(remove.status, 409);
+    assert.equal(remove.data.code, 'PROJECT_LAST_OWNER');
+    const owner = await f.store.getUserById(f.owner.id);
+    assert.equal(owner.is_active, true);
+    assert.equal(owner.deleted_at, null);
+  } finally { await f.srv.close(); }
+});
+
+test('admin account removal succeeds after another active project owner is assigned', async () => {
+  const f = await setupOwnerRemovalFixture();
+  try {
+    await f.store.addMember(f.owner.id, f.project.id, { username: 'admin', role: 'owner' });
+    assert.equal((await f.admin('PATCH', `/api/admin/users/${f.owner.id}`, { isActive: false })).data.code, 'PROJECT_LAST_OWNER');
+    await f.store.addMember(f.owner.id, f.secondProject.id, { username: 'admin', role: 'owner' });
+    assert.equal((await f.admin('PATCH', `/api/admin/users/${f.owner.id}`, { isActive: false })).status, 200);
+    assert.equal((await f.admin('PATCH', `/api/admin/users/${f.owner.id}`, { isActive: true })).status, 200);
+    assert.equal((await f.admin('DELETE', `/api/admin/users/${f.owner.id}`)).status, 200);
+  } finally { await f.srv.close(); }
+});
+
+test('Projects sharing: inactive users cannot be promoted to project owners', async () => {
+  const srv = await startTestServer();
+  try {
+    const owner = createCookieClient(srv.baseUrl);
+    await owner('POST', '/api/auth/setup', { username: 'owner', password: 'geheim' });
+    const member = await srv.store.createUser({ username: 'inactive-member', password: 'geheim' });
+    const project = (await owner('POST', '/api/projects', { name: 'Owner eligibility' })).data;
+    assert.equal((await owner('POST', `/api/projects/${project.id}/members`, {
+      username: member.username, role: 'editor',
+    })).status, 201);
+    await srv.store.setUserActive(member.id, false);
+
+    const promotion = await owner('PATCH', `/api/projects/${project.id}/members/${member.id}`, { role: 'owner' });
+    assert.equal(promotion.status, 409);
+    assert.equal(promotion.data.code, 'USER_INACTIVE');
+    const members = (await owner('GET', `/api/projects/${project.id}/members`)).data.members;
+    assert.equal(members.find((item) => item.id === member.id).role, 'editor');
+    assert.equal((await owner('DELETE', `/api/projects/${project.id}/members/${member.id}`)).status, 200);
+    assert.equal((await owner('PATCH', `/api/projects/${project.id}/members/${member.id}`, { role: 'owner' })).status, 404);
+    assert.equal((await owner('PATCH', `/api/projects/${project.id}/members/missing-user`, { role: 'owner' })).status, 404);
+  } finally { await srv.close(); }
+});
+
+async function setupOwnerRemovalFixture() {
+  const srv = await startTestServer();
+  const admin = createCookieClient(srv.baseUrl);
+  await admin('POST', '/api/auth/setup', { username: 'admin', password: 'secret1' });
+  const owner = await srv.store.createUser({ username: 'owner', password: 'secret1' });
+  const project = await srv.store.createProject(owner.id, { name: 'Owner-protected project' });
+  const secondProject = await srv.store.createProject(owner.id, { name: 'Second owner-protected project' });
+  return { srv, store: srv.store, admin, owner, project, secondProject };
+}

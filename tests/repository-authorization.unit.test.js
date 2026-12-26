@@ -106,6 +106,7 @@ test('project repository covers assignment guards and unique-race translation', 
   let duplicateName = false;
   let openCount = 0;
   let projectRole = 'owner';
+  let actorActive = true;
   const mutations = [];
   const projectUpdates = [];
   const access = {
@@ -118,6 +119,9 @@ test('project repository covers assignment guards and unique-race translation', 
     async transaction(fn) { return fn(this); },
     async query(sql, params = []) {
       if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim())) mutations.push(sql);
+      if (sql.startsWith('SELECT is_active, deleted_at FROM users WHERE id = $1')) {
+        return { rows: actorActive ? [{ is_active: true, deleted_at: null }] : [] };
+      }
       if (sql.includes('JOIN project_members pm ON pm.project_id = p.id') && sql.includes('FOR UPDATE')) {
         return { rows: projectRow ? [{ status: projectRow.status, role: projectRole }] : [] };
       }
@@ -144,6 +148,11 @@ test('project repository covers assignment guards and unique-race translation', 
   await assert.rejects(() => repo.assertAssignable(db, 'u1', 'missing'), { status: 404 });
   assert.equal(await repo.assignableProjectId(db, 'u1', 'missing'), null);
   assert.equal((await repo.createProject('u1', { name: 'Project' })).name, 'Project');
+  actorActive = false;
+  mutations.length = 0;
+  await assert.rejects(() => repo.createProject('u1', { name: 'Denied project' }), { status: 401, code: 'USER_INACTIVE' });
+  assert.deepEqual(mutations, [], 'an inactive actor cannot create a project');
+  actorActive = true;
   insertFailure = null;
   projectRow = null;
   const created = await repo.createProject('u1', { name: 'Created', sortOrder: 3, icon: 'icon', description: 'description' });
@@ -152,7 +161,6 @@ test('project repository covers assignment guards and unique-race translation', 
   await assert.rejects(() => repo.createProject('u1', { name: 'Project' }), { status: 409 });
   insertFailure = { code: 'XX000', message: 'database unavailable' };
   await assert.rejects(() => repo.createProject('u1', { name: 'Project' }), (err) => err.message === 'database unavailable');
-
   projectRow = { id: 'p1', user_id: 'u1', name: 'Project', status: 'active' };
   projectRole = 'viewer';
   await assert.rejects(() => repo.assertAssignable(db, 'u1', 'p1'), { status: 403 });
@@ -198,6 +206,7 @@ test('project repository covers assignment guards and unique-race translation', 
 
 test('project membership repository covers invalid roles, conflicts and lifecycle guards', async () => {
   let role = 'owner';
+  let actorActive = true;
   let memberRole = 'editor';
   let userRow = { id: 'u2', username: 'bob', display_name: null, is_active: true };
   let projectRow = { id: 'p1', user_id: 'u1', name: 'Project', status: 'active', open_count: 0, total_count: 2 };
@@ -208,6 +217,7 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
   let projectUpdateError = null;
   let addFailure = null;
   let duplicateName = false;
+  let revokeOwnerAfterProjectLock = false;
   const mutations = [];
   const statements = [];
   const db = {
@@ -215,11 +225,26 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
     async query(sql, params = []) {
       statements.push(sql);
       if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim())) mutations.push(sql);
+      if (sql.startsWith('SELECT is_active, deleted_at FROM users WHERE id = $1')) {
+        return { rows: actorActive ? [{ is_active: true, deleted_at: null }] : [] };
+      }
       if (sql.startsWith('SELECT * FROM projects')) return { rows: projectRow ? [projectRow] : [] };
       if (sql.includes('SELECT p.id, p.name')) return { rows: projectRow ? [{ ...projectRow, role }] : [] };
-      if (sql.startsWith('SELECT id FROM projects')) return { rows: duplicateName ? [{ id: 'p2' }] : [] };
+      if (sql.startsWith('SELECT id FROM projects')) {
+        if (sql.includes('FOR UPDATE') && revokeOwnerAfterProjectLock) {
+          role = 'editor';
+          revokeOwnerAfterProjectLock = false;
+        }
+        return { rows: duplicateName ? [{ id: 'p2' }] : [] };
+      }
       if (sql.startsWith('SELECT role FROM project_members')) return { rows: memberRole ? [{ role: memberRole }] : [] };
+      if (sql.startsWith('SELECT id, username, display_name FROM users WHERE LOWER(username)')) {
+        return { rows: userRow && params[0] ? [userRow] : [] };
+      }
       if (sql.startsWith('SELECT id, username, display_name, is_active')) return { rows: userRow && params[0] ? [userRow] : [] };
+      if (sql.startsWith('SELECT id, username, display_name, is_active, deleted_at FROM users WHERE id = $1 FOR UPDATE')) {
+        return { rows: userRow ? [userRow] : [] };
+      }
       if (sql.startsWith('SELECT username, display_name FROM users')) return { rows: userRow ? [userRow] : [] };
       if (sql.startsWith('SELECT COUNT(*)::int AS n FROM project_members')) return { rows: [{ n: ownerCount }] };
       if (sql.startsWith('SELECT COUNT(*)::int AS n FROM tasks')) return { rows: [{ n: taskCount }] };
@@ -262,6 +287,15 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
   await assert.rejects(() => repo.listShareCandidates('u1', 'p1'), { status: 403 });
   assert.deepEqual(mutations, [], 'viewer-denied project and membership operations must not mutate rows');
   role = 'owner';
+  actorActive = false;
+  mutations.length = 0;
+  for (const action of [
+    () => repo.addMember('u1', 'p1', { username: 'bob' }),
+    () => repo.updateMember('u1', 'p1', 'u2', { role: 'editor' }), () => repo.removeMember('u1', 'p1', 'u2'),
+    () => repo.reopenProject('u1', 'p1'), () => repo.archiveProject('u1', 'p1'), () => repo.deleteProject('u1', 'p1'),
+  ]) await assert.rejects(action, { status: 401, code: 'USER_INACTIVE' });
+  assert.deepEqual(mutations, [], 'inactive actors cannot mutate project membership or lifecycle');
+  actorActive = true;
   assert.equal((await repo.reopenProject('u1', 'p1')).id, 'p1');
   projectRow.status = 'completed';
   duplicateName = true;
@@ -294,6 +328,11 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
   await assert.rejects(() => repo.addMember('u1', 'p1', { username: 'bob' }), { status: 404 });
   assert.deepEqual(mutations, [], 'inactive users must not be added');
   userRow = { id: 'u2', username: 'bob', display_name: '', is_active: true };
+  revokeOwnerAfterProjectLock = true;
+  mutations.length = 0;
+  await assert.rejects(() => repo.addMember('u1', 'p1', { username: 'bob' }), { status: 403 });
+  assert.deepEqual(mutations, [], 'a revoked owner cannot add a member after acquiring the project lock');
+  role = 'owner';
   addFailure = { code: '23505', message: 'unique' };
   await assert.rejects(() => repo.addMember('u1', 'p1', { username: 'bob' }), { status: 409 });
   addFailure = { code: 'XX000', message: 'query failed' };
@@ -301,8 +340,9 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
   addFailure = null;
   statements.length = 0;
   assert.equal((await repo.addMember('u1', 'p1', { username: 'bob' })).displayName, 'bob');
-  assert.match(statements[0], /SELECT id FROM projects WHERE id = \$1 FOR UPDATE/);
-  assert.match(statements[1], /SELECT id, username, display_name, is_active FROM users/);
+  const projectLockIndex = statements.findIndex((sql) => /SELECT id FROM projects WHERE id = \$1 FOR UPDATE/.test(sql));
+  const targetLockIndex = statements.findIndex((sql) => /SELECT id, username, display_name, is_active, deleted_at FROM users.*FOR UPDATE/.test(sql));
+  assert.ok(projectLockIndex >= 0 && targetLockIndex > projectLockIndex);
   mutations.length = 0;
   await assert.rejects(() => repo.addMember('u1', 'p1', {}), { status: 404 });
   assert.deepEqual(mutations, [], 'an empty username must not issue an insert');
@@ -313,16 +353,21 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
   assert.deepEqual(mutations, [], 'invalid role updates must not mutate membership');
   memberRole = null;
   assert.equal(await repo.updateMember('u1', 'p1', 'u2', { role: 'viewer' }), null);
+  userRow = { id: 'u2', username: 'bob', is_active: false };
+  assert.equal(await repo.updateMember('u1', 'p1', 'u2', { role: 'owner' }), null,
+    'inactive state is not disclosed for a user who is not a project member');
+  userRow = { id: 'u2', username: 'bob', is_active: true };
   assert.deepEqual(mutations, [], 'missing memberships must not be updated');
   memberRole = 'owner';
-  ownerCount = 1;
+  ownerCount = 0;
   await assert.rejects(() => repo.updateMember('u1', 'p1', 'u2', { role: 'viewer' }), { status: 409 });
   assert.deepEqual(mutations, [], 'the final owner must not be demoted');
-  ownerCount = 2;
+  ownerCount = 1;
   userRow = null;
   statements.length = 0;
   assert.equal((await repo.updateMember('u1', 'p1', 'u2', { role: 'editor' })).displayName, '');
-  assert.match(statements[0], /SELECT id FROM projects WHERE id = \$1 FOR UPDATE/);
+  assert.ok(statements.findIndex((sql) => sql.includes('pg_advisory_xact_lock')) >= 0);
+  assert.ok(statements.findIndex((sql) => /SELECT id FROM projects WHERE id = \$1 FOR UPDATE/.test(sql)) > 0);
   assert.ok(statements.findIndex((sql) => sql.includes('COUNT(*)::int AS n FROM project_members')) > 0);
 
   memberRole = null;
@@ -330,10 +375,10 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
   assert.equal(await repo.removeMember('u1', 'p1', 'u2'), false);
   assert.deepEqual(mutations, [], 'missing memberships must not be deleted');
   memberRole = 'owner';
-  ownerCount = 1;
+  ownerCount = 0;
   await assert.rejects(() => repo.removeMember('u1', 'p1', 'u2'), { status: 409 });
   assert.deepEqual(mutations, [], 'the final owner must not be removed');
-  ownerCount = 2;
+  ownerCount = 1;
   memberRole = 'editor';
   taskCount = 1;
   await assert.rejects(() => repo.removeMember('u1', 'p1', 'u2'), { status: 409 });
@@ -342,7 +387,8 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
   deleteCount = 0;
   statements.length = 0;
   assert.equal(await repo.removeMember('u1', 'p1', 'u2'), false);
-  assert.match(statements[0], /SELECT id FROM projects WHERE id = \$1 FOR UPDATE/);
+  assert.ok(statements.findIndex((sql) => sql.includes('pg_advisory_xact_lock')) >= 0);
+  assert.ok(statements.findIndex((sql) => /SELECT id FROM projects WHERE id = \$1 FOR UPDATE/.test(sql)) > 0);
   assert.ok(statements.findIndex((sql) => sql.includes('COUNT(*)::int AS n FROM tasks')) > 0);
   deleteCount = 1;
   assert.equal(await repo.removeMember('u1', 'p1', 'u2'), true);

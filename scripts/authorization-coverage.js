@@ -8,6 +8,7 @@ const REVIEWED_AUTHORIZATION_SOURCES = Object.freeze([
   'server/app.js', 'server/auth/middleware.js', 'server/auth/session.js', 'server/store.js',
   'server/auth/rate-limit.js', 'server/repositories/user-repo.js',
   'server/repositories/user-repo/user-repo-fn-01.js', 'server/repositories/user-repo/user-repo-fn-02.js',
+  'server/repositories/membership-lock.js',
   'server/repositories/task-repo.js', 'server/repositories/pages-repo/pages-repo-init-01.js',
   'server/repositories/task-repo/task-repo-init-01.js', 'server/services/link-service.js',
   'server/repositories/task-repo/task-repo-fn-01.js', 'server/repositories/task-repo/task-repo-fn-03.js',
@@ -110,13 +111,15 @@ function parseExecutedSuites(runnerSource, packageConfig, postgresRunnerSource, 
   const desktopScript = packageConfig.scripts?.['test:desktop'] || '';
   if (/\btests\/desktop\.smoke\.js\b/.test(desktopScript)) suites.add('tests/desktop.smoke.js');
   const postgresScript = packageConfig.scripts?.['test:authorization-postgres'] || '';
-  if (postgresScript === './scripts/run-authorization-postgres.sh' &&
-      /^\s*"\$NODE_BIN" --test tests\/authorization-postgres\.test\.js\s*$/m.test(postgresRunnerSource) &&
+  const postgresSuites = postgresRunnerSource.match(
+    /^\s*"\$NODE_BIN" --test-concurrency=1 --test ((?:tests\/[\w.-]+-postgres\.test\.js)(?:\s+tests\/[\w.-]+-postgres\.test\.js)*)\s*$/m
+  )?.[1]?.split(' ') || [];
+  if (postgresScript === './scripts/run-authorization-postgres.sh' && postgresSuites.length > 0 &&
       /(?:^|&&)\s*npm run test:authorization-postgres(?:\s|$)/m.test(coverageRunnerSource) &&
       /^\s*npm run test:coverage\s*$/m.test(workflowSource) &&
       /^\s*image:\s*postgres:17\s*$/m.test(workflowSource) &&
       /^\s*AUTHORIZATION_DATABASE_URL:\s*postgres:\/\//m.test(workflowSource)) {
-    suites.add('tests/authorization-postgres.test.js');
+    for (const suite of postgresSuites) suites.add(suite);
   }
   return suites;
 }

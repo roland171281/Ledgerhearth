@@ -9,10 +9,16 @@ function installUserRepoFn02(__ctx) {
   
     async function softDeleteUser(userId) {
       return __ctx.db.transaction(async (tx) => {
-        const r = await tx.query('SELECT id, role, is_active, deleted_at FROM users WHERE id = $1', [userId]);
+        await __ctx.lockMembershipUsers(tx, [userId]);
+        const initial = await tx.query('SELECT id, deleted_at FROM users WHERE id = $1', [userId]);
+        if (!initial.rows[0] || initial.rows[0].deleted_at) {
+          throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
+        }
+        const projectIds = await __ctx.lockUserProjects(tx, userId);
+        await __ctx.lockActiveAdmins(tx);
+        const r = await tx.query('SELECT id, role, is_active, deleted_at FROM users WHERE id = $1 FOR UPDATE', [userId]);
         const user = r.rows[0];
         if (!user || user.deleted_at) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
-        await __ctx.lockActiveAdmins(tx);
         if (user.is_active && user.role === 'admin') {
           const cnt = await tx.query(
             "SELECT COUNT(*)::int AS cnt FROM users WHERE role = 'admin' AND is_active = TRUE AND deleted_at IS NULL AND id <> $1",
@@ -22,6 +28,7 @@ function installUserRepoFn02(__ctx) {
             throw new __ctx.HttpError(400, __ctx.ERROR_CODES.LAST_ADMIN, 'Der letzte aktive Admin kann nicht gelöscht werden');
           }
         }
+        await __ctx.assertActiveProjectOwnersRemain(tx, userId, projectIds);
         const now = new Date().toISOString();
         await tx.query(
           `UPDATE users

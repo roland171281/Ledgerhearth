@@ -137,6 +137,9 @@ available.
 
 The first setup user is an admin. The last active admin cannot be demoted,
 deactivated, or deleted. Admins cannot deactivate, delete, or demote themselves.
+Deactivating or soft-deleting a project owner returns `409 PROJECT_LAST_OWNER`
+when any affected project would have no other active owner. Membership and owner
+role changes use the same active-owner rule.
 Users created or reset by an admin have `must_change_password=true`; until they
 change it, protected API routes return `403 PASSWORD_CHANGE_REQUIRED`.
 
@@ -383,7 +386,8 @@ No authentication required.
 | `LAST_ADMIN` | 400 | The last active admin cannot be removed |
 | `SELF_ACTION_FORBIDDEN` | 400 | Action not allowed on the current account |
 | `USER_EXISTS` | 400 | Username already exists |
-| `USER_INACTIVE` | 401/403 | User is deactivated |
+| `USER_INACTIVE` | 401/403/409 | User is deactivated or cannot be assigned as a project owner |
+| `PROJECT_LAST_OWNER` | 409 | Account or membership change would leave a project without an active owner |
 | `PASSWORD_CHANGE_REQUIRED` | 403 | Temporary password must be changed first |
 | `RATE_LIMITED` | 429 | Too many login/setup attempts |
 | `NOT_FOUND` | 404 | Resource not found or not owned |

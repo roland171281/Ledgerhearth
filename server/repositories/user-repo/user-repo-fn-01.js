@@ -4,7 +4,40 @@
  * Factory module createUserRepo: functions (user-repo-fn-01).
  */
 
+const { lockMembershipUsers } = require('../membership-lock');
+
 function installUserRepoFn01(__ctx) {
+    __ctx.assertActiveProjectOwnersRemain = assertActiveProjectOwnersRemain;
+    __ctx.lockUserProjects = lockUserProjects;
+
+    __ctx.lockMembershipUsers = lockMembershipUsers;
+
+    async function lockUserProjects(tx, userId) {
+      const memberships = await tx.query(
+        "SELECT project_id FROM project_members WHERE user_id = $1 AND role = 'owner' ORDER BY project_id", [userId]
+      );
+      const projectIds = memberships.rows.map((row) => row.project_id);
+      for (const projectId of projectIds) {
+        await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+      }
+      return projectIds;
+    }
+
+    async function assertActiveProjectOwnersRemain(tx, userId, projectIds) {
+      for (const projectId of projectIds) {
+        const owners = await tx.query(
+          `SELECT COUNT(*)::int AS count
+           FROM project_members pm JOIN users u ON u.id = pm.user_id
+           WHERE pm.project_id = $1 AND pm.role = 'owner' AND pm.user_id <> $2
+             AND u.is_active = TRUE AND u.deleted_at IS NULL`,
+          [projectId, userId]
+        );
+        if (Number(owners.rows[0]?.count || 0) === 0) {
+          throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_LAST_OWNER,
+            'Vor dem Deaktivieren oder Löschen muss ein weiterer aktiver Projekt-Owner zugewiesen werden');
+        }
+      }
+    }
   
     async function countUsers() {
       const r = await __ctx.db.query('SELECT COUNT(*)::int AS cnt FROM users');
@@ -147,10 +180,17 @@ function installUserRepoFn01(__ctx) {
     async function setUserActive(userId, active) {
       const nextActive = !!active;
       return __ctx.db.transaction(async (tx) => {
-        const r = await tx.query('SELECT id, role, is_active, deleted_at FROM users WHERE id = $1', [userId]);
+        await __ctx.lockMembershipUsers(tx, [userId]);
+        const initial = await tx.query('SELECT id, is_active, deleted_at FROM users WHERE id = $1', [userId]);
+        if (!initial.rows[0] || initial.rows[0].deleted_at) {
+          throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
+        }
+        const projectIds = !nextActive && initial.rows[0].is_active
+          ? await __ctx.lockUserProjects(tx, userId) : [];
+        await __ctx.lockActiveAdmins(tx);
+        const r = await tx.query('SELECT id, role, is_active, deleted_at FROM users WHERE id = $1 FOR UPDATE', [userId]);
         const user = r.rows[0];
         if (!user || user.deleted_at) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
-        await __ctx.lockActiveAdmins(tx);
         if (!nextActive && user.is_active && user.role === 'admin') {
           const cnt = await tx.query(
             "SELECT COUNT(*)::int AS cnt FROM users WHERE role = 'admin' AND is_active = TRUE AND deleted_at IS NULL AND id <> $1",
@@ -160,6 +200,7 @@ function installUserRepoFn01(__ctx) {
             throw new __ctx.HttpError(400, __ctx.ERROR_CODES.LAST_ADMIN, 'Der letzte aktive Admin kann nicht deaktiviert werden');
           }
         }
+        if (!nextActive && user.is_active) await __ctx.assertActiveProjectOwnersRemain(tx, userId, projectIds);
         await tx.query(
           `UPDATE users
            SET is_active = $1,
