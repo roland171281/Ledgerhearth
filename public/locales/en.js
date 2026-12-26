@@ -365,11 +365,12 @@
 
     // Tags
     'Tag entfernen': 'Remove tag',
-    'Umbenennen (Name eines vorhandenen Tags = zusammenführen)': 'Rename (an existing name merges tags)',
-    'Tag von allen Aufgaben entfernen': 'Remove tag from all tasks',
-    'Tag "{tag}" von {count} Aufgabe(n) entfernen?': 'Remove tag "{tag}" from {count} task(s)?',
-    'Tag "{tag}" entfernen?': 'Remove tag "{tag}"?',
-    '"{tag}" existiert bereits — die Aufgaben werden zusammengeführt?': '"{tag}" already exists — merge the tasks?',
+    'Umbenennen (Name eines vorhandenen Tags = zusammenführen)': 'Rename personal registry entry (an existing name merges entries)',
+    'Persönlichen Registry-Eintrag umbenennen': 'Rename personal registry entry',
+    'Persönlichen Registry-Eintrag entfernen': 'Remove personal registry entry',
+    'In persönliche Tag-Registry aufnehmen': 'Add to personal tag registry',
+    'Persönlichen Registry-Eintrag "{tag}" entfernen? Die Labels auf Aufgaben bleiben erhalten.': 'Remove personal registry entry "{tag}"? Task labels will remain.',
+    '"{tag}" existiert bereits — die persönlichen Registry-Einträge werden zusammengeführt?': '"{tag}" already exists — merge the personal registry entries?',
     '+ „{tag}“ neu anlegen': '+ create “{tag}”',
 
     // Diary

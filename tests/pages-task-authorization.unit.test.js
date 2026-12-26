@@ -183,7 +183,12 @@ test('task repository denies transfer when the transfer capability is absent', a
     async canDeleteTask() { return canDelete; },
     async taskRow() { return taskRow; },
   };
-  const tags = { async ensureTag(_tx, _user, name) { return name === 'skip' ? null : name; } };
+  const tags = {
+    async replaceTaskLabels(tx, taskId, labels) {
+      for (const name of labels) await tx.query('INSERT INTO task_labels (task_id, name) VALUES ($1, $2)', [taskId, name]);
+      return labels;
+    },
+  };
   const projects = { async listProjects() { return []; } };
   const repo = createTaskRepo(db, {
     history,
@@ -211,7 +216,10 @@ test('task repository denies transfer when the transfer capability is absent', a
   assert.equal(createdTask.params[3], 'done');
   assert.equal(createdTask.params[4], true);
   assert.equal(createdTask.params[6], 'done');
-  assert.equal(relatedWrites.filter((write) => write.sql.startsWith('INSERT INTO task_tags')).length, 1);
+  assert.deepEqual(
+    relatedWrites.filter((write) => write.sql.startsWith('INSERT INTO task_labels')).map((write) => write.params[1]),
+    ['tag', 'skip']
+  );
   assert.equal(relatedWrites.filter((write) => write.sql.startsWith('INSERT INTO subtasks')).length, 2);
   assert.equal(relatedWrites.filter((write) => write.sql.startsWith('INSERT INTO comments')).length, 2);
   assert.equal(relatedWrites.filter((write) => write.sql.startsWith('INSERT INTO work_logs')).length, 2);

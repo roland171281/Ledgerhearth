@@ -258,6 +258,7 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pf
       '020_task_history_order',
       '021_task_attachment_lifecycle',
       '022_attachment_url_rotation',
+      '023_task_scoped_labels',
     ]);
 
     // Old-style writes (no project_id) still work; the column defaults to NULL.

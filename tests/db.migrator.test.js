@@ -41,9 +41,10 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
       '020_task_history_order',
       '021_task_attachment_lifecycle',
       '022_attachment_url_rotation',
+      '023_task_scoped_labels',
     ]);
     const meta1 = await db1.query("SELECT value FROM app_meta WHERE key = 'schema_version'");
-    assert.equal(meta1.rows[0].value, '022');
+    assert.equal(meta1.rows[0].value, '023');
 
     const store1 = createStore(db1);
     const user = await store1.createUser({ username: 'alice', password: 'geheim' });
@@ -57,7 +58,7 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
     const task2 = await db2.query('SELECT priority FROM tasks WHERE id = $1', [task.id]);
     assert.equal(Number(task2.rows[0].priority), 1);
     const count2 = await db2.query('SELECT COUNT(*)::int AS n FROM schema_migrations');
-    assert.equal(count2.rows[0].n, 22); // 001..022
+    assert.equal(count2.rows[0].n, 23); // 001..023
 
     // Legacy marker from pre-migrator databases: 002 is recorded, but not re-applied.
     await db2.query("DELETE FROM schema_migrations WHERE id = '002_priority_invert'");
@@ -121,6 +122,33 @@ test('022_attachment_url_rotation updates legacy project URLs and persisted refe
       assert.ok(value.includes(newUrl));
       assert.equal(value.includes(oldUrl), false);
     }
+  } finally {
+    await db.close();
+  }
+});
+
+test('023_task_scoped_labels detaches migrated task labels from personal registries', async () => {
+  const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
+  try {
+    await db.initSchema();
+    await db.query("INSERT INTO users (id, username, created_at) VALUES ('label-owner', 'owner', NOW())");
+    await db.query("INSERT INTO users (id, username, created_at) VALUES ('label-editor', 'editor', NOW())");
+    await db.query("INSERT INTO tasks (id, user_id, title, created_at) VALUES ('label-task', 'label-owner', 'Shared', NOW())");
+    await db.query("INSERT INTO tags (user_id, name) VALUES ('label-owner', 'Shared'), ('label-editor', 'shared'), ('label-editor', 'Editor only')");
+    await db.query('DROP TABLE task_labels');
+    await db.query(`CREATE TABLE task_tags (
+      user_id TEXT NOT NULL, task_id TEXT NOT NULL, tag_name TEXT NOT NULL,
+      PRIMARY KEY (user_id, task_id, tag_name)
+    )`);
+    await db.query("INSERT INTO task_tags VALUES ('label-owner', 'label-task', 'Shared'), ('label-editor', 'label-task', 'shared'), ('label-editor', 'label-task', 'Editor only')");
+
+    const migrationSql = fs.readFileSync(path.join(__dirname, '../server/db/migrations/023_task_scoped_labels.sql'), 'utf8');
+    await db.transaction((tx) => tx.exec(migrationSql));
+    const labels = await db.query('SELECT name FROM task_labels WHERE task_id = $1 ORDER BY LOWER(name)', ['label-task']);
+    assert.deepEqual(labels.rows.map((row) => row.name.toLowerCase()), ['editor only', 'shared']);
+    await db.query("DELETE FROM tags WHERE user_id = 'label-editor' AND name = 'shared'");
+    const afterRegistryDelete = await db.query('SELECT name FROM task_labels WHERE task_id = $1 ORDER BY LOWER(name)', ['label-task']);
+    assert.deepEqual(afterRegistryDelete.rows.map((row) => row.name.toLowerCase()), ['editor only', 'shared']);
   } finally {
     await db.close();
   }

@@ -2,7 +2,7 @@
 
 import { tr } from '../core/format.js';
 
-export function createTagEditor({ allTagCounts, registerTags, patchTaskRemote }) {
+export function createTagEditor({ allTagCounts, patchTaskRemote }) {
 function buildTagEditor(wrap, t) {
   const renderChips = () => {
     wrap.innerHTML = '';
@@ -84,7 +84,6 @@ function buildTagEditor(wrap, t) {
       // Canonicalize: if the tag already exists (case-insensitive), use its spelling
       const canon = allTagCounts().find((c) => c.tag.toLowerCase() === tag.toLowerCase());
       if (canon) tag = canon.tag;
-      registerTags([tag]);
       t.tags = t.tags || [];
       // Case-insensitive dedupe: keep the existing spelling
       const existing = t.tags.find((z) => z.toLowerCase() === tag.toLowerCase());

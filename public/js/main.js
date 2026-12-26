@@ -53,7 +53,7 @@ const appData = createAppData({
   get data() { return data; }, set data(v) { data = v; },
   api, $,
 });
-const { matchesSearch, registerTags, allTagCounts, loadVersionLine, loadAllData } = appData;
+const { matchesSearch, allTagCounts, loadVersionLine, loadAllData } = appData;
 const taskStore = createTaskStore({
   getData: () => data,
   getView: () => view,
@@ -195,7 +195,6 @@ const dayView = createDayView({
 
 const tagEditor = createTagEditor({
   allTagCounts,
-  registerTags,
   patchTaskRemote,
 });
 
@@ -226,8 +225,6 @@ const listView = createListView({
 
 const tagsView = createTagsView({
   getData: () => data,
-  getFilterTags: () => filterTags,
-  setFilterTags: (v) => { filterTags = v; },
   render,
   openTask,
   allTagCounts,

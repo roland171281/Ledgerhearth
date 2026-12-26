@@ -17,7 +17,7 @@ function installTaskRepoFn01(__ctx) {
         __ctx.db.query(`SELECT * FROM subtasks WHERE task_id IN (${ownedOrShared}) ORDER BY position ASC, id ASC`, [userId]),
         __ctx.db.query(`SELECT * FROM comments WHERE task_id IN (${ownedOrShared}) ORDER BY created_at ASC, id ASC`, [userId]),
         __ctx.db.query('SELECT task_id, work_date, hours, task_title FROM work_logs WHERE user_id = $1 ORDER BY work_date ASC', [userId]),
-        __ctx.db.query(`SELECT task_id, tag_name FROM task_tags WHERE task_id IN (${ownedOrShared}) ORDER BY tag_name ASC`, [userId]),
+        __ctx.db.query(`SELECT task_id, name FROM task_labels WHERE task_id IN (${ownedOrShared}) ORDER BY name ASC`, [userId]),
         __ctx.db.query('SELECT work_date, notes FROM days WHERE user_id = $1', [userId]),
         __ctx.db.query('SELECT id, work_date, title, hours, project_id FROM day_extras WHERE user_id = $1 ORDER BY created_at ASC, id ASC', [userId]),
         __ctx.db.query('SELECT name FROM tags WHERE user_id = $1 ORDER BY name ASC', [userId]),
@@ -97,7 +97,7 @@ function installTaskRepoFn01(__ctx) {
       for (const tt of taskTagsR.rows) {
         const t = taskMap.get(tt.task_id);
         if (!t) continue;
-        t.tags.push(tt.tag_name);
+        t.tags.push(tt.name);
       }
   
       const days = {};

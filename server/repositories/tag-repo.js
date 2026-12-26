@@ -20,6 +20,21 @@ function createTagRepo(db) {
     return clean;
   }
 
+  async function replaceTaskLabels(q, taskId, rawLabels) {
+    await q.query('DELETE FROM task_labels WHERE task_id = $1', [taskId]);
+    const labels = [];
+    const seen = new Set();
+    for (const raw of Array.isArray(rawLabels) ? rawLabels : []) {
+      const name = String(raw || '').trim();
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      await q.query('INSERT INTO task_labels (task_id, name) VALUES ($1, $2) ON CONFLICT DO NOTHING', [taskId, name]);
+      labels.push(name);
+    }
+    return labels;
+  }
+
   async function createTag(userId, name) {
     return db.transaction((tx) => ensureTag(tx, userId, name));
   }
@@ -60,13 +75,7 @@ function createTagRepo(db) {
         return true;
       }
 
-      // Merge into a different existing tag.
-      await tx.query(
-        `INSERT INTO task_tags (user_id, task_id, tag_name)
-         SELECT user_id, task_id, $1 FROM task_tags WHERE user_id = $2 AND tag_name = $3
-         ON CONFLICT DO NOTHING`,
-        [targetExact, userId, oldExact]
-      );
+      // Registry operations never rewrite labels already stored on shared tasks.
       await tx.query('DELETE FROM tags WHERE user_id = $1 AND name = $2', [userId, oldExact]);
       return true;
     });
@@ -80,7 +89,7 @@ function createTagRepo(db) {
     return r.rowCount > 0;
   }
 
-  return { ensureTag, createTag, renameOrMergeTag, deleteTag };
+  return { ensureTag, replaceTaskLabels, createTag, renameOrMergeTag, deleteTag };
 }
 
 module.exports = { createTagRepo };

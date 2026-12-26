@@ -276,12 +276,14 @@ test('UI E2E: sidebar task drops persist work and completion transitions', async
   });
 });
 
-test('UI E2E: Overlay tag chips and TAGS admin rename/merge update tasks and registry', async (t) => {
+test('UI E2E: personal tag registry rename/merge leaves shared task labels unchanged', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
 
   await alice('POST', '/api/tasks', { title: 'Bestand-Task', list: 'inbox', tags: ['alt-tag'] });
+  await alice('POST', '/api/tags', { name: 'alt-tag' });
+  await alice('POST', '/api/tags', { name: 'neu-tag' });
   const second = await alice('POST', '/api/tasks', { title: 'Tag-Ziel', list: 'inbox' });
   const secondId = second.data.id;
 
@@ -314,15 +316,17 @@ test('UI E2E: Overlay tag chips and TAGS admin rename/merge update tasks and reg
     await page.locator('.confirm-backdrop .c-yes').click();
     await page.waitForTimeout(300);
 
-    // "#neu-tag" must be gone and "#alt-tag" must show 2 tasks.
-    assert.equal(await page.locator('#tag-admin-list .tag-admin-row', { hasText: '#neu-tag' }).count(), 0);
+    // The registry entry merges, while the independent task label remains.
+    const remaining = page.locator('#tag-admin-list .tag-admin-row', { hasText: '#neu-tag' });
+    await remaining.waitFor();
+    assert.equal(await remaining.locator('.adm-register').count(), 1);
     assert.match(
       (await page.locator('#tag-admin-list .tag-admin-row', { hasText: '#alt-tag' }).textContent()) || '',
-      /2 Tasks/
+      /1 Task/
     );
 
     const savedSecond = await alice('GET', `/api/tasks/${secondId}`);
-    assert.deepEqual(savedSecond.data.tags, ['alt-tag']);
+    assert.deepEqual(savedSecond.data.tags, ['neu-tag']);
   });
 });
 

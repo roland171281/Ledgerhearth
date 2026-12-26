@@ -84,7 +84,7 @@
     },
     {
       "source": "server/repositories/task-repo/task-repo-fn-02.js",
-      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.tasks.test.js", "tests/api.history.test.js", "tests/api.project-sharing.test.js", "tests/api.task-assignment.test.js", "tests/authorization-postgres.test.js"],
+      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.tasks.test.js", "tests/api.tags.test.js", "tests/api.history.test.js", "tests/api.project-sharing.test.js", "tests/api.task-assignment.test.js", "tests/authorization-postgres.test.js"],
       "rationale": "Task write, transfer, delete, and retained lifecycle-ID rules are asserted at repository and API layers.",
       "cases": [
         {
@@ -126,6 +126,11 @@
           "id": "task.assignment.inactive-owner-denied",
           "test": "task assignment rejects an inactive owner without changing the task",
           "decision": "deny"
+        },
+        {
+          "id": "task.labels.shared-independent",
+          "test": "Shared task labels do not modify either member personal tag registry",
+          "decision": "allow"
         }
       ]
     },
@@ -331,7 +336,14 @@
         "tests/api.tags.test.js",
         "tests/api.project-sharing.test.js"
       ],
-      "rationale": "Tag registry and shared-task tag behavior are covered across tag and membership API suites."
+      "rationale": "Tag registry and shared-task label independence are covered across tag and membership API suites.",
+      "cases": [
+        {
+          "id": "tag.registry.does-not-rewrite-task-labels",
+          "test": "Shared task labels do not modify either member personal tag registry",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/repositories/search-repo.js",

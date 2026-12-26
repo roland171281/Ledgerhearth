@@ -36,10 +36,10 @@ session cookies for the UI and bearer tokens for MCP/scripts.
   "recordedBuildTime": "2026-12-09T20:00:00.000Z",
   "commit": "abc1234",
   "buildTime": "2026-12-09T20:00:00.000Z",
-  "schemaVersion": "022",
-  "schemaVersionId": "022_attachment_url_rotation",
-  "latestSchemaVersion": "022",
-  "latestSchemaVersionId": "022_attachment_url_rotation",
+  "schemaVersion": "023",
+  "schemaVersionId": "023_task_scoped_labels",
+  "latestSchemaVersion": "023",
+  "latestSchemaVersionId": "023_task_scoped_labels",
   "minCompatibleSchema": "001",
   "database": "pglite",
   "compatible": true
@@ -343,6 +343,10 @@ may clear that historical association.
 | `POST` | `/api/tags` | Create a tag |
 | `PATCH` | `/api/tags/:name` | Rename or merge |
 | `DELETE` | `/api/tags/:name` | Delete a tag |
+
+Task labels are stored on the task and shared with its current readers. Editing
+them requires task write access. Personal registry rename, merge, or delete does
+not rewrite labels already attached to shared tasks.
 
 ## Attachments
 

@@ -45,15 +45,7 @@ function installTaskRepoFn02(__ctx) {
         );
         await __ctx.links?.syncSource(tx, { sourceType: 'task', sourceId: id, userId, content: note });
   
-        for (const raw of tagList) {
-          const canon = await __ctx.tags.ensureTag(tx, userId, raw);
-          if (canon) {
-            await tx.query(
-              'INSERT INTO task_tags (user_id, task_id, tag_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-              [userId, id, canon]
-            );
-          }
-        }
+        await __ctx.tags.replaceTaskLabels(tx, id, tagList);
   
         if (Array.isArray(input.subtasks)) {
           for (let i = 0; i < input.subtasks.length; i++) {
@@ -191,18 +183,7 @@ function installTaskRepoFn02(__ctx) {
         }
   
         if (patch.tags !== undefined) {
-          const task = await __ctx.access.taskRow(tx, taskId);
-          const dataOwner = task.owner_id || task.user_id;
-          await tx.query('DELETE FROM task_tags WHERE user_id = $1 AND task_id = $2', [dataOwner, taskId]);
-          for (const raw of __ctx.normTags(patch.tags)) {
-            const canon = await __ctx.tags.ensureTag(tx, dataOwner, raw);
-            if (canon) {
-              await tx.query(
-                'INSERT INTO task_tags (user_id, task_id, tag_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-                [dataOwner, taskId, canon]
-              );
-            }
-          }
+          await __ctx.tags.replaceTaskLabels(tx, taskId, __ctx.normTags(patch.tags));
         }
   
         if (patch.note !== undefined) {

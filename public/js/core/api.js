@@ -136,6 +136,7 @@ export const api = (() => {
     patchExtra: (id, patch, opts) => request('PATCH', `/api/extras/${encodeURIComponent(id)}`, patch, opts),
     deleteExtra: (id) => request('DELETE', `/api/extras/${encodeURIComponent(id)}`),
 
+    createTag: (name) => request('POST', '/api/tags', { name }),
     renameTag: (oldName, newName) => request('PATCH', `/api/tags/${encodeURIComponent(oldName)}`, { name: newName }),
     deleteTag: (name) => request('DELETE', `/api/tags/${encodeURIComponent(name)}`),
 

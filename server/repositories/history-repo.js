@@ -26,7 +26,7 @@ function createHistoryRepo(db) {
     const [subsR, workR, tagsR] = await Promise.all([
       tx.query('SELECT id, title, done, note FROM subtasks WHERE task_id = $1 ORDER BY position ASC, id ASC', [taskId]),
       tx.query('SELECT work_date, hours FROM work_logs WHERE task_id = $1 AND user_id = $2 ORDER BY work_date ASC', [taskId, userId]),
-      tx.query('SELECT tag_name FROM task_tags WHERE task_id = $1 ORDER BY tag_name ASC', [taskId]),
+      tx.query('SELECT name FROM task_labels WHERE task_id = $1 ORDER BY name ASC', [taskId]),
     ]);
 
     const workDays = [];
@@ -52,7 +52,7 @@ function createHistoryRepo(db) {
       priority: Number(row.priority) || 5,
       prevList: row.prev_list || null,
       projectId: row.project_id || null,
-      tags: tagsR.rows.map((r) => r.tag_name),
+      tags: tagsR.rows.map((r) => r.name),
       subtasks: subsR.rows.map((s) => ({
         id: s.id,
         title: s.title || '',

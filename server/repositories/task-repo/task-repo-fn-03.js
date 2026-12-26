@@ -127,7 +127,7 @@ function installTaskRepoFn03(__ctx) {
             ]
           );
           await tx.query('DELETE FROM subtasks WHERE task_id = $1', [taskId]);
-          await tx.query('DELETE FROM task_tags WHERE task_id = $1', [taskId]);
+          await tx.query('DELETE FROM task_labels WHERE task_id = $1', [taskId]);
         } else {
           await tx.query(
             `INSERT INTO tasks (id, user_id, owner_id, title, list, done, created_at, completed_at, waiting_for, due, note, priority, prev_list, project_id)
@@ -151,15 +151,7 @@ function installTaskRepoFn03(__ctx) {
           );
         }
   
-        for (const raw of __ctx.normTags(snap.tags)) {
-          const canon = await __ctx.tags.ensureTag(tx, userId, raw);
-          if (canon) {
-            await tx.query(
-              'INSERT INTO task_tags (user_id, task_id, tag_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-              [userId, taskId, canon]
-            );
-          }
-        }
+        await __ctx.tags.replaceTaskLabels(tx, taskId, __ctx.normTags(snap.tags));
   
         const subs = Array.isArray(snap.subtasks) ? snap.subtasks : [];
         for (let i = 0; i < subs.length; i++) {

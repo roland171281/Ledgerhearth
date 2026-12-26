@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 
 test('Tags: create, rename/merge, delete und Normalisierung', async () => {
-  // Tags are shared across tasks/filters; rename/merge must stay referentially consistent.
+    // Personal registry changes are independent from labels already stored on tasks.
   const srv = await startTestServer();
   try {
     const alice = createCookieClient(srv.baseUrl);
@@ -22,30 +22,64 @@ test('Tags: create, rename/merge, delete und Normalisierung', async () => {
     const t1 = await alice('POST', '/api/tasks', { title: 'T1', tags: ['Arbeit'] });
     assert.deepEqual(t1.data.tags, ['Arbeit']);
 
-    // Merge: 'Job' -> 'Arbeit' merges tags and tasks keep the canonical name.
+    // Merge affects only the personal registry; an existing task keeps its label.
     await alice('POST', '/api/tags', { name: 'Job' });
     const t2 = await alice('POST', '/api/tasks', { title: 'T2', tags: ['Job'] });
     const merge = await alice('PATCH', `/api/tags/${encodeURIComponent('Job')}`, { name: 'Arbeit' });
     assert.equal(merge.status, 200);
 
     const t2after = await alice('GET', `/api/tasks/${t2.data.id}`);
-    assert.deepEqual(t2after.data.tags, ['Arbeit']);
+    assert.deepEqual(t2after.data.tags, ['Job']);
 
     // Rename (actual rename) changes the name.
     const ren = await alice('PATCH', `/api/tags/${encodeURIComponent('Arbeit')}`, { name: 'Beruf' });
     assert.equal(ren.status, 200);
     const t1after = await alice('GET', `/api/tasks/${t1.data.id}`);
-    assert.deepEqual(t1after.data.tags, ['Beruf']);
+    assert.deepEqual(t1after.data.tags, ['Arbeit']);
 
-    // Delete removes the tag from task assignments.
+    // Deleting a registry entry does not remove a task label.
     const del = await alice('DELETE', `/api/tags/${encodeURIComponent('Beruf')}`);
     assert.equal(del.status, 200);
     const t1gone = await alice('GET', `/api/tasks/${t1.data.id}`);
-    assert.deepEqual(t1gone.data.tags, []);
+    assert.deepEqual(t1gone.data.tags, ['Arbeit']);
 
     // Unknown tag => 404.
     const delMissing = await alice('DELETE', `/api/tags/${encodeURIComponent('Nope')}`);
     assert.equal(delMissing.status, 404);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Shared task labels do not modify either member personal tag registry', async () => {
+  const srv = await startTestServer();
+  try {
+    const owner = createCookieClient(srv.baseUrl);
+    await owner('POST', '/api/auth/setup', { username: 'label-owner', password: 'secret' });
+    const project = (await owner('POST', '/api/projects', { name: 'Labels' })).data;
+    await owner('POST', '/api/tags', { name: 'Personal' });
+    const editorUser = await srv.store.createUser({ username: 'label-editor', password: 'secret' });
+    await owner('POST', `/api/projects/${project.id}/members`, { username: editorUser.username, role: 'editor' });
+    const editor = createCookieClient(srv.baseUrl);
+    await editor('POST', '/api/auth/login', { username: editorUser.username, password: 'secret' });
+    const task = await owner('POST', '/api/tasks', {
+      title: 'Shared labels', projectId: project.id, tags: ['Owner label'],
+    });
+    const changed = await editor('PATCH', `/api/tasks/${task.data.id}`, { tags: ['Editor label'] });
+    assert.equal(changed.status, 200);
+    assert.deepEqual(changed.data.tags, ['Editor label']);
+
+    const ownerState = (await owner('GET', '/api/state')).data;
+    const editorState = (await editor('GET', '/api/state')).data;
+    assert.deepEqual(ownerState.tags, ['Personal']);
+    assert.deepEqual(editorState.tags, []);
+    assert.deepEqual(ownerState.tasks.find((item) => item.id === task.data.id).tags, ['Editor label']);
+    assert.deepEqual(editorState.tasks.find((item) => item.id === task.data.id).tags, ['Editor label']);
+
+    await owner('POST', '/api/tags', { name: 'Owner label' });
+    await owner('DELETE', '/api/tags/Personal');
+    const afterRegistryDelete = (await owner('GET', `/api/tasks/${task.data.id}`)).data;
+    assert.deepEqual(afterRegistryDelete.tags, ['Editor label']);
   } finally {
     await srv.close();
   }
