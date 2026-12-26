@@ -150,6 +150,10 @@ change it, protected API routes return `403 PASSWORD_CHANGE_REQUIRED`.
 | `GET` | `/api/state` | Full task/day/tag/project state for the user |
 | `GET` | `/api/events` | SSE stream of `data-changed` events |
 
+Refresh events contain only a timestamp and no resource or mutation details.
+The server closes a user's active streams after account deactivation or
+soft-deletion; clients must authenticate again to reconnect.
+
 Project comments in `/api/state` include `canEdit`, which is true only for the
 comment's author while they currently have owner/editor access. Viewers may add
 comments, but cannot edit or delete them.
@@ -279,8 +283,10 @@ Projects can have multiple owners, editors and viewers through
 `project_members`. `projects.user_id` remains the creator for compatibility;
 authorization uses membership roles. Tasks keep their creator in `user_id` and
 carry `ownerId` for explicit ownership transfer. `/api/state` includes projects
-with `role`, `members` and nested `comments`; project history is loaded on
-demand by the project window. Moving a task validates its final owner against
+with `role`, `capabilities`, `members` and nested `comments`; capabilities are
+derived by the server policy (`read`, `editTasks`, `manage`, `updateDescription`
+and `writePages`) for presentation and do not replace server-side checks.
+Project history is loaded on demand by the project window. Moving a task validates its final owner against
 the active destination project in the same transaction. Project owners and
 editors can transfer tasks to active members, including viewers. Only the task
 owner can detach a project task; detached tasks cannot be newly transferred to

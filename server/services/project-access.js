@@ -2,6 +2,22 @@
 
 /** Project membership and task-owner access helpers used by repository checks. */
 function createProjectAccess(db) {
+  /**
+   * Builds presentation capabilities from the same project role rules used by authorize.
+   * @param {string|null} role Current membership role.
+   * @returns {{read: boolean, editTasks: boolean, manage: boolean, updateDescription: boolean, writePages: boolean}} UI capabilities.
+   */
+  function projectCapabilities(role) {
+    const canEdit = role === 'owner' || role === 'editor';
+    return {
+      read: !!role,
+      editTasks: canEdit,
+      manage: role === 'owner',
+      updateDescription: canEdit,
+      writePages: canEdit,
+    };
+  }
+
   async function roleFor(q, userId, projectId) {
     if (!userId || !projectId) return null;
     const r = await q.query(
@@ -125,6 +141,7 @@ function createProjectAccess(db) {
     canReadProject, canEditProjectTasks, canManageProject, lockTaskProjectTx, lockProjectTx,
     canReadTask, canEditTask, canDeleteTask, canTransferTask,
     membersFor,
+    projectCapabilities,
   };
 }
 module.exports = { createProjectAccess };

@@ -87,7 +87,7 @@ export function installOverlayFn02(__ctx) {
       row.querySelector('.check').onclick = (e) => {
         // Never let a checkbox click fall through to the task row.
         e.stopPropagation();
-        const canComplete = project.role !== 'viewer' || t.owned;
+        const canComplete = project.capabilities?.editTasks || t.owned;
         if (!canComplete) return;
         if (t.done) __ctx.reopenTask(t); else __ctx.completeTask(t);
         __ctx.render();
@@ -119,7 +119,7 @@ export function installOverlayFn02(__ctx) {
         { key: 'open', label: __ctx.tr('Offen'), dot: 'accent', tasks: open.filter((t) => t.list !== 'working' && !isOverdue(t) && !isDueToday(t)) },
         { key: 'done', label: __ctx.tr('ERLEDIGT'), dot: 'done', tasks: done },
       ];
-      const canTransfer = project.role === 'owner' || project.role === 'editor';
+      const canTransfer = project.capabilities?.editTasks;
       for (const g of groups) {
         if (!g.tasks.length) continue;
         const group = document.createElement('div');

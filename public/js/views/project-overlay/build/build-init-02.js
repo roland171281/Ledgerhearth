@@ -30,12 +30,12 @@ export function runBuildInit02(__ctx, __lc) {
         __lc.els.bindMembersPanel = () => {
           const panel = __lc.els.membersHost?.querySelector('[data-el="membersPanel"]');
           panel?.addEventListener('click', () => {
-            if (__ctx.projectById(__ctx.openId)?.role === 'owner') __ctx.openShareDialog(__ctx.projectById(__ctx.openId));
+            if (__ctx.projectById(__ctx.openId)?.capabilities?.manage) __ctx.openShareDialog(__ctx.projectById(__ctx.openId));
           });
           panel?.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              if (__ctx.projectById(__ctx.openId)?.role === 'owner') __ctx.openShareDialog(__ctx.projectById(__ctx.openId));
+              if (__ctx.projectById(__ctx.openId)?.capabilities?.manage) __ctx.openShareDialog(__ctx.projectById(__ctx.openId));
             }
           });
         };

@@ -120,6 +120,7 @@ Use the existing C8 tooling with explicit authorization includes and native per-
 - Remove permissive optional access and assignment fallbacks; preserve public imports by delegating through the central policy.
 - Make search and link visibility use the same central predicate as direct reads.
 - Return capabilities to the frontend and remove conflicting role inference there.
+- Implemented slice: project responses now include read, task-edit, manage, description-update and page-write capabilities derived by the shared project policy. Project overlays use those capabilities for owner/editor/viewer controls; owner/editor/viewer/outsider capability matrices are tested.
 
 ### Phase 3 — Data and History Safety
 

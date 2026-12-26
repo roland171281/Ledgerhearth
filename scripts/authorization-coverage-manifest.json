@@ -61,6 +61,11 @@
           "decision": "deny"
         },
         {
+          "id": "policy.project-ui.capabilities",
+          "test": "project capabilities match the owner, editor, viewer and outsider policy",
+          "decision": "allow"
+        },
+        {
           "id": "policy.worklog.viewer-access",
           "test": "shared authorization policy covers project and task action decisions",
           "decision": "allow"

@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createSubtaskRepo } = require('../server/repositories/subtask-repo');
 const { createProjectRepo } = require('../server/repositories/project-repo');
+const projectCapabilities = require('../server/services/project-access').createProjectAccess({}).projectCapabilities;
 
 test('subtask repository rejects incomplete authorization dependencies', () => {
   assert.throws(() => createSubtaskRepo({}, {}), TypeError);
@@ -112,6 +113,7 @@ test('project repository covers assignment guards and unique-race translation', 
   const access = {
     async roleFor() { return projectRole; },
     async membersFor() { return []; },
+    projectCapabilities,
     async lockProjectTx() {},
     async authorize(_q, { action }) { return action === 'project.description.update' && projectRole !== null; },
   };
@@ -203,7 +205,6 @@ test('project repository covers assignment guards and unique-race translation', 
   projectRole = 'owner';
   assert.equal((await repo.completeProject('u1', 'p1')).blocked, undefined);
 });
-
 test('project membership repository covers invalid roles, conflicts and lifecycle guards', async () => {
   let role = 'owner';
   let actorActive = true;
@@ -263,7 +264,7 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
       return { rows: [] };
     },
   };
-  const access = { async roleFor() { return role; }, async membersFor() { return []; } };
+  const access = { async roleFor() { return role; }, async membersFor() { return []; }, projectCapabilities };
   const repo = createProjectRepo(db, { access });
 
   projectRow = null;
@@ -306,7 +307,6 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
   projectUpdateError = null;
   assert.equal((await repo.reopenProject('u1', 'p1')).id, 'p1');
   projectRow.status = 'active';
-
   updateCount = 0;
   assert.equal((await repo.archiveProject('u1', 'p1')).status, 'active');
   updateCount = 1;

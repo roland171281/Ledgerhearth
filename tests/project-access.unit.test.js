@@ -17,6 +17,22 @@ function makeAccess(rowsBySql = {}) {
 const ROLE_SQL = 'SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2';
 const TASK_SQL = 'SELECT id, user_id, owner_id, project_id FROM tasks WHERE id = $1';
 
+test('project capabilities match the owner, editor, viewer and outsider policy', () => {
+  const { access } = makeAccess();
+  assert.deepEqual(access.projectCapabilities('owner'), {
+    read: true, editTasks: true, manage: true, updateDescription: true, writePages: true,
+  });
+  assert.deepEqual(access.projectCapabilities('editor'), {
+    read: true, editTasks: true, manage: false, updateDescription: true, writePages: true,
+  });
+  assert.deepEqual(access.projectCapabilities('viewer'), {
+    read: true, editTasks: false, manage: false, updateDescription: false, writePages: false,
+  });
+  assert.deepEqual(access.projectCapabilities(null), {
+    read: false, editTasks: false, manage: false, updateDescription: false, writePages: false,
+  });
+});
+
 test('project access handles missing IDs and project membership roles', async () => {
   const { access, q } = makeAccess({ [ROLE_SQL]: [{ role: 'editor' }] });
   assert.equal(await access.roleFor(q, null, 'p1'), null);

@@ -54,8 +54,14 @@ test('Projects sharing: owners, editors, viewers and explicit task owner transfe
 
     const bobProjects = await bobClient('GET', '/api/projects');
     assert.equal(bobProjects.data.projects.find((p) => p.id === project.id).role, 'owner');
+    assert.deepEqual(bobProjects.data.projects.find((p) => p.id === project.id).capabilities, {
+      read: true, editTasks: true, manage: true, updateDescription: true, writePages: true,
+    });
     const carolProjects = await carolClient('GET', '/api/projects');
     assert.equal(carolProjects.data.projects.find((p) => p.id === project.id).role, 'viewer');
+    assert.deepEqual(carolProjects.data.projects.find((p) => p.id === project.id).capabilities, {
+      read: true, editTasks: false, manage: false, updateDescription: false, writePages: false,
+    });
 
     // Creator keeps ownership of a task inside a shared project.
     const task = (await bobClient('POST', '/api/tasks', { title: 'Von Bob', projectId: project.id })).data;

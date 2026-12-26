@@ -33,7 +33,7 @@ export function installBuildFn01(__ctx, __lc) {
           e.stopPropagation();
           const btn = e.currentTarget;
           const p = __ctx.projectById(__ctx.openId);
-          if (!p || !['owner', 'editor'].includes(p.role) || __lc.descMode !== 'single') return;
+          if (!p?.capabilities?.writePages || __lc.descMode !== 'single') return;
           btn.disabled = true;
           try {
             const page = await __ctx.api.createProjectPage(p.id, { title: __ctx.tr('Neue Seite'), content: '' });
@@ -56,7 +56,7 @@ export function installBuildFn01(__ctx, __lc) {
           const host = __lc.q('[data-testid="project-description"]');
           const pages = project.pages || [];
           const mode = pages.length ? 'pages' : 'single';
-          const canWrite = project.role === 'owner' || project.role === 'editor';
+          const canWrite = project.capabilities?.updateDescription && project.capabilities?.writePages;
           if (mode === __lc.descMode) {
             if (__lc.els.descAddPage) __lc.els.descAddPage.hidden = !(canWrite && mode === 'single');
             if (mode === 'pages' && __lc.pagesEditor) __lc.pagesEditor.setPages(pages);

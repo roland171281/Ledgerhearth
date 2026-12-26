@@ -31,7 +31,10 @@ function installProjectRepoFn01(__ctx) {
         [userId, projectId]
       );
       const project = __ctx.mapProjectRow(r.rows[0]);
-      if (project) project.members = await __ctx.access.membersFor(tx, projectId);
+      if (project) {
+        project.capabilities = __ctx.access.projectCapabilities(project.role);
+        project.members = await __ctx.access.membersFor(tx, projectId);
+      }
       return project;
     }
   
@@ -69,7 +72,10 @@ function installProjectRepoFn01(__ctx) {
         [userId]
       );
       const rows = r.rows.map(__ctx.mapProjectRow);
-      for (const project of rows) project.members = await __ctx.access.membersFor(__ctx.db, project.id);
+      for (const project of rows) {
+        project.capabilities = __ctx.access.projectCapabilities(project.role);
+        project.members = await __ctx.access.membersFor(__ctx.db, project.id);
+      }
       return rows;
     }
   
@@ -81,7 +87,10 @@ function installProjectRepoFn01(__ctx) {
         [userId, projectId]
       );
       const project = __ctx.mapProjectRow(r.rows[0]);
-      if (project) project.members = await __ctx.access.membersFor(__ctx.db, projectId);
+      if (project) {
+        project.capabilities = __ctx.access.projectCapabilities(project.role);
+        project.members = await __ctx.access.membersFor(__ctx.db, projectId);
+      }
       return project;
     }
   
