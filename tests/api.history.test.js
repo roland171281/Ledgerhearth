@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { startTestServer, createCookieClient } = require('./helpers/test-server');
+const { startTestServer, createCookieClient, createLoggedInClient } = require('./helpers/test-server');
 
 test('History/Trash: Revisionen, Koaleszenz, Restore und Papierkorb', async () => {
   // History is the safety net before refactoring: every revision must remain reconstructible.
@@ -317,4 +317,29 @@ test('Trash purge deletes the lifecycle only for its deleting actor', async () =
   } finally {
     await srv.close();
   }
+});
+
+test('Authorization matrix: task history and trash hide unreadable project associations', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = createCookieClient(srv.baseUrl);
+  await alice('POST', '/api/auth/setup', { username: 'alice', password: 'secret' });
+  const bob = (await createLoggedInClient(srv, { username: 'bob', password: 'secret' })).client;
+  const project = (await alice('POST', '/api/projects', { name: 'Private association' })).data;
+  await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'owner' });
+  const task = (await alice('POST', '/api/tasks', { title: 'Owned task' })).data;
+  assert.equal((await alice('PATCH', `/api/tasks/${task.id}`, { projectId: project.id })).status, 200);
+  await srv.db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [project.id, task.ownerId]);
+
+  const ownerHistory = await alice('GET', `/api/tasks/${task.id}/history`);
+  assert.equal(ownerHistory.status, 200);
+  assert.equal(ownerHistory.data.history[0].snapshot.projectId, null);
+  assert.equal(ownerHistory.data.history[0].changes.projectId.new, null);
+  const memberHistory = await bob('GET', `/api/tasks/${task.id}/history`);
+  assert.equal(memberHistory.data.history[0].snapshot.projectId, project.id);
+  assert.equal(memberHistory.data.history[0].changes.projectId.new, project.id);
+
+  assert.equal((await alice('DELETE', `/api/tasks/${task.id}`)).status, 200);
+  const trash = await alice('GET', '/api/trash');
+  assert.equal(trash.data.deleted[0].snapshot.projectId, null);
 });

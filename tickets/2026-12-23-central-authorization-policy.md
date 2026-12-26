@@ -133,6 +133,7 @@ Use the existing C8 tooling with explicit authorization includes and native per-
 - Implemented slice: project-time extras remain personal after membership removal. Assigning or replacing a project association requires current membership inside the write transaction; `/api/state` hides an unreadable historical project ID while retaining the actor's entry, and the actor can clear that association. API tests and PostgreSQL 17 races cover both write/removal orderings.
 - Implemented slice: shared task labels now live in task-scoped storage, independent of personal registries. The migration unions and case-insensitively deduplicates legacy links, task writes and restores update labels directly, and registry rename/merge/delete no longer changes shared labels. API and migration tests cover editor writes and persistence after registry changes.
 - Implemented slice: a task owner whose project association is no longer readable sees the task as detached in direct task reads, state and search. Project filtering excludes that hidden association; current members retain the project metadata. API regression coverage verifies both sides.
+- Implemented slice: the same detached projection applies to task history and trash snapshots, including `projectId` change values; current project members retain the association. API regression coverage verifies both readers.
 
 ### Phase 4 — Regression Coverage and Migration Cleanup
 

@@ -18,6 +18,28 @@ function createHistoryRepo(db) {
     return keys.length === 1 && keys[0] === 'work';
   }
 
+  async function readableProjectIds(userId, snapshots) {
+    const projectIds = [...new Set(snapshots.map((snapshot) => snapshot?.projectId).filter(Boolean))];
+    if (!projectIds.length) return new Set();
+    const result = await db.query(
+      'SELECT project_id FROM project_members WHERE user_id = $1 AND project_id = ANY($2::text[])',
+      [userId, projectIds]
+    );
+    return new Set(result.rows.map((row) => row.project_id));
+  }
+
+  function projectIdForReader(projectId, readableIds) {
+    return projectId && readableIds.has(projectId) ? projectId : null;
+  }
+
+  function concealHistoryProject(changes, snapshot, readableIds) {
+    if (snapshot.projectId) snapshot.projectId = projectIdForReader(snapshot.projectId, readableIds);
+    if (changes.projectId) {
+      changes.projectId.old = projectIdForReader(changes.projectId.old, readableIds);
+      changes.projectId.new = projectIdForReader(changes.projectId.new, readableIds);
+    }
+  }
+
   async function buildTaskSnapshotTx(tx, userId, taskId) {
     const tR = await tx.query('SELECT * FROM tasks WHERE id = $1', [taskId]);
     const row = tR.rows[0];
@@ -140,6 +162,7 @@ function createHistoryRepo(db) {
     const hiddenUserIds = new Set(r.rows
       .filter((row) => row.user_id !== userId && isPrivateWorkOnlyRevision(parseJsonCol(row.changes)))
       .map((row) => row.user_id));
+    const readableIds = await readableProjectIds(userId, r.rows.map((row) => parseJsonCol(row.snapshot)));
     const visible = r.rows.flatMap((row) => {
       const changes = parseJsonCol(row.changes);
       const snapshot = parseJsonCol(row.snapshot);
@@ -151,6 +174,7 @@ function createHistoryRepo(db) {
         snapshot.workHours = {};
         delete changes.work;
       }
+      concealHistoryProject(changes, snapshot, readableIds);
       return [{
         id: row.id,
         taskId: row.task_id,
@@ -184,12 +208,14 @@ function createHistoryRepo(db) {
        LIMIT 50`,
       [userId]
     );
+    const readableIds = await readableProjectIds(userId, r.rows.map((row) => parseJsonCol(row.snapshot)));
     return r.rows.map((row) => {
       const snapshot = parseJsonCol(row.snapshot);
       if (row.user_id !== userId) {
         snapshot.workDays = [];
         snapshot.workHours = {};
       }
+      snapshot.projectId = projectIdForReader(snapshot.projectId, readableIds);
       return {
         taskId: row.task_id,
         historyId: row.id,

@@ -241,7 +241,8 @@
       ],
       "rationale": "History and trash visibility are tested with multiple actors, including private work-log-only revision timing.",
       "cases": [
-        { "id": "history.worklog-only-private", "test": "Authorization matrix: other readers do not see work-log-only history timing", "decision": "deny" }
+        { "id": "history.worklog-only-private", "test": "Authorization matrix: other readers do not see work-log-only history timing", "decision": "deny" },
+        { "id": "history.owned-task.projects-hidden", "test": "Authorization matrix: task history and trash hide unreadable project associations", "decision": "deny" }
       ]
     },
     {
