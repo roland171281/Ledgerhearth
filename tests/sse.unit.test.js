@@ -44,3 +44,21 @@ test('SSE hub isolates users, excludes matching client, cleans disconnects and c
   hub.broadcast('user-a', 'after-shutdown', {});
   assert.equal(a.writes.length, before);
 });
+
+test('SSE hub closes only the selected user streams', () => {
+  const hub = createSseHub();
+  const revoked = client();
+  const sameUser = client();
+  const otherUser = client();
+  hub.subscribe(revoked.req, revoked.res, 'revoked');
+  hub.subscribe(sameUser.req, sameUser.res, 'revoked');
+  hub.subscribe(otherUser.req, otherUser.res, 'other');
+
+  hub.closeUser('revoked');
+  hub.broadcast('revoked', 'after-revocation');
+  assert.equal(revoked.res.ended, true);
+  assert.equal(sameUser.res.ended, true);
+  assert.equal(otherUser.res.ended, undefined);
+  assert.equal(revoked.writes.some((frame) => frame.includes('after-revocation')), false);
+  hub.close();
+});

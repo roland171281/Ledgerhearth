@@ -70,6 +70,7 @@ function installAdminRoutesFn02(__ctx) {
         }
         if (wantsActive) {
           user = await __ctx.store.setUserActive(targetId, !!body.isActive);
+          if (!body.isActive) __ctx.sse.closeUser(targetId);
           await __ctx.audit({
             actorUserId: userId,
             targetUserId: targetId,
@@ -134,6 +135,7 @@ function installAdminRoutesFn02(__ctx) {
         const targetId = __ctx.decodeParam(m[1]);
         __ctx.assertNotSelf(targetId, userId, 'Du kannst dich nicht selbst löschen');
         await __ctx.store.softDeleteUser(targetId);
+        __ctx.sse.closeUser(targetId);
         await __ctx.audit({
           actorUserId: userId,
           targetUserId: targetId,

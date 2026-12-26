@@ -576,7 +576,19 @@
         "tests/sse.unit.test.js",
         "tests/sse.api.test.js"
       ],
-      "rationale": "Per-user event subscription and delivery isolation are covered by hub and API tests."
+      "rationale": "Per-user event subscription, delivery isolation, and account-revocation closure are covered by hub and API tests.",
+      "cases": [
+        {
+          "id": "account.deactivation.closes-sse",
+          "test": "SSE API closes a user stream after account deactivation",
+          "decision": "deny"
+        },
+        {
+          "id": "account.soft-delete.closes-sse",
+          "test": "SSE API closes a user stream after account soft deletion",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/routes/tag-routes.js",

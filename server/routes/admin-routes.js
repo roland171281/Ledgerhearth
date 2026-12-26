@@ -16,10 +16,11 @@ const { getBackupDir, setBackupDir } = require('../settings');
  */
 const UPGRADE_TAG_RE = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
-function createAdminRoutes({ store, db, updateChecker, systemStatus, upgradeClient, enforceUpgradeRateLimit }) {
+function createAdminRoutes({ store, db, sse, updateChecker, systemStatus, upgradeClient, enforceUpgradeRateLimit }) {
   const __ctx = {
     store,
     db,
+    sse,
     updateChecker,
     systemStatus,
     upgradeClient,
