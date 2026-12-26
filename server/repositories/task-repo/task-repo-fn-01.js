@@ -46,7 +46,7 @@ function installTaskRepoFn01(__ctx) {
           note: row.note || '',
           priority: Number(row.priority) || 5,
           prevList: row.prev_list || undefined,
-          projectId: row.project_id || null,
+          projectId: projectRoleById.has(row.project_id) ? row.project_id : null,
           ownerId: row.owner_id || row.user_id || null,
           ownerName: row.owner_name || '',
           createdBy: row.user_id || null,

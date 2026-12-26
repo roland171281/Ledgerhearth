@@ -72,3 +72,34 @@ test('Search API: rejects unauthenticated requests', async (t) => {
   const client = createCookieClient(srv.baseUrl);
   assert.equal((await client('GET', '/api/search?q=anything')).status, 401);
 });
+
+test('Authorization matrix: owned tasks hide unreadable project metadata as detached', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = createCookieClient(srv.baseUrl);
+  await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' });
+  const bob = (await createLoggedInClient(srv, { username: 'bob', password: 'geheim' })).client;
+  const project = (await alice('POST', '/api/projects', { name: 'Hidden project name' })).data;
+  await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'owner' });
+  const task = (await alice('POST', '/api/tasks', {
+    title: 'Owned legacy task', note: '<p>orphanvisiblepolicy</p>', projectId: project.id,
+  })).data;
+
+  await srv.db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [project.id, task.ownerId]);
+
+  const direct = await alice('GET', `/api/tasks/${task.id}`);
+  assert.equal(direct.status, 200);
+  assert.equal(direct.data.projectId, null);
+  const state = await alice('GET', '/api/state');
+  assert.equal(state.data.tasks.find((item) => item.id === task.id).projectId, null);
+  const search = await alice('GET', '/api/search?q=orphanvisiblepolicy');
+  assert.equal(search.data.results[0].projectId, null);
+  assert.equal(search.data.results[0].projectName, '');
+  const scoped = await alice('GET', `/api/search?q=orphanvisiblepolicy&projectId=${project.id}`);
+  assert.equal(scoped.data.counts.task, 0);
+  assert.deepEqual(scoped.data.results, []);
+
+  const sharedTask = await bob('GET', `/api/tasks/${task.id}`);
+  assert.equal(sharedTask.data.projectId, project.id);
+  assert.equal((await bob('GET', `/api/search?q=orphanvisiblepolicy`)).data.results[0].projectName, 'Hidden project name');
+});

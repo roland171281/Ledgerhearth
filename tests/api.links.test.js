@@ -126,6 +126,36 @@ test('Links API: internal targets, forward links, backlinks and ACL filtering', 
   assert.equal(unchangedDescription.data.description, '<p>Ohne Link</p>');
 });
 
+test('Authorization matrix: link targets hide unreadable project metadata from task owners', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const { alice, bob } = await setupUsers(srv);
+  const project = (await alice('POST', '/api/projects', { name: 'Hidden link project' })).data;
+  await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'owner' });
+  const task = (await alice('POST', '/api/tasks', {
+    title: 'Orphan link target', projectId: project.id,
+  })).data;
+  const source = (await alice('POST', '/api/tasks', {
+    title: 'Orphan link source', note: `<p><a href="#task-${task.id}">target</a></p>`,
+  })).data;
+  await srv.db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [project.id, task.ownerId]);
+
+  const resolved = await alice('GET', `/api/link-targets/resolve?type=task&id=${task.id}`);
+  assert.equal(resolved.data.target.projectId, null);
+  assert.equal(resolved.data.target.projectName, '');
+  const targets = await alice('GET', `/api/link-targets?types=task&q=Orphan%20link%20target`);
+  const target = targets.data.targets.find((item) => item.id === task.id);
+  assert.equal(target.projectId, null);
+  assert.equal(target.projectName, '');
+  const forward = await alice('GET', `/api/links?fromType=task&fromId=${source.id}`);
+  assert.equal(forward.data.links[0].target.projectId, null);
+  assert.equal(forward.data.links[0].target.projectName, '');
+
+  const memberTarget = await bob('GET', `/api/link-targets/resolve?type=task&id=${task.id}`);
+  assert.equal(memberTarget.data.target.projectId, project.id);
+  assert.equal(memberTarget.data.target.projectName, 'Hidden link project');
+});
+
 test('Links API: revoked targets, cleanup and idempotent backfill', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

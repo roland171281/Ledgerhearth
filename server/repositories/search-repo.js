@@ -2,6 +2,9 @@
 
 /** Full-text search repository with live authorization filtering. */
 const SEARCH_TYPES = ['task', 'comment', 'day_note', 'project', 'project_page', 'project_comment'];
+const VISIBLE_PROJECT_ID = `CASE WHEN EXISTS (
+  SELECT 1 FROM project_members pm WHERE pm.project_id = d.project_id AND pm.user_id = $1
+) THEN d.project_id ELSE NULL END`;
 const VISIBLE_TO_USER = `(
   (d.source_type = 'task' AND EXISTS (
     SELECT 1 FROM tasks t WHERE t.id = d.source_id
@@ -49,8 +52,10 @@ function createSearchRepo(db) {
     const start = Math.max(0, Math.min(1000, Number(offset) || 0));
     const result = await db.query(
       `WITH query AS (SELECT to_tsquery('simple', $2) AS terms)
-       SELECT d.source_type, d.source_id, d.project_id, d.title, d.body, d.changed_at,
-              p.name AS project_name, c.task_id, dy.work_date,
+       SELECT d.source_type, d.source_id, ${VISIBLE_PROJECT_ID} AS visible_project_id,
+              d.title, d.body, d.changed_at,
+              CASE WHEN ${VISIBLE_PROJECT_ID} IS NULL THEN '' ELSE p.name END AS project_name,
+              c.task_id, dy.work_date,
               ts_rank(d.search_vector, query.terms) AS score
        FROM search_documents d CROSS JOIN query
        LEFT JOIN projects p ON p.id = d.project_id
@@ -61,7 +66,7 @@ function createSearchRepo(db) {
          AND d.search_vector @@ query.terms
          AND ${VISIBLE_TO_USER}
          AND ($3::text[] IS NULL OR d.source_type = ANY($3::text[]))
-         AND ($4::text IS NULL OR d.project_id = $4)
+         AND ($4::text IS NULL OR ${VISIBLE_PROJECT_ID} = $4)
        ORDER BY score DESC, d.changed_at DESC, d.source_type ASC, d.source_id ASC
        LIMIT $5 OFFSET $6`,
       [userId, tsquery, types && types.length ? types : null, projectId, maxResults, start]
@@ -73,7 +78,7 @@ function createSearchRepo(db) {
        WHERE numnode(query.terms) > 0
          AND d.search_vector @@ query.terms
          AND ${VISIBLE_TO_USER}
-         AND ($3::text IS NULL OR d.project_id = $3)
+         AND ($3::text IS NULL OR ${VISIBLE_PROJECT_ID} = $3)
        GROUP BY d.source_type`,
       [userId, tsquery, projectId]
     );
@@ -84,7 +89,7 @@ function createSearchRepo(db) {
       type: row.source_type,
       title: row.title || '',
       snippet: makeSnippet(row.body || row.title, queryText),
-      projectId: row.project_id || null,
+      projectId: row.visible_project_id || null,
       projectName: row.project_name || '',
       taskId: row.task_id || null,
       workDate: row.work_date || null,

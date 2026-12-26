@@ -350,7 +350,14 @@
       "tests": [
         "tests/api.search.test.js"
       ],
-      "rationale": "Search visibility and project-member filtering are tested through REST."
+      "rationale": "Search visibility and project-member filtering are tested through REST.",
+      "cases": [
+        {
+          "id": "search.owned-task.projects-hidden",
+          "test": "Authorization matrix: owned tasks hide unreadable project metadata as detached",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/repositories/project-repo.js",
@@ -396,7 +403,14 @@
       "tests": [
         "tests/api.links.test.js"
       ],
-      "rationale": "Link listing and backlink visibility are exercised through the API."
+      "rationale": "Link listing and backlink visibility are exercised through the API.",
+      "cases": [
+        {
+          "id": "links.owned-task.projects-hidden",
+          "test": "Authorization matrix: link targets hide unreadable project metadata from task owners",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/routes/task-routes.js",

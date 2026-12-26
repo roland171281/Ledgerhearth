@@ -45,6 +45,10 @@ function installLinkServiceQueries(__ctx) {
       allowed = !!row && await __ctx.access.canReadProject(q, userId, row.project_id);
     }
     if (!row || !allowed) return null;
+    if (objectType === 'task' && row.project_id &&
+        !(await __ctx.access.canReadProject(q, userId, row.project_id))) {
+      row = { ...row, project_id: null, project_name: '' };
+    }
 
     const input = {
       content: row.content || '',
@@ -90,7 +94,13 @@ function installLinkServiceQueries(__ctx) {
 
     if (selected.includes('task')) {
       const result = await __ctx.db.query(
-        `SELECT t.id, t.title, t.project_id, p.name AS project_name
+        `SELECT t.id, t.title,
+                CASE WHEN EXISTS (
+                  SELECT 1 FROM project_members pm WHERE pm.project_id = t.project_id AND pm.user_id = $1
+                ) THEN t.project_id ELSE NULL END AS visible_project_id,
+                CASE WHEN EXISTS (
+                  SELECT 1 FROM project_members pm WHERE pm.project_id = t.project_id AND pm.user_id = $1
+                ) THEN p.name ELSE '' END AS project_name
          FROM tasks t
          LEFT JOIN projects p ON p.id = t.project_id
          WHERE (COALESCE(t.owner_id, t.user_id) = $1
@@ -100,7 +110,7 @@ function installLinkServiceQueries(__ctx) {
         [userId, query]
       );
       for (const row of result.rows) {
-        targets.push({ type: 'task', id: row.id, title: row.title || '', projectId: row.project_id || null, projectName: row.project_name || '' });
+        targets.push({ type: 'task', id: row.id, title: row.title || '', projectId: row.visible_project_id || null, projectName: row.project_name || '' });
       }
     }
     if (selected.includes('project')) {
