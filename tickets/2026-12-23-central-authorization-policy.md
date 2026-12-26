@@ -124,7 +124,7 @@ Use the existing C8 tooling with explicit authorization includes and native per-
 ### Phase 3 — Data and History Safety
 
 - Enforce project/owner invariants against the final task state.
-- Implemented slice: task moves and transfers now validate the final owner against an active destination project and membership in the same transaction. Project task owners may detach; editors may not. Active viewers may receive project tasks, while inactive owners and new detached transfers are rejected. `ownerId: null` clears an explicit transfer back to the creator, only when that creator is still an active member of the active project. API and strict coverage cases cover these rules; PostgreSQL assignment/revocation races remain open.
+- Implemented slice: task moves and transfers now validate the final owner against an active destination project and membership in the same transaction. Project task owners may detach; editors may not. Active viewers may receive project tasks, while inactive owners and new detached transfers are rejected. `ownerId: null` clears an explicit transfer back to the creator, only when that creator is still an active member of the active project. API and strict coverage cases cover these rules; PostgreSQL 17 tests exercise both assignment/member-removal orderings.
 - Bind attachments to the selected scope and enforce matching read, upload, download, and revocation rules.
 - Resolve history snapshot identity and protect actor-private work-log data on list and restore.
 - Make last-owner membership updates atomic.

@@ -224,6 +224,29 @@ async function assertConcurrentPageUpdatesConflict(store, db, project, owner, ed
   assert.ok(['First concurrent title', 'Second concurrent title'].includes(current.find((item) => item.id === page.id).title));
 }
 
+async function assertTaskTransferRevocationOrder(store, db, project, owner, member, applicationName) {
+  const transferFirstTask = await store.createTask(owner.id, { title: 'Transfer before revoke', projectId: project.id });
+  const transferFirst = await queueUnderProjectLock(db, project.id, applicationName, [
+    () => store.updateTask(owner.id, transferFirstTask.id, { ownerId: member.id }),
+    () => store.removeMember(owner.id, project.id, member.id),
+  ]);
+  assert.equal(transferFirst[0].status, 'fulfilled');
+  assert.equal(transferFirst[1].reason?.code, 'PROJECT_MEMBER_HAS_TASKS');
+  assert.equal((await store.getTaskById(owner.id, transferFirstTask.id)).ownerId, member.id);
+  await store.updateTask(owner.id, transferFirstTask.id, { ownerId: owner.id });
+
+  const revokeFirstTask = await store.createTask(owner.id, { title: 'Revoke before transfer', projectId: project.id });
+  const revokeFirst = await queueUnderProjectLock(db, project.id, applicationName, [
+    () => store.removeMember(owner.id, project.id, member.id),
+    () => store.updateTask(owner.id, revokeFirstTask.id, { ownerId: member.id }),
+  ]);
+  assert.equal(revokeFirst[0].value, true);
+  assert.equal(revokeFirst[1].status, 'rejected');
+  assert.equal(revokeFirst[1].reason.code, 'VALIDATION_ERROR');
+  assert.equal((await store.getTaskById(owner.id, revokeFirstTask.id)).ownerId, owner.id);
+  await store.addMember(owner.id, project.id, { username: member.username, role: 'editor' });
+}
+
 async function assertOppositeProjectMoves(store, db, owner, firstProject, suffix, applicationName) {
   const secondProject = await store.createProject(owner.id, { name: `Authorization move ${suffix}` });
   const firstTask = await store.createTask(owner.id, { title: 'First move', projectId: firstProject.id });
@@ -327,6 +350,7 @@ test('PostgreSQL serializes task and project authorization races', {
     const project = await createSharedProject(store, alice, bob, suffix);
     projects.push(project.id);
     projects.push(await assertOppositeProjectMoves(store, db, alice, project, suffix, applicationName));
+    await assertTaskTransferRevocationOrder(store, db, project, alice, bob, applicationName);
     await assertWorkLogDeleteOrder(store, db, project, alice.id, bob.id, applicationName, false);
     await assertWorkLogDeleteOrder(store, db, project, alice.id, bob.id, applicationName, true);
     await assertAttachmentDeleteOrder(store, db, project, alice.id, applicationName, false);

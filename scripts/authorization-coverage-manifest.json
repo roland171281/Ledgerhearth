@@ -90,6 +90,16 @@
           "decision": "allow"
         },
         {
+          "id": "task.assignment.transfer-before-revoke",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "allow"
+        },
+        {
+          "id": "task.assignment.revoke-before-transfer",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
+        },
+        {
           "id": "task.assignment.owner-destination-denied",
           "test": "task assignment denies moves that leave the owner outside the destination",
           "decision": "deny"
