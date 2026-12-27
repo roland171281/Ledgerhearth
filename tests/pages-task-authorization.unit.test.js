@@ -154,7 +154,6 @@ test('pages repositories cover document format conflicts, fallback conversion an
   page = { ...page, content_format: 'blocks', content_doc: null };
   await assert.rejects(() => repo.updatePage('u1', 'legacy', { content: '<p>Bad</p>' }), { status: 400 });
   await assert.rejects(() => repo.updatePage('u1', 'legacy', { contentFormat: 'html' }), { status: 400 });
-
   insertError = { code: '23503', message: 'foreign key constraint' };
   await assert.rejects(() => repo.createPage('u1', 'u1', { title: 'Race' }), { status: 404 });
   insertError = { message: 'foreign key constraint' };
@@ -268,10 +267,7 @@ test('task repository denies transfer when the transfer capability is absent', a
     projectMembershipPredicate,
     async lockTaskProjectTx() {},
     async lockTaskAccessTx() {},
-    async canEditTask() { return true; },
-    async canTransferTask() { return canTransfer; },
-    async authorize() { return canTransfer; },
-    async canDeleteTask() { return canDelete; },
+    async authorize(_tx, { action }) { return action === 'task.edit' || (action === 'task.delete' ? canDelete : canTransfer); },
     async taskRow() { return taskRow; },
   };
   const tags = {
@@ -292,7 +288,10 @@ test('task repository denies transfer when the transfer capability is absent', a
   assert.equal(mutations.some((sql) => sql.startsWith('UPDATE tasks')), false,
     'a denied owner transfer must not update the task');
   const linkedRepo = createTaskRepo(db, {
-    history, tags, projects, access: { ...access, async canTransferTask() { return true; }, async authorize() { return true; } },
+    history, tags, projects, access: {
+      ...access,
+      async authorize(_tx, { action }) { return action === 'task.edit' || (action === 'task.delete' ? canDelete : true); },
+    },
     links: { async syncSource() {}, async cleanupObject() { cleanupWrites.push('cleanup'); } },
   });
   assert.equal(await linkedRepo.createTask('u1', {
@@ -384,9 +383,10 @@ test('task writes recheck access after acquiring the lifecycle lock', async () =
       async lockTaskAccessTx(tx, taskId) {
         await tx.query('SELECT task_id FROM task_lifecycle_locks WHERE task_id = $1 FOR UPDATE', [taskId]);
       },
-      async canDeleteTask() { calls.push('authorization'); return canDelete; },
-      async canEditTask() { calls.push('authorization'); return canEdit; },
-      async authorize() { return false; },
+      async authorize(_tx, { action }) {
+        calls.push('authorization');
+        return action === 'task.edit' ? canEdit : canDelete;
+      },
     },
   });
 

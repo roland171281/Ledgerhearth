@@ -316,6 +316,16 @@
           "decision": "allow"
         },
         {
+          "id": "task.edit.repository-policy-action",
+          "test": "task assignment sends move, detach, transfer and owner-clear actions to policy",
+          "decision": "allow"
+        },
+        {
+          "id": "task.delete.repository-policy-action",
+          "test": "task assignment sends move, detach, transfer and owner-clear actions to policy",
+          "decision": "allow"
+        },
+        {
           "id": "task.assignment.noop-project-does-not-revalidate",
           "test": "task assignment sends move, detach, transfer and owner-clear actions to policy",
           "decision": "allow"

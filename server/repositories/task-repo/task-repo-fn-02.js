@@ -119,7 +119,9 @@ function installTaskRepoFn02(__ctx) {
       let changedProjectAssociation = false;
       return __ctx.db.transaction(async (tx) => {
         await __ctx.lockTaskAccessTx(tx, taskId, patch.projectId);
-        if (!(await __ctx.access.canEditTask(tx, userId, taskId))) return null;
+        if (!(await __ctx.access.authorize(tx, {
+          userId, action: 'task.edit', resource: { type: 'task', id: taskId },
+        }))) return null;
         const oldSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
         if (!oldSnap) return null;
         const task = await __ctx.access.taskRow(tx, taskId);
@@ -228,7 +230,9 @@ function installTaskRepoFn02(__ctx) {
     async function deleteTask(userId, taskId, actor = 'system') {
       return __ctx.db.transaction(async (tx) => {
         await __ctx.lockTaskAccessTx(tx, taskId);
-        if (!(await __ctx.access.canDeleteTask(tx, userId, taskId))) return false;
+        if (!(await __ctx.access.authorize(tx, {
+          userId, action: 'task.delete', resource: { type: 'task', id: taskId },
+        }))) return false;
         const oldSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
         if (!oldSnap) return false;
         const r = await tx.query('DELETE FROM tasks WHERE id = $1', [taskId]);

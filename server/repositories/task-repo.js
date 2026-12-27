@@ -22,7 +22,7 @@ const { parseJsonCol } = require('../services/history-service');
  * @param {{history: object, tags: object, projects: {assertAssignable: Function, assignableProjectId: Function}, access: {
  *   taskVisibilityPredicate: Function, projectMembershipPredicate: Function,
  *   lockTaskProjectTx: Function, lockTaskAccessTx: Function, authorize: Function,
- *   canDeleteTask: Function, canEditTask: Function, canTransferTask: Function, taskRow: Function
+ *   taskRow: Function
  * }, pages?: object|null, links?: object|null}} dependencies Repository collaborators.
  * @returns {object} Task repository methods.
  * @throws {TypeError} When project assignment guards or task access policy are missing.

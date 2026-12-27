@@ -18,7 +18,7 @@ test('task assignment sends move, detach, transfer and owner-clear actions to po
   const access = {
     taskVisibilityPredicate: () => 'TRUE', projectMembershipPredicate: () => 'TRUE',
     async lockTaskProjectTx() {}, async lockTaskAccessTx() {}, async taskRow() { return task; },
-    async authorize(_tx, request) { actions.push(request.action); return allowed; },
+    async authorize(_tx, request) { actions.push(request.action); return request.action === 'task.edit' || allowed; },
     async canEditTask() { return true; }, async canDeleteTask() { return true; }, async canTransferTask() { return true; },
   };
   const repo = createTaskRepo(db, {
@@ -32,12 +32,18 @@ test('task assignment sends move, detach, transfer and owner-clear actions to po
   await repo.updateTask('owner', 't1', { projectId: null });
   await repo.updateTask('owner', 't1', { ownerId: 'next-owner' });
   await repo.updateTask('owner', 't1', { ownerId: null });
-  assert.deepEqual(actions, ['task.move', 'task.detach', 'task.transfer', 'task.owner.clear']);
+  assert.deepEqual(actions, [
+    'task.edit', 'task.move', 'task.edit', 'task.detach',
+    'task.edit', 'task.transfer', 'task.edit', 'task.owner.clear',
+  ]);
   assert.equal(writes.some((sql) => sql.startsWith('UPDATE tasks')), true);
   const actionCount = actions.length;
   await repo.updateTask('owner', 't1', { projectId: 'p1', title: 'Same project' });
-  assert.equal(actions.length, actionCount);
+  assert.equal(actions.length, actionCount + 1);
+  assert.equal(actions.at(-1), 'task.edit');
   assert.equal(assignableCalls, 2);
+  assert.equal(await repo.deleteTask('owner', 't1'), false);
+  assert.equal(actions.at(-1), 'task.delete');
   allowed = false;
   assert.equal(await repo.updateTask('owner', 't1', { projectId: 'p2' }), null);
   await assert.rejects(() => repo.updateTask('owner', 't1', { projectId: null }), { status: 403 });
