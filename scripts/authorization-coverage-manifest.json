@@ -358,6 +358,7 @@
         "tests/api.day-extras.authorization.test.js",
         "tests/api.project-sharing.test.js",
         "tests/api.history.test.js",
+        "tests/diary-authorization.unit.test.js",
         "tests/authorization-postgres.test.js"
       ],
       "rationale": "Actor-owned work logs, transactional task lifecycle writes, and project-time projections are exercised with personal and shared tasks.",
@@ -370,6 +371,16 @@
         {
           "id": "worklog.membership-revocation-serialized",
           "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
+        },
+        {
+          "id": "worklog.set-selects-create-or-update-policy",
+          "test": "diary repository distinguishes work-log create from update policy actions",
+          "decision": "allow"
+        },
+        {
+          "id": "worklog.update-denied-before-write",
+          "test": "diary repository stops before writing when either work-log action is denied",
           "decision": "deny"
         },
         {

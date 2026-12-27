@@ -23,8 +23,13 @@ function createDiaryRepo(db, { history, policy, lockTaskAccessTx }) {
     if (!DATE_RE.test(String(workDate))) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Invalid date (YYYY-MM-DD expected)');
     return db.transaction(async (tx) => {
       await lockTaskAccessTx(tx, taskId);
+      const existing = await tx.query(
+        'SELECT 1 FROM work_logs WHERE user_id = $1 AND task_id = $2 AND work_date = $3',
+        [userId, taskId, workDate]
+      );
+      const action = existing.rows[0] ? 'worklog.update' : 'worklog.create';
       if (!(await policy.authorize(tx, {
-        userId, action: 'worklog.create', resource: { type: 'task', id: taskId },
+        userId, action, resource: { type: 'task', id: taskId },
       }))) return null;
       const oldSnap = await history.buildTaskSnapshotTx(tx, userId, taskId);
       if (!oldSnap) return null;
