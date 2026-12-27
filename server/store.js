@@ -42,10 +42,10 @@ function composeStoreParts(parts) {
  * MCP, scripts and tests. Repositories own SQL; services own pure domain logic.
  */
 function createStore(db) {
-  const tags = createTagRepo(db);
-  const history = createHistoryRepo(db);
-  const users = createUserRepo(db);
   const projectAccess = createProjectAccess(db);
+  const tags = createTagRepo(db);
+  const history = createHistoryRepo(db, { access: projectAccess });
+  const users = createUserRepo(db);
   const projectJournal = createProjectJournalRepo(db, { policy: projectAccess });
   const links = createLinkService(db, { access: projectAccess });
   const projects = createProjectRepo(db, { journal: projectJournal, access: projectAccess, links });

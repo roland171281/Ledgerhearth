@@ -12,7 +12,18 @@ const {
  * Trac-style task history: snapshots, revision writes/coalescing and queries.
  * All write helpers operate on a caller-provided transaction (`tx`).
  */
-function createHistoryRepo(db) {
+/**
+ * Creates task-history persistence and applies shared project visibility.
+ * @param {object} db Query-capable database handle.
+ * @param {{access: {projectIdsFor: Function}}} dependencies Central access policy.
+ * @returns {object} History and trash repository methods.
+ * @throws {TypeError} When the shared project visibility policy is missing.
+ */
+function createHistoryRepo(db, { access } = {}) {
+  if (typeof access?.projectIdsFor !== 'function') {
+    throw new TypeError('History repository requires the shared project visibility policy.');
+  }
+
   function isPrivateWorkOnlyRevision(changes) {
     const keys = Object.keys(changes);
     return keys.length === 1 && keys[0] === 'work';
@@ -21,11 +32,8 @@ function createHistoryRepo(db) {
   async function readableProjectIds(userId, snapshots) {
     const projectIds = [...new Set(snapshots.map((snapshot) => snapshot?.projectId).filter(Boolean))];
     if (!projectIds.length) return new Set();
-    const result = await db.query(
-      'SELECT project_id FROM project_members WHERE user_id = $1 AND project_id = ANY($2::text[])',
-      [userId, projectIds]
-    );
-    return new Set(result.rows.map((row) => row.project_id));
+    const readableIds = new Set(await access.projectIdsFor(db, userId));
+    return new Set(projectIds.filter((projectId) => readableIds.has(projectId)));
   }
 
   function projectIdForReader(projectId, readableIds) {
