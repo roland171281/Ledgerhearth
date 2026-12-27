@@ -121,7 +121,8 @@ function createProjectAccess(db) {
     }
     if (resource.type === 'task') {
       const taskActions = ['task.read', 'task.edit', 'task.transfer', 'task.delete',
-        'worklog.create', 'worklog.update', 'worklog.delete', 'task.attachment.upload'];
+        'worklog.create', 'worklog.update', 'worklog.delete', 'task.attachment.upload',
+        'task.comment.create', 'task.comment.update', 'task.comment.delete'];
       if (!taskActions.includes(action)) {
         throw new TypeError(`Unsupported task authorization action: ${action}`);
       }
@@ -131,7 +132,9 @@ function createProjectAccess(db) {
       if (action.startsWith('worklog.')) return !!role;
       if (action === 'task.attachment.upload') return role === 'owner' || role === 'editor';
       if (action === 'task.read') return !!role;
-      if (action === 'task.edit' || action === 'task.transfer') return role === 'owner' || role === 'editor';
+      if (action === 'task.edit' || action === 'task.transfer' || action.startsWith('task.comment.')) {
+        return role === 'owner' || role === 'editor';
+      }
       if (action === 'task.delete') return (task.owner_id || task.user_id) === userId;
     }
     throw new TypeError(`Unsupported authorization resource: ${resource.type}`);

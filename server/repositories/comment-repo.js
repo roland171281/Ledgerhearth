@@ -15,17 +15,17 @@ function createCommentRepo(db, { policy, lockTaskAccessTx } = {}) {
   if (!policy?.authorize || !lockTaskAccessTx) {
     throw new TypeError('createCommentRepo requires the authorization policy');
   }
-  async function canEditTask(tx, userId, taskId) {
+  async function authorizeCommentAction(tx, userId, taskId, action) {
     await lockTaskAccessTx(tx, taskId);
     return policy.authorize(tx, {
-      userId, action: 'task.edit', resource: { type: 'task', id: taskId },
+      userId, action, resource: { type: 'task', id: taskId },
     });
   }
   async function addComment(userId, taskId, input = {}) {
     const text = String(input.text || '').trim();
     if (!text) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Leerer Kommentar');
     return db.transaction(async (tx) => {
-      if (!(await canEditTask(tx, userId, taskId))) return null;
+      if (!(await authorizeCommentAction(tx, userId, taskId, 'task.comment.create'))) return null;
       const id = input.id ? String(input.id) : uid('c');
       const createdAt = input.createdAt || new Date().toISOString();
       await tx.query(
@@ -42,7 +42,7 @@ function createCommentRepo(db, { policy, lockTaskAccessTx } = {}) {
     return db.transaction(async (tx) => {
       const current = await tx.query('SELECT task_id FROM comments WHERE id = $1 AND user_id = $2', [commentId, userId]);
       const taskId = current.rows[0]?.task_id;
-      if (!taskId || !(await canEditTask(tx, userId, taskId))) return null;
+      if (!taskId || !(await authorizeCommentAction(tx, userId, taskId, 'task.comment.update'))) return null;
       const r = await tx.query(
         `UPDATE comments SET text = $1
          WHERE id = $2 AND user_id = $3 AND task_id = $4
@@ -58,7 +58,7 @@ function createCommentRepo(db, { policy, lockTaskAccessTx } = {}) {
     return db.transaction(async (tx) => {
       const current = await tx.query('SELECT task_id FROM comments WHERE id = $1 AND user_id = $2', [commentId, userId]);
       const taskId = current.rows[0]?.task_id;
-      if (!taskId || !(await canEditTask(tx, userId, taskId))) return false;
+      if (!taskId || !(await authorizeCommentAction(tx, userId, taskId, 'task.comment.delete'))) return false;
       const r = await tx.query(
         'DELETE FROM comments WHERE id = $1 AND user_id = $2 AND task_id = $3',
         [commentId, userId, taskId]
