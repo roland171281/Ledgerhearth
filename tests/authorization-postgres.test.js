@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const { createDatabase } = require('../server/db');
 const { createStore } = require('../server/store');
 const { assertDayExtraRevocationOrder } = require('./helpers/authorization-postgres-project-races');
+const { assertAttachmentDeleteOrder } = require('./helpers/authorization-postgres-attachment-races');
 
 const connectionString = process.env.AUTHORIZATION_DATABASE_URL;
 
@@ -117,23 +118,6 @@ async function assertWorkLogDeleteOrder(store, db, project, ownerId, workerId, a
   assert.equal(result[writeFirst ? 1 : 0].value, true);
   const logs = await db.query('SELECT user_id, hours FROM work_logs WHERE task_id = $1', [task.id]);
   assert.equal(logs.rows.length, writeFirst ? 1 : 0);
-}
-
-async function assertAttachmentDeleteOrder(store, db, project, ownerId, applicationName, uploadFirst) {
-  const task = await store.createTask(ownerId, { title: 'Attachment lifecycle race', projectId: project.id });
-  const upload = () => store.saveAttachment(ownerId, {
-    filename: 'race.png', mime: 'image/png', buffer: Buffer.from('race'), projectId: project.id, taskId: task.id,
-  });
-  const remove = () => store.deleteTask(ownerId, task.id, 'race-test');
-  const operations = uploadFirst ? [upload, remove] : [remove, upload];
-  const results = await queueUnderTaskLifecycleLock(db, task.id, applicationName, operations);
-  const uploadResult = results[uploadFirst ? 0 : 1];
-  assert.equal(uploadResult.status, uploadFirst ? 'fulfilled' : 'rejected');
-  if (!uploadFirst) assert.equal(uploadResult.reason.code, 'NOT_FOUND');
-  assert.equal(results[uploadFirst ? 1 : 0].value, true);
-  assert.equal(await store.purgeTask(ownerId, task.id), true);
-  const attachments = await db.query('SELECT id FROM attachments WHERE task_id = $1', [task.id]);
-  assert.deepEqual(attachments.rows, [], 'purge removes task attachments created before deletion');
 }
 
 async function assertProjectRevocationOrder(store, db, project, ownerId, workerId, applicationName, writeFirst) {
@@ -354,8 +338,10 @@ test('PostgreSQL serializes task and project authorization races', {
     await assertTaskTransferRevocationOrder(store, db, project, alice, bob, applicationName);
     await assertWorkLogDeleteOrder(store, db, project, alice.id, bob.id, applicationName, false);
     await assertWorkLogDeleteOrder(store, db, project, alice.id, bob.id, applicationName, true);
-    await assertAttachmentDeleteOrder(store, db, project, alice.id, applicationName, false);
-    await assertAttachmentDeleteOrder(store, db, project, alice.id, applicationName, true);
+    await assertAttachmentDeleteOrder({ store, db, project, ownerId: alice.id, applicationName,
+      uploadFirst: false, queueUnderTaskLifecycleLock });
+    await assertAttachmentDeleteOrder({ store, db, project, ownerId: alice.id, applicationName,
+      uploadFirst: true, queueUnderTaskLifecycleLock });
     await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, false);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, true);
