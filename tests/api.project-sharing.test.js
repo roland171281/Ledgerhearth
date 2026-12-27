@@ -277,8 +277,8 @@ test('Projects pages: optional, editor-managed and independent from description'
     assert.equal(afterBoth.description, '<p>Basis neu</p>');
     assert.equal(afterBoth.pages.find((p) => p.id === p1.data.id).content, '<p>Seite 1 neu</p>');
 
-    // Reorder keeps positions and ignores foreign ids.
-    const reordered = await alice('PATCH', `/api/projects/${project.id}/pages/order`, { ids: [p2.data.id, 'pg_foreign', p1.data.id] });
+    // Reorder applies the requested page order.
+    const reordered = await alice('PATCH', `/api/projects/${project.id}/pages/order`, { ids: [p2.data.id, p1.data.id] });
     assert.equal(reordered.status, 200);
     assert.deepEqual(reordered.data.pages.map((p) => p.title), ['Entscheidungen', 'Anforderungen']);
     assert.deepEqual(reordered.data.pages.map((p) => p.position), [0, 1]);

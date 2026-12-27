@@ -141,13 +141,17 @@ function installPagesRepoFn02(__ctx) {
         const before = __ctx.onChange ? await __ctx.metaRows(tx, ownerId) : null;
         const rows = await __ctx.listRows(tx, ownerId);
         const known = new Set(rows.map((p) => p.id));
-        const ordered = [];
         const seen = new Set();
-        for (const raw of ids) {
+        const ordered = ids.map((raw) => {
           const id = String(raw);
-          if (known.has(id) && !seen.has(id)) { ordered.push(id); seen.add(id); }
-        }
-        for (const p of rows) if (!seen.has(p.id)) ordered.push(p.id);
+          if (!known.has(id) || seen.has(id)) {
+            throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR,
+              'Seitenreihenfolge enthält doppelte oder fremde IDs');
+          }
+          seen.add(id);
+          return id;
+        });
+        for (const page of rows) if (!seen.has(page.id)) ordered.push(page.id);
         for (let i = 0; i < ordered.length; i++) {
           await tx.query(
             `UPDATE ${__ctx.t} SET position = $1, updated_at = NOW(), updated_by = $2 WHERE id = $3 AND ${__ctx.oc} = $4`,

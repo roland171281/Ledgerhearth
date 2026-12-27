@@ -221,8 +221,25 @@
     },
     {
       "source": "server/repositories/pages-repo/pages-repo-fn-02.js",
-      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.projects.test.js"],
-      "rationale": "Page reorder and delete authorization paths are covered in repository and project API tests."
+      "tests": [
+        "tests/pages-task-authorization.unit.test.js",
+        "tests/api.projects.test.js",
+        "tests/api.project-sharing.test.js",
+        "tests/api.project-page-order-authorization.test.js"
+      ],
+      "rationale": "Page reorder authorization and atomic rejection of duplicate or foreign IDs are covered at repository and API layers.",
+      "cases": [
+        {
+          "id": "pages.order.duplicate-ids-denied",
+          "test": "Project page order rejects duplicate IDs without mutation",
+          "decision": "deny"
+        },
+        {
+          "id": "pages.order.foreign-id-denied",
+          "test": "Project page order rejects foreign IDs without mutation",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/app.js",
@@ -625,10 +642,23 @@
     {
       "source": "server/routes/pages-routes.js",
       "tests": [
+        "tests/api.project-page-order-authorization.test.js",
         "tests/api.project-sharing.test.js",
         "tests/api.projects.test.js"
       ],
-      "rationale": "Page access and page ordering are exercised through project membership API flows."
+      "rationale": "Page access, successful ordering, and invalid-order denial response shapes are exercised through project API flows.",
+      "cases": [
+        {
+          "id": "pages.route.duplicate-ids-denied",
+          "test": "Project page order rejects duplicate IDs without mutation",
+          "decision": "deny"
+        },
+        {
+          "id": "pages.route.foreign-id-denied",
+          "test": "Project page order rejects foreign IDs without mutation",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/routes/history-routes.js",

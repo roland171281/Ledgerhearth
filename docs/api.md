@@ -267,7 +267,7 @@ curl -b cookies.txt \
 | `GET` | `/api/project-pages/:id` | Read one page (same shape as list items); members read, non-members 404 |
 | `PATCH` | `/api/project-pages/:id` | Update page (`title`, `position`, and either legacy `content` or `doc`/`markdown`; optional `expectedRevision`); owner/editor. Direct `content` writes on `blocks` pages are rejected (`400 VALIDATION_ERROR`); revision mismatch returns `409 REVISION_CONFLICT` with `currentRevision` |
 | `DELETE` | `/api/project-pages/:id` | Delete page; owner/editor. Empty list returns to the single description |
-| `PATCH` | `/api/projects/:id/pages/order` | Reorder pages (`{ ids }`); owner/editor |
+| `PATCH` | `/api/projects/:id/pages/order` | Reorder pages (`{ ids }`); owner/editor. Duplicate or foreign page IDs return `400 VALIDATION_ERROR` without changing positions |
 
 Document pages keep `projects.description` untouched. Existing HTML pages stay
 `contentFormat: "html"` with `content` as their source of truth and `doc: null`.

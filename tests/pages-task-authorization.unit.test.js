@@ -161,8 +161,12 @@ test('pages repositories cover document format conflicts, fallback conversion an
   );
   assert.deepEqual((await repo.reorderPages('u1', 'u1', [])).map((item) => item.id), ['legacy']);
   assert.deepEqual(positionWrites.at(-1).params, [0, 'u1', 'legacy', 'u1']);
-  assert.deepEqual((await repo.reorderPages('u1', 'u1', ['legacy', 'legacy', 'unknown'])).map((item) => item.id), ['legacy']);
-  assert.deepEqual(positionWrites.at(-1).params, [0, 'u1', 'legacy', 'u1']);
+  const writesBeforeInvalidOrder = positionWrites.length;
+  await assert.rejects(
+    () => repo.reorderPages('u1', 'u1', ['legacy', 'legacy', 'unknown']),
+    { status: 400, code: 'VALIDATION_ERROR' }
+  );
+  assert.equal(positionWrites.length, writesBeforeInvalidOrder);
   page = { id: 'legacy', owner_id: null, title: '', content: '', content_format: 'html', content_doc: null, revision: 0, position: 0 };
   await assert.rejects(() => repo.getPage('u1', 'missing'), { status: 404 });
   assert.equal((await repo.getPage('u1', 'legacy')).ownerId, null);
