@@ -21,7 +21,7 @@ async function setupWorkLogActors() {
   }
   const task = (await owner('POST', '/api/tasks', { title: 'Shared work', projectId: project.id })).data;
   return { srv, clients, actorIds: { owner: (await srv.store.getUserByUsername('log-owner')).id,
-    editor: editorUser.id, viewer: viewerUser.id }, task };
+    editor: editorUser.id, viewer: viewerUser.id }, project, task };
 }
 
 async function actorWorkHours(db, userId, taskId, date) {
@@ -69,6 +69,27 @@ test('Authorization matrix: outsiders cannot write logs or delete another actor 
       'SELECT user_id, hours FROM work_logs WHERE task_id = $1 AND work_date = $2', [task.id, date]
     )).rows.map((row) => ({ user_id: row.user_id, hours: Number(row.hours) }));
     assert.deepEqual(remaining, [{ user_id: (await srv.store.getUserByUsername('log-owner')).id, hours: 1.25 }]);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Authorization matrix: revoked project members retain diary hours without task navigation IDs', async () => {
+  const { srv, clients, actorIds, project, task } = await setupWorkLogActors();
+  try {
+    const date = '2026-12-25';
+    assert.equal((await clients.editor('PUT', `/api/tasks/${task.id}/work/${date}`, { hours: 1.75 })).status, 200);
+    assert.equal((await clients.owner('DELETE', `/api/projects/${project.id}/members/${actorIds.editor}`)).status, 200);
+    assert.equal((await clients.editor('GET', `/api/tasks/${task.id}`)).status, 404);
+    const state = (await clients.editor('GET', '/api/state')).data;
+    assert.equal(state.tasks.some((row) => row.id === task.id), false);
+    const entry = state.days[date].extras.find((row) => row.historical);
+    assert.ok(entry);
+    assert.equal(entry.title, task.title);
+    assert.equal(entry.hours, 1.75);
+    assert.equal(Object.hasOwn(entry, 'taskId'), false);
+    assert.equal(Object.hasOwn(entry, 'projectId'), false);
+    assert.equal(entry.id.includes(task.id), false);
   } finally {
     await srv.close();
   }

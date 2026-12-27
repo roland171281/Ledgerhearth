@@ -251,9 +251,12 @@ async function assertDiaryWorkProjection(client, taskId, date, hours, historical
     assert.equal(task.workHours[date], hours);
     return;
   }
-  const entry = state.data.days[date].extras.find((item) => item.taskId === taskId);
+  const entry = state.data.days[date].extras.find((item) => item.historical && item.title === 'Tombstone task');
   assert.equal(entry.historical, true);
   assert.equal(entry.hours, hours);
+  assert.equal(Object.hasOwn(entry, 'taskId'), false);
+  assert.equal(Object.hasOwn(entry, 'projectId'), false);
+  assert.equal(entry.id.includes(taskId), false);
 }
 
 test('Trash tombstones preserve every actor work log through delete and restore', async () => {

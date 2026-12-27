@@ -1,5 +1,7 @@
 'use strict';
 
+const { uid } = require('../../domain');
+
 /**
  * Factory module createTaskRepo: functions (task-repo-fn-01).
  */
@@ -121,11 +123,10 @@ function installTaskRepoFn01(__ctx) {
         if (!days[date]) days[date] = { notes: '' };
         if (!days[date].extras) days[date].extras = [];
         days[date].extras.push({
-          id: `hist-${w.task_id}-${date}`,
+          id: uid('hist'),
           title: String(w.task_title || 'Aufgabe'),
           hours: Number(w.hours || 0),
           historical: true,
-          taskId: w.task_id,
         });
       }
   
