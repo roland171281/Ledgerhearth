@@ -57,6 +57,25 @@ test('project assignment uses named read and edit actions after locking the dest
     { userId: 'u1', action: 'project.editTasks', resource: { type: 'project', id: 'p1' } }]);
 });
 
+test('owner project fields use project.manage under the project lock', async () => {
+  const calls = [];
+  const db = {
+    async transaction(fn) { return fn(this); },
+    async query(sql) { calls.push(sql); return { rows: [] }; },
+  };
+  const access = {
+    async lockProjectTx() { calls.push('lock'); },
+    async authorize(_q, request) { calls.push(request); return request.action === 'project.read'; },
+  };
+  const repo = createProjectRepo(db, { access });
+  await assert.rejects(() => repo.updateProject('viewer', 'p1', { name: 'Denied' }), {
+    status: 403, code: 'PROJECT_FORBIDDEN',
+  });
+  assert.deepEqual(calls, ['lock',
+    { userId: 'viewer', action: 'project.read', resource: { type: 'project', id: 'p1' } },
+    { userId: 'viewer', action: 'project.manage', resource: { type: 'project', id: 'p1' } }]);
+});
+
 test('project member listing uses the shared project read policy', async () => {
   const calls = [];
   const members = [{ id: 'u2', role: 'editor' }];

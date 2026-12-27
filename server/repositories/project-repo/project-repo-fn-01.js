@@ -24,7 +24,7 @@ function installProjectRepoFn01(__ctx) {
     }
 
     async function assertCanManageProjectTx(tx, userId, projectId, message) {
-      const role = await __ctx.access.roleFor(tx, userId, projectId);
+      const role = await roleInTx(tx, userId, projectId);
       const capabilities = __ctx.access.projectCapabilities(role);
       if (!capabilities.read) {
         throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
@@ -170,19 +170,16 @@ function installProjectRepoFn01(__ctx) {
       try {
         return await __ctx.db.transaction(async (tx) => {
           await __ctx.access.lockProjectTx(tx, projectId);
-          const role = await __ctx.roleInTx(tx, userId, projectId);
-          if (!role) return null;
+          const resource = { type: 'project', id: projectId };
+          if (!(await __ctx.access.authorize(tx, { userId, action: 'project.read', resource }))) return null;
           const allowedFields = new Set(['name', 'color', 'icon', 'description', 'sortOrder']);
           if (Object.keys(patch).some((field) => !allowedFields.has(field))) {
             throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Unbekanntes Projektfeld');
           }
           const ownerFields = ['name', 'color', 'icon', 'sortOrder'];
           const changesOwnerField = ownerFields.some((field) => patch[field] !== undefined);
-          const canUpdate = changesOwnerField
-            ? __ctx.access.projectCapabilities(role).manage
-            : await __ctx.access.authorize(tx, {
-              userId, action: 'project.description.update', resource: { type: 'project', id: projectId },
-            });
+          const action = changesOwnerField ? 'project.manage' : 'project.description.update';
+          const canUpdate = await __ctx.access.authorize(tx, { userId, action, resource });
           if (!canUpdate) throw __ctx.forbidden('Editors may update only the project description');
           const curR = await tx.query('SELECT * FROM projects WHERE id = $1', [projectId]);
           const cur = curR.rows[0];

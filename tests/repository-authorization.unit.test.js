@@ -115,7 +115,8 @@ test('project repository covers assignment guards and unique-race translation', 
     async roleFor() { return projectRole; },
     async membersFor() { return []; }, async lockProjectTx() {}, projectCapabilities,
     async authorize(_q, { action }) { return action === 'project.read' ? projectRole !== null :
-      ['project.editTasks', 'project.description.update'].includes(action) && ['owner', 'editor'].includes(projectRole); },
+      action === 'project.manage' ? projectRole === 'owner' :
+        ['project.editTasks', 'project.description.update'].includes(action) && ['owner', 'editor'].includes(projectRole); },
   };
   const db = {
     async transaction(fn) { return fn(this); },
