@@ -826,9 +826,10 @@
     {
       "source": "server/services/link-service/link-service-queries.js",
       "tests": [
-        "tests/api.links.test.js"
+        "tests/api.links.test.js",
+        "tests/link-service-policy.unit.test.js"
       ],
-      "rationale": "Link listing and backlink visibility are exercised through the API.",
+      "rationale": "Link listing and backlink visibility use explicit task.read and project.read policy actions at the repository boundary.",
       "cases": [
         {
           "id": "links.project-policy.shared",
@@ -839,6 +840,11 @@
           "id": "links.owned-task.projects-hidden",
           "test": "Authorization matrix: link targets hide unreadable project metadata from task owners",
           "decision": "deny"
+        },
+        {
+          "id": "links.targets.named-read-policy-actions",
+          "test": "link targets dispatch exact task, project, and page read actions",
+          "decision": "allow"
         }
       ]
     },
@@ -1235,9 +1241,17 @@
       "source": "server/services/link-service.js",
       "tests": [
         "tests/api.links.test.js",
-        "tests/documents.links.unit.test.js"
+        "tests/documents.links.unit.test.js",
+        "tests/link-service-policy.unit.test.js"
       ],
-      "rationale": "Link service composition and ACL-aware query wiring are exercised through API and document link tests."
+      "rationale": "Link service composition requires centralized authorization and is exercised directly and through API/document link tests.",
+      "cases": [
+        {
+          "id": "links.authorization-injection.required",
+          "test": "link service requires centralized read authorization",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/repositories/pages-repo/pages-repo-init-01.js",

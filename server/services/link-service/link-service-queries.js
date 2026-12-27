@@ -24,7 +24,9 @@ function installLinkServiceQueries(__ctx) {
         [objectId]
       );
       row = result.rows[0];
-      allowed = !!row && await __ctx.access.canReadTask(q, userId, objectId);
+      allowed = !!row && await __ctx.access.authorize(q, {
+        userId, action: 'task.read', resource: { type: 'task', id: objectId },
+      });
     } else if (objectType === 'project') {
       const result = await q.query(
         `SELECT id, name AS title, id AS project_id, name AS project_name,
@@ -33,7 +35,9 @@ function installLinkServiceQueries(__ctx) {
         [objectId]
       );
       row = result.rows[0];
-      allowed = !!row && await __ctx.access.canReadProject(q, userId, objectId);
+      allowed = !!row && await __ctx.access.authorize(q, {
+        userId, action: 'project.read', resource: { type: 'project', id: objectId },
+      });
     } else {
       const result = await q.query(
         `SELECT pp.id, pp.title, pp.project_id, p.name AS project_name, pp.content,
@@ -42,11 +46,15 @@ function installLinkServiceQueries(__ctx) {
         [objectId]
       );
       row = result.rows[0];
-      allowed = !!row && await __ctx.access.canReadProject(q, userId, row.project_id);
+      allowed = !!row && await __ctx.access.authorize(q, {
+        userId, action: 'project.read', resource: { type: 'project', id: row.project_id },
+      });
     }
     if (!row || !allowed) return null;
     if (objectType === 'task' && row.project_id &&
-        !(await __ctx.access.canReadProject(q, userId, row.project_id))) {
+        !(await __ctx.access.authorize(q, {
+          userId, action: 'project.read', resource: { type: 'project', id: row.project_id },
+        }))) {
       row = { ...row, project_id: null, project_name: '' };
     }
 

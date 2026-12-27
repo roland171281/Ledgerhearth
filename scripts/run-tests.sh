@@ -104,6 +104,7 @@ FAST_TESTS=(
   tests/diary-authorization.unit.test.js
   tests/task-routes-worklog-policy.unit.test.js
   tests/project-lifecycle-authorization.unit.test.js
+  tests/link-service-policy.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
@@ -180,6 +181,7 @@ UNIT_TESTS=(
   tests/diary-authorization.unit.test.js
   tests/task-routes-worklog-policy.unit.test.js
   tests/project-lifecycle-authorization.unit.test.js
+  tests/link-service-policy.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
