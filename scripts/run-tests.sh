@@ -74,6 +74,7 @@ FAST_TESTS=(
   tests/api.project-comments.test.js
   tests/api.day-extras.authorization.test.js
   tests/api.task-assignment.test.js
+  tests/api.work-log-authorization.test.js
   tests/project-journal-authorization.unit.test.js
   tests/api.project-sharing.test.js
   tests/api.project-lifecycle-authorization.test.js
@@ -199,6 +200,7 @@ API_TESTS=(
   tests/api.project-comments.test.js
   tests/api.day-extras.authorization.test.js
   tests/api.task-assignment.test.js
+  tests/api.work-log-authorization.test.js
   tests/api.project-sharing.test.js
   tests/api.project-lifecycle-authorization.test.js
   tests/api.project-management-authorization.test.js
