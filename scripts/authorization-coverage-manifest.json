@@ -10,7 +10,8 @@
     "server/repositories/attachment-repo.js",
     "server/repositories/pages-repo/pages-repo-fn-01.js",
     "server/repositories/pages-repo/pages-repo-fn-02.js",
-    "server/auth/middleware.js"
+    "server/auth/middleware.js",
+    "scripts/project-owner-remediation.js"
   ],
   "semanticChecks": [
     {

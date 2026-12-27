@@ -170,10 +170,11 @@ service runs `tests/authorization-postgres.test.js`, which verifies serialized
 task deletion and work-log writes, project-member revocation, opposing project
 moves, and last-owner invariants under real row-lock contention.
 Its coverage data is collected into the shared `coverage/tmp` directory used
-by both reports; it adds no files to the ten-file focused include list. Local
-runs skip it when `AUTHORIZATION_DATABASE_URL` is unset; CI fails with a clear
-assertion if the variable is missing. Set it to a PostgreSQL 17 database to run
-it locally.
+by both reports; it adds no files to the twelve-file focused include list. The
+operator-only owner remediation module is part of that strict metric list.
+Local runs skip the PostgreSQL suite when `AUTHORIZATION_DATABASE_URL` is
+unset; CI fails with a clear assertion if the variable is missing. Set it to a
+PostgreSQL 17 database to run it locally.
 This coverage gate does not complete the separate authorization matrix or all
 persistence assertions in the central authorization ticket.
 
