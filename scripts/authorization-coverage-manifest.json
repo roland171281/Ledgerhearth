@@ -285,12 +285,15 @@
       "source": "server/repositories/task-repo/task-repo-fn-03.js",
       "tests": [
         "tests/api.history.test.js",
+        "tests/api.task-restore-ownership.test.js",
         "tests/api.project-sharing.test.js",
         "tests/ui.views.e2e.test.js"
       ],
       "rationale": "Live and trash restore plus deleter-only permanent purge are asserted through the history API.",
       "cases": [
         { "id": "task.live-restore.project-preserved", "test": "Task live revision restore preserves the current project association", "decision": "allow" },
+        { "id": "task.live-restore.current-owner-allowed", "test": "Authorization matrix: current task owner can restore an older shared revision", "decision": "allow" },
+        { "id": "task.live-restore.former-owner-denied", "test": "Authorization matrix: former task owner cannot restore after ownership transfer", "decision": "deny" },
         { "id": "task.trash.purge-deleter-only", "test": "Trash purge deletes the lifecycle only for its deleting actor", "decision": "deny" }
       ]
     },
