@@ -23,12 +23,13 @@ function installTaskRepoFn01(__ctx) {
         __ctx.db.query('SELECT name FROM tags WHERE user_id = $1 ORDER BY name ASC', [userId]),
         __ctx.projects.listProjects(userId),
       ]);
-      const projectCommentsR = projectsList.length
-        ? await __ctx.db.query(
-          'SELECT id, project_id, user_id, text, created_at FROM project_comments WHERE project_id = ANY($1::text[]) ORDER BY created_at ASC, id ASC',
-          [projectsList.map((project) => project.id)]
-        )
-        : { rows: [] };
+      const projectCommentsR = await __ctx.db.query(
+        `SELECT pc.id, pc.project_id, pc.user_id, pc.text, pc.created_at
+         FROM project_comments pc
+         WHERE ${__ctx.access.projectMembershipPredicate('pc', 'project_id')}
+         ORDER BY pc.created_at ASC, pc.id ASC`,
+        [userId]
+      );
   
       const projectRoleById = new Map(projectsList.map((p) => [p.id, p.role]));
       const taskMap = new Map();

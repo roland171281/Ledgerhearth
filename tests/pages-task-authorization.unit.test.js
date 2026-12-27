@@ -9,6 +9,7 @@ const { runTaskRepoInit01 } = require('../server/repositories/task-repo/task-rep
 const { createProjectAccess } = require('../server/services/project-access');
 const taskPolicy = createProjectAccess({});
 const taskVisibilityPredicate = taskPolicy.taskVisibilityPredicate;
+const projectMembershipPredicate = taskPolicy.projectMembershipPredicate;
 
 function makeProjects(overrides = {}) {
   return {
@@ -27,6 +28,26 @@ test('task repository requires assignment guards and task access locking policy'
   assert.throws(() => createTaskRepo({}, {
     ...dependencies, projects: makeProjects(), access: { taskVisibilityPredicate },
   }), TypeError);
+  assert.throws(() => createTaskRepo({}, {
+    ...dependencies, projects: makeProjects(), access: { taskVisibilityPredicate, lockTaskProjectTx() {} },
+  }), TypeError);
+});
+
+test('task state uses the shared project membership predicate for comments', async () => {
+  const queries = [];
+  const db = { async query(sql, params) { queries.push({ sql, params }); return { rows: [] }; } };
+  const access = {
+    taskVisibilityPredicate,
+    projectMembershipPredicate(alias, column) { return `shared_membership(${alias}.${column})`; },
+    async lockTaskProjectTx() {},
+  };
+  const projects = makeProjects({ async listProjects() { return [{ id: 'p1', role: 'owner' }]; } });
+  const repo = createTaskRepo(db, { history: {}, tags: {}, projects, access });
+
+  await repo.getState('reader');
+  const comments = queries.find(({ sql }) => sql.includes('FROM project_comments pc'));
+  assert.match(comments.sql, /WHERE shared_membership\(pc\.project_id\)/);
+  assert.deepEqual(comments.params, ['reader']);
 });
 
 test('task repository init delegates both project assignment guards', async () => {
@@ -215,6 +236,7 @@ test('task repository denies transfer when the transfer capability is absent', a
   };
   const access = {
     taskVisibilityPredicate,
+    projectMembershipPredicate,
     async lockTaskProjectTx() {},
     async canEditTask() { return true; },
     async canTransferTask() { return canTransfer; },
@@ -326,6 +348,7 @@ test('task writes recheck access after acquiring the lifecycle lock', async () =
     tags: {}, projects: makeProjects(),
     access: {
       taskVisibilityPredicate,
+      projectMembershipPredicate,
       async lockTaskProjectTx() {},
       async canDeleteTask() { calls.push('authorization'); return canDelete; },
       async canEditTask() { calls.push('authorization'); return canEdit; },

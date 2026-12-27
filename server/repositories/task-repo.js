@@ -20,7 +20,8 @@ const { parseJsonCol } = require('../services/history-service');
  * Creates task operations with explicit project assignment guards.
  * @param {object} db Query-capable database handle.
  * @param {{history: object, tags: object, projects: {assertAssignable: Function, assignableProjectId: Function}, access: {
- *   taskVisibilityPredicate: Function, lockTaskProjectTx: Function, authorize: Function,
+ *   taskVisibilityPredicate: Function, projectMembershipPredicate: Function,
+ *   lockTaskProjectTx: Function, authorize: Function,
  *   canDeleteTask: Function, canEditTask: Function, canTransferTask: Function, taskRow: Function
  * }, pages?: object|null, links?: object|null}} dependencies Repository collaborators.
  * @returns {object} Task repository methods.
@@ -32,8 +33,9 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
     throw new TypeError('Task repository requires project assignment guards.');
   }
   if (typeof access?.taskVisibilityPredicate !== 'function' ||
+      typeof access?.projectMembershipPredicate !== 'function' ||
       typeof access?.lockTaskProjectTx !== 'function') {
-    throw new TypeError('Task repository requires task visibility and project-lock policy.');
+    throw new TypeError('Task repository requires shared visibility and project-lock policies.');
   }
   const __ctx = {
     db,

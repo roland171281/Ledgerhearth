@@ -274,12 +274,24 @@
         "tests/api.tasks.test.js",
         "tests/api.day-extras.authorization.test.js",
         "tests/api.project-sharing.test.js",
+        "tests/api.project-comments.test.js",
+        "tests/pages-task-authorization.unit.test.js",
         "tests/api.history.test.js",
         "tests/api.work-log-authorization.test.js",
         "tests/authorization-postgres.test.js"
       ],
       "rationale": "Task read projections, shared-task access, and private historical diary projection are integration assertions in these suites.",
       "cases": [
+        {
+          "id": "state.project-comments.revoked-membership-hidden",
+          "test": "Authorization matrix: project comments allow viewer creation but require authorship and current write access",
+          "decision": "deny"
+        },
+        {
+          "id": "state.project-comments.shared-membership-predicate",
+          "test": "task state uses the shared project membership predicate for comments",
+          "decision": "allow"
+        },
         {
           "id": "worklog.revoked-member-detached-diary-projection",
           "test": "Authorization matrix: revoked project members retain diary hours without task navigation IDs",
