@@ -59,7 +59,9 @@ function installProjectRepoFn01(__ctx) {
         [pid, userId]
       );
       if (!r.rows[0]) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
-      if (r.rows[0].role === 'viewer') throw __ctx.forbidden('Viewer dürfen keine Aufgaben zuordnen');
+      if (!__ctx.access.projectCapabilities(r.rows[0].role).editTasks) {
+        throw __ctx.forbidden('Viewer dürfen keine Aufgaben zuordnen');
+      }
       if (r.rows[0].status !== 'active') {
         throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_NOT_ACTIVE, 'Aufgaben können nur aktiven Projekten zugeordnet werden');
       }

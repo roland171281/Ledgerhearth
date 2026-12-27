@@ -23,3 +23,22 @@ test('project restore assignment detaches only on expected project errors', asyn
   queryFailure = new Error('database unavailable');
   await assert.rejects(() => repo.assignableProjectId(db, 'u1', 'p1'), queryFailure);
 });
+
+test('project assignment uses shared project edit capability for destination roles', async () => {
+  let projectRow = null;
+  const db = { async query() { return { rows: projectRow ? [projectRow] : [] }; } };
+  const repo = createProjectRepo(db, { access: createProjectAccess(db) });
+
+  for (const role of ['owner', 'editor']) {
+    projectRow = { status: 'active', role };
+    assert.equal(await repo.assertAssignable(db, 'u1', 'p1'), 'p1');
+  }
+  projectRow = { status: 'active', role: 'viewer' };
+  await assert.rejects(() => repo.assertAssignable(db, 'u1', 'p1'), (error) => {
+    assert.equal(error.status, 403);
+    assert.equal(error.code, 'PROJECT_FORBIDDEN');
+    return true;
+  });
+  projectRow = null;
+  await assert.rejects(() => repo.assertAssignable(db, 'u1', 'p1'), (error) => error.status === 404);
+});
