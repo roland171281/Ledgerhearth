@@ -338,7 +338,6 @@ test('PostgreSQL serializes task and project authorization races', {
     const alice = await store.createUser({ username: `auth-a-${suffix}`, password: 'StrongPass!234' });
     const bob = await store.createUser({ username: `auth-b-${suffix}`, password: 'StrongPass!234' });
     users.push(alice.id, bob.id);
-
     const project = await createSharedProject(store, alice, bob, suffix);
     projects.push(project.id);
     await assertShareCandidateRevocationOrder({ store, db, project, owner: alice, worker: bob,
@@ -346,6 +345,7 @@ test('PostgreSQL serializes task and project authorization races', {
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'owner' });
     await assertShareCandidateRevocationOrder({ store, db, project, owner: alice, worker: bob,
       applicationName, readFirst: true, queueUnderProjectLock });
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertTaskHistoryRevocationOrder({ store, db, project, owner: alice, worker: bob, applicationName, queueUnderProjectLock, queueUnderTaskLifecycleLock });
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'owner' });
     projects.push(await assertOppositeProjectMoves(store, db, alice, project, suffix, applicationName));
