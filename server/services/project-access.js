@@ -38,13 +38,13 @@ function createProjectAccess(db) {
   }
 
   function projectRoleAllows(role, action) {
-    if (action === 'project.read' || action === 'project.comment.create') return !!role;
+    if (action === 'project.read' || action === 'project.comment.read' || action === 'project.comment.create') return !!role;
     if (action === 'project.manage') return role === 'owner';
     return role === 'owner' || role === 'editor';
   }
 
   function taskRoleAllows(role, action, isTaskOwner) {
-    if (action === 'task.read') return !!role;
+    if (action === 'task.read' || action === 'task.comment.read') return !!role;
     if (action.startsWith('worklog.')) return !!role;
     if (action === 'task.delete') return isTaskOwner === true;
     return role === 'owner' || role === 'editor';
@@ -53,11 +53,12 @@ function createProjectAccess(db) {
   /**
    * Builds presentation capabilities from the same project role rules used by authorize.
    * @param {string|null} role Current membership role.
-   * @returns {{read: boolean, editTasks: boolean, manage: boolean, updateDescription: boolean, writePages: boolean}} UI capabilities.
+   * @returns {{read: boolean, readComments: boolean, editTasks: boolean, manage: boolean, updateDescription: boolean, writePages: boolean}} UI capabilities.
    */
   function projectCapabilities(role) {
     return {
       read: projectRoleAllows(role, 'project.read'),
+      readComments: projectRoleAllows(role, 'project.comment.read'),
       editTasks: projectRoleAllows(role, 'project.editTasks'),
       manage: projectRoleAllows(role, 'project.manage'),
       updateDescription: projectRoleAllows(role, 'project.description.update'),
@@ -69,11 +70,12 @@ function createProjectAccess(db) {
    * Builds task capabilities from the same rules used by authorize.
    * @param {string|null} role Current task/project access role.
    * @param {boolean} isTaskOwner Whether the actor owns the task itself.
-   * @returns {{read: boolean, edit: boolean, transfer: boolean, delete: boolean, createComment: boolean, uploadAttachment: boolean, worklog: boolean}} UI capabilities.
+   * @returns {{read: boolean, readComments: boolean, edit: boolean, transfer: boolean, delete: boolean, createComment: boolean, uploadAttachment: boolean, worklog: boolean}} UI capabilities.
    */
   function taskCapabilities(role, isTaskOwner) {
     return {
       read: taskRoleAllows(role, 'task.read', isTaskOwner),
+      readComments: taskRoleAllows(role, 'task.comment.read', isTaskOwner),
       edit: taskRoleAllows(role, 'task.edit', isTaskOwner),
       transfer: taskRoleAllows(role, 'task.transfer', isTaskOwner),
       delete: taskRoleAllows(role, 'task.delete', isTaskOwner),
@@ -136,7 +138,7 @@ function createProjectAccess(db) {
   async function authorize(q, { userId, action, resource } = {}) {
     if (!userId || !resource?.id) return false;
     if (resource.type === 'project') {
-      if (!['project.read', 'project.editTasks', 'project.manage', 'project.attachment.upload',
+      if (!['project.read', 'project.comment.read', 'project.editTasks', 'project.manage', 'project.attachment.upload',
         'project.description.update', 'project.pages.write', 'project.comment.create',
         'project.comment.update', 'project.comment.delete'].includes(action)) {
         throw new TypeError(`Unsupported project authorization action: ${action}`);
@@ -145,7 +147,7 @@ function createProjectAccess(db) {
       return projectRoleAllows(role, action);
     }
     if (resource.type === 'task') {
-      const taskActions = ['task.read', 'task.edit', 'task.transfer', 'task.delete',
+      const taskActions = ['task.read', 'task.comment.read', 'task.edit', 'task.transfer', 'task.delete',
         'worklog.create', 'worklog.update', 'worklog.delete', 'task.attachment.upload',
         'task.comment.create', 'task.comment.update', 'task.comment.delete'];
       if (!taskActions.includes(action)) {

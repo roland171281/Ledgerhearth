@@ -76,7 +76,7 @@ function installTaskRepoFn01(__ctx) {
   
       for (const c of commentsR.rows) {
         const t = taskMap.get(c.task_id);
-        if (!t) continue;
+        if (!t || !t.capabilities.readComments) continue;
         if (!t.comments) t.comments = [];
         t.comments.push({
           id: c.id,
@@ -145,7 +145,7 @@ function installTaskRepoFn01(__ctx) {
       }
       for (const c of projectCommentsR.rows) {
         const p = projectMap.get(c.project_id);
-        if (!p) continue;
+        if (!p || !p.capabilities.readComments) continue;
         if (!p.comments) p.comments = [];
         p.comments.push({
           id: c.id,

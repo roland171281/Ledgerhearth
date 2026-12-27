@@ -108,7 +108,7 @@ function addTask(title, list, draft = false) {
     ownerId: me ? me.id : null,
     ownerName,
     owned: true,
-    capabilities: { read: true, edit: true, transfer: true, delete: true, createComment: true, uploadAttachment: true, worklog: true },
+    capabilities: { read: true, readComments: true, edit: true, transfer: true, delete: true, createComment: true, uploadAttachment: true, worklog: true },
   };
   if (draft) {
     // Draft: exists only locally and is created only once a title is entered

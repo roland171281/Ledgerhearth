@@ -144,6 +144,16 @@
           "decision": "allow"
         },
         {
+          "id": "policy.project-comment.read-membership",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.project-comment.read-outsider-denied",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "deny"
+        },
+        {
           "id": "policy.project-comment.viewer-mutation-denied",
           "test": "shared authorization policy covers project and task action decisions",
           "decision": "deny"
@@ -152,6 +162,16 @@
           "id": "policy.task-comment.write-actions",
           "test": "shared authorization policy covers project and task action decisions",
           "decision": "allow"
+        },
+        {
+          "id": "policy.task-comment.read-access",
+          "test": "task capabilities match policy actions for owner, editor, viewer and task owner",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.task-comment.read-outsider-denied",
+          "test": "task capabilities match policy actions for owner, editor, viewer and task owner",
+          "decision": "deny"
         },
         {
           "id": "policy.task-comment.viewer-denied",

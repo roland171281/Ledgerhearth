@@ -21,20 +21,21 @@ const TASK_SQL = 'SELECT id, user_id, owner_id, project_id FROM tasks WHERE id =
 test('project capabilities match the owner, editor, viewer and outsider policy', async () => {
   const expected = {
     owner: {
-      read: true, editTasks: true, manage: true, updateDescription: true, writePages: true,
+      read: true, readComments: true, editTasks: true, manage: true, updateDescription: true, writePages: true,
     },
     editor: {
-      read: true, editTasks: true, manage: false, updateDescription: true, writePages: true,
+      read: true, readComments: true, editTasks: true, manage: false, updateDescription: true, writePages: true,
     },
     viewer: {
-      read: true, editTasks: false, manage: false, updateDescription: false, writePages: false,
+      read: true, readComments: true, editTasks: false, manage: false, updateDescription: false, writePages: false,
     },
     outsider: {
-      read: false, editTasks: false, manage: false, updateDescription: false, writePages: false,
+      read: false, readComments: false, editTasks: false, manage: false, updateDescription: false, writePages: false,
     },
   };
   const actions = {
     read: 'project.read',
+    readComments: 'project.comment.read',
     editTasks: 'project.editTasks',
     manage: 'project.manage',
     updateDescription: 'project.description.update',
@@ -133,6 +134,7 @@ test('shared authorization policy covers project and task action decisions', asy
   const taskResource = { type: 'task', id: 't1' };
 
   assert.equal(await decide('owner', 'project.read', project), true);
+  assert.equal(await decide('owner', 'project.comment.read', project), true);
   assert.equal(await decide('owner', 'project.editTasks', project), true);
   assert.equal(await decide('owner', 'project.manage', project), true);
   assert.equal(await decide('owner', 'project.description.update', project), true);
@@ -146,6 +148,7 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('editor', 'project.pages.write', project), true);
   assert.equal(await decide('editor', 'project.manage', project), false);
   assert.equal(await decide('editor', 'project.comment.create', project), true);
+  assert.equal(await decide('editor', 'project.comment.read', project), true);
   assert.equal(await decide('editor', 'project.comment.update', project), true);
   assert.equal(await decide('editor', 'project.comment.delete', project), true);
   projectRole = 'viewer';
@@ -155,16 +158,19 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('viewer', 'project.manage', project), false);
   assert.equal(await decide('viewer', 'project.attachment.upload', project), false);
   assert.equal(await decide('viewer', 'project.comment.create', project), true);
+  assert.equal(await decide('viewer', 'project.comment.read', project), true);
   assert.equal(await decide('viewer', 'project.comment.update', project), false);
   assert.equal(await decide('viewer', 'project.comment.delete', project), false);
   projectRole = null;
   assert.equal(await decide('outsider', 'project.read', project), false);
+  assert.equal(await decide('outsider', 'project.comment.read', project), false);
   assert.equal(await decide('outsider', 'project.comment.create', project), false);
   assert.equal(await decide('', 'project.read', project), false);
   assert.equal(await decide('owner', 'project.read', { type: 'project', id: '' }), false);
 
   task = { ...task, owner_id: 'owner' };
   assert.equal(await decide('owner', 'task.read', taskResource), true);
+  assert.equal(await decide('owner', 'task.comment.read', taskResource), true);
   assert.equal(await decide('owner', 'task.edit', taskResource), true);
   assert.equal(await decide('owner', 'task.comment.create', taskResource), true);
   assert.equal(await decide('owner', 'task.comment.update', taskResource), true);
@@ -179,6 +185,7 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('editor', 'task.comment.delete', taskResource), true);
   projectRole = 'viewer';
   assert.equal(await decide('viewer', 'task.read', taskResource), true);
+  assert.equal(await decide('viewer', 'task.comment.read', taskResource), true);
   assert.equal(await decide('viewer', 'task.comment.create', taskResource), false);
   assert.equal(await decide('viewer', 'task.comment.update', taskResource), false);
   assert.equal(await decide('viewer', 'task.comment.delete', taskResource), false);
@@ -187,6 +194,7 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('viewer', 'worklog.delete', taskResource), true);
   assert.equal(await decide('outsider', 'worklog.create', taskResource), false);
   assert.equal(await decide('outsider', 'task.comment.create', taskResource), false);
+  assert.equal(await decide('outsider', 'task.comment.read', taskResource), false);
   assert.equal(await decide('outsider', 'task.comment.update', taskResource), false);
   assert.equal(await decide('outsider', 'task.comment.delete', taskResource), false);
   assert.equal(await decide('viewer', 'task.attachment.upload', taskResource), false);
@@ -201,14 +209,14 @@ test('shared authorization policy covers project and task action decisions', asy
 
 test('task capabilities match policy actions for owner, editor, viewer and task owner', async () => {
   const cases = [
-    ['owner', 'owner', 'owner', [true, true, true, true, true, true, true]],
-    ['editor', 'editor', 'owner', [true, true, true, false, true, true, true]],
-    ['viewer', 'viewer', 'owner', [true, false, false, false, false, false, true]],
-    ['outsider', null, 'owner', [false, false, false, false, false, false, false]],
-    ['project-owner', 'owner', 'creator', [true, true, true, false, true, true, true]],
+    ['owner', 'owner', 'owner', [true, true, true, true, true, true, true, true]],
+    ['editor', 'editor', 'owner', [true, true, true, true, false, true, true, true]],
+    ['viewer', 'viewer', 'owner', [true, true, false, false, false, false, false, true]],
+    ['outsider', null, 'owner', [false, false, false, false, false, false, false, false]],
+    ['project-owner', 'owner', 'creator', [true, true, true, true, false, true, true, true]],
   ];
-  const keys = ['read', 'edit', 'transfer', 'delete', 'createComment', 'uploadAttachment', 'worklog'];
-  const actions = ['task.read', 'task.edit', 'task.transfer', 'task.delete', 'task.comment.create',
+  const keys = ['read', 'readComments', 'edit', 'transfer', 'delete', 'createComment', 'uploadAttachment', 'worklog'];
+  const actions = ['task.read', 'task.comment.read', 'task.edit', 'task.transfer', 'task.delete', 'task.comment.create',
     'task.attachment.upload', 'worklog.create'];
   for (const [userId, role, taskOwner, expected] of cases) {
     const task = { id: 't1', user_id: taskOwner, owner_id: taskOwner, project_id: 'p1' };
