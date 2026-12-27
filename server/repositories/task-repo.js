@@ -35,7 +35,7 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
   if (typeof access?.taskVisibilityPredicate !== 'function' ||
       typeof access?.projectMembershipPredicate !== 'function' ||
       typeof access?.lockTaskProjectTx !== 'function' ||
-      typeof access?.lockTaskAccessTx !== 'function') {
+      typeof access?.lockTaskAccessTx !== 'function' || typeof access?.authorize !== 'function') {
     throw new TypeError('Task repository requires shared visibility and task-access locking policies.');
   }
   const __ctx = {

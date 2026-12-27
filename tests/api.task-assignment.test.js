@@ -57,6 +57,22 @@ test('task assignment rejects an inactive owner without changing the task', asyn
   } finally { await f.srv.close(); }
 });
 
+test('task assignment accepts an unchanged completed project while editing task fields', async () => {
+  const f = await setupAssignmentFixture();
+  try {
+    const task = (await f.alice('POST', '/api/tasks', {
+      title: 'Completed project task', projectId: f.source.id, done: true,
+    })).data;
+    assert.equal((await f.alice('POST', `/api/projects/${f.source.id}/complete`, {})).status, 200);
+    const update = await f.alice('PATCH', `/api/tasks/${task.id}`, {
+      projectId: f.source.id, title: 'Still editable',
+    });
+    assert.equal(update.status, 200);
+    assert.equal(update.data.title, 'Still editable');
+    assert.equal(update.data.projectId, f.source.id);
+  } finally { await f.srv.close(); }
+});
+
 async function setupAssignmentFixture() {
   const srv = await startTestServer();
   const alice = createCookieClient(srv.baseUrl);

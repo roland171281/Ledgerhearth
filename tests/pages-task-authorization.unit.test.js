@@ -25,6 +25,7 @@ test('task repository requires assignment guards and task access locking policy'
   assert.throws(() => createTaskRepo({}, { ...dependencies, projects: { assertAssignable() {} } }), TypeError);
   assert.throws(() => createTaskRepo({}, { ...dependencies, projects: { assignableProjectId() {} } }), TypeError);
   assert.throws(() => createTaskRepo({}, { ...dependencies, projects: makeProjects(), access: {} }), TypeError);
+  assert.throws(() => createTaskRepo({}, { ...dependencies, projects: makeProjects(), access: { ...taskPolicy, authorize: undefined } }), TypeError);
   assert.throws(() => createTaskRepo({}, {
     ...dependencies, projects: makeProjects(), access: { taskVisibilityPredicate },
   }), TypeError);
@@ -44,6 +45,7 @@ test('task state uses the shared project membership predicate for comments', asy
     projectMembershipPredicate(alias, column) { return `shared_membership(${alias}.${column})`; },
     async lockTaskProjectTx() {},
     async lockTaskAccessTx() {},
+    authorize: taskPolicy.authorize,
   };
   const projects = makeProjects({ async listProjects() {
     return [{ id: 'p1', role: 'owner', capabilities: { readPages: true } }];
@@ -268,6 +270,7 @@ test('task repository denies transfer when the transfer capability is absent', a
     async lockTaskAccessTx() {},
     async canEditTask() { return true; },
     async canTransferTask() { return canTransfer; },
+    async authorize() { return canTransfer; },
     async canDeleteTask() { return canDelete; },
     async taskRow() { return taskRow; },
   };
@@ -289,7 +292,7 @@ test('task repository denies transfer when the transfer capability is absent', a
   assert.equal(mutations.some((sql) => sql.startsWith('UPDATE tasks')), false,
     'a denied owner transfer must not update the task');
   const linkedRepo = createTaskRepo(db, {
-    history, tags, projects, access: { ...access, async canTransferTask() { return true; } },
+    history, tags, projects, access: { ...access, async canTransferTask() { return true; }, async authorize() { return true; } },
     links: { async syncSource() {}, async cleanupObject() { cleanupWrites.push('cleanup'); } },
   });
   assert.equal(await linkedRepo.createTask('u1', {
@@ -383,6 +386,7 @@ test('task writes recheck access after acquiring the lifecycle lock', async () =
       },
       async canDeleteTask() { calls.push('authorization'); return canDelete; },
       async canEditTask() { calls.push('authorization'); return canEdit; },
+      async authorize() { return false; },
     },
   });
 

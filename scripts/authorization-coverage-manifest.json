@@ -65,7 +65,7 @@
     },
     {
       "source": "server/services/project-access.js",
-      "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js", "tests/api.task-capabilities.test.js", "tests/api.project-page-read-policy.test.js", "tests/ui.project-comments.e2e.test.js"],
+      "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js", "tests/api.task-capabilities.test.js", "tests/api.project-page-read-policy.test.js", "tests/ui.project-comments.e2e.test.js", "tests/task-assignment-policy.unit.test.js"],
       "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior.",
       "cases": [
         {
@@ -139,6 +139,11 @@
           "decision": "allow"
         },
         {
+          "id": "task.ui.move-target-requires-destination-write",
+          "test": "UI E2E: task move options exclude viewer-only destination projects",
+          "decision": "deny"
+        },
+        {
           "id": "policy.worklog.viewer-access",
           "test": "shared authorization policy covers project and task action decisions",
           "decision": "allow"
@@ -194,6 +199,31 @@
           "decision": "deny"
         },
         {
+          "id": "policy.task.assignment-actions",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.task.detach-is-owner-only",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "deny"
+        },
+        {
+          "id": "policy.task.capabilities-assignment-actions",
+          "test": "task capabilities match policy actions for owner, editor, viewer and task owner",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.task.detach-ui-owner-only",
+          "test": "UI E2E: only the task owner sees the detach option",
+          "decision": "deny"
+        },
+        {
+          "id": "policy.task.detach-ui-owner-allowed",
+          "test": "UI E2E: only the task owner sees the detach option",
+          "decision": "allow"
+        },
+        {
           "id": "policy.task-history.member-read",
           "test": "shared authorization policy covers project and task action decisions",
           "decision": "allow"
@@ -217,7 +247,7 @@
     },
     {
       "source": "server/repositories/task-repo/task-repo-fn-02.js",
-      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.tasks.test.js", "tests/api.tags.test.js", "tests/api.history.test.js", "tests/api.project-sharing.test.js", "tests/api.task-assignment.test.js", "tests/authorization-postgres.test.js"],
+      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.tasks.test.js", "tests/api.tags.test.js", "tests/api.history.test.js", "tests/api.project-sharing.test.js", "tests/api.task-assignment.test.js", "tests/authorization-postgres.test.js", "tests/task-assignment-policy.unit.test.js"],
       "rationale": "Task write, transfer, delete, and retained lifecycle-ID rules are asserted at repository and API layers.",
       "cases": [
         {
@@ -259,6 +289,26 @@
           "id": "task.assignment.inactive-owner-denied",
           "test": "task assignment rejects an inactive owner without changing the task",
           "decision": "deny"
+        },
+        {
+          "id": "task.assignment.named-policy-actions",
+          "test": "task assignment sends move, detach, transfer and owner-clear actions to policy",
+          "decision": "allow"
+        },
+        {
+          "id": "task.assignment.noop-project-does-not-revalidate",
+          "test": "task assignment sends move, detach, transfer and owner-clear actions to policy",
+          "decision": "allow"
+        },
+        {
+          "id": "task.assignment.move-ack-after-access-loss",
+          "test": "task move acknowledges success when the post-commit task projection is no longer readable",
+          "decision": "allow"
+        },
+        {
+          "id": "task.assignment.same-completed-project-edit",
+          "test": "task assignment accepts an unchanged completed project while editing task fields",
+          "decision": "allow"
         },
         {
           "id": "task.labels.shared-independent",

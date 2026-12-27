@@ -42,6 +42,57 @@ test('UI E2E: project owner sees policy-gated task delete and comment controls',
   });
 });
 
+test('UI E2E: only the task owner sees the detach option', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const owner = await createOwner(srv);
+  await srv.store.createUser({ username: 'editor', password: 'secret' });
+  const project = (await owner('POST', '/api/projects', { name: 'Detach controls' })).data;
+  await owner('POST', `/api/projects/${project.id}/members`, { username: 'editor', role: 'editor' });
+  await owner('POST', '/api/tasks', { title: 'Owned task', projectId: project.id });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl, { username: 'editor', password: 'secret' });
+    await openProject(page, 'Detach controls');
+    await page.locator('.project-mini-task .t', { hasText: 'Owned task' }).click();
+    await page.locator('#f-project-trigger').click();
+    const options = await page.locator('#f-project-menu .field-option-label').allTextContents();
+    assert.equal(options.includes('Kein Projekt'), false);
+    assert.equal(await page.locator('#f-owner-field').isVisible(), true);
+  });
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl, { username: 'owner', password: 'secret' });
+    await openProject(page, 'Detach controls');
+    await page.locator('.project-mini-task .t', { hasText: 'Owned task' }).click();
+    await page.locator('#f-project-trigger').click();
+    const options = await page.locator('#f-project-menu .field-option-label').allTextContents();
+    assert.equal(options.includes('Kein Projekt'), true);
+  });
+});
+
+test('UI E2E: task move options exclude viewer-only destination projects', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const owner = await createOwner(srv);
+  await srv.store.createUser({ username: 'member', password: 'secret' });
+  const source = (await owner('POST', '/api/projects', { name: 'Move source' })).data;
+  const destination = (await owner('POST', '/api/projects', { name: 'Viewer destination' })).data;
+  await owner('POST', `/api/projects/${source.id}/members`, { username: 'member', role: 'editor' });
+  await owner('POST', `/api/projects/${destination.id}/members`, { username: 'member', role: 'viewer' });
+  const member = createCookieClient(srv.baseUrl);
+  await member('POST', '/api/auth/login', { username: 'member', password: 'secret' });
+  await member('POST', '/api/tasks', { title: 'Movable task', projectId: source.id });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl, { username: 'member', password: 'secret' });
+    await openProject(page, 'Move source');
+    await page.locator('.project-mini-task .t', { hasText: 'Movable task' }).click();
+    await page.locator('#f-project-trigger').click();
+    const options = await page.locator('#f-project-menu .field-option-label').allTextContents();
+    assert.equal(options.includes('Viewer destination'), false);
+  });
+});
+
 test('UI E2E: viewers can add project comments without mutation controls', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

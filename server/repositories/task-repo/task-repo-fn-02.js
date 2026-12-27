@@ -116,6 +116,7 @@ function installTaskRepoFn02(__ctx) {
   
     async function updateTask(userId, taskId, patch = {}, actor = 'system') {
       let transferredOwner = null;
+      let changedProjectAssociation = false;
       return __ctx.db.transaction(async (tx) => {
         await __ctx.lockTaskAccessTx(tx, taskId, patch.projectId);
         if (!(await __ctx.access.canEditTask(tx, userId, taskId))) return null;
@@ -144,19 +145,33 @@ function installTaskRepoFn02(__ctx) {
         if (patch.priority !== undefined) addSet('priority', __ctx.clampPriority(patch.priority));
         if (patch.prevList !== undefined) addSet('prev_list', patch.prevList ? String(patch.prevList) : null);
         if (patch.projectId !== undefined) {
-          // null clears the assignment; a value must be an active editable project.
-          const projectId = await __ctx.assertAssignable(tx, userId, patch.projectId);
-          if (!projectId && task.project_id && currentOwnerId !== userId) {
-            throw new __ctx.HttpError(403, __ctx.ERROR_CODES.FORBIDDEN,
-              'Only the task owner may detach a project task');
+          const requestedProjectId = patch.projectId ? String(patch.projectId) : null;
+          if (requestedProjectId !== (task.project_id || null)) {
+            changedProjectAssociation = true;
+            const action = requestedProjectId ? 'task.move' : 'task.detach';
+            const allowed = await __ctx.access.authorize(tx, {
+              userId, action, resource: { type: 'task', id: taskId },
+            });
+            if (!allowed) {
+              if (!requestedProjectId) {
+                throw new __ctx.HttpError(403, __ctx.ERROR_CODES.FORBIDDEN,
+                  'Only the task owner may detach a project task');
+              }
+              return null;
+            }
+            // Validate only a changed association; unchanged legacy projects remain editable.
+            const projectId = await __ctx.assertAssignable(tx, userId, requestedProjectId);
+            addSet('project_id', projectId);
           }
-          addSet('project_id', projectId);
         }
         if (patch.ownerId !== undefined) {
-          if (!(await __ctx.access.canTransferTask(tx, userId, taskId))) {
+          const nextOwner = patch.ownerId ? String(patch.ownerId) : null;
+          const action = nextOwner ? 'task.transfer' : 'task.owner.clear';
+          if (!(await __ctx.access.authorize(tx, {
+            userId, action, resource: { type: 'task', id: taskId },
+          }))) {
             throw new __ctx.HttpError(403, __ctx.ERROR_CODES.PROJECT_FORBIDDEN, 'Keine Berechtigung zum Übertragen dieser Aufgabe');
           }
-          const nextOwner = patch.ownerId ? String(patch.ownerId) : null;
           const finalProjectId = patch.projectId !== undefined
             ? (patch.projectId ? String(patch.projectId) : null) : task.project_id;
           const finalOwnerId = nextOwner || task.user_id;
@@ -169,7 +184,7 @@ function installTaskRepoFn02(__ctx) {
           if (nextOwner) transferredOwner = nextOwner;
         }
 
-        if (patch.projectId !== undefined && patch.ownerId === undefined) {
+        if (changedProjectAssociation && patch.ownerId === undefined) {
           const finalProjectId = patch.projectId ? String(patch.projectId) : null;
           if (finalProjectId) await assertActiveProjectOwner(tx, finalProjectId, currentOwnerId);
         }
@@ -197,9 +212,13 @@ function installTaskRepoFn02(__ctx) {
         await __ctx.history.recordHistoryTx(tx, { userId, taskId, actor, action: 'update', oldSnap, newSnap });
   
         return transferredOwner ? { id: taskId, ownerId: transferredOwner, ok: true } : taskId;
-      }).then((result) => {
+      }).then(async (result) => {
         if (!result) return null;
-        if (typeof result === 'string') return __ctx.getTaskById(userId, result);
+        if (typeof result === 'string') {
+          const task = await __ctx.getTaskById(userId, result);
+          if (!task && changedProjectAssociation) return { id: taskId, ok: true };
+          return task;
+        }
         return result;
       });
     }

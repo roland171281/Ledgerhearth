@@ -125,15 +125,16 @@ export function runBuildInit02(__ctx, __lc) {
   
     
       // Project: exactly one (or none). Only active projects can be newly
-      // assigned; the current finished project stays selectable so it can be
-      // kept or cleared (server enforces the same rule on write).
+      // assigned; the current finished project stays selectable while only an
+      // owner sees the no-project option used to detach the task.
       __lc.projectOptions = () => {
-        const opts = [{ value: '', label: __ctx.tr('Kein Projekt') }];
+        const opts = __lc.t.capabilities?.detach ? [{ value: '', label: __ctx.tr('Kein Projekt') }] : [];
         for (const p of __ctx.getData().projects || []) {
-          if (p.status === 'active') {
+          if (p.id === __lc.t.projectId) {
+            const label = p.status === 'active' ? p.name : `${p.name} (${p.status === 'completed' ? __ctx.tr('abgeschlossen') : __ctx.tr('archiviert')})`;
+            opts.push({ value: p.id, label });
+          } else if (p.status === 'active' && __lc.t.capabilities?.move && p.capabilities?.editTasks) {
             opts.push({ value: p.id, label: p.name });
-          } else if (p.id === __lc.t.projectId) {
-            opts.push({ value: p.id, label: `${p.name} (${p.status === 'completed' ? __ctx.tr('abgeschlossen') : __ctx.tr('archiviert')})` });
           }
         }
         return opts;
@@ -141,6 +142,9 @@ export function runBuildInit02(__ctx, __lc) {
   
   
       __lc.setProject = (value) => {
+        const nextProjectId = value || null;
+        if (nextProjectId === (__lc.t.projectId || null)) return;
+        if (nextProjectId ? !__lc.t.capabilities?.move : !__lc.t.capabilities?.detach) return;
         __lc.t.projectId = value || null;
         __ctx.patchTaskRemote(__lc.t.id, { projectId: __lc.t.projectId });
         __ctx.render();

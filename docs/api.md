@@ -288,7 +288,9 @@ with `role`, `capabilities`, `members` and nested `comments`; capabilities are
 derived by the server policy (`read`, `readComments`, `readPages`, `editTasks`,
 `manage`, `updateDescription` and `writePages`) for presentation and do not replace server-side checks.
 Task objects also include policy-derived `capabilities` (`read`, `readComments`, `edit`,
-`transfer`, `delete`, comment creation, attachment upload, and work-log use).
+`transfer`, `move`, `detach`, `clearOwner`, `delete`, comment creation, attachment upload,
+and work-log use). The task owner alone may detach; project members with task-write access
+may move tasks, while owner transfer and clearing follow the task assignment policy.
 Comment update/delete controls are per-comment and require authorship as well
 as parent write access; comments expose `canEdit` only to eligible authors.
 The task overlay uses `capabilities.edit` for its read-only presentation state;
@@ -299,7 +301,8 @@ editors can transfer tasks to active members, including viewers. Only the task
 owner can detach a project task; detached tasks cannot be newly transferred to
 another user. Setting `ownerId` to `null` clears an explicit transfer and
 returns ownership to the task creator, who must still be an active member of
-the active project.
+the active project. A committed move or detach that removes the caller's access
+returns `{ id, ok: true }` without returning the task projection.
 
 ## History and trash
 
