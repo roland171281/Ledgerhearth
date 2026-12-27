@@ -1,7 +1,17 @@
 'use strict';
 
-/** Project membership and task-owner access helpers used by repository checks. */
+/**
+ * Creates shared project membership and task-owner access helpers.
+ * @param {object} db Query-capable database handle.
+ * @returns {object} Project and task authorization policy methods.
+ */
 function createProjectAccess(db) {
+  /**
+   * Builds the shared SQL predicate for task visibility.
+   * @param {string} [taskAlias='t'] Internal task table alias.
+   * @returns {string} SQL predicate using the actor in parameter $1.
+   * @throws {TypeError} When the SQL alias is unsafe.
+   */
   function taskVisibilityPredicate(taskAlias = 't') {
     if (!/^[a-z][a-z0-9_]*$/i.test(taskAlias)) {
       throw new TypeError('Task visibility requires a safe SQL alias.');
@@ -10,6 +20,21 @@ function createProjectAccess(db) {
       SELECT 1 FROM project_members pm
       WHERE pm.project_id = ${taskAlias}.project_id AND pm.user_id = $1
     ))`;
+  }
+
+  /**
+   * Builds the shared SQL predicate for current project membership.
+   * @param {string} [projectAlias='p'] Internal project table alias.
+   * @param {string} [idColumn='id'] Project ID column on that alias.
+   * @returns {string} SQL predicate using the actor in parameter $1.
+   * @throws {TypeError} When either SQL identifier is unsafe.
+   */
+  function projectMembershipPredicate(projectAlias = 'p', idColumn = 'id') {
+    if (!/^[a-z][a-z0-9_]*$/i.test(projectAlias) || !/^[a-z][a-z0-9_]*$/i.test(idColumn)) {
+      throw new TypeError('Project visibility requires safe SQL identifiers.');
+    }
+    return `EXISTS (SELECT 1 FROM project_members pm
+      WHERE pm.project_id = ${projectAlias}.${idColumn} AND pm.user_id = $1)`;
   }
 
   function projectRoleAllows(role, action) {
@@ -146,6 +171,7 @@ function createProjectAccess(db) {
     canReadProject, canEditProjectTasks, canManageProject, lockTaskProjectTx, lockProjectTx,
     canReadTask, canEditTask, canDeleteTask, canTransferTask,
     taskVisibilityPredicate,
+    projectMembershipPredicate,
     membersFor,
     projectCapabilities,
   };

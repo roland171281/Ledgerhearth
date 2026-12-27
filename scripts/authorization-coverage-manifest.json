@@ -86,8 +86,8 @@
           "decision": "deny"
         },
         {
-          "id": "policy.task.visibility-sql-shared",
-          "test": "task visibility SQL is shared and accepts only safe internal aliases",
+          "id": "policy.visibility-sql-shared",
+          "test": "visibility SQL predicates are shared and accept only safe internal identifiers",
           "decision": "allow"
         }
       ]
@@ -373,6 +373,11 @@
       "rationale": "Search requires the shared visibility policy and its filtered results are tested through REST.",
       "cases": [
         {
+          "id": "search.project-policy.shared",
+          "test": "Search API: indexes content, filters by type, and applies project access rules",
+          "decision": "deny"
+        },
+        {
           "id": "search.task-policy.required",
           "test": "search repository requires task visibility policy",
           "decision": "deny"
@@ -430,6 +435,11 @@
       ],
       "rationale": "Link listing and backlink visibility are exercised through the API.",
       "cases": [
+        {
+          "id": "links.project-policy.shared",
+          "test": "Links API: internal targets, forward links, backlinks and ACL filtering",
+          "decision": "deny"
+        },
         {
           "id": "links.owned-task.projects-hidden",
           "test": "Authorization matrix: link targets hide unreadable project metadata from task owners",

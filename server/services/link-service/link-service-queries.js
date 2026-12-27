@@ -95,12 +95,10 @@ function installLinkServiceQueries(__ctx) {
     if (selected.includes('task')) {
       const result = await __ctx.db.query(
         `SELECT t.id, t.title,
-                CASE WHEN EXISTS (
-                  SELECT 1 FROM project_members pm WHERE pm.project_id = t.project_id AND pm.user_id = $1
-                ) THEN t.project_id ELSE NULL END AS visible_project_id,
-                CASE WHEN EXISTS (
-                  SELECT 1 FROM project_members pm WHERE pm.project_id = t.project_id AND pm.user_id = $1
-                ) THEN p.name ELSE '' END AS project_name
+                CASE WHEN ${__ctx.access.projectMembershipPredicate('t', 'project_id')}
+                  THEN t.project_id ELSE NULL END AS visible_project_id,
+                CASE WHEN ${__ctx.access.projectMembershipPredicate('t', 'project_id')}
+                  THEN p.name ELSE '' END AS project_name
          FROM tasks t
          LEFT JOIN projects p ON p.id = t.project_id
          WHERE ${__ctx.access.taskVisibilityPredicate('t')}
@@ -115,8 +113,9 @@ function installLinkServiceQueries(__ctx) {
     if (selected.includes('project')) {
       const result = await __ctx.db.query(
         `SELECT p.id, p.name AS title, p.id AS project_id, p.name AS project_name
-         FROM projects p JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $1
-         WHERE $2 = '' OR p.name ILIKE '%' || $2 || '%'
+         FROM projects p
+         WHERE ${__ctx.access.projectMembershipPredicate('p')}
+           AND ($2 = '' OR p.name ILIKE '%' || $2 || '%')
          ORDER BY p.name ASC, p.id ASC LIMIT 50`,
         [userId, query]
       );
@@ -129,8 +128,8 @@ function installLinkServiceQueries(__ctx) {
         `SELECT pp.id, pp.title, pp.project_id, p.name AS project_name
          FROM project_pages pp
          JOIN projects p ON p.id = pp.project_id
-         JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $1
-         WHERE $2 = '' OR pp.title ILIKE '%' || $2 || '%' OR p.name ILIKE '%' || $2 || '%'
+         WHERE ${__ctx.access.projectMembershipPredicate('pp', 'project_id')}
+           AND ($2 = '' OR pp.title ILIKE '%' || $2 || '%' OR p.name ILIKE '%' || $2 || '%')
          ORDER BY pp.title ASC, pp.id ASC LIMIT 50`,
         [userId, query]
       );

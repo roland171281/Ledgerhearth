@@ -2,11 +2,9 @@
 
 /** Full-text search repository with live authorization filtering. */
 const SEARCH_TYPES = ['task', 'comment', 'day_note', 'project', 'project_page', 'project_comment'];
-const VISIBLE_PROJECT_ID = `CASE WHEN EXISTS (
-  SELECT 1 FROM project_members pm WHERE pm.project_id = d.project_id AND pm.user_id = $1
-) THEN d.project_id ELSE NULL END`;
 function visibleToUser(access) {
   const taskVisibility = access.taskVisibilityPredicate('t');
+  const projectVisibility = access.projectMembershipPredicate('d', 'project_id');
   return `(
   (d.source_type = 'task' AND EXISTS (
     SELECT 1 FROM tasks t WHERE t.id = d.source_id AND ${taskVisibility}
@@ -16,9 +14,7 @@ function visibleToUser(access) {
     WHERE c.id = d.source_id AND ${taskVisibility}
   ))
   OR (d.source_type = 'day_note' AND d.user_id = $1)
-  OR (d.source_type IN ('project', 'project_page', 'project_comment') AND EXISTS (
-    SELECT 1 FROM project_members pm WHERE pm.project_id = d.project_id AND pm.user_id = $1
-  ))
+  OR (d.source_type IN ('project', 'project_page', 'project_comment') AND ${projectVisibility})
 )`;
 }
 
@@ -40,12 +36,21 @@ function toPrefixTsquery(query) {
     .join(' & ');
 }
 
-/** Creates the ACL-filtered full-text search repository for a database client. */
+/**
+ * Creates the ACL-filtered full-text search repository.
+ * @param {object} db Query-capable database handle.
+ * @param {{access: {taskVisibilityPredicate: Function, projectMembershipPredicate: Function}}} dependencies Shared visibility policy.
+ * @returns {{searchDocuments: Function}} Search repository methods.
+ * @throws {TypeError} When the shared visibility policy is missing.
+ */
 function createSearchRepo(db, { access } = {}) {
-  if (typeof access?.taskVisibilityPredicate !== 'function') {
-    throw new TypeError('Search repository requires task visibility policy.');
+  if (typeof access?.taskVisibilityPredicate !== 'function' ||
+      typeof access?.projectMembershipPredicate !== 'function') {
+    throw new TypeError('Search repository requires shared visibility policies.');
   }
   const visibleToUserSql = visibleToUser(access);
+  const visibleProjectIdSql = `CASE WHEN ${access.projectMembershipPredicate('d', 'project_id')}
+    THEN d.project_id ELSE NULL END`;
   async function searchDocuments(userId, { q, types = null, projectId = null, limit = 20, offset = 0 } = {}) {
     const queryText = String(q || '').trim();
     const tsquery = toPrefixTsquery(queryText);
@@ -53,9 +58,9 @@ function createSearchRepo(db, { access } = {}) {
     const start = Math.max(0, Math.min(1000, Number(offset) || 0));
     const result = await db.query(
       `WITH query AS (SELECT to_tsquery('simple', $2) AS terms)
-       SELECT d.source_type, d.source_id, ${VISIBLE_PROJECT_ID} AS visible_project_id,
+       SELECT d.source_type, d.source_id, ${visibleProjectIdSql} AS visible_project_id,
               d.title, d.body, d.changed_at,
-              CASE WHEN ${VISIBLE_PROJECT_ID} IS NULL THEN '' ELSE p.name END AS project_name,
+              CASE WHEN ${visibleProjectIdSql} IS NULL THEN '' ELSE p.name END AS project_name,
               c.task_id, dy.work_date,
               ts_rank(d.search_vector, query.terms) AS score
        FROM search_documents d CROSS JOIN query
@@ -67,7 +72,7 @@ function createSearchRepo(db, { access } = {}) {
          AND d.search_vector @@ query.terms
          AND ${visibleToUserSql}
          AND ($3::text[] IS NULL OR d.source_type = ANY($3::text[]))
-         AND ($4::text IS NULL OR ${VISIBLE_PROJECT_ID} = $4)
+         AND ($4::text IS NULL OR ${visibleProjectIdSql} = $4)
        ORDER BY score DESC, d.changed_at DESC, d.source_type ASC, d.source_id ASC
        LIMIT $5 OFFSET $6`,
       [userId, tsquery, types && types.length ? types : null, projectId, maxResults, start]
@@ -79,7 +84,7 @@ function createSearchRepo(db, { access } = {}) {
        WHERE numnode(query.terms) > 0
          AND d.search_vector @@ query.terms
          AND ${visibleToUserSql}
-         AND ($3::text IS NULL OR ${VISIBLE_PROJECT_ID} = $3)
+         AND ($3::text IS NULL OR ${visibleProjectIdSql} = $3)
        GROUP BY d.source_type`,
       [userId, tsquery, projectId]
     );

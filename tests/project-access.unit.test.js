@@ -105,11 +105,14 @@ test('project access resolves task owner, project member and detached task rules
   assert.equal(await access.canTransferTask(q, 'u1', 'missing'), false);
 });
 
-test('task visibility SQL is shared and accepts only safe internal aliases', () => {
+test('visibility SQL predicates are shared and accept only safe internal identifiers', () => {
   const { access } = makeAccess();
   assert.match(access.taskVisibilityPredicate('task_row'), /COALESCE\(task_row\.owner_id, task_row\.user_id\) = \$1/);
   assert.match(access.taskVisibilityPredicate('task_row'), /pm\.project_id = task_row\.project_id AND pm\.user_id = \$1/);
+  assert.match(access.projectMembershipPredicate('project_row'), /pm\.project_id = project_row\.id AND pm\.user_id = \$1/);
+  assert.match(access.projectMembershipPredicate('document', 'project_id'), /pm\.project_id = document\.project_id/);
   assert.throws(() => access.taskVisibilityPredicate('t; DROP TABLE tasks'), TypeError);
+  assert.throws(() => access.projectMembershipPredicate('p', 'id; DROP TABLE projects'), TypeError);
 });
 
 test('search repository requires task visibility policy', () => {
