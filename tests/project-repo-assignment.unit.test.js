@@ -38,6 +38,7 @@ test('project assignment uses named read and edit actions after locking the dest
   const access = {
     async lockProjectTx() { calls.push('lock'); },
     async authorize(_q, request) { calls.push(request); return allowed || request.action === 'project.read'; },
+    projectCapabilities() { return {}; }, async roleFor() { return null; }, async membersFor() { return []; },
   };
   const repo = createProjectRepo(db, { access });
 
@@ -67,6 +68,7 @@ test('owner project fields use project.manage under the project lock', async () 
   const access = {
     async lockProjectTx() { calls.push('lock'); },
     async authorize(_q, request) { calls.push(request); return request.action === 'project.read'; },
+    projectCapabilities() { return {}; }, async roleFor() { return null; }, async membersFor() { return []; },
   };
   const repo = createProjectRepo(db, { access });
   await assert.rejects(() => repo.updateProject('viewer', 'p1', { name: 'Denied' }), {
@@ -86,6 +88,7 @@ test('project member management uses project.manage after readability', async ()
   const access = {
     async lockProjectTx() { calls.push('lock'); },
     async authorize(_q, request) { calls.push(request); return request.action === 'project.read'; },
+    projectCapabilities() { return {}; }, async roleFor() { return null; }, async membersFor() { return []; },
   };
   const repo = createProjectRepo(db, { access });
   await assert.rejects(() => repo.listShareCandidates('viewer', 'p1'), {
@@ -103,6 +106,7 @@ test('project member listing uses the shared project read policy', async () => {
   const access = {
     async authorize(db, input) { calls.push(input); return allowed; },
     async membersFor() { return members; },
+    async lockProjectTx() {}, projectCapabilities() {}, async roleFor() {},
   };
   const repo = createProjectRepo({}, { access });
 

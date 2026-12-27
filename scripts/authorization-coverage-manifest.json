@@ -780,9 +780,17 @@
       "source": "server/repositories/project-repo.js",
       "tests": [
         "tests/api.project-sharing.test.js",
-        "tests/repository-authorization.unit.test.js"
+        "tests/repository-authorization.unit.test.js",
+        "tests/policy-dependency-validation.unit.test.js"
       ],
-      "rationale": "Project membership and owner protections are covered at API and repository layers."
+      "rationale": "Project membership and owner protections are covered at API and repository layers; construction requires all shared policy methods.",
+      "cases": [
+        {
+          "id": "project.repository.complete-policy-required",
+          "test": "project repository requires its complete shared authorization policy",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/repositories/project-repo/project-repo-fn-02.js",

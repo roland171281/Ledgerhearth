@@ -52,6 +52,7 @@ These commits are completed work and must not be reopened without a new defect o
 - Task update and deletion now dispatch the named `task.edit` and `task.delete` actions directly from the repository after lifecycle locking.
 - Link target resolution now requires the shared policy and explicitly authorizes task reads and project/page reads before returning target metadata.
 - Comment, subtask and diary repositories reject truthy but non-callable authorization or lock dependencies at construction.
+- The project repository now rejects incomplete shared-policy injection before exposing its protected methods.
 
 ## Remaining work
 

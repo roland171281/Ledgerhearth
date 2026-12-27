@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const { createCommentRepo } = require('../server/repositories/comment-repo');
 const { createSubtaskRepo } = require('../server/repositories/subtask-repo');
 const { createDiaryRepo } = require('../server/repositories/diary-repo');
+const { createProjectRepo } = require('../server/repositories/project-repo');
 
 test('comment, subtask, and diary repositories reject incomplete policy functions', () => {
   const authorize = async () => true;
@@ -27,4 +28,12 @@ test('comment, subtask, and diary repositories reject incomplete policy function
   assert.doesNotThrow(() => createDiaryRepo({}, {
     history: {}, policy: { authorize, lockProjectTx: lockProject }, lockTaskAccessTx: lockTask,
   }));
+});
+
+test('project repository requires its complete shared authorization policy', () => {
+  const methods = ['authorize', 'projectCapabilities', 'roleFor', 'membersFor', 'lockProjectTx'];
+  for (const missing of methods) {
+    const access = Object.fromEntries(methods.filter((name) => name !== missing).map((name) => [name, () => {}]));
+    assert.throws(() => createProjectRepo({}, { access }), TypeError);
+  }
 });
