@@ -4,7 +4,7 @@
 const test = require('node:test');
 const { assert, startTestServer, createCookieClient, withPage, loginInBrowser } = require('./helpers/e2e-ui');
 
-test('UI E2E: project owner sees policy-gated task delete and comment controls', async (t) => {
+test('UI E2E: project owner sees policy-gated task delete, comment and history controls', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
   const owner = await createOwner(srv);
@@ -16,6 +16,7 @@ test('UI E2E: project owner sees policy-gated task delete and comment controls',
   const editorClient = createCookieClient(srv.baseUrl);
   await editorClient('POST', '/api/auth/login', { username: 'editor', password: 'secret' });
   const task = (await editorClient('POST', '/api/tasks', { title: 'Editors task', projectId: project.id })).data;
+  await editorClient('PATCH', `/api/tasks/${task.id}`, { title: 'Editors task with history' });
   await editorClient('POST', `/api/tasks/${task.id}/comments`, { text: 'Editors comment' });
 
   await withPage(t, async (page) => {
@@ -28,6 +29,12 @@ test('UI E2E: project owner sees policy-gated task delete and comment controls',
     await page.locator('#ov-comments #c-toggle').click();
     assert.equal(await page.locator('#ov-comments > #c-body > .c-input-row').isVisible(), true);
     assert.equal(await page.locator('.comment-edit-btn, .mini-x').count(), 0);
+    await page.locator('#h-toggle').click();
+    await page.locator('#h-list .h-item').first().waitFor();
+    assert.equal(await page.locator('#h-list button', { hasText: 'Wiederherstellen' }).count(), 0);
+    await page.locator('#h-list button', { hasText: 'Ansehen' }).last().click();
+    await page.locator('#rev-restore').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('#rev-restore').isHidden(), true);
   });
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl, { username: 'viewer', password: 'secret' });

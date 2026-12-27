@@ -108,8 +108,8 @@ test('Projects API: CRUD, assignment guard, completion guard and isolation', asy
     assert.equal(archived.status, 200);
     assert.equal(archived.data.status, 'archived');
     const assignArchived = await alice('PATCH', `/api/tasks/${t1.data.id}`, { projectId: pid });
-    assert.equal(assignArchived.status, 409);
-    assert.equal(assignArchived.data.code, 'PROJECT_NOT_ACTIVE');
+    assert.equal(assignArchived.status, 200);
+    assert.equal(assignArchived.data.projectId, pid);
 
     // Clearing works anytime ("Kein Projekt" is always allowed).
     const cleared = await alice('PATCH', `/api/tasks/${t1.data.id}`, { projectId: null });

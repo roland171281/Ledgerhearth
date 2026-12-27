@@ -134,8 +134,18 @@
           "decision": "deny"
         },
         {
+          "id": "policy.task.history-restore-owner-only",
+          "test": "task capabilities match policy actions for owner, editor, viewer and task owner",
+          "decision": "deny"
+        },
+        {
           "id": "task.ui.delete-hidden-without-ownership",
-          "test": "UI E2E: project owner sees policy-gated task delete and comment controls",
+          "test": "UI E2E: project owner sees policy-gated task delete, comment and history controls",
+          "decision": "deny"
+        },
+        {
+          "id": "task.ui.history-restore-hidden-without-ownership",
+          "test": "UI E2E: project owner sees policy-gated task delete, comment and history controls",
           "decision": "deny"
         },
         {
@@ -541,6 +551,7 @@
         { "id": "task.live-restore.project-preserved", "test": "Task live revision restore preserves the current project association", "decision": "allow" },
         { "id": "task.live-restore.current-owner-allowed", "test": "Authorization matrix: current task owner can restore an older shared revision", "decision": "allow" },
         { "id": "task.live-restore.former-owner-denied", "test": "Authorization matrix: former task owner cannot restore after ownership transfer", "decision": "deny" },
+        { "id": "task.live-restore.owner-policy-action", "test": "Authorization matrix: former task owner cannot restore after ownership transfer", "decision": "deny" },
         { "id": "task.trash.purge-deleter-only", "test": "Trash purge deletes the lifecycle only for its deleting actor", "decision": "deny" }
       ]
     },
@@ -882,12 +893,14 @@
       "source": "server/routes/history-routes.js",
       "tests": [
         "tests/api.history.test.js",
+        "tests/api.task-restore-ownership.test.js",
         "tests/api.project-sharing.test.js",
         "tests/ui.views.e2e.test.js"
       ],
       "rationale": "History, restore, and permanent-purge guards are exercised with owners and non-owners.",
       "cases": [
         { "id": "history.route.worklog-only-private", "test": "Authorization matrix: other readers do not see work-log-only history timing", "decision": "deny" },
+        { "id": "history.route.live-restore-policy-capability", "test": "Authorization matrix: former task owner cannot restore after ownership transfer", "decision": "deny" },
         { "id": "history.route.purge-deleter-only", "test": "Trash purge deletes the lifecycle only for its deleting actor", "decision": "deny" },
         { "id": "history.route.purge-ui-deleter-only", "test": "UI E2E: deleting actor can permanently purge a trash task", "decision": "allow" }
       ]

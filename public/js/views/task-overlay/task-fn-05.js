@@ -44,7 +44,7 @@ export function installTaskFn05(__ctx) {
           viewBtn.textContent = __ctx.tr('Ansehen');
           viewBtn.onclick = () => __ctx.openRevisionPreview(t, entry);
           btns.appendChild(viewBtn);
-          if (index > 0 && entry.action !== 'delete') {
+          if (t.capabilities?.restoreHistory && index > 0 && entry.action !== 'delete') {
             const restBtn = document.createElement('button');
             restBtn.textContent = __ctx.tr('Wiederherstellen');
             restBtn.onclick = () => {
@@ -158,7 +158,7 @@ export function installTaskFn05(__ctx) {
     const close = () => bd.remove();
     bd.querySelector('#rev-close').onclick = close;
     bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
-    bd.querySelector('#rev-restore').hidden = entry.action === 'delete';
+    bd.querySelector('#rev-restore').hidden = entry.action === 'delete' || !t.capabilities?.restoreHistory;
     bd.querySelector('#rev-restore').onclick = async () => {
       await __ctx.api.restoreTask(t.id, entry.id);
       await __ctx.loadAllData();

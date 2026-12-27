@@ -40,8 +40,10 @@ function installTaskRepoFn03(__ctx) {
     async function restoreTaskRevision(userId, taskId, selector, actor = 'system') {
       const restoredId = await __ctx.db.transaction(async (tx) => {
         await lockTaskLifecycleTx(tx, taskId);
-        const ownerR = await tx.query('SELECT owner_id FROM tasks WHERE id = $1 FOR UPDATE', [taskId]);
-        if (ownerR.rows[0] && ownerR.rows[0].owner_id !== userId) return null;
+        const ownerR = await tx.query('SELECT id FROM tasks WHERE id = $1 FOR UPDATE', [taskId]);
+        if (ownerR.rows[0] && !(await __ctx.access.authorize(tx, {
+          userId, action: 'task.history.restore', resource: { type: 'task', id: taskId },
+        }))) return null;
         const oldSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
         let histR;
         if (typeof selector === 'string' || (selector && typeof selector.historyId === 'string')) {

@@ -23,6 +23,9 @@ test('Authorization matrix: former task owner cannot restore after ownership tra
     assert.equal(before.labels.length, 1);
     assert.equal(before.subtasks.length, 1);
     assert.equal(before.workLogs.length, 1);
+    const formerOwnerId = (await f.srv.store.getUserByUsername('alice')).id;
+    assert.equal(await f.srv.store.restoreTaskRevision(formerOwnerId, f.taskId, { historyId: f.historyId }), null);
+    assert.deepEqual(await taskState(f.srv.db, f.taskId), before);
     const denied = await f.alice('POST', `/api/tasks/${f.taskId}/restore`, { historyId: f.historyId });
     assert.equal(denied.status, 404);
     assert.equal(denied.data.code, 'NOT_FOUND');

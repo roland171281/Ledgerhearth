@@ -288,9 +288,10 @@ with `role`, `capabilities`, `members` and nested `comments`; capabilities are
 derived by the server policy (`read`, `readComments`, `readPages`, `editTasks`,
 `manage`, `updateDescription` and `writePages`) for presentation and do not replace server-side checks.
 Task objects also include policy-derived `capabilities` (`read`, `readComments`, `edit`,
-`transfer`, `move`, `detach`, `clearOwner`, `delete`, comment creation, attachment upload,
-and work-log use). The task owner alone may detach; project members with task-write access
-may move tasks, while owner transfer and clearing follow the task assignment policy.
+`transfer`, `move`, `detach`, `clearOwner`, `delete`, `restoreHistory`, comment creation,
+attachment upload, and work-log use). The task owner alone may detach and restore live
+history revisions; project members with task-write access may move tasks, while owner
+transfer and clearing follow the task assignment policy.
 Comment update/delete controls are per-comment and require authorship as well
 as parent write access; comments expose `canEdit` only to eligible authors.
 The task overlay uses `capabilities.edit` for its read-only presentation state;

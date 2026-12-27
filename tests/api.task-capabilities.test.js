@@ -23,9 +23,9 @@ test('Task API returns policy-derived capabilities for owner, editor, viewer and
       await clients[username]('POST', '/api/auth/login', { username, password: 'geheim' });
     }
     const expected = {
-      owner: [true, true, true, true, true, true, true, true, true, true, true],
-      editor: [true, true, true, true, true, false, true, false, true, true, true],
-      viewer: [true, true, false, false, false, false, false, false, false, false, true],
+      owner: [true, true, true, true, true, true, true, true, true, true, true, true],
+      editor: [true, true, true, true, true, false, true, false, false, true, true, true],
+      viewer: [true, true, false, false, false, false, false, false, false, false, false, true],
     };
     for (const [name, client] of [['owner', owner], ['editor', clients.editor], ['viewer', clients.viewer]]) {
       const stateTask = (await client('GET', '/api/state')).data.tasks.find((item) => item.id === task.id);

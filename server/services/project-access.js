@@ -47,7 +47,7 @@ function createProjectAccess(db) {
   function taskRoleAllows(role, action, isTaskOwner) {
     if (action === 'task.read' || action === 'task.history.read' || action === 'task.comment.read') return !!role;
     if (action.startsWith('worklog.')) return !!role;
-    if (action === 'task.delete' || action === 'task.detach') return isTaskOwner === true;
+    if (action === 'task.delete' || action === 'task.detach' || action === 'task.history.restore') return isTaskOwner === true;
     return role === 'owner' || role === 'editor';
   }
 
@@ -72,7 +72,7 @@ function createProjectAccess(db) {
    * Builds task capabilities from the same rules used by authorize.
    * @param {string|null} role Current task/project access role.
    * @param {boolean} isTaskOwner Whether the actor owns the task itself.
-   * @returns {{read: boolean, readComments: boolean, edit: boolean, transfer: boolean, move: boolean, detach: boolean, clearOwner: boolean, delete: boolean, createComment: boolean, uploadAttachment: boolean, worklog: boolean}} UI capabilities.
+   * @returns {{read: boolean, readComments: boolean, edit: boolean, transfer: boolean, move: boolean, detach: boolean, clearOwner: boolean, delete: boolean, restoreHistory: boolean, createComment: boolean, uploadAttachment: boolean, worklog: boolean}} UI capabilities.
    */
   function taskCapabilities(role, isTaskOwner) {
     return {
@@ -84,6 +84,7 @@ function createProjectAccess(db) {
       detach: taskRoleAllows(role, 'task.detach', isTaskOwner),
       clearOwner: taskRoleAllows(role, 'task.owner.clear', isTaskOwner),
       delete: taskRoleAllows(role, 'task.delete', isTaskOwner),
+      restoreHistory: taskRoleAllows(role, 'task.history.restore', isTaskOwner),
       createComment: taskRoleAllows(role, 'task.comment.create', isTaskOwner),
       uploadAttachment: taskRoleAllows(role, 'task.attachment.upload', isTaskOwner),
       worklog: taskRoleAllows(role, 'worklog.create', isTaskOwner),
@@ -171,7 +172,7 @@ function createProjectAccess(db) {
       return projectRoleAllows(role, action);
     }
     if (resource.type === 'task') {
-      const taskActions = ['task.read', 'task.history.read', 'task.comment.read', 'task.edit', 'task.move', 'task.detach',
+      const taskActions = ['task.read', 'task.history.read', 'task.history.restore', 'task.comment.read', 'task.edit', 'task.move', 'task.detach',
         'task.transfer', 'task.owner.clear', 'task.delete',
         'worklog.create', 'worklog.update', 'worklog.delete', 'task.attachment.upload',
         'task.comment.create', 'task.comment.update', 'task.comment.delete',

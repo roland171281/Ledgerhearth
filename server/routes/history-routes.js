@@ -24,7 +24,7 @@ function createHistoryRoutes({ store }) {
       const current = await store.getTaskById(userId, taskId);
       let deleted = null;
       if (current) {
-        if (current.ownerId !== userId) {
+        if (!current.capabilities?.restoreHistory) {
           sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Revision nicht gefunden');
           return true;
         }
