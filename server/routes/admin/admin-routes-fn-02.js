@@ -9,7 +9,7 @@ function installAdminRoutesFn02(__ctx) {
   
     async function handle({ req, res, method, pathname, url, session, userId }) {
       if (!pathname.startsWith('/api/admin/')) return false;
-      __ctx.assertAdmin(session);
+      await __ctx.assertAdmin(session, userId);
   
       if (method === 'GET' && pathname === '/api/admin/users') {
         const includeDeleted = url && url.searchParams.get('includeDeleted') === '1';

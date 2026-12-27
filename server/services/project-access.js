@@ -149,12 +149,18 @@ function createProjectAccess(db) {
   /**
    * Resolve a project/task capability from the shared action policy.
    * @param {object} q Query-capable database handle or transaction.
-   * @param {{userId: string, action: string, resource: {type: string, id: string}}} request Policy request.
+   * @param {{userId: string, action: string, resource: {type: string, id: string}, authType?: string, actorRole?: string}} request Policy request.
    * @returns {Promise<boolean>} Whether the actor has the requested capability.
    * @throws {TypeError} When the resource or action is not part of this policy.
    */
-  async function authorize(q, { userId, action, resource } = {}) {
+  async function authorize(q, { userId, action, resource, authType, actorRole } = {}) {
     if (!userId || !resource?.id) return false;
+    if (resource.type === 'system') {
+      if (action !== 'system.admin.access') {
+        throw new TypeError(`Unsupported system authorization action: ${action}`);
+      }
+      return authType === 'cookie' && actorRole === 'admin';
+    }
     if (resource.type === 'project') {
       if (!['project.read', 'project.pages.read', 'project.comment.read', 'project.editTasks', 'project.manage', 'project.attachment.upload',
         'project.description.update', 'project.pages.write', 'project.comment.create',

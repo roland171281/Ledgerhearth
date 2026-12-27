@@ -65,7 +65,7 @@
     },
     {
       "source": "server/services/project-access.js",
-      "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js", "tests/api.task-capabilities.test.js", "tests/api.project-page-read-policy.test.js", "tests/ui.project-comments.e2e.test.js", "tests/task-assignment-policy.unit.test.js"],
+      "tests": ["tests/project-access.unit.test.js", "tests/admin-policy.unit.test.js", "tests/api.admin.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js", "tests/api.task-capabilities.test.js", "tests/api.project-page-read-policy.test.js", "tests/ui.project-comments.e2e.test.js", "tests/task-assignment-policy.unit.test.js"],
       "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior.",
       "cases": [
         {
@@ -106,6 +106,16 @@
         {
           "id": "policy.project-task.denies",
           "test": "shared authorization policy covers project and task action decisions",
+          "decision": "deny"
+        },
+        {
+          "id": "policy.system.admin-cookie-only",
+          "test": "shared policy grants admin access only to cookie-authenticated administrators",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.system.admin-role-or-token-denied",
+          "test": "shared policy grants admin access only to cookie-authenticated administrators",
           "decision": "deny"
         },
         {
@@ -420,6 +430,7 @@
     {
       "source": "server/app.js",
       "tests": [
+        "tests/api.admin.test.js",
         "tests/api.auth.test.js",
         "tests/mcp.http.test.js",
         "tests/api.misc.test.js"
@@ -430,6 +441,11 @@
           "id": "sse.resource-free-refresh",
           "test": "SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen Client)",
           "decision": "deny"
+        },
+        {
+          "id": "admin.routes.policy-injected",
+          "test": "Admin: local user lifecycle, roles, sessions, tokens, deletion and audit",
+          "decision": "allow"
         }
       ]
     },
@@ -923,7 +939,8 @@
       ],
       "rationale": "Cookie-only admin and self-action guards are covered by admin API tests.",
       "cases": [
-        { "id": "admin.member.create-denied", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" }
+        { "id": "admin.member.create-denied", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" },
+        { "id": "admin.shared-policy.gate", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" }
       ]
     },
     {
@@ -1215,9 +1232,13 @@
     {
       "source": "server/routes/admin-routes.js",
       "tests": [
-        "tests/api.admin.test.js"
+        "tests/api.admin.test.js",
+        "tests/admin-policy.unit.test.js"
       ],
-      "rationale": "Admin route composition and cookie-only user administration are exercised through admin API tests."
+      "rationale": "Admin route composition requires the shared policy and cookie-only access is exercised through policy and admin API tests.",
+      "cases": [
+        { "id": "admin.routes.policy-required", "test": "admin routes require the shared authorization policy", "decision": "deny" }
+      ]
     },
     {
       "source": "mcp/server.js",

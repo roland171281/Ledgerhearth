@@ -13,12 +13,19 @@ const { getBackupDir, setBackupDir } = require('../settings');
  *
  * Deliberately cookie-only: MCP/API tokens are scoped to task automation and
  * must not be able to create or deactivate users.
+ * @param {{store: object, policy: {authorize: Function}}} dependencies Route dependencies.
+ * @returns {{handle: Function}} Admin route handler.
+ * @throws {TypeError} When the shared authorization policy is missing.
  */
 const UPGRADE_TAG_RE = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
-function createAdminRoutes({ store, db, sse, updateChecker, systemStatus, upgradeClient, enforceUpgradeRateLimit }) {
+function createAdminRoutes({ store, policy, db, sse, updateChecker, systemStatus, upgradeClient, enforceUpgradeRateLimit }) {
+  if (typeof policy?.authorize !== 'function') {
+    throw new TypeError('createAdminRoutes requires the shared authorization policy');
+  }
   const __ctx = {
     store,
+    policy,
     db,
     sse,
     updateChecker,

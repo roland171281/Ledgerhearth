@@ -67,6 +67,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
   const activeUpgradeClient = upgradeClient || createUpgradeClient();
   const adminRoutes = createAdminRoutes({
     store,
+    policy: store,
     db,
     sse,
     updateChecker: activeUpdateChecker,

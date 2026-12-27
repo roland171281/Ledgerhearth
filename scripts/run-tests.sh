@@ -64,6 +64,7 @@ fi
 FAST_TESTS=(
   tests/architecture.test.js
   tests/api.admin.test.js
+  tests/admin-policy.unit.test.js
   tests/api.attachments.test.js
   tests/api.auth.test.js
   tests/api.setup-race.test.js
@@ -169,6 +170,7 @@ UNIT_TESTS=(
   tests/auth.unit.test.js
   tests/authorization-coverage.unit.test.js
   tests/project-access.unit.test.js
+  tests/admin-policy.unit.test.js
   tests/project-journal-authorization.unit.test.js
   tests/repository-authorization.unit.test.js
   tests/project-repo-assignment.unit.test.js
