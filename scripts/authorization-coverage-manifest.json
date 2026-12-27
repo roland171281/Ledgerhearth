@@ -384,6 +384,16 @@
           "decision": "deny"
         },
         {
+          "id": "worklog.delete-actor-scoped",
+          "test": "diary repository authorizes and scopes a work-log delete to the actor",
+          "decision": "allow"
+        },
+        {
+          "id": "worklog.delete-denied-no-history",
+          "test": "diary repository does not delete or record history when work-log deletion is denied",
+          "decision": "deny"
+        },
+        {
           "id": "day-extra.project-link-revoked",
           "test": "Authorization matrix: day extras hide revoked project links and allow clearing them",
           "decision": "deny"

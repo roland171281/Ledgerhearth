@@ -60,3 +60,20 @@ test('diary repository stops before writing when either work-log action is denie
     assert.equal(historyWrites.length, 0);
   }
 });
+
+test('diary repository authorizes and scopes a work-log delete to the actor', async () => {
+  const { repo, actions, writes, historyWrites } = makeDiaryRepo(true);
+  assert.equal(await repo.deleteWorkLog('actor', 'task', '2026-12-27'), true);
+  assert.deepEqual(actions, ['worklog.delete']);
+  assert.deepEqual(writes.find((entry) => entry.sql.startsWith('DELETE FROM work_logs')).params,
+    ['actor', 'task', '2026-12-27']);
+  assert.equal(historyWrites.length, 1);
+});
+
+test('diary repository does not delete or record history when work-log deletion is denied', async () => {
+  const { repo, actions, writes, historyWrites } = makeDiaryRepo(true, false);
+  assert.equal(await repo.deleteWorkLog('actor', 'task', '2026-12-27'), false);
+  assert.deepEqual(actions, ['worklog.delete']);
+  assert.equal(writes.some((entry) => entry.sql.startsWith('DELETE FROM work_logs')), false);
+  assert.equal(historyWrites.length, 0);
+});
