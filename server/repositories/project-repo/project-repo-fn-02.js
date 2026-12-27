@@ -13,8 +13,8 @@ function installProjectRepoFn02(__ctx) {
         return await __ctx.db.transaction(async (tx) => {
           await lockMembershipUsers(tx, [userId]);
           await requireActiveActor(tx, userId);
-          const role = await __ctx.roleInTx(tx, userId, projectId);
-          if (role !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Projekte wieder öffnen');
+          await __ctx.access.lockProjectTx(tx, projectId);
+          await __ctx.assertCanManageProjectTx(tx, userId, projectId, 'Nur Owner dürfen Projekte wieder öffnen');
           const curR = await tx.query('SELECT * FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
           const cur = curR.rows[0];
           if (!cur) return null;
@@ -46,8 +46,8 @@ function installProjectRepoFn02(__ctx) {
       return __ctx.db.transaction(async (tx) => {
         await lockMembershipUsers(tx, [userId]);
         await requireActiveActor(tx, userId);
-        const role = await __ctx.roleInTx(tx, userId, projectId);
-        if (role !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Projekte archivieren');
+        await __ctx.access.lockProjectTx(tx, projectId);
+        await __ctx.assertCanManageProjectTx(tx, userId, projectId, 'Nur Owner dürfen Projekte archivieren');
         const oldProject = await __ctx.getProjectInTx(tx, userId, projectId);
         if (!oldProject) return null;
         const r = await tx.query(
@@ -73,8 +73,8 @@ function installProjectRepoFn02(__ctx) {
       return __ctx.db.transaction(async (tx) => {
         await lockMembershipUsers(tx, [userId]);
         await requireActiveActor(tx, userId);
-        const role = await __ctx.roleInTx(tx, userId, projectId);
-        if (role !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Projekte löschen');
+        await __ctx.access.lockProjectTx(tx, projectId);
+        await __ctx.assertCanManageProjectTx(tx, userId, projectId, 'Nur Owner dürfen Projekte löschen');
         const before = await __ctx.getProjectInTx(tx, userId, projectId);
         if (!before) return null;
         if (__ctx.journal) {

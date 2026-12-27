@@ -22,6 +22,15 @@ function installProjectRepoFn01(__ctx) {
     async function roleInTx(tx, userId, projectId) {
       return __ctx.access.roleFor(tx, userId, projectId);
     }
+
+    async function assertCanManageProjectTx(tx, userId, projectId, message) {
+      const role = await __ctx.access.roleFor(tx, userId, projectId);
+      const capabilities = __ctx.access.projectCapabilities(role);
+      if (!capabilities.read) {
+        throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
+      }
+      if (!capabilities.manage) throw __ctx.forbidden(message);
+    }
   
   
   
@@ -221,9 +230,11 @@ function installProjectRepoFn01(__ctx) {
   
     async function completeProject(userId, projectId, actor = 'system') {
       return __ctx.db.transaction(async (tx) => {
-        const role = await __ctx.roleInTx(tx, userId, projectId);
-        if (role !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Projekte abschließen');
-        const r = await tx.query('SELECT * FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+        await lockMembershipUsers(tx, [userId]);
+        await requireActiveActor(tx, userId);
+        await __ctx.access.lockProjectTx(tx, projectId);
+        await __ctx.assertCanManageProjectTx(tx, userId, projectId, 'Nur Owner dürfen Projekte abschließen');
+        const r = await tx.query('SELECT * FROM projects WHERE id = $1', [projectId]);
         const cur = r.rows[0];
         if (!cur) return null;
         if (cur.status !== 'active') return { invalidState: true, status: cur.status };
@@ -250,7 +261,7 @@ function installProjectRepoFn01(__ctx) {
       });
     }
 
-  return { findActiveByName, roleInTx, getProjectInTx, assertAssignable, assignableProjectId, listProjects, getProject, createProject, updateProject, completeProject };
+  return { findActiveByName, roleInTx, assertCanManageProjectTx, getProjectInTx, assertAssignable, assignableProjectId, listProjects, getProject, createProject, updateProject, completeProject };
 }
 
 module.exports = { installProjectRepoFn01 };

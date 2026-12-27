@@ -146,12 +146,13 @@
     },
     {
       "source": "server/repositories/project-repo/project-repo-fn-01.js",
-      "tests": ["tests/repository-authorization.unit.test.js", "tests/project-repo-assignment.unit.test.js", "tests/api.project-sharing.test.js", "tests/authorization-postgres.test.js"],
-      "rationale": "Project assignment and ownership guards are asserted at repository and API layers; PostgreSQL tests serialize editor writes with membership revocation.",
+      "tests": ["tests/repository-authorization.unit.test.js", "tests/project-repo-assignment.unit.test.js", "tests/project-lifecycle-authorization.unit.test.js", "tests/api.project-sharing.test.js", "tests/authorization-postgres.test.js"],
+      "rationale": "Project assignment and owner lifecycle decisions are asserted at repository and API layers; PostgreSQL tests serialize editor writes with membership revocation.",
       "cases": [
         { "id": "project.editor.write-before-revoke", "test": "PostgreSQL serializes task and project authorization races", "decision": "allow" },
         { "id": "project.editor.write-after-revoke", "test": "PostgreSQL serializes task and project authorization races", "decision": "deny" },
-        { "id": "project.restore-assignment.expected-denials-detach", "test": "project restore assignment detaches only on expected project errors", "decision": "deny" }
+        { "id": "project.restore-assignment.expected-denials-detach", "test": "project restore assignment detaches only on expected project errors", "decision": "deny" },
+        { "id": "project.lifecycle.complete-requires-active-manager", "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first", "decision": "deny" }
       ]
     },
     {
@@ -405,6 +406,7 @@
         "tests/api.admin.test.js",
         "tests/api.project-sharing.test.js",
         "tests/repository-authorization.unit.test.js",
+        "tests/project-lifecycle-authorization.unit.test.js",
         "tests/authorization-postgres.test.js",
         "tests/authorization-account-owner-postgres.test.js"
       ],
@@ -418,6 +420,11 @@
         {
           "id": "project.inactive-user-cannot-become-owner",
           "test": "Projects sharing: inactive users cannot be promoted to project owners",
+          "decision": "deny"
+        },
+        {
+          "id": "project.lifecycle-mutations-require-active-manager",
+          "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first",
           "decision": "deny"
         }
       ]
@@ -465,9 +472,17 @@
       "source": "server/routes/project-routes.js",
       "tests": [
         "tests/api.projects.test.js",
-        "tests/api.project-sharing.test.js"
+        "tests/api.project-sharing.test.js",
+        "tests/api.project-lifecycle-authorization.test.js"
       ],
-      "rationale": "Project access, sharing, and history route permissions are checked through API requests."
+      "rationale": "Project lifecycle, sharing, and history route permissions are checked through API requests.",
+      "cases": [
+        {
+          "id": "project.lifecycle.unreadable-404-readable-viewer-403",
+          "test": "Project lifecycle routes return 404 for unreadable projects and 403 for viewers",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/routes/pages-routes.js",

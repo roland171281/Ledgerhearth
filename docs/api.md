@@ -249,10 +249,10 @@ curl -b cookies.txt \
 | `POST` | `/api/projects` | Create a project (`{ name, color?, icon?, description? }`) |
 | `GET` | `/api/projects/:id` | Project detail with counts |
 | `PATCH` | `/api/projects/:id` | Owners may update name/color/icon/description/sort order; editors may update only `description`; mixed editor patches are rejected atomically (`403 PROJECT_FORBIDDEN`) |
-| `DELETE` | `/api/projects/:id` | Delete; tasks are detached |
-| `POST` | `/api/projects/:id/complete` | Complete with zero open tasks; `409 PROJECT_HAS_OPEN_TASKS` otherwise |
-| `POST` | `/api/projects/:id/reopen` | Reopen a completed/archived project |
-| `POST` | `/api/projects/:id/archive` | Archive an active/completed project |
+| `DELETE` | `/api/projects/:id` | Delete; tasks are detached; owner only, nonmembers 404 and readable viewers 403 |
+| `POST` | `/api/projects/:id/complete` | Complete with zero open tasks; `409 PROJECT_HAS_OPEN_TASKS` otherwise; owner only, nonmembers 404 and readable viewers 403 |
+| `POST` | `/api/projects/:id/reopen` | Reopen a completed/archived project; owner only, nonmembers 404 and readable viewers 403 |
+| `POST` | `/api/projects/:id/archive` | Archive an active/completed project; owner only, nonmembers 404 and readable viewers 403 |
 | `POST` | `/api/projects/:id/comments` | Add a project comment (`{ text }`); any current member, including viewers, may create |
 | `PATCH` | `/api/project-comments/:id` | Edit your own project comment (`{ text }`); requires current owner/editor access, otherwise `403 FORBIDDEN` for readable projects |
 | `DELETE` | `/api/project-comments/:id` | Delete your own project comment; requires current owner/editor access, otherwise `403 FORBIDDEN` for readable projects |

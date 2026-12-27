@@ -76,6 +76,7 @@ FAST_TESTS=(
   tests/api.task-assignment.test.js
   tests/project-journal-authorization.unit.test.js
   tests/api.project-sharing.test.js
+  tests/api.project-lifecycle-authorization.test.js
   tests/sse.api.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
@@ -89,6 +90,7 @@ FAST_TESTS=(
   tests/project-access.unit.test.js
   tests/repository-authorization.unit.test.js
   tests/project-repo-assignment.unit.test.js
+  tests/project-lifecycle-authorization.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
@@ -158,6 +160,7 @@ UNIT_TESTS=(
   tests/project-journal-authorization.unit.test.js
   tests/repository-authorization.unit.test.js
   tests/project-repo-assignment.unit.test.js
+  tests/project-lifecycle-authorization.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
@@ -192,6 +195,7 @@ API_TESTS=(
   tests/api.day-extras.authorization.test.js
   tests/api.task-assignment.test.js
   tests/api.project-sharing.test.js
+  tests/api.project-lifecycle-authorization.test.js
   tests/sse.api.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
