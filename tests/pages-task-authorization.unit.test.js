@@ -5,6 +5,35 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createPagesRepo } = require('../server/repositories/pages-repo');
 const { createTaskRepo } = require('../server/repositories/task-repo');
+const { runTaskRepoInit01 } = require('../server/repositories/task-repo/task-repo-init-01');
+
+function makeProjects(overrides = {}) {
+  return {
+    async assertAssignable(_q, _userId, projectId) { return projectId || null; },
+    async assignableProjectId(_q, _userId, projectId) { return projectId || null; },
+    ...overrides,
+  };
+}
+
+test('task repository requires project assignment guards', () => {
+  const dependencies = { history: {}, tags: {}, access: {} };
+  assert.throws(() => createTaskRepo({}, { ...dependencies, projects: {} }), TypeError);
+  assert.throws(() => createTaskRepo({}, { ...dependencies, projects: { assertAssignable() {} } }), TypeError);
+  assert.throws(() => createTaskRepo({}, { ...dependencies, projects: { assignableProjectId() {} } }), TypeError);
+});
+
+test('task repository init delegates both project assignment guards', async () => {
+  const calls = [];
+  const context = { projects: {
+    async assertAssignable(...args) { calls.push(['assert', ...args]); return 'checked'; },
+    async assignableProjectId(...args) { calls.push(['restore', ...args]); return 'visible'; },
+  } };
+  runTaskRepoInit01(context);
+
+  assert.equal(await context.assertAssignable('tx', 'u1', 'p1'), 'checked');
+  assert.equal(await context.assignableProjectId('tx', 'u1', 'p2'), 'visible');
+  assert.deepEqual(calls, [['assert', 'tx', 'u1', 'p1'], ['restore', 'tx', 'u1', 'p2']]);
+});
 
 test('pages repositories cover document format conflicts, fallback conversion and DB races', async () => {
   let page = null;
@@ -189,7 +218,7 @@ test('task repository denies transfer when the transfer capability is absent', a
       return labels;
     },
   };
-  const projects = { async listProjects() { return []; } };
+  const projects = makeProjects({ async listProjects() { return []; } });
   const repo = createTaskRepo(db, {
     history,
     tags,
@@ -285,7 +314,7 @@ test('task writes recheck access after acquiring the lifecycle lock', async () =
   } };
   const repo = createTaskRepo(db, {
     history: { async buildTaskSnapshotTx() { throw new Error('denied deletion must not snapshot'); } },
-    tags: {}, projects: {},
+    tags: {}, projects: makeProjects(),
     access: {
       async canDeleteTask() { calls.push('authorization'); return canDelete; },
       async canEditTask() { calls.push('authorization'); return canEdit; },

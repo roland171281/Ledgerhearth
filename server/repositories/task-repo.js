@@ -16,8 +16,18 @@ const {
 } = require('../domain');
 const { parseJsonCol } = require('../services/history-service');
 
-/** Tasks, full-state assembly and revision restore. */
-function createTaskRepo(db, { history, tags, projects, access, pages = null, links = null }) {
+/**
+ * Creates task operations with explicit project assignment guards.
+ * @param {object} db Query-capable database handle.
+ * @param {{history: object, tags: object, projects: {assertAssignable: Function, assignableProjectId: Function}, access: object, pages?: object|null, links?: object|null}} dependencies Repository collaborators.
+ * @returns {object} Task repository methods.
+ * @throws {TypeError} When project assignment guards are missing.
+ */
+function createTaskRepo(db, { history, tags, projects, access, pages = null, links = null } = {}) {
+  if (typeof projects?.assertAssignable !== 'function' ||
+      typeof projects?.assignableProjectId !== 'function') {
+    throw new TypeError('Task repository requires project assignment guards.');
+  }
   const __ctx = {
     db,
     history,

@@ -707,10 +707,18 @@
     {
       "source": "server/repositories/task-repo.js",
       "tests": [
+        "tests/pages-task-authorization.unit.test.js",
         "tests/api.tasks.test.js",
         "tests/api.project-sharing.test.js"
       ],
-      "rationale": "Task repository composition is exercised by private and shared task API flows."
+      "rationale": "Task repository composition and mandatory project assignment guard injection are covered by unit and API flows.",
+      "cases": [
+        {
+          "id": "task.assignment-guards.required",
+          "test": "task repository requires project assignment guards",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/repositories/task-repo/task-repo-init-01.js",
@@ -718,7 +726,14 @@
         "tests/pages-task-authorization.unit.test.js",
         "tests/api.project-sharing.test.js"
       ],
-      "rationale": "Legacy assignment fallback wiring is exercised alongside the task repository authorization behavior."
+      "rationale": "Task repository assignment guard delegation is exercised directly and through shared task flows.",
+      "cases": [
+        {
+          "id": "task.assignment-guards.delegate",
+          "test": "task repository init delegates both project assignment guards",
+          "decision": "allow"
+        }
+      ]
     },
     {
       "source": "server/services/link-service.js",
