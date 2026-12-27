@@ -53,6 +53,28 @@ test('operator remediation audits an explicit active owner and removes projects 
   }
 });
 
+test('operator remediation adds a non-member as owner with no previous role', async () => {
+  const srv = await startTestServer();
+  try {
+    const formerOwner = await srv.store.createUser({ username: 'unowned-project-owner', password: 'secret' });
+    const candidate = await srv.store.createUser({ username: 'new-project-owner', password: 'secret' });
+    const project = await srv.store.createProject(formerOwner.id, { name: 'Owner repair without membership' });
+    await srv.db.query('UPDATE users SET is_active = FALSE WHERE id = $1', [formerOwner.id]);
+    const remediation = createProjectOwnerRemediation({ db: srv.db });
+
+    const result = await remediation.assignProjectOwner({
+      projectId: project.id, userId: candidate.id, operator: 'release-operator', changeReference: 'REL-2026-46',
+    });
+    assert.equal(result.previousRole, null);
+    const membership = await srv.db.query(
+      'SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2', [project.id, candidate.id]
+    );
+    assert.equal(membership.rows[0].role, 'owner');
+  } finally {
+    await srv.close();
+  }
+});
+
 test('operator remediation requires active users, explicit audit identity, and valid commands', async () => {
   assert.throws(() => createProjectOwnerRemediation(), TypeError);
   assert.throws(() => parseCommand(['--assign', 'p1', 'u1', '--operator', 'op']), /Verwendung/);

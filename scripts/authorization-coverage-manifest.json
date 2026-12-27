@@ -17,8 +17,13 @@
     {
       "source": "scripts/project-owner-remediation.js",
       "tests": ["tests/project-owner-remediation.unit.test.js", "tests/authorization-account-owner-postgres.test.js"],
-      "rationale": "The one-time direct database repair is restricted to active users, serializes with membership changes, and writes an audit event.",
+      "rationale": "The one-time direct database repair promotes existing members or adds new owners, serializes with membership changes, and writes an audit event.",
       "cases": [
+        {
+          "id": "project.owner.remediation-adds-nonmember",
+          "test": "operator remediation adds a non-member as owner with no previous role",
+          "decision": "allow"
+        },
         {
           "id": "project.owner.remediation-audited-active-owner-only",
           "test": "operator remediation audits an explicit active owner and removes projects from the check",
