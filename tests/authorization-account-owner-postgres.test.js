@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createDatabase } = require('../server/db');
 const { createStore } = require('../server/store');
+const { createProjectOwnerRemediation } = require('../scripts/project-owner-remediation');
 
 const connectionString = process.env.AUTHORIZATION_DATABASE_URL;
 
@@ -131,6 +132,29 @@ async function activeOwnerCount(db, projectId) {
   return Number(result.rows[0].owners);
 }
 
+async function assertOwnerRemediationRace(store, db, project, candidate, appName, repairFirst) {
+  const remediation = createProjectOwnerRemediation({ db });
+  const repair = () => remediation.assignProjectOwner({
+    projectId: project.id, userId: candidate.id, operator: 'release-operator', changeReference: 'REL-2026-44',
+  });
+  const deactivate = () => store.setUserActive(candidate.id, false);
+  const results = await queueUnderMembershipLock(
+    db, candidate.id, appName, repairFirst ? [repair, deactivate] : [deactivate, repair]
+  );
+  const repairResult = results[repairFirst ? 0 : 1];
+  const accountResult = results[repairFirst ? 1 : 0];
+  assert.equal(repairResult.status, repairFirst ? 'fulfilled' : 'rejected');
+  assert.equal(accountResult.status, repairFirst ? 'rejected' : 'fulfilled');
+  assert.equal(repairFirst ? accountResult.reason.code : repairResult.reason.code,
+    repairFirst ? 'PROJECT_LAST_OWNER' : 'ACTIVE_USER_REQUIRED');
+  assert.equal(await activeOwnerCount(db, project.id), repairFirst ? 1 : 0);
+  const audit = await db.query(
+    "SELECT COUNT(*)::int AS count FROM audit_log WHERE action = 'project.owner.remediation' AND target_user_id = $1",
+    [candidate.id]
+  );
+  assert.equal(Number(audit.rows[0].count), repairFirst ? 1 : 0);
+}
+
 test('PostgreSQL serializes account deactivation and deletion against project owner removal', {
   skip: !connectionString && process.env.CI !== 'true',
 }, async () => {
@@ -178,6 +202,38 @@ test('PostgreSQL serializes account deactivation and deletion against project ow
     if (createdProjectId) projects.push(createdProjectId);
     assert.equal(await assertProjectCreationOwnerRace(store, db, deactivateFirst, appName, false), null);
   } finally {
+    if (projects.length) await db.query('DELETE FROM projects WHERE id = ANY($1::text[])', [projects]);
+    if (users.length) await db.query('DELETE FROM users WHERE id = ANY($1::text[])', [users]);
+    await db.close();
+  }
+});
+
+test('PostgreSQL serializes owner remediation with target deactivation in both orders', {
+  skip: !connectionString && process.env.CI !== 'true',
+}, async () => {
+  assert.ok(connectionString, 'AUTHORIZATION_DATABASE_URL must be set in CI');
+  const appName = `ledger-owner-remediation-${process.pid}`;
+  const databaseUrl = new URL(connectionString);
+  databaseUrl.searchParams.set('application_name', appName);
+  const db = createDatabase({ databaseUrl: databaseUrl.toString() });
+  const store = createStore(db);
+  const suffix = `${process.pid}-${Date.now()}`;
+  const projects = [];
+  const users = [];
+  try {
+    await db.initSchema();
+    assert.equal(db.getMode(), 'pg', 'owner remediation races require PostgreSQL');
+    for (const repairFirst of [true, false]) {
+      const owner = await store.createUser({ username: `repair-old-${repairFirst}-${suffix}`, password: 'StrongPass!234' });
+      const candidate = await store.createUser({ username: `repair-new-${repairFirst}-${suffix}`, password: 'StrongPass!234' });
+      const project = await store.createProject(owner.id, { name: `Owner repair ${repairFirst} ${suffix}` });
+      await db.query('UPDATE users SET is_active = FALSE WHERE id = $1', [owner.id]);
+      projects.push(project.id);
+      users.push(owner.id, candidate.id);
+      await assertOwnerRemediationRace(store, db, project, candidate, appName, repairFirst);
+    }
+  } finally {
+    if (users.length) await db.query("DELETE FROM audit_log WHERE action = 'project.owner.remediation' AND target_user_id = ANY($1::text[])", [users]);
     if (projects.length) await db.query('DELETE FROM projects WHERE id = ANY($1::text[])', [projects]);
     if (users.length) await db.query('DELETE FROM users WHERE id = ANY($1::text[])', [users]);
     await db.close();

@@ -14,6 +14,38 @@
   ],
   "semanticChecks": [
     {
+      "source": "scripts/project-owner-remediation.js",
+      "tests": ["tests/project-owner-remediation.unit.test.js", "tests/authorization-account-owner-postgres.test.js"],
+      "rationale": "The one-time direct database repair is restricted to active users, serializes with membership changes, and writes an audit event.",
+      "cases": [
+        {
+          "id": "project.owner.remediation-audited-active-owner-only",
+          "test": "operator remediation audits an explicit active owner and removes projects from the check",
+          "decision": "allow"
+        },
+        {
+          "id": "project.owner.remediation-rejects-invalid-or-inactive-targets",
+          "test": "operator remediation requires active users, explicit audit identity, and valid commands",
+          "decision": "deny"
+        },
+        {
+          "id": "project.owner.remediation-audit-failure-rolls-back",
+          "test": "operator remediation rolls back the owner assignment when audit persistence fails",
+          "decision": "deny"
+        },
+        {
+          "id": "project.owner.remediation-postgres-assignment-before-deactivation",
+          "test": "PostgreSQL serializes owner remediation with target deactivation in both orders",
+          "decision": "allow"
+        },
+        {
+          "id": "project.owner.remediation-postgres-deactivation-before-assignment",
+          "test": "PostgreSQL serializes owner remediation with target deactivation in both orders",
+          "decision": "deny"
+        }
+      ]
+    },
+    {
       "source": "server/repositories/membership-lock.js",
       "tests": ["tests/repository-authorization.unit.test.js", "tests/authorization-account-owner-postgres.test.js"],
       "rationale": "Shared advisory locks and active-actor checks serialize project membership and account changes.",

@@ -9,6 +9,7 @@
     "create-user": "node scripts/create-user.js",
     "migrate-json": "node scripts/migrate-json-to-pg.js",
     "backfill-links": "node scripts/backfill-links.js",
+    "remediate-project-owners": "node scripts/remediate-project-owners.js",
     "test": "./scripts/run-tests.sh all",
     "test:e2e": "./scripts/run-tests.sh e2e",
     "test:unit": "./scripts/run-tests.sh unit",

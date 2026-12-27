@@ -31,6 +31,7 @@ const REVIEWED_AUTHORIZATION_SOURCES = Object.freeze([
   'mcp/tools/project-handlers.js', 'mcp/tools/search-handler.js', 'mcp/server.js',
   'desktop/ipc.js', 'desktop/window.js', 'desktop/preload.js',
   'server/routes/attachment-routes.js',
+  'scripts/project-owner-remediation.js',
 ]);
 
 /**

@@ -80,6 +80,27 @@ Requirements:
   `tests/db.migrator.test.js`.
 - Test a fresh database and a restart/upgrade path.
 
+## Repair projects without an active owner
+
+Before enabling the active-owner safeguard on an existing installation, take a
+database backup and run `npm run remediate-project-owners -- --check` with the
+production PostgreSQL `DATABASE_URL`. The check is read-only and exits with
+status 1 while any project lacks an active owner. A database operator must
+choose an active user and explicitly assign that user for each listed project:
+
+```sh
+npm run remediate-project-owners -- --assign <projectId> <userId> \
+  --operator "operator name" --change-reference "release ticket"
+```
+
+The command takes the same user advisory lock used by account and membership
+changes, locks the project, confirms there is still no active owner, assigns
+the selected active user, and writes a `project.owner.remediation` audit entry
+in one transaction. It requires `DATABASE_URL`; it cannot fall back to PGlite
+or grant an application administrator new runtime data access. Run `--check`
+again after the assignments and retain the audit entries with the deployment
+record.
+
 ## Testing
 
 ```sh
