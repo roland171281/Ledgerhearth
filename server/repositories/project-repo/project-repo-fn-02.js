@@ -91,7 +91,10 @@ function installProjectRepoFn02(__ctx) {
   
   
     async function listMembers(userId, projectId) {
-      if (!(await __ctx.roleInTx(__ctx.db, userId, projectId))) return null;
+      const readable = await __ctx.access.authorize(__ctx.db, {
+        userId, action: 'project.read', resource: { type: 'project', id: projectId },
+      });
+      if (!readable) return null;
       return __ctx.access.membersFor(__ctx.db, projectId);
     }
   

@@ -42,3 +42,22 @@ test('project assignment uses shared project edit capability for destination rol
   projectRow = null;
   await assert.rejects(() => repo.assertAssignable(db, 'u1', 'p1'), (error) => error.status === 404);
 });
+
+test('project member listing uses the shared project read policy', async () => {
+  const calls = [];
+  const members = [{ id: 'u2', role: 'editor' }];
+  let allowed = true;
+  const access = {
+    async authorize(db, input) { calls.push(input); return allowed; },
+    async membersFor() { return members; },
+  };
+  const repo = createProjectRepo({}, { access });
+
+  assert.equal(await repo.listMembers('reader', 'project'), members);
+  assert.deepEqual(calls, [{
+    userId: 'reader', action: 'project.read', resource: { type: 'project', id: 'project' },
+  }]);
+  allowed = false;
+  assert.equal(await repo.listMembers('outsider', 'project'), null);
+  assert.equal(calls[1].userId, 'outsider');
+});

@@ -496,6 +496,7 @@
         "tests/api.day-extras.authorization.test.js",
         "tests/api.project-sharing.test.js",
         "tests/api.project-management-authorization.test.js",
+        "tests/project-repo-assignment.unit.test.js",
         "tests/repository-authorization.unit.test.js",
         "tests/project-lifecycle-authorization.unit.test.js",
         "tests/authorization-postgres.test.js",
@@ -503,6 +504,11 @@
       ],
       "rationale": "Membership mutation behavior and per-project owner serialization are covered by API, unit, and PostgreSQL concurrency suites.",
       "cases": [
+        {
+          "id": "project.members.list-shared-read-policy",
+          "test": "project member listing uses the shared project read policy",
+          "decision": "allow"
+        },
         {
           "id": "project.owner-removal-account-race-serialized",
           "test": "PostgreSQL serializes account deactivation and deletion against project owner removal",

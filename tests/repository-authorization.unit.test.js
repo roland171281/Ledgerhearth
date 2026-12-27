@@ -263,7 +263,7 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
       return { rows: [] };
     },
   };
-  const access = { async roleFor() { return role; }, async membersFor() { return []; }, async lockProjectTx() {}, projectCapabilities };
+  const access = { async roleFor() { return role; }, async authorize() { return !!role; }, async membersFor() { return []; }, async lockProjectTx() {}, projectCapabilities };
   const repo = createProjectRepo(db, { access });
 
   projectRow = null;
