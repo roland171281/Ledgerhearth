@@ -30,7 +30,10 @@ test('Task API returns policy-derived capabilities for owner, editor, viewer and
     for (const [name, client] of [['owner', owner], ['editor', clients.editor], ['viewer', clients.viewer]]) {
       const stateTask = (await client('GET', '/api/state')).data.tasks.find((item) => item.id === task.id);
       assert.deepEqual(Object.values(stateTask.capabilities), expected[name]);
-      assert.deepEqual((await client('GET', `/api/tasks/${task.id}`)).data.capabilities, stateTask.capabilities);
+      assert.equal(Object.hasOwn(stateTask, 'accessRole'), false);
+      const directTask = (await client('GET', `/api/tasks/${task.id}`)).data;
+      assert.deepEqual(directTask.capabilities, stateTask.capabilities);
+      assert.equal(Object.hasOwn(directTask, 'accessRole'), false);
     }
     assert.equal((await clients.outsider('GET', '/api/state')).data.tasks.some((item) => item.id === task.id), false);
   } finally {

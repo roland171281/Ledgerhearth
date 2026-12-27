@@ -141,7 +141,7 @@ function createTaskRoutes({ store }) {
       const task = await store.getTaskById(userId, decodeParam(m[1]));
       // Worklogs are personal time tracking, not task editing: every project
       // member (including viewers) may book time on a project task.
-      if (!task || !task.accessRole) {
+      if (!task || !task.capabilities?.worklog) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Aufgabe nicht gefunden');
         return true;
       }
@@ -164,7 +164,7 @@ function createTaskRoutes({ store }) {
 
     if (method === 'DELETE' && (m = pathname.match(/^\/api\/tasks\/([^/]+)\/work\/([^/]+)$/))) {
       const task = await store.getTaskById(userId, decodeParam(m[1]));
-      if (!task || !task.accessRole) {
+      if (!task || !task.capabilities?.worklog) {
         sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Aufgabe nicht gefunden');
         return true;
       }

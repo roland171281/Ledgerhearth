@@ -40,6 +40,7 @@ These commits are completed work and must not be reopened without a new defect o
 - Task and project comment reads now have explicit policy actions and capability fields, alongside their separate create/update/delete decisions.
 - Subtask create, update, delete and reorder now use distinct task-scoped policy actions while preserving the task write role matrix and parent-lock checks.
 - Task assignment now names move, detach, transfer and owner-clear policy actions separately; returned task capabilities and overlay controls follow the corresponding server decisions.
+- Work-log route preflight now uses the server-derived `worklog` capability; task role labels stay internal to capability calculation.
 - Project page reads now use an explicit membership policy action and a `readPages` capability, including state projection.
 - Task history reads now enforce `task.history.read` at the repository boundary as well as through the REST route, under lifecycle and project locks shared with membership revocation.
 

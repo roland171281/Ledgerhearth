@@ -101,6 +101,7 @@ FAST_TESTS=(
   tests/history-repository-policy.unit.test.js
   tests/project-owner-remediation.unit.test.js
   tests/diary-authorization.unit.test.js
+  tests/task-routes-worklog-policy.unit.test.js
   tests/project-lifecycle-authorization.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
@@ -175,6 +176,7 @@ UNIT_TESTS=(
   tests/history-repository-policy.unit.test.js
   tests/project-owner-remediation.unit.test.js
   tests/diary-authorization.unit.test.js
+  tests/task-routes-worklog-policy.unit.test.js
   tests/project-lifecycle-authorization.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js

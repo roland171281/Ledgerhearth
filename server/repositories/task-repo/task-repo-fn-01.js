@@ -51,13 +51,12 @@ function installTaskRepoFn01(__ctx) {
           ownerId: row.owner_id || row.user_id || null,
           ownerName: row.owner_name || '',
           createdBy: row.user_id || null,
-          accessRole: null,
           tags: [],
           workDays: [],
         };
         t.owned = t.ownerId === userId;
-        t.accessRole = t.owned ? 'owner' : (projectRoleById.get(t.projectId) || null);
-        t.capabilities = __ctx.access.taskCapabilities(t.accessRole, t.owned);
+        const accessRole = t.owned ? 'owner' : (projectRoleById.get(t.projectId) || null);
+        t.capabilities = __ctx.access.taskCapabilities(accessRole, t.owned);
         taskMap.set(t.id, t);
         tasks.push(t);
       }
