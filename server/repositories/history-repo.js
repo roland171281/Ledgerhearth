@@ -1,6 +1,7 @@
 'use strict';
 
 const { uid } = require('../domain');
+const { ERROR_CODES, HttpError } = require('../errors');
 const {
   HISTORY_COALESCE_MS,
   parseJsonCol,
@@ -15,13 +16,14 @@ const {
 /**
  * Creates task-history persistence and applies shared project visibility.
  * @param {object} db Query-capable database handle.
- * @param {{access: {projectIdsFor: Function}}} dependencies Central access policy.
+ * @param {{access: {authorize: Function, projectIdsFor: Function, lockTaskAccessTx: Function}}} dependencies Central access policy.
  * @returns {object} History and trash repository methods.
- * @throws {TypeError} When the shared project visibility policy is missing.
+ * @throws {TypeError} When shared authorization, visibility, or task locking is missing.
  */
 function createHistoryRepo(db, { access } = {}) {
-  if (typeof access?.projectIdsFor !== 'function') {
-    throw new TypeError('History repository requires the shared project visibility policy.');
+  if (typeof access?.authorize !== 'function' || typeof access?.projectIdsFor !== 'function' ||
+      typeof access?.lockTaskAccessTx !== 'function') {
+    throw new TypeError('History repository requires the shared authorization and visibility policy.');
   }
 
   function isPrivateWorkOnlyRevision(changes) {
@@ -29,10 +31,10 @@ function createHistoryRepo(db, { access } = {}) {
     return keys.length === 1 && keys[0] === 'work';
   }
 
-  async function readableProjectIds(userId, snapshots) {
+  async function readableProjectIds(q, userId, snapshots) {
     const projectIds = [...new Set(snapshots.map((snapshot) => snapshot?.projectId).filter(Boolean))];
     if (!projectIds.length) return new Set();
-    const readableIds = new Set(await access.projectIdsFor(db, userId));
+    const readableIds = new Set(await access.projectIdsFor(q, userId));
     return new Set(projectIds.filter((projectId) => readableIds.has(projectId)));
   }
 
@@ -160,41 +162,48 @@ function createHistoryRepo(db, { access } = {}) {
   }
 
   async function getTaskHistory(userId, taskId) {
-    const r = await db.query(
-      `SELECT id, task_id, user_id, rev, changed_at, actor, action, changes, snapshot
-       FROM task_history
-       WHERE task_id = $1
-       ORDER BY history_seq DESC`,
-      [taskId]
-    );
-    const hiddenUserIds = new Set(r.rows
-      .filter((row) => row.user_id !== userId && isPrivateWorkOnlyRevision(parseJsonCol(row.changes)))
-      .map((row) => row.user_id));
-    const readableIds = await readableProjectIds(userId, r.rows.map((row) => parseJsonCol(row.snapshot)));
-    const visible = r.rows.flatMap((row) => {
-      const changes = parseJsonCol(row.changes);
-      const snapshot = parseJsonCol(row.snapshot);
-      // Worklogs are personal. Another member may see the task revision, but
-      // never the work hours of a different actor.
-      if (row.user_id !== userId) {
-        if (isPrivateWorkOnlyRevision(changes)) return [];
-        snapshot.workDays = [];
-        snapshot.workHours = {};
-        delete changes.work;
-      }
-      concealHistoryProject(changes, snapshot, readableIds);
-      return [{
-        id: row.id,
-        taskId: row.task_id,
-        rev: hiddenUserIds.has(row.user_id) ? null : Number(row.rev),
-        changedAt: row.changed_at,
-        actor: row.actor,
-        action: row.action,
-        changes,
-        snapshot,
-      }];
+    return db.transaction(async (tx) => {
+      await access.lockTaskAccessTx(tx, taskId);
+      const allowed = await access.authorize(tx, {
+        userId, action: 'task.history.read', resource: { type: 'task', id: taskId },
+      });
+      if (!allowed) throw new HttpError(404, ERROR_CODES.NOT_FOUND, 'Aufgabe nicht gefunden');
+      const r = await tx.query(
+        `SELECT id, task_id, user_id, rev, changed_at, actor, action, changes, snapshot
+         FROM task_history
+         WHERE task_id = $1
+         ORDER BY history_seq DESC`,
+        [taskId]
+      );
+      const hiddenUserIds = new Set(r.rows
+        .filter((row) => row.user_id !== userId && isPrivateWorkOnlyRevision(parseJsonCol(row.changes)))
+        .map((row) => row.user_id));
+      const readableIds = await readableProjectIds(tx, userId, r.rows.map((row) => parseJsonCol(row.snapshot)));
+      const visible = r.rows.flatMap((row) => {
+        const changes = parseJsonCol(row.changes);
+        const snapshot = parseJsonCol(row.snapshot);
+        // Worklogs are personal. Another member may see the task revision, but
+        // never the work hours of a different actor.
+        if (row.user_id !== userId) {
+          if (isPrivateWorkOnlyRevision(changes)) return [];
+          snapshot.workDays = [];
+          snapshot.workHours = {};
+          delete changes.work;
+        }
+        concealHistoryProject(changes, snapshot, readableIds);
+        return [{
+          id: row.id,
+          taskId: row.task_id,
+          rev: hiddenUserIds.has(row.user_id) ? null : Number(row.rev),
+          changedAt: row.changed_at,
+          actor: row.actor,
+          action: row.action,
+          changes,
+          snapshot,
+        }];
+      });
+      return visible.map((entry, index) => ({ ...entry, displayRev: visible.length - index }));
     });
-    return visible.map((entry, index) => ({ ...entry, displayRev: visible.length - index }));
   }
 
   async function listDeletedTasks(userId) {
@@ -216,7 +225,7 @@ function createHistoryRepo(db, { access } = {}) {
        LIMIT 50`,
       [userId]
     );
-    const readableIds = await readableProjectIds(userId, r.rows.map((row) => parseJsonCol(row.snapshot)));
+    const readableIds = await readableProjectIds(db, userId, r.rows.map((row) => parseJsonCol(row.snapshot)));
     return r.rows.map((row) => {
       const snapshot = parseJsonCol(row.snapshot);
       if (row.user_id !== userId) {

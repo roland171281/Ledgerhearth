@@ -6,16 +6,11 @@
 
 function installTaskRepoFn03(__ctx) {
   async function lockTaskLifecycleTx(tx, taskId) {
-    await tx.query(
-      'INSERT INTO task_lifecycle_locks (task_id) VALUES ($1) ON CONFLICT DO NOTHING',
-      [taskId]
-    );
-    await tx.query('SELECT task_id FROM task_lifecycle_locks WHERE task_id = $1 FOR UPDATE', [taskId]);
+    await __ctx.access.lockTaskAccessTx(tx, taskId);
   }
 
   async function lockTaskAccessTx(tx, taskId, additionalProjectId = null) {
-    await lockTaskLifecycleTx(tx, taskId);
-    await __ctx.access.lockTaskProjectTx(tx, taskId, additionalProjectId);
+    await __ctx.access.lockTaskAccessTx(tx, taskId, additionalProjectId);
   }
 
   async function purgeTask(userId, taskId) {

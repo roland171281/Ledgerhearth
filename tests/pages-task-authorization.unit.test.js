@@ -31,6 +31,9 @@ test('task repository requires assignment guards and task access locking policy'
   assert.throws(() => createTaskRepo({}, {
     ...dependencies, projects: makeProjects(), access: { taskVisibilityPredicate, lockTaskProjectTx() {} },
   }), TypeError);
+  assert.throws(() => createTaskRepo({}, {
+    ...dependencies, projects: makeProjects(), access: { taskVisibilityPredicate, projectMembershipPredicate, lockTaskProjectTx() {} },
+  }), TypeError);
 });
 
 test('task state uses the shared project membership predicate for comments', async () => {
@@ -40,6 +43,7 @@ test('task state uses the shared project membership predicate for comments', asy
     taskVisibilityPredicate,
     projectMembershipPredicate(alias, column) { return `shared_membership(${alias}.${column})`; },
     async lockTaskProjectTx() {},
+    async lockTaskAccessTx() {},
   };
   const projects = makeProjects({ async listProjects() {
     return [{ id: 'p1', role: 'owner', capabilities: { readPages: true } }];
@@ -261,6 +265,7 @@ test('task repository denies transfer when the transfer capability is absent', a
     taskVisibilityPredicate,
     projectMembershipPredicate,
     async lockTaskProjectTx() {},
+    async lockTaskAccessTx() {},
     async canEditTask() { return true; },
     async canTransferTask() { return canTransfer; },
     async canDeleteTask() { return canDelete; },
@@ -373,6 +378,9 @@ test('task writes recheck access after acquiring the lifecycle lock', async () =
       taskVisibilityPredicate,
       projectMembershipPredicate,
       async lockTaskProjectTx() {},
+      async lockTaskAccessTx(tx, taskId) {
+        await tx.query('SELECT task_id FROM task_lifecycle_locks WHERE task_id = $1 FOR UPDATE', [taskId]);
+      },
       async canDeleteTask() { calls.push('authorization'); return canDelete; },
       async canEditTask() { calls.push('authorization'); return canEdit; },
     },

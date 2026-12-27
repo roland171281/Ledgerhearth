@@ -39,6 +39,7 @@ These commits are completed work and must not be reopened without a new defect o
 - Task editor read-only presentation now uses task capabilities computed from the shared policy, including the distinction between project-owner rights and actual task ownership.
 - Task and project comment reads now have explicit policy actions and capability fields, alongside their separate create/update/delete decisions.
 - Project page reads now use an explicit membership policy action and a `readPages` capability, including state projection.
+- Task history reads now enforce `task.history.read` at the repository boundary as well as through the REST route, under lifecycle and project locks shared with membership revocation.
 
 ## Remaining work
 

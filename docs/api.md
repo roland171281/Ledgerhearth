@@ -310,6 +310,8 @@ the active project.
 | `GET` | `/api/trash` | Deleted tasks |
 | `DELETE` | `/api/trash/:id` | Permanently purge a task from trash (only the deleting actor) |
 
+Task history is readable by current task readers. Requests without task read
+access return `404 NOT_FOUND`, including direct store-level history reads.
 History entries include a stable `id` and a dense `displayRev`. Actor-local
 `rev` is returned when its number does not expose a filtered private
 work-log-only revision; it is `null` for that actor's remaining entries when

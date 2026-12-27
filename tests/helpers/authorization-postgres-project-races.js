@@ -57,5 +57,59 @@ async function assertShareCandidateRevocationOrder({
   else assert.equal(listResult.reason?.code, 'NOT_FOUND');
 }
 
+/** Verify task-history reads serialize with project membership removal in both orders.
+ * @param {object} input Race fixture and lock queue.
+ * @param {object} input.store Application store.
+ * @param {object} input.db PostgreSQL database handle.
+ * @param {{id: string}} input.project Shared project.
+ * @param {{id: string}} input.owner Project owner.
+ * @param {{id: string, username: string}} input.worker Member whose access is revoked.
+ * @param {string} input.applicationName PostgreSQL application name used to observe lock waits.
+ * @param {Function} input.queueUnderProjectLock Pins and queues operations behind a project lock.
+ * @param {Function} input.queueUnderTaskLifecycleLock Pins and queues operations behind a task lock.
+ * @returns {Promise<void>} Resolves when final outcomes match the serialized order.
+ * @throws {AssertionError} When contention or authorization results do not match the order.
+ */
+async function assertTaskHistoryRevocationOrder({
+  store, db, project, owner, worker, applicationName, queueUnderProjectLock, queueUnderTaskLifecycleLock,
+}) {
+  const task = await store.createTask(owner.id, { title: 'History authorization race', projectId: project.id });
+  const remove = () => store.removeMember(owner.id, project.id, worker.id);
+  const read = () => store.getTaskHistory(worker.id, task.id);
+  const denied = await queueUnderProjectLock(db, project.id, applicationName, [remove, read]);
+  assert.equal(denied[0].value, true);
+  assert.equal(denied[1].status, 'rejected');
+  assert.equal(denied[1].reason?.code, 'NOT_FOUND');
+  await store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
+  const allowed = await queueUnderProjectLock(db, project.id, applicationName, [read, remove]);
+  assert.equal(Array.isArray(allowed[0].value), true);
+  assert.equal(allowed[1].value, true);
+
+  for (const readFirst of [true, false]) {
+    await store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
+    const task = await store.createTask(worker.id, { title: `History transfer race ${readFirst}`, projectId: project.id });
+    // Seed a legacy task owner without membership; the API rejects removing owners with live tasks.
+    await db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [project.id, worker.id]);
+    const read = () => store.getTaskHistory(worker.id, task.id);
+    const transfer = () => store.updateTask(worker.id, task.id, { ownerId: owner.id });
+    const results = await queueUnderTaskLifecycleLock(
+      db, task.id, applicationName, readFirst ? [read, transfer] : [transfer, read]
+    );
+    const readResult = results[readFirst ? 0 : 1];
+    const transferResult = results[readFirst ? 1 : 0];
+    assert.equal(transferResult.status, 'fulfilled');
+    if (readFirst) assert.equal(Array.isArray(readResult.value), true);
+    else {
+      assert.equal(readResult.status, 'rejected');
+      assert.equal(readResult.reason?.code, 'NOT_FOUND');
+    }
+    assert.equal((await db.query('SELECT owner_id FROM tasks WHERE id = $1', [task.id])).rows[0].owner_id, owner.id);
+  }
+}
+
 const assert = require('node:assert/strict');
-module.exports = { assertDayExtraRevocationOrder, assertShareCandidateRevocationOrder };
+module.exports = {
+  assertDayExtraRevocationOrder,
+  assertShareCandidateRevocationOrder,
+  assertTaskHistoryRevocationOrder,
+};

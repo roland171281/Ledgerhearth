@@ -8,6 +8,7 @@ const { createStore } = require('../server/store');
 const {
   assertDayExtraRevocationOrder,
   assertShareCandidateRevocationOrder,
+  assertTaskHistoryRevocationOrder,
 } = require('./helpers/authorization-postgres-project-races');
 const { assertAttachmentDeleteOrder } = require('./helpers/authorization-postgres-attachment-races');
 
@@ -345,6 +346,7 @@ test('PostgreSQL serializes task and project authorization races', {
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'owner' });
     await assertShareCandidateRevocationOrder({ store, db, project, owner: alice, worker: bob,
       applicationName, readFirst: true, queueUnderProjectLock });
+    await assertTaskHistoryRevocationOrder({ store, db, project, owner: alice, worker: bob, applicationName, queueUnderProjectLock, queueUnderTaskLifecycleLock });
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'owner' });
     projects.push(await assertOppositeProjectMoves(store, db, alice, project, suffix, applicationName));
     await assertTaskTransferRevocationOrder(store, db, project, alice, bob, applicationName);

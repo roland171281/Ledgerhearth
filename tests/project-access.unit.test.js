@@ -175,6 +175,7 @@ test('shared authorization policy covers project and task action decisions', asy
 
   task = { ...task, owner_id: 'owner' };
   assert.equal(await decide('owner', 'task.read', taskResource), true);
+  assert.equal(await decide('owner', 'task.history.read', taskResource), true);
   assert.equal(await decide('owner', 'task.comment.read', taskResource), true);
   assert.equal(await decide('owner', 'task.edit', taskResource), true);
   assert.equal(await decide('owner', 'task.comment.create', taskResource), true);
@@ -184,12 +185,14 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('owner', 'task.delete', taskResource), true);
   assert.equal(await decide('owner', 'task.attachment.upload', taskResource), true);
   projectRole = 'editor';
+  assert.equal(await decide('editor', 'task.history.read', taskResource), true);
   assert.equal(await decide('editor', 'task.attachment.upload', taskResource), true);
   assert.equal(await decide('editor', 'task.comment.create', taskResource), true);
   assert.equal(await decide('editor', 'task.comment.update', taskResource), true);
   assert.equal(await decide('editor', 'task.comment.delete', taskResource), true);
   projectRole = 'viewer';
   assert.equal(await decide('viewer', 'task.read', taskResource), true);
+  assert.equal(await decide('viewer', 'task.history.read', taskResource), true);
   assert.equal(await decide('viewer', 'task.comment.read', taskResource), true);
   assert.equal(await decide('viewer', 'task.comment.create', taskResource), false);
   assert.equal(await decide('viewer', 'task.comment.update', taskResource), false);
@@ -198,6 +201,7 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('viewer', 'worklog.update', taskResource), true);
   assert.equal(await decide('viewer', 'worklog.delete', taskResource), true);
   assert.equal(await decide('outsider', 'worklog.create', taskResource), false);
+  assert.equal(await decide('outsider', 'task.history.read', taskResource), false);
   assert.equal(await decide('outsider', 'task.comment.create', taskResource), false);
   assert.equal(await decide('outsider', 'task.comment.read', taskResource), false);
   assert.equal(await decide('outsider', 'task.comment.update', taskResource), false);
@@ -249,7 +253,7 @@ test('project access locks a task project before authorization checks', async ()
   const q = { async query(sql, params = []) {
     calls.push(sql);
     if (sql === TASK_SQL) return { rows: [{ id: 't1', project_id: projectId }] };
-    if (sql.includes('FOR UPDATE')) projectLocks.push(params[0]);
+    if (sql === 'SELECT id FROM projects WHERE id = $1 FOR UPDATE') projectLocks.push(params[0]);
     return { rows: [] };
   } };
   const access = createProjectAccess(q);
@@ -266,9 +270,18 @@ test('project access locks a task project before authorization checks', async ()
   projectId = null;
   assert.equal((await access.lockTaskProjectTx(q, 't1')).project_id, null);
   assert.deepEqual(calls, [TASK_SQL]);
+  calls.length = 0;
+  projectId = 'p1';
+  await access.lockTaskAccessTx(q, 't1');
+  assert.deepEqual(calls.slice(0, 3), [
+    'INSERT INTO task_lifecycle_locks (task_id) VALUES ($1) ON CONFLICT DO NOTHING',
+    'SELECT task_id FROM task_lifecycle_locks WHERE task_id = $1 FOR UPDATE',
+    TASK_SQL,
+  ]);
+  assert.deepEqual(projectLocks, ['p1']);
   await access.lockProjectTx(q, 'p3');
   assert.equal(calls.at(-1), 'SELECT id FROM projects WHERE id = $1 FOR UPDATE');
-  assert.deepEqual(projectLocks, ['p3']);
+  assert.deepEqual(projectLocks, ['p1', 'p3']);
 });
 
 test('project access lists memberships and normalizes display names', async () => {

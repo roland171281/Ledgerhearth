@@ -45,7 +45,7 @@ function createProjectAccess(db) {
   }
 
   function taskRoleAllows(role, action, isTaskOwner) {
-    if (action === 'task.read' || action === 'task.comment.read') return !!role;
+    if (action === 'task.read' || action === 'task.history.read' || action === 'task.comment.read') return !!role;
     if (action.startsWith('worklog.')) return !!role;
     if (action === 'task.delete') return isTaskOwner === true;
     return role === 'owner' || role === 'editor';
@@ -119,6 +119,19 @@ function createProjectAccess(db) {
     return task;
   }
 
+  async function lockTaskLifecycleTx(q, taskId) {
+    await q.query(
+      'INSERT INTO task_lifecycle_locks (task_id) VALUES ($1) ON CONFLICT DO NOTHING',
+      [taskId]
+    );
+    await q.query('SELECT task_id FROM task_lifecycle_locks WHERE task_id = $1 FOR UPDATE', [taskId]);
+  }
+
+  async function lockTaskAccessTx(q, taskId, additionalProjectId = null) {
+    await lockTaskLifecycleTx(q, taskId);
+    await lockTaskProjectTx(q, taskId, additionalProjectId);
+  }
+
   async function lockProjectTx(q, projectId) {
     await q.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
   }
@@ -149,7 +162,7 @@ function createProjectAccess(db) {
       return projectRoleAllows(role, action);
     }
     if (resource.type === 'task') {
-      const taskActions = ['task.read', 'task.comment.read', 'task.edit', 'task.transfer', 'task.delete',
+      const taskActions = ['task.read', 'task.history.read', 'task.comment.read', 'task.edit', 'task.transfer', 'task.delete',
         'worklog.create', 'worklog.update', 'worklog.delete', 'task.attachment.upload',
         'task.comment.create', 'task.comment.update', 'task.comment.delete'];
       if (!taskActions.includes(action)) {
@@ -195,7 +208,7 @@ function createProjectAccess(db) {
   }
   return {
     authorize, roleFor, projectIdsFor, taskRow, taskRole,
-    canReadProject, canEditProjectTasks, canManageProject, lockTaskProjectTx, lockProjectTx,
+    canReadProject, canEditProjectTasks, canManageProject, lockTaskProjectTx, lockTaskAccessTx, lockProjectTx,
     canReadTask, canEditTask, canDeleteTask, canTransferTask,
     taskVisibilityPredicate,
     projectMembershipPredicate,
