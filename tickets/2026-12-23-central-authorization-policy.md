@@ -121,6 +121,7 @@ Use the existing C8 tooling with explicit authorization includes and native per-
 - Make search and link visibility use the same central predicate as direct reads.
 - Return capabilities to the frontend and remove conflicting role inference there.
 - Implemented slice: project responses now include read, task-edit, manage, description-update and page-write capabilities derived by the shared project policy. Project overlays use those capabilities for owner/editor/viewer controls; owner/editor/viewer/outsider capability matrices are tested.
+- Implemented slice: task writes now require the shared project-lock policy at repository construction and cannot silently skip project locking. Trash restore detaches an unavailable or inactive former project only for expected policy errors; unexpected database failures propagate instead of silently changing the restored task's scope. Live revision restore preserves the current project association.
 
 ### Phase 3 — Data and History Safety
 

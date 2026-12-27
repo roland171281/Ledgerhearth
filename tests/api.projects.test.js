@@ -171,7 +171,7 @@ test('Projects API: CRUD, assignment guard, completion guard and isolation', asy
   }
 });
 
-test('Projects: snapshot/restore keeps projectId, legacy snapshots restore without one', async () => {
+test('Projects: trash restore retains projectId and live restore ignores snapshot projectId', async () => {
   const srv = await startTestServer();
   try {
     const alice = createCookieClient(srv.baseUrl);
@@ -196,8 +196,7 @@ test('Projects: snapshot/restore keeps projectId, legacy snapshots restore witho
     assert.equal(restored.status, 200);
     assert.equal(restored.data.projectId, project.id);
 
-    // Legacy snapshot without projectId (pre-009 history): strip the key
-    // from the stored snapshot JSON, then restore — must yield NULL, not fail.
+    // Legacy snapshot without projectId cannot change a live task association.
     const userId = (await srv.store.getUserByUsername('alice')).id;
     const legacyTask = await srv.store.createTask(userId, { title: 'Alt', projectId: project.id });
     await srv.store.updateTask(userId, legacyTask.id, { title: 'Alt bearbeitet' });
@@ -208,7 +207,7 @@ test('Projects: snapshot/restore keeps projectId, legacy snapshots restore witho
     );
     await srv.store.restoreTaskRevision(userId, legacyTask.id, hist2[0].rev);
     const after = await srv.store.getTaskById(userId, legacyTask.id);
-    assert.equal(after.projectId, null);
+    assert.equal(after.projectId, project.id);
   } finally {
     await srv.close();
   }

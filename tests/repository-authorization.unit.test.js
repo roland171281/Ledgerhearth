@@ -5,7 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createSubtaskRepo } = require('../server/repositories/subtask-repo');
 const { createProjectRepo } = require('../server/repositories/project-repo');
-const projectCapabilities = require('../server/services/project-access').createProjectAccess({}).projectCapabilities;
+const { createProjectAccess } = require('../server/services/project-access');
+const projectCapabilities = createProjectAccess({}).projectCapabilities;
 
 test('subtask repository rejects incomplete authorization dependencies', () => {
   assert.throws(() => createSubtaskRepo({}, {}), TypeError);
@@ -155,7 +156,6 @@ test('project repository covers assignment guards and unique-race translation', 
   await assert.rejects(() => repo.createProject('u1', { name: 'Denied project' }), { status: 401, code: 'USER_INACTIVE' });
   assert.deepEqual(mutations, [], 'an inactive actor cannot create a project');
   actorActive = true;
-  insertFailure = null;
   projectRow = null;
   const created = await repo.createProject('u1', { name: 'Created', sortOrder: 3, icon: 'icon', description: 'description' });
   assert.equal(created.name, 'Created');
@@ -166,7 +166,6 @@ test('project repository covers assignment guards and unique-race translation', 
   projectRow = { id: 'p1', user_id: 'u1', name: 'Project', status: 'active' };
   projectRole = 'viewer';
   await assert.rejects(() => repo.assertAssignable(db, 'u1', 'p1'), { status: 403 });
-  projectRole = 'viewer';
   mutations.length = 0;
   await assert.rejects(() => repo.updateProject('u1', 'p1', { name: 'Denied' }), { status: 403 });
   assert.deepEqual(mutations, [], 'a denied project update must not issue a mutation');
@@ -205,6 +204,7 @@ test('project repository covers assignment guards and unique-race translation', 
   projectRole = 'owner';
   assert.equal((await repo.completeProject('u1', 'p1')).blocked, undefined);
 });
+
 test('project membership repository covers invalid roles, conflicts and lifecycle guards', async () => {
   let role = 'owner';
   let actorActive = true;

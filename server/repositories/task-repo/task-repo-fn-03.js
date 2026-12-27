@@ -15,7 +15,7 @@ function installTaskRepoFn03(__ctx) {
 
   async function lockTaskAccessTx(tx, taskId, additionalProjectId = null) {
     await lockTaskLifecycleTx(tx, taskId);
-    await __ctx.access.lockTaskProjectTx?.(tx, taskId, additionalProjectId);
+    await __ctx.access.lockTaskProjectTx(tx, taskId, additionalProjectId);
   }
 
   async function purgeTask(userId, taskId) {
@@ -102,16 +102,15 @@ function installTaskRepoFn03(__ctx) {
         const done = !!snap.done || list === 'done';
         const creatorId = snap.creatorId || userId;
         const ownerId = snap.ownerId || creatorId;
-        // Legacy snapshots have no projectId -> null. Existing/inactive/foreign
-        // projects are dropped instead of failing the restore.
-        const projectId = await __ctx.assignableProjectId(tx, userId, snap.projectId);
+        // Live revision restores preserve today's project; only trash recreates a project association.
+        const projectId = oldSnap ? null : await __ctx.assignableProjectId(tx, userId, snap.projectId);
   
         if (oldSnap) {
           await tx.query(
             `UPDATE tasks
              SET title = $1, list = $2, done = $3, completed_at = $4, waiting_for = $5,
-                 due = $6, note = $7, priority = $8, prev_list = $9, project_id = $10, updated_at = NOW()
-             WHERE id = $11`,
+                 due = $6, note = $7, priority = $8, prev_list = $9, updated_at = NOW()
+             WHERE id = $10`,
             [
               String(snap.title || ''),
               list,
@@ -122,7 +121,6 @@ function installTaskRepoFn03(__ctx) {
               String(snap.note || ''),
               __ctx.clampPriority(snap.priority),
               snap.prevList || null,
-              projectId,
               taskId,
             ]
           );

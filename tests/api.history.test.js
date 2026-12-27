@@ -343,3 +343,31 @@ test('Authorization matrix: task history and trash hide unreadable project assoc
   const trash = await alice('GET', '/api/trash');
   assert.equal(trash.data.deleted[0].snapshot.projectId, null);
 });
+
+test('Task live revision restore preserves the current project association', async () => {
+  const srv = await startTestServer();
+  try {
+    const alice = createCookieClient(srv.baseUrl);
+    await alice('POST', '/api/auth/setup', { username: 'alice', password: 'geheim' });
+    const originalProject = (await alice('POST', '/api/projects', { name: 'Original project' })).data;
+    const currentProject = (await alice('POST', '/api/projects', { name: 'Current project' })).data;
+    const task = (await alice('POST', '/api/tasks', {
+      title: 'Restore project scope', projectId: originalProject.id,
+    })).data;
+    const history = (await alice('GET', `/api/tasks/${task.id}/history`)).data.history;
+    const originalRevision = history.find((entry) => entry.snapshot.projectId === originalProject.id);
+    assert.ok(originalRevision);
+
+    assert.equal((await alice('PATCH', `/api/tasks/${task.id}`, {
+      projectId: currentProject.id,
+    })).status, 200);
+    const restored = await alice('POST', `/api/tasks/${task.id}/restore`, {
+      historyId: originalRevision.id,
+    });
+
+    assert.equal(restored.status, 200);
+    assert.equal(restored.data.projectId, currentProject.id);
+  } finally {
+    await srv.close();
+  }
+});

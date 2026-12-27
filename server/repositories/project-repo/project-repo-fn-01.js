@@ -58,9 +58,27 @@ function installProjectRepoFn01(__ctx) {
     }
   
   
+    /**
+     * Keeps a restored task detached when its former project cannot accept it.
+     * @param {object} q Query-capable database handle or transaction.
+     * @param {string} userId Current restoring actor.
+     * @param {string|null} projectId Snapshot project ID.
+     * @returns {Promise<string|null>} Active assignable project ID, or null when it must be detached.
+     * @throws {Error} Unexpected database or policy errors.
+     */
     async function assignableProjectId(q, userId, projectId) {
       if (!projectId) return null;
-      try { return await __ctx.assertAssignable(q, userId, projectId); } catch { return null; }
+      try {
+        return await __ctx.assertAssignable(q, userId, projectId);
+      } catch (error) {
+        const detachCodes = [
+          __ctx.ERROR_CODES.NOT_FOUND,
+          __ctx.ERROR_CODES.PROJECT_FORBIDDEN,
+          __ctx.ERROR_CODES.PROJECT_NOT_ACTIVE,
+        ];
+        if (detachCodes.includes(error?.code)) return null;
+        throw error;
+      }
     }
   
   

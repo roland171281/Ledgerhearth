@@ -88,6 +88,7 @@ FAST_TESTS=(
   tests/authorization-coverage.unit.test.js
   tests/project-access.unit.test.js
   tests/repository-authorization.unit.test.js
+  tests/project-repo-assignment.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
@@ -156,6 +157,7 @@ UNIT_TESTS=(
   tests/project-access.unit.test.js
   tests/project-journal-authorization.unit.test.js
   tests/repository-authorization.unit.test.js
+  tests/project-repo-assignment.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
