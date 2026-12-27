@@ -417,6 +417,11 @@
           "decision": "deny"
         },
         {
+          "id": "worklog.project-delete-preserves-extra",
+          "test": "Authorization matrix: deleting a project preserves personal time extras",
+          "decision": "allow"
+        },
+        {
           "id": "day-extra.project-link-revoked",
           "test": "Authorization matrix: day extras hide revoked project links and allow clearing them",
           "decision": "deny"
@@ -480,6 +485,7 @@
       "source": "server/repositories/project-repo/project-repo-fn-02.js",
       "tests": [
         "tests/api.admin.test.js",
+        "tests/api.day-extras.authorization.test.js",
         "tests/api.project-sharing.test.js",
         "tests/api.project-management-authorization.test.js",
         "tests/repository-authorization.unit.test.js",
@@ -513,6 +519,11 @@
           "id": "project.share-candidates.revocation-serialized",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
+        },
+        {
+          "id": "project.delete-preserves-personal-extras",
+          "test": "Authorization matrix: deleting a project preserves personal time extras",
+          "decision": "allow"
         }
       ]
     },

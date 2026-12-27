@@ -49,3 +49,29 @@ test('Authorization matrix: day extras hide revoked project links and allow clea
     await srv.close();
   }
 });
+
+test('Authorization matrix: deleting a project preserves personal time extras', async () => {
+  const srv = await startTestServer();
+  try {
+    const owner = createCookieClient(srv.baseUrl);
+    await owner('POST', '/api/auth/setup', { username: 'owner', password: 'secret' });
+    const project = (await owner('POST', '/api/projects', { name: 'Deleted project' })).data;
+    const created = await owner('POST', '/api/days/2026-12-27/extras', {
+      title: 'Planning', hours: 2.25, projectId: project.id,
+    });
+    assert.equal(created.status, 201);
+
+    const deleted = await owner('DELETE', `/api/projects/${project.id}`);
+    assert.equal(deleted.status, 200);
+    const stored = await srv.db.query('SELECT title, hours, project_id FROM day_extras WHERE id = $1', [created.data.id]);
+    assert.deepEqual({ ...stored.rows[0], hours: Number(stored.rows[0].hours) }, {
+      title: 'Planning', hours: 2.25, project_id: null,
+    });
+    const state = await owner('GET', '/api/state');
+    assert.deepEqual(state.data.days['2026-12-27'].extras.map(({ id, title, hours, projectId }) => ({ id, title, hours, projectId })), [
+      { id: created.data.id, title: 'Planning', hours: 2.25, projectId: null },
+    ]);
+  } finally {
+    await srv.close();
+  }
+});
