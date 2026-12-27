@@ -90,6 +90,8 @@ function createUserRepo(db) {
     countUsers: __ctx.countUsers,
     countActiveAdmins: __ctx.countActiveAdmins,
     createUser: __ctx.createUser,
+    createInitialAdmin: __ctx.createInitialAdmin,
+    createUserWithFirstAdminRole: __ctx.createUserWithFirstAdminRole,
     getUserById: __ctx.getUserById,
     getUserByUsername: __ctx.getUserByUsername,
     verifyUserCredentials: __ctx.verifyUserCredentials,

@@ -113,6 +113,7 @@ test('semantic inventory rejects suites mentioned only in comments or non-runnin
     fs.mkdirSync(path.join(workDir, '.github/workflows'), { recursive: true });
     fs.writeFileSync(path.join(workDir, 'server/policy.js'), 'module.exports = true;\n');
     fs.writeFileSync(path.join(workDir, 'server/extra-policy.js'), 'module.exports = true;\n');
+    fs.writeFileSync(path.join(workDir, 'server/setup-policy.js'), 'module.exports = true;\n');
     fs.writeFileSync(path.join(workDir, 'tests/policy.test.js'), "require('../server/policy');\n");
     fs.writeFileSync(path.join(workDir, 'package.json'), JSON.stringify({ scripts: {} }));
     fs.writeFileSync(path.join(workDir, 'scripts/run-coverage.sh'), 'npm run test:coverage\n');
@@ -143,26 +144,28 @@ test('semantic inventory rejects suites mentioned only in comments or non-runnin
 
     fs.writeFileSync(path.join(workDir, 'tests/authorization-postgres.test.js'), "test('postgres', () => {});\n");
     fs.writeFileSync(path.join(workDir, 'tests/extra-postgres.test.js'), "test('extra postgres', () => {});\n");
+    fs.writeFileSync(path.join(workDir, 'tests/setup-postgres.test.js'), "test('setup postgres', () => {});\n");
     fs.writeFileSync(path.join(workDir, 'package.json'), JSON.stringify({
       scripts: { 'test:authorization-postgres': './scripts/run-authorization-postgres.sh' },
     }));
     fs.writeFileSync(path.join(workDir, 'scripts/run-authorization-postgres.sh'),
-      '"$NODE_BIN" --test-concurrency=1 --test tests/authorization-postgres.test.js tests/extra-postgres.test.js\n');
+      '"$NODE_BIN" --test-concurrency=1 --test tests/authorization-postgres.test.js tests/extra-postgres.test.js tests/setup-postgres.test.js\n');
     fs.writeFileSync(path.join(workDir, 'scripts/run-coverage.sh'),
       './scripts/run-tests.sh all && npm run test:authorization-postgres\n');
     const postgresInventory = { semanticChecks: [
       { source: 'server/policy.js', tests: ['tests/authorization-postgres.test.js'], rationale: 'Tests the real database race.' },
       { source: 'server/extra-policy.js', tests: ['tests/extra-postgres.test.js'], rationale: 'Tests an additional real database race.' },
+      { source: 'server/setup-policy.js', tests: ['tests/setup-postgres.test.js'], rationale: 'Tests atomic initial setup.' },
     ] };
     fs.writeFileSync(path.join(workDir, '.github/workflows/ci.yml'), 'npm run test:coverage\n');
     assert.throws(() => validateAuthorizationInventory(postgresInventory,
-      ['server/policy.js', 'server/extra-policy.js'], workDir), /not executed/);
+      ['server/policy.js', 'server/extra-policy.js', 'server/setup-policy.js'], workDir), /not executed/);
     fs.writeFileSync(path.join(workDir, '.github/workflows/ci.yml'), [
       'npm run test:coverage', 'services:', '  postgres:', '    image: postgres:17',
       'AUTHORIZATION_DATABASE_URL: postgres://user:pass@localhost/db',
     ].join('\n'));
     assert.doesNotThrow(() => validateAuthorizationInventory(postgresInventory,
-      ['server/policy.js', 'server/extra-policy.js'], workDir));
+      ['server/policy.js', 'server/extra-policy.js', 'server/setup-policy.js'], workDir));
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }

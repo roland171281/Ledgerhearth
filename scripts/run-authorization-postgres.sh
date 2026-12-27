@@ -14,4 +14,4 @@ if [[ ! "$NODE_MAJOR" =~ ^[0-9]+$ ]] || (( NODE_MAJOR < 22 )); then
   exit 1
 fi
 cd "$ROOT_DIR"
-"$NODE_BIN" --test-concurrency=1 --test tests/authorization-postgres.test.js tests/authorization-account-owner-postgres.test.js
+"$NODE_BIN" --test-concurrency=1 --test tests/authorization-postgres.test.js tests/authorization-account-owner-postgres.test.js tests/authorization-setup-postgres.test.js

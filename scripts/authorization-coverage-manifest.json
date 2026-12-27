@@ -729,11 +729,14 @@
       "source": "server/routes/auth-routes.js",
       "tests": [
         "tests/api.auth.test.js",
+        "tests/api.setup-race.test.js",
         "tests/api.admin.test.js",
         "tests/sse.api.test.js"
       ],
       "rationale": "Setup, login, logout, token, password and account-session boundaries are exercised through authentication, admin, and SSE APIs.",
       "cases": [
+        { "id": "auth.setup.first-admin-created", "test": "Auth matrix: concurrent first setup requests create exactly one administrator", "decision": "allow" },
+        { "id": "auth.setup.concurrent-only-one-admin", "test": "Auth matrix: concurrent first setup requests create exactly one administrator", "decision": "deny" },
         { "id": "auth.password-change.closes-sse", "test": "SSE API closes the current user stream after password change", "decision": "deny" },
         { "id": "auth.logout-all.closes-sse", "test": "SSE API closes the current user stream after logout-all", "decision": "deny" }
       ]
@@ -796,16 +799,31 @@
       "source": "server/repositories/user-repo.js",
       "tests": [
         "tests/api.auth.test.js",
+        "tests/api.setup-race.test.js",
+        "tests/authorization-setup-postgres.test.js",
         "tests/api.admin.test.js"
       ],
-      "rationale": "User repository composition is exercised by authentication and administration flows."
+      "rationale": "User repository composition is exercised by authentication, administration, and atomic first-admin setup flows.",
+      "cases": [
+        {
+          "id": "auth.setup.atomic-store-facade",
+          "test": "Auth matrix: concurrent first setup requests create exactly one administrator",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.setup.auto-role-store-facade",
+          "test": "PostgreSQL gives exactly one administrator to concurrent automatic setup paths",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/repositories/user-repo/user-repo-fn-01.js",
       "tests": [
         "tests/api.auth.test.js",
         "tests/api.admin.test.js",
-        "tests/authorization-account-owner-postgres.test.js"
+        "tests/authorization-account-owner-postgres.test.js",
+        "tests/authorization-setup-postgres.test.js"
       ],
       "rationale": "User credential and session operations are exercised by authentication and administration flows.",
       "cases": [
@@ -822,6 +840,26 @@
         {
           "id": "admin.deactivation.membership-race-serialized",
           "test": "PostgreSQL serializes account deactivation and deletion against project owner removal",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.setup.postgres-serializes-first-admin",
+          "test": "PostgreSQL serializes concurrent first-admin setup requests",
+          "decision": "allow"
+        },
+        {
+          "id": "auth.setup.postgres-single-winner",
+          "test": "PostgreSQL serializes concurrent first-admin setup requests",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.setup.postgres-serializes-user-creation",
+          "test": "PostgreSQL serializes ordinary user creation with first-admin setup",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.setup.postgres-auto-role-single-admin",
+          "test": "PostgreSQL gives exactly one administrator to concurrent automatic setup paths",
           "decision": "deny"
         }
       ]

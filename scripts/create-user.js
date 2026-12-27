@@ -45,13 +45,14 @@ async function main() {
   const store = createStore(db);
 
   try {
-    const role = asAdmin || (await store.countUsers()) === 0 ? 'admin' : 'member';
-    const user = await store.createUser({
+    const options = {
       username,
       password,
       displayName: displayName || username,
-      role,
-    });
+    };
+    const user = asAdmin
+      ? await store.createUser({ ...options, role: 'admin' })
+      : await store.createUserWithFirstAdminRole(options);
     console.log(`Benutzer angelegt: ${user.username} (id=${user.id}, role=${user.role})`);
     if (withToken) {
       const tok = await store.createApiToken(user.id, 'CLI');

@@ -166,9 +166,10 @@ and writes HTML and LCOV into `coverage/authorization/`. Unit tests exercise
 the real C8 report threshold with an unvisited file, an uncovered branch, and a
 fully covered control case. The whole-application aggregate remains
 informational and has no percentage threshold. A separate PostgreSQL 17 CI
-service runs `tests/authorization-postgres.test.js`, which verifies serialized
-task deletion and work-log writes, project-member revocation, opposing project
-moves, and last-owner invariants under real row-lock contention.
+service runs three authorization PostgreSQL suites, including first-admin setup
+serialization against other user creation, task deletion and work-log writes,
+project-member revocation, opposing project moves, and last-owner invariants
+under real lock contention.
 Its coverage data is collected into the shared `coverage/tmp` directory used
 by both reports; it adds no files to the twelve-file focused include list. The
 operator-only owner remediation module is part of that strict metric list.

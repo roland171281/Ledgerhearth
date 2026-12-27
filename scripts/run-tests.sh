@@ -66,6 +66,7 @@ FAST_TESTS=(
   tests/api.admin.test.js
   tests/api.attachments.test.js
   tests/api.auth.test.js
+  tests/api.setup-race.test.js
   tests/api.history.test.js
   tests/api.links.test.js
   tests/api.search.test.js
@@ -193,6 +194,7 @@ API_TESTS=(
   tests/api.admin.test.js
   tests/api.attachments.test.js
   tests/api.auth.test.js
+  tests/api.setup-race.test.js
   tests/api.history.test.js
   tests/api.links.test.js
   tests/api.search.test.js

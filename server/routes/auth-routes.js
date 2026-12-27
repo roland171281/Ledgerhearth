@@ -25,12 +25,15 @@ function createAuthRoutes({ store, auth, sse, enforceAuthRateLimit }) {
         return true;
       }
       const body = await readJsonBody(req);
-      const user = await store.createUser({
+      const user = await store.createInitialAdmin({
         username: body.username,
         displayName: body.displayName || body.username,
         password: body.password,
-        role: 'admin',
       });
+      if (!user) {
+        sendError(res, 403, ERROR_CODES.SETUP_ALREADY_DONE, 'Ersteinrichtung bereits abgeschlossen');
+        return true;
+      }
       const cookie = auth.formatSessionCookie(req, user.id, user.session_version);
       sendJson(res, 201, { user }, { 'Set-Cookie': cookie });
       return true;
