@@ -10,6 +10,10 @@ function runPagesRepoInit01(__ctx) {
   
   
     __ctx.oc = __ctx.assertIdent(__ctx.ownerColumn);
+
+    if (typeof __ctx.access?.projectMembershipPredicate !== 'function') {
+      throw new TypeError('Pages repository requires the shared project membership policy.');
+    }
   
   
     if (typeof __ctx.resolveAccess !== 'function') throw new Error('createPagesRepo requires resolveAccess');

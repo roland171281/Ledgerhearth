@@ -54,11 +54,12 @@ function createStore(db) {
   const projectPages = createPagesRepo(db, {
     table: 'project_pages',
     ownerColumn: 'project_id',
+    access: projectAccess,
     notFoundMessage: 'Projekt nicht gefunden',
     links,
     resolveAccess: async (q, userId, projectId) => {
       const read = await projectAccess.authorize(q, {
-        userId, action: 'project.read', resource: { type: 'project', id: projectId },
+        userId, action: 'project.pages.read', resource: { type: 'project', id: projectId },
       });
       if (!read) return null;
       const write = await projectAccess.authorize(q, {

@@ -170,13 +170,22 @@ function installPagesRepoFn02(__ctx) {
   
   
   
-    /** Bulk list for state assembly: pages of several owners the user can read. */
-    async function listPagesForOwnerIds(q, ownerIds) {
+    /**
+     * Bulk list pages with membership checked in the same SQL snapshot.
+     * @param {object} q Query-capable database handle.
+     * @param {string} userId Current actor.
+     * @param {string[]} ownerIds Candidate project IDs from state assembly.
+     * @returns {Promise<object[]>} Current-member pages for those projects.
+     */
+    async function listPagesForOwnerIds(q, userId, ownerIds) {
       const ids = (ownerIds || []).map(String);
-      if (!ids.length) return [];
+      if (!userId || !ids.length) return [];
       const r = await q.query(
-        `SELECT ${__ctx.columns()} FROM ${__ctx.t} WHERE ${__ctx.oc} = ANY($1::text[]) ORDER BY ${__ctx.oc} ASC, position ASC, id ASC`,
-        [ids]
+        `SELECT ${__ctx.columns()} FROM ${__ctx.t} pp
+         WHERE ${__ctx.oc} = ANY($2::text[])
+           AND ${__ctx.access.projectMembershipPredicate('pp', __ctx.oc)}
+         ORDER BY ${__ctx.oc} ASC, position ASC, id ASC`,
+        [userId, ids]
       );
       return r.rows.map(__ctx.mapPage);
     }

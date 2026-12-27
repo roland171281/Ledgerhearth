@@ -41,7 +41,9 @@ test('task state uses the shared project membership predicate for comments', asy
     projectMembershipPredicate(alias, column) { return `shared_membership(${alias}.${column})`; },
     async lockTaskProjectTx() {},
   };
-  const projects = makeProjects({ async listProjects() { return [{ id: 'p1', role: 'owner' }]; } });
+  const projects = makeProjects({ async listProjects() {
+    return [{ id: 'p1', role: 'owner', capabilities: { readPages: true } }];
+  } });
   const repo = createTaskRepo(db, { history: {}, tags: {}, projects, access });
 
   await repo.getState('reader');
@@ -64,11 +66,19 @@ test('task repository init delegates both project assignment guards', async () =
 });
 
 test('pages repositories cover document format conflicts, fallback conversion and DB races', async () => {
+  assert.throws(() => createPagesRepo({}, {
+    table: 'pages', ownerColumn: 'owner_id', resolveAccess() {}, lockWrite() {},
+  }), /shared project membership policy/);
   let page = null;
   let insertError = null;
   let throwFalsyError = false;
   let deleteCount = 1;
   let access = { read: true, write: true };
+  let pageMembership = true;
+  const bulkPageReads = [];
+  const pagePolicy = { projectMembershipPredicate(alias, column) {
+    return `membership(${alias}.${column})`;
+  } };
   let vanishAfterUpdate = false;
   let lockMutation = null;
   const mutations = [];
@@ -78,8 +88,12 @@ test('pages repositories cover document format conflicts, fallback conversion an
     async query(sql, params = []) {
       if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim())) mutations.push({ sql, params });
       if (sql.startsWith('SELECT') && sql.includes('FROM pages WHERE id = $1')) return { rows: page?.id === params[0] ? [page] : [] };
-      if (sql.startsWith('SELECT') && (sql.includes('FROM pages WHERE owner_id = $1') || sql.includes('FROM pages WHERE owner_id = ANY'))) {
-        return { rows: page?.owner_id === params[0] || params[0]?.includes?.(page?.owner_id) ? [page] : [] };
+      if (sql.startsWith('SELECT') && sql.includes('FROM pages WHERE owner_id = $1')) {
+        return { rows: page?.owner_id === params[0] ? [page] : [] };
+      }
+      if (sql.startsWith('SELECT') && sql.includes('FROM pages pp\n         WHERE owner_id = ANY')) {
+        bulkPageReads.push({ sql, params });
+        return { rows: pageMembership && params[1]?.includes?.(page?.owner_id) ? [page] : [] };
       }
       if (sql.includes('SELECT id, title FROM pages')) return { rows: page ? [{ id: page.id, title: page.title }] : [] };
       if (sql.includes('SELECT COALESCE(MAX(position)')) return { rows: [{ next: 0 }] };
@@ -109,7 +123,7 @@ test('pages repositories cover document format conflicts, fallback conversion an
     },
   };
   const repo = createPagesRepo(db, {
-    table: 'pages', ownerColumn: 'owner_id', resolveAccess: async () => access,
+    table: 'pages', ownerColumn: 'owner_id', access: pagePolicy, resolveAccess: async () => access,
     lockWrite: async () => { if (lockMutation) page = lockMutation(page); },
   });
 
@@ -153,8 +167,8 @@ test('pages repositories cover document format conflicts, fallback conversion an
   assert.equal(await repo.deletePage('u1', 'missing'), false);
   assert.equal(await repo.deletePage('u1', 'legacy'), false);
   await assert.rejects(() => repo.reorderPages('u1', 'u1', 'legacy'), { status: 400 });
-  assert.deepEqual(await repo.listPagesForOwnerIds(db, []), []);
-  assert.deepEqual(await repo.listPagesForOwnerIds(db, null), []);
+  assert.deepEqual(await repo.listPagesForOwnerIds(db, 'reader', []), []);
+  assert.deepEqual(await repo.listPagesForOwnerIds(db, 'reader', null), []);
   await repo.updatePage('u1', 'missing', { title: 'missing' }).then(
     () => assert.fail('missing page should be rejected'),
     (err) => assert.equal(err.status, 404)
@@ -192,7 +206,12 @@ test('pages repositories cover document format conflicts, fallback conversion an
 
   access = { read: true, write: true };
   page = { ...page, owner_id: 'u1' };
-  assert.equal((await repo.listPagesForOwnerIds(db, ['u1'])).length, 1);
+  assert.equal((await repo.listPagesForOwnerIds(db, 'reader', ['u1'])).length, 1);
+  assert.match(bulkPageReads.at(-1).sql, /membership\(pp\.owner_id\)/);
+  assert.deepEqual(bulkPageReads.at(-1).params, ['reader', ['u1']]);
+  pageMembership = false;
+  assert.equal((await repo.listPagesForOwnerIds(db, 'reader', ['u1'])).length, 0);
+  pageMembership = true;
   access = { read: true, write: false };
   mutations.length = 0;
   await assert.rejects(() => repo.createPage('u1', 'u1', { title: 'Denied' }), { status: 403 });
@@ -200,7 +219,7 @@ test('pages repositories cover document format conflicts, fallback conversion an
   access = { read: true, write: true };
   let changes = 0;
   const tracked = createPagesRepo(db, {
-    table: 'pages', ownerColumn: 'owner_id', resolveAccess: async () => access,
+    table: 'pages', ownerColumn: 'owner_id', access: pagePolicy, resolveAccess: async () => access,
     lockWrite: async () => {},
     onChange: async () => { changes += 1; },
     links: { async syncSource() {}, async cleanupObject() {} },

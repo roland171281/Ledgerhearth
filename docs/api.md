@@ -285,8 +285,8 @@ Projects can have multiple owners, editors and viewers through
 authorization uses membership roles. Tasks keep their creator in `user_id` and
 carry `ownerId` for explicit ownership transfer. `/api/state` includes projects
 with `role`, `capabilities`, `members` and nested `comments`; capabilities are
-derived by the server policy (`read`, `readComments`, `editTasks`, `manage`,
-`updateDescription` and `writePages`) for presentation and do not replace server-side checks.
+derived by the server policy (`read`, `readComments`, `readPages`, `editTasks`,
+`manage`, `updateDescription` and `writePages`) for presentation and do not replace server-side checks.
 Task objects also include policy-derived `capabilities` (`read`, `readComments`, `edit`,
 `transfer`, `delete`, comment creation, attachment upload, and work-log use).
 Comment update/delete controls are per-comment and require authorship as well

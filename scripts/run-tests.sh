@@ -81,6 +81,7 @@ FAST_TESTS=(
   tests/project-journal-authorization.unit.test.js
   tests/api.project-sharing.test.js
   tests/api.project-page-order-authorization.test.js
+  tests/api.project-page-read-policy.test.js
   tests/api.project-lifecycle-authorization.test.js
   tests/api.project-management-authorization.test.js
   tests/sse.api.test.js
@@ -212,6 +213,7 @@ API_TESTS=(
   tests/api.work-log-authorization.test.js
   tests/api.project-sharing.test.js
   tests/api.project-page-order-authorization.test.js
+  tests/api.project-page-read-policy.test.js
   tests/api.project-lifecycle-authorization.test.js
   tests/api.project-management-authorization.test.js
   tests/sse.api.test.js

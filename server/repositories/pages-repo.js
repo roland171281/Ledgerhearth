@@ -26,6 +26,7 @@ const {
  * rejected with 409 `REVISION_CONFLICT` (including the current revision).
  *
  * - `table` / `ownerColumn` are trusted identifiers supplied at construction.
+ * - `access` supplies the shared project-membership SQL predicate.
  * - `resolveAccess(q, userId, ownerId)` returns `{ read, write }` or null.
  * - `lockWrite(tx, userId, ownerId)` serializes write authorization with revocation.
  * - `onChange(q, { userId, ownerId, actor, before, after })` optionally records
@@ -91,9 +92,17 @@ function parseDocInput(input) {
   return { provided: false, doc: null };
 }
 
+/**
+ * Creates a page repository with centralized read and write authorization.
+ * @param {object} db Query-capable database handle.
+ * @param {{table: string, ownerColumn: string, access: {projectMembershipPredicate: Function}, resolveAccess: Function, lockWrite: Function}} options Repository configuration.
+ * @returns {object} Authorized page repository methods.
+ * @throws {TypeError} When the shared project membership predicate is missing.
+ */
 function createPagesRepo(db, {
   table,
   ownerColumn,
+  access,
   resolveAccess,
   lockWrite,
   onChange = null,
@@ -104,6 +113,7 @@ function createPagesRepo(db, {
     db,
     table,
     ownerColumn,
+    access,
     resolveAccess,
     lockWrite,
     onChange,

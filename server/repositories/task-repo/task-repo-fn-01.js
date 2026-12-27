@@ -158,8 +158,11 @@ function installTaskRepoFn01(__ctx) {
       // Optional description pages. Empty arrays keep old projects unchanged and
       // make the "no pages" opt-out explicit for the client.
       const pagesByProject = new Map();
-      if (__ctx.pages && projectsList.length) {
-        const rows = await __ctx.pages.listPagesForOwnerIds(__ctx.db, projectsList.map((p) => p.id));
+      const readablePageProjects = projectsList.filter((project) => project.capabilities.readPages);
+      if (__ctx.pages && readablePageProjects.length) {
+        const rows = await __ctx.pages.listPagesForOwnerIds(
+          __ctx.db, userId, readablePageProjects.map((p) => p.id)
+        );
         for (const row of rows) {
           if (!pagesByProject.has(row.ownerId)) pagesByProject.set(row.ownerId, []);
           pagesByProject.get(row.ownerId).push({

@@ -38,6 +38,7 @@ These commits are completed work and must not be reopened without a new defect o
 - Task comment create, update and delete now use distinct policy actions while preserving task-owner/editor access, author-only mutation, and parent-lock checks.
 - Task editor read-only presentation now uses task capabilities computed from the shared policy, including the distinction between project-owner rights and actual task ownership.
 - Task and project comment reads now have explicit policy actions and capability fields, alongside their separate create/update/delete decisions.
+- Project page reads now use an explicit membership policy action and a `readPages` capability, including state projection.
 
 ## Remaining work
 

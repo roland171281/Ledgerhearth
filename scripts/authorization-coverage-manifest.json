@@ -65,7 +65,7 @@
     },
     {
       "source": "server/services/project-access.js",
-      "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js", "tests/api.task-capabilities.test.js", "tests/ui.project-comments.e2e.test.js"],
+      "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js", "tests/api.task-capabilities.test.js", "tests/api.project-page-read-policy.test.js", "tests/ui.project-comments.e2e.test.js"],
       "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior.",
       "cases": [
         {
@@ -77,6 +77,16 @@
           "id": "project.pages.editor-write",
           "test": "Projects pages: optional, editor-managed and independent from description",
           "decision": "allow"
+        },
+        {
+          "id": "project.pages.member-read-policy",
+          "test": "Project page reads allow members and conceal pages from outsiders",
+          "decision": "allow"
+        },
+        {
+          "id": "project.pages.outsider-read-denied",
+          "test": "Project page reads allow members and conceal pages from outsiders",
+          "decision": "deny"
         },
         {
           "id": "project.owner-fields.editor-denied",
@@ -283,8 +293,20 @@
     },
     {
       "source": "server/repositories/pages-repo/pages-repo-fn-01.js",
-      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.projects.test.js"],
-      "rationale": "Page access, creation, and update paths are covered in repository and project API tests."
+      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.projects.test.js", "tests/api.project-page-read-policy.test.js"],
+      "rationale": "Page access uses explicit shared read/write project actions; creation and update paths are covered in repository and project API tests.",
+      "cases": [
+        {
+          "id": "pages.read.member-policy",
+          "test": "Project page reads allow members and conceal pages from outsiders",
+          "decision": "allow"
+        },
+        {
+          "id": "pages.read.outsider-concealed",
+          "test": "Project page reads allow members and conceal pages from outsiders",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/repositories/pages-repo/pages-repo-fn-02.js",
@@ -304,6 +326,11 @@
         {
           "id": "pages.order.foreign-id-denied",
           "test": "Project page order rejects foreign IDs without mutation",
+          "decision": "deny"
+        },
+        {
+          "id": "pages.state.live-membership-filter",
+          "test": "pages repositories cover document format conflicts, fallback conversion and DB races",
           "decision": "deny"
         }
       ]
@@ -348,9 +375,17 @@
       "source": "server/store.js",
       "tests": [
         "tests/api.project-sharing.test.js",
+        "tests/api.project-page-read-policy.test.js",
         "tests/store.unit.test.js"
       ],
-      "rationale": "Store capability wiring is covered through shared-project API behavior and store tests."
+      "rationale": "Store capability wiring and explicit project-page read authorization are covered through the shared-project API and store tests.",
+      "cases": [
+        {
+          "id": "store.project-page-read-policy",
+          "test": "Project page reads allow members and conceal pages from outsiders",
+          "decision": "allow"
+        }
+      ]
     },
     {
       "source": "server/repositories/task-repo/task-repo-fn-01.js",
@@ -359,6 +394,7 @@
         "tests/api.day-extras.authorization.test.js",
         "tests/api.project-sharing.test.js",
         "tests/api.project-comments.test.js",
+        "tests/api.project-page-read-policy.test.js",
         "tests/pages-task-authorization.unit.test.js",
         "tests/api.history.test.js",
         "tests/api.work-log-authorization.test.js",
@@ -367,6 +403,11 @@
       ],
       "rationale": "Task read projections, shared-task access, and private historical diary projection are integration assertions in these suites.",
       "cases": [
+        {
+          "id": "state.project-pages.member-read-capability",
+          "test": "Project page reads allow members and conceal pages from outsiders",
+          "decision": "allow"
+        },
         {
           "id": "state.project-comments.revoked-membership-hidden",
           "test": "Authorization matrix: project comments allow viewer creation but require authorship and current write access",
@@ -1071,9 +1112,17 @@
       "source": "server/repositories/pages-repo/pages-repo-init-01.js",
       "tests": [
         "tests/api.projects.test.js",
-        "tests/api.project-sharing.test.js"
+        "tests/api.project-sharing.test.js",
+        "tests/pages-task-authorization.unit.test.js"
       ],
-      "rationale": "Page repository dependency wiring is exercised through project page API flows."
+      "rationale": "Page repository dependency wiring and its mandatory shared membership policy are exercised through unit and project page API flows.",
+      "cases": [
+        {
+          "id": "pages.read-policy.required",
+          "test": "pages repositories cover document format conflicts, fallback conversion and DB races",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/routes/admin-routes.js",

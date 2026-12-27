@@ -38,7 +38,8 @@ function createProjectAccess(db) {
   }
 
   function projectRoleAllows(role, action) {
-    if (action === 'project.read' || action === 'project.comment.read' || action === 'project.comment.create') return !!role;
+    if (action === 'project.read' || action === 'project.pages.read' ||
+        action === 'project.comment.read' || action === 'project.comment.create') return !!role;
     if (action === 'project.manage') return role === 'owner';
     return role === 'owner' || role === 'editor';
   }
@@ -53,12 +54,13 @@ function createProjectAccess(db) {
   /**
    * Builds presentation capabilities from the same project role rules used by authorize.
    * @param {string|null} role Current membership role.
-   * @returns {{read: boolean, readComments: boolean, editTasks: boolean, manage: boolean, updateDescription: boolean, writePages: boolean}} UI capabilities.
+   * @returns {{read: boolean, readComments: boolean, readPages: boolean, editTasks: boolean, manage: boolean, updateDescription: boolean, writePages: boolean}} UI capabilities.
    */
   function projectCapabilities(role) {
     return {
       read: projectRoleAllows(role, 'project.read'),
       readComments: projectRoleAllows(role, 'project.comment.read'),
+      readPages: projectRoleAllows(role, 'project.pages.read'),
       editTasks: projectRoleAllows(role, 'project.editTasks'),
       manage: projectRoleAllows(role, 'project.manage'),
       updateDescription: projectRoleAllows(role, 'project.description.update'),
@@ -138,7 +140,7 @@ function createProjectAccess(db) {
   async function authorize(q, { userId, action, resource } = {}) {
     if (!userId || !resource?.id) return false;
     if (resource.type === 'project') {
-      if (!['project.read', 'project.comment.read', 'project.editTasks', 'project.manage', 'project.attachment.upload',
+      if (!['project.read', 'project.pages.read', 'project.comment.read', 'project.editTasks', 'project.manage', 'project.attachment.upload',
         'project.description.update', 'project.pages.write', 'project.comment.create',
         'project.comment.update', 'project.comment.delete'].includes(action)) {
         throw new TypeError(`Unsupported project authorization action: ${action}`);
