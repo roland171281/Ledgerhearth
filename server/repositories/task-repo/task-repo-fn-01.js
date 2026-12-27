@@ -1,10 +1,10 @@
 'use strict';
 
-const { uid } = require('../../domain');
-
 /**
  * Factory module createTaskRepo: functions (task-repo-fn-01).
  */
+
+const { uid } = require('../../domain');
 
 function installTaskRepoFn01(__ctx) {
   
