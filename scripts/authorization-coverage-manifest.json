@@ -364,7 +364,7 @@
     },
     {
       "source": "server/repositories/comment-repo.js",
-      "tests": ["tests/project-access.unit.test.js", "tests/api.tasks.test.js"],
+      "tests": ["tests/project-access.unit.test.js", "tests/api.tasks.test.js", "tests/policy-dependency-validation.unit.test.js"],
       "rationale": "Task comment create, update and delete use distinct policy actions under the task lock, with authorship enforced by the repository.",
       "cases": [
         {
@@ -376,12 +376,17 @@
           "id": "task-comment.repository-denial-before-write",
           "test": "task comment repository uses distinct actions and rechecks parent write access",
           "decision": "deny"
+        },
+        {
+          "id": "task-comment.repository.callable-policy-required",
+          "test": "comment, subtask, and diary repositories reject incomplete policy functions",
+          "decision": "deny"
         }
       ]
     },
     {
       "source": "server/repositories/subtask-repo.js",
-      "tests": ["tests/repository-authorization.unit.test.js", "tests/api.tasks.test.js"],
+      "tests": ["tests/repository-authorization.unit.test.js", "tests/api.tasks.test.js", "tests/policy-dependency-validation.unit.test.js"],
       "rationale": "Subtask CRUD and reorder use distinct task-scoped policy actions under the parent lifecycle lock.",
       "cases": [
         {
@@ -392,6 +397,11 @@
         {
           "id": "subtask.repository.distinct-actions-denied-before-write",
           "test": "subtask repository covers permission, missing-row, no-op, update and delete races",
+          "decision": "deny"
+        },
+        {
+          "id": "subtask.repository.callable-policy-required",
+          "test": "comment, subtask, and diary repositories reject incomplete policy functions",
           "decision": "deny"
         }
       ]
@@ -658,6 +668,7 @@
         "tests/api.project-sharing.test.js",
         "tests/api.history.test.js",
         "tests/diary-authorization.unit.test.js",
+        "tests/policy-dependency-validation.unit.test.js",
         "tests/api.work-log-authorization.test.js",
         "tests/authorization-postgres.test.js"
       ],
@@ -691,6 +702,11 @@
         {
           "id": "worklog.delete-denied-no-history",
           "test": "diary repository does not delete or record history when work-log deletion is denied",
+          "decision": "deny"
+        },
+        {
+          "id": "diary.repository.callable-policy-required",
+          "test": "comment, subtask, and diary repositories reject incomplete policy functions",
           "decision": "deny"
         },
         {

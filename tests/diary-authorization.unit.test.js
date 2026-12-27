@@ -27,7 +27,7 @@ function makeDiaryRepo(existing, allowed = true) {
     buildTaskSnapshotTx: async () => ({ workDays: {}, workHours: {} }),
     recordHistoryTx: async () => { historyWrites.push('recorded'); },
   };
-  const policy = { authorize: async (_tx, request) => {
+  const policy = { lockProjectTx: async () => {}, authorize: async (_tx, request) => {
     events.push(request.action);
     actions.push(request.action);
     return allowed;

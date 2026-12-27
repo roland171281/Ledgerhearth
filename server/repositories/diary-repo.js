@@ -4,8 +4,16 @@ const { ERROR_CODES, HttpError } = require('../errors');
 const { DATE_RE, uid, clampHours } = require('../domain');
 
 /** Diary: work logs per task/day, day notes and "extras" (work without a task). */
+/**
+ * Creates actor-scoped diary storage with shared authorization and task locks.
+ * @param {object} db Query and transaction capable database handle.
+ * @param {{history: object, policy: object, lockTaskAccessTx: Function}} dependencies Repository dependencies.
+ * @returns {object} Work-log, day-note, and extra mutation methods.
+ * @throws {TypeError} When required policy or task-lock methods are incomplete.
+ */
 function createDiaryRepo(db, { history, policy, lockTaskAccessTx }) {
-  if (!policy?.authorize || !lockTaskAccessTx) {
+  if (typeof policy?.authorize !== 'function' || typeof policy?.lockProjectTx !== 'function' ||
+      typeof lockTaskAccessTx !== 'function') {
     throw new TypeError('createDiaryRepo requires the authorization policy');
   }
   async function lockProjectsTx(tx, projectIds) {

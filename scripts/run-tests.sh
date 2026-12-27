@@ -106,6 +106,7 @@ FAST_TESTS=(
   tests/project-lifecycle-authorization.unit.test.js
   tests/link-service-policy.unit.test.js
   tests/pages-policy.unit.test.js
+  tests/policy-dependency-validation.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
@@ -184,6 +185,7 @@ UNIT_TESTS=(
   tests/project-lifecycle-authorization.unit.test.js
   tests/link-service-policy.unit.test.js
   tests/pages-policy.unit.test.js
+  tests/policy-dependency-validation.unit.test.js
   tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js

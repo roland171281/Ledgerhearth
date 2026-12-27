@@ -12,7 +12,7 @@ const { uid } = require('../domain');
  * @throws {TypeError} When the authorization policy is missing or incomplete.
  */
 function createSubtaskRepo(db, { history, policy, lockTaskAccessTx }) {
-  if (!policy?.authorize || !lockTaskAccessTx) {
+  if (typeof policy?.authorize !== 'function' || typeof lockTaskAccessTx !== 'function') {
     throw new TypeError('createSubtaskRepo requires the authorization policy');
   }
   async function authorizeSubtaskAction(tx, userId, taskId, action) {

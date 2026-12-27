@@ -12,7 +12,7 @@ const { uid } = require('../domain');
  * @throws {TypeError} When the authorization policy is missing or incomplete.
  */
 function createCommentRepo(db, { policy, lockTaskAccessTx } = {}) {
-  if (!policy?.authorize || !lockTaskAccessTx) {
+  if (typeof policy?.authorize !== 'function' || typeof lockTaskAccessTx !== 'function') {
     throw new TypeError('createCommentRepo requires the authorization policy');
   }
   async function authorizeCommentAction(tx, userId, taskId, action) {
