@@ -408,7 +408,7 @@
     },
     {
       "source": "server/repositories/pages-repo/pages-repo-fn-01.js",
-      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.projects.test.js", "tests/api.project-page-read-policy.test.js"],
+      "tests": ["tests/pages-policy.unit.test.js", "tests/pages-task-authorization.unit.test.js", "tests/api.projects.test.js", "tests/api.project-page-read-policy.test.js"],
       "rationale": "Page access uses explicit shared read/write project actions; creation and update paths are covered in repository and project API tests.",
       "cases": [
         {
@@ -420,6 +420,11 @@
           "id": "pages.read.outsider-concealed",
           "test": "Project page reads allow members and conceal pages from outsiders",
           "decision": "deny"
+        },
+        {
+          "id": "pages.policy.actions-direct",
+          "test": "pages repository authorizes reads and writes after locking with named project actions",
+          "decision": "allow"
         }
       ]
     },
@@ -1056,6 +1061,7 @@
     {
       "source": "server/repositories/pages-repo.js",
       "tests": [
+        "tests/pages-policy.unit.test.js",
         "tests/api.projects.test.js",
         "tests/api.project-sharing.test.js"
       ],
@@ -1258,13 +1264,19 @@
       "tests": [
         "tests/api.projects.test.js",
         "tests/api.project-sharing.test.js",
-        "tests/pages-task-authorization.unit.test.js"
+        "tests/pages-task-authorization.unit.test.js",
+        "tests/pages-policy.unit.test.js"
       ],
       "rationale": "Page repository dependency wiring and its mandatory shared membership policy are exercised through unit and project page API flows.",
       "cases": [
         {
           "id": "pages.read-policy.required",
           "test": "pages repositories cover document format conflicts, fallback conversion and DB races",
+          "decision": "deny"
+        },
+        {
+          "id": "pages.authorization-policy.required",
+          "test": "pages repository requires the complete shared project policy",
           "decision": "deny"
         }
       ]

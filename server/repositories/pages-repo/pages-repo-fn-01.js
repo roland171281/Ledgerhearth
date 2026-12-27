@@ -85,22 +85,26 @@ function installPagesRepoFn01(__ctx) {
   
   
     async function requireRead(q, userId, ownerId) {
-      const access = await __ctx.resolveAccess(q, userId, ownerId);
-      if (!access || !access.read) throw __ctx.notFound();
-      return access;
+      const allowed = await __ctx.access.authorize(q, {
+        userId, action: 'project.pages.read', resource: { type: 'project', id: ownerId },
+      });
+      if (!allowed) throw __ctx.notFound();
+      return true;
     }
   
   
     async function requireWrite(q, userId, ownerId) {
-      const access = await __ctx.resolveAccess(q, userId, ownerId);
-      if (!access || !access.read) throw __ctx.notFound();
-      if (!access.write) throw __ctx.forbidden();
-      return access;
+      await __ctx.requireRead(q, userId, ownerId);
+      const allowed = await __ctx.access.authorize(q, {
+        userId, action: 'project.pages.write', resource: { type: 'project', id: ownerId },
+      });
+      if (!allowed) throw __ctx.forbidden();
+      return true;
     }
 
 
     async function lockAndRequireWrite(tx, userId, ownerId) {
-      await __ctx.lockWrite(tx, userId, ownerId);
+      await __ctx.access.lockProjectTx(tx, ownerId);
       return __ctx.requireWrite(tx, userId, ownerId);
     }
   

@@ -11,13 +11,11 @@ function runPagesRepoInit01(__ctx) {
   
     __ctx.oc = __ctx.assertIdent(__ctx.ownerColumn);
 
-    if (typeof __ctx.access?.projectMembershipPredicate !== 'function') {
-      throw new TypeError('Pages repository requires the shared project membership policy.');
+    if (typeof __ctx.access?.authorize !== 'function' ||
+        typeof __ctx.access?.lockProjectTx !== 'function' ||
+        typeof __ctx.access?.projectMembershipPredicate !== 'function') {
+      throw new TypeError('Pages repository requires the complete shared project authorization policy.');
     }
-  
-  
-    if (typeof __ctx.resolveAccess !== 'function') throw new Error('createPagesRepo requires resolveAccess');
-    if (typeof __ctx.lockWrite !== 'function') throw new Error('createPagesRepo requires lockWrite');
   
 }
 

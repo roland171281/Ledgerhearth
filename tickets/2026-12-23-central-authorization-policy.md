@@ -43,6 +43,7 @@ These commits are completed work and must not be reopened without a new defect o
 - Work-log route preflight now uses the server-derived `worklog` capability; task role labels stay internal to capability calculation.
 - Admin route access now delegates its cookie-and-admin-role decision to the shared policy as `system.admin.access`.
 - Project page reads now use an explicit membership policy action and a `readPages` capability, including state projection.
+- Project page repositories now require the shared policy and lock service directly for `project.pages.read` and `project.pages.write` decisions.
 - Task history reads now enforce `task.history.read` at the repository boundary as well as through the REST route, under lifecycle and project locks shared with membership revocation.
 - Live task-history restore now uses the owner-only `task.history.restore` action; its returned capability gates restore controls in the task overlay.
 - Project-bound task creation and assignment now lock the destination before checking `project.read` and `project.editTasks` through the shared policy.

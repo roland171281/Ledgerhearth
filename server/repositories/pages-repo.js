@@ -26,9 +26,7 @@ const {
  * rejected with 409 `REVISION_CONFLICT` (including the current revision).
  *
  * - `table` / `ownerColumn` are trusted identifiers supplied at construction.
- * - `access` supplies the shared project-membership SQL predicate.
- * - `resolveAccess(q, userId, ownerId)` returns `{ read, write }` or null.
- * - `lockWrite(tx, userId, ownerId)` serializes write authorization with revocation.
+ * - `access` supplies project-page actions, membership predicates, and project locking.
  * - `onChange(q, { userId, ownerId, actor, before, after })` optionally records
  *   the page metadata change (id + title) in a transaction.
  */
@@ -95,16 +93,14 @@ function parseDocInput(input) {
 /**
  * Creates a page repository with centralized read and write authorization.
  * @param {object} db Query-capable database handle.
- * @param {{table: string, ownerColumn: string, access: {projectMembershipPredicate: Function}, resolveAccess: Function, lockWrite: Function}} options Repository configuration.
+ * @param {{table: string, ownerColumn: string, access: {authorize: Function, lockProjectTx: Function, projectMembershipPredicate: Function}}} options Repository configuration.
  * @returns {object} Authorized page repository methods.
- * @throws {TypeError} When the shared project membership predicate is missing.
+ * @throws {TypeError} When shared project authorization or locking is incomplete.
  */
 function createPagesRepo(db, {
   table,
   ownerColumn,
   access,
-  resolveAccess,
-  lockWrite,
   onChange = null,
   links = null,
   notFoundMessage = 'Nicht gefunden',
@@ -114,8 +110,6 @@ function createPagesRepo(db, {
     table,
     ownerColumn,
     access,
-    resolveAccess,
-    lockWrite,
     onChange,
     links,
     notFoundMessage,

@@ -57,17 +57,6 @@ function createStore(db) {
     access: projectAccess,
     notFoundMessage: 'Projekt nicht gefunden',
     links,
-    resolveAccess: async (q, userId, projectId) => {
-      const read = await projectAccess.authorize(q, {
-        userId, action: 'project.pages.read', resource: { type: 'project', id: projectId },
-      });
-      if (!read) return null;
-      const write = await projectAccess.authorize(q, {
-        userId, action: 'project.pages.write', resource: { type: 'project', id: projectId },
-      });
-      return { read, write };
-    },
-    lockWrite: (tx, _userId, projectId) => projectAccess.lockProjectTx(tx, projectId),
     onChange: async (tx, { userId, ownerId, actor, before, after }) => {
       await projectJournal.recordProjectHistoryTx(tx, {
         userId, projectId: ownerId, actor, action: 'update',

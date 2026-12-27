@@ -73,8 +73,8 @@ test('task repository init delegates both project assignment guards', async () =
 
 test('pages repositories cover document format conflicts, fallback conversion and DB races', async () => {
   assert.throws(() => createPagesRepo({}, {
-    table: 'pages', ownerColumn: 'owner_id', resolveAccess() {}, lockWrite() {},
-  }), /shared project membership policy/);
+    table: 'pages', ownerColumn: 'owner_id', access: { projectMembershipPredicate() {} },
+  }), /complete shared project authorization policy/);
   let page = null;
   let insertError = null;
   let throwFalsyError = false;
@@ -82,11 +82,13 @@ test('pages repositories cover document format conflicts, fallback conversion an
   let access = { read: true, write: true };
   let pageMembership = true;
   const bulkPageReads = [];
-  const pagePolicy = { projectMembershipPredicate(alias, column) {
-    return `membership(${alias}.${column})`;
-  } };
   let vanishAfterUpdate = false;
   let lockMutation = null;
+  const pagePolicy = {
+    projectMembershipPredicate(alias, column) { return `membership(${alias}.${column})`; },
+    async authorize(_q, { action }) { return action.endsWith('.read') ? !!access?.read : !!access?.write; },
+    async lockProjectTx() { if (lockMutation) page = lockMutation(page); },
+  };
   const mutations = [];
   const positionWrites = [];
   const db = {
@@ -129,8 +131,7 @@ test('pages repositories cover document format conflicts, fallback conversion an
     },
   };
   const repo = createPagesRepo(db, {
-    table: 'pages', ownerColumn: 'owner_id', access: pagePolicy, resolveAccess: async () => access,
-    lockWrite: async () => { if (lockMutation) page = lockMutation(page); },
+    table: 'pages', ownerColumn: 'owner_id', access: pagePolicy,
   });
 
   await assert.rejects(() => repo.createPage('u1', 'u1', { contentFormat: 'html', doc: { version: 1, blocks: [] } }), { status: 400 });
@@ -224,8 +225,7 @@ test('pages repositories cover document format conflicts, fallback conversion an
   access = { read: true, write: true };
   let changes = 0;
   const tracked = createPagesRepo(db, {
-    table: 'pages', ownerColumn: 'owner_id', access: pagePolicy, resolveAccess: async () => access,
-    lockWrite: async () => {},
+    table: 'pages', ownerColumn: 'owner_id', access: pagePolicy,
     onChange: async () => { changes += 1; },
     links: { async syncSource() {}, async cleanupObject() {} },
   });
