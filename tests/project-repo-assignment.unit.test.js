@@ -25,6 +25,7 @@ test('project restore assignment detaches only on expected project errors', asyn
   projectRow = { status: 'archived', role: 'owner' };
   assert.equal(await repo.assignableProjectId(db, 'u1', 'archived'), null);
   projectRow = { status: 'active', role: 'viewer' };
+  assert.equal(await repo.roleInTx(db, 'u1', 'viewer'), 'viewer');
   assert.equal(await repo.assignableProjectId(db, 'u1', 'viewer'), null);
   queryFailure = new Error('database unavailable');
   await assert.rejects(() => repo.assignableProjectId(db, 'u1', 'p1'), queryFailure);
@@ -69,6 +70,25 @@ test('owner project fields use project.manage under the project lock', async () 
   };
   const repo = createProjectRepo(db, { access });
   await assert.rejects(() => repo.updateProject('viewer', 'p1', { name: 'Denied' }), {
+    status: 403, code: 'PROJECT_FORBIDDEN',
+  });
+  assert.deepEqual(calls, ['lock',
+    { userId: 'viewer', action: 'project.read', resource: { type: 'project', id: 'p1' } },
+    { userId: 'viewer', action: 'project.manage', resource: { type: 'project', id: 'p1' } }]);
+});
+
+test('project member management uses project.manage after readability', async () => {
+  const calls = [];
+  const db = {
+    async transaction(fn) { return fn(this); },
+    async query(sql) { calls.push(sql); return { rows: [] }; },
+  };
+  const access = {
+    async lockProjectTx() { calls.push('lock'); },
+    async authorize(_q, request) { calls.push(request); return request.action === 'project.read'; },
+  };
+  const repo = createProjectRepo(db, { access });
+  await assert.rejects(() => repo.listShareCandidates('viewer', 'p1'), {
     status: 403, code: 'PROJECT_FORBIDDEN',
   });
   assert.deepEqual(calls, ['lock',

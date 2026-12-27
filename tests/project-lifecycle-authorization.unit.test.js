@@ -22,7 +22,10 @@ test('Project lifecycle policy hides inaccessible projects, denies viewers, and 
   const base = createProjectAccess(db);
   const access = {
     ...base,
-    async roleFor(_tx, _userId, projectId) { events.push(['role', projectId]); return role; },
+    async authorize(_tx, { action, resource }) {
+      events.push(['authorize', action, resource.id]);
+      return action === 'project.read' ? role !== null : action === 'project.manage' && role === 'owner';
+    },
     async lockProjectTx(_tx, projectId) { events.push(['lock', projectId]); },
   };
   const repo = createProjectRepo(db, { access });
@@ -31,9 +34,15 @@ test('Project lifecycle policy hides inaccessible projects, denies viewers, and 
     role = null;
     events.length = 0;
     await assert.rejects(() => action.call(repo, 'u1', 'p1'), { status: 404, code: 'NOT_FOUND' });
-    assert.deepEqual(events, [['lock', 'p1'], ['role', 'p1']]);
+    assert.deepEqual(events, [['lock', 'p1'], ['authorize', 'project.read', 'p1']]);
     role = 'viewer';
+    events.length = 0;
     await assert.rejects(() => action.call(repo, 'u1', 'p1'), { status: 403, code: 'PROJECT_FORBIDDEN' });
+    assert.deepEqual(events, [
+      ['lock', 'p1'],
+      ['authorize', 'project.read', 'p1'],
+      ['authorize', 'project.manage', 'p1'],
+    ]);
   }
   actorActive = false;
   role = 'owner';

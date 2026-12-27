@@ -24,12 +24,13 @@ function installProjectRepoFn01(__ctx) {
     }
 
     async function assertCanManageProjectTx(tx, userId, projectId, message) {
-      const role = await roleInTx(tx, userId, projectId);
-      const capabilities = __ctx.access.projectCapabilities(role);
-      if (!capabilities.read) {
+      const resource = { type: 'project', id: projectId };
+      if (!(await __ctx.access.authorize(tx, { userId, action: 'project.read', resource }))) {
         throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
       }
-      if (!capabilities.manage) throw __ctx.forbidden(message);
+      if (!(await __ctx.access.authorize(tx, { userId, action: 'project.manage', resource }))) {
+        throw __ctx.forbidden(message);
+      }
     }
   
   

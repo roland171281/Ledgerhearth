@@ -47,6 +47,7 @@ These commits are completed work and must not be reopened without a new defect o
 - Live task-history restore now uses the owner-only `task.history.restore` action; its returned capability gates restore controls in the task overlay.
 - Project-bound task creation and assignment now lock the destination before checking `project.read` and `project.editTasks` through the shared policy.
 - Owner-only project fields now check `project.manage` through the shared policy after confirming `project.read` under the project lock.
+- Project member management and share-candidate lookup now check `project.manage` through the shared policy after `project.read`.
 
 ## Remaining work
 

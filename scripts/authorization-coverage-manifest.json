@@ -348,6 +348,7 @@
         { "id": "project.assignment.destination-policy", "test": "project assignment uses named read and edit actions after locking the destination", "decision": "deny" },
         { "id": "project.assignment.locked-policy-actions", "test": "project assignment uses named read and edit actions after locking the destination", "decision": "allow" },
         { "id": "project.fields.owner-requires-manage-policy", "test": "owner project fields use project.manage under the project lock", "decision": "deny" },
+        { "id": "project.members.manage-policy-action", "test": "project member management uses project.manage after readability", "decision": "deny" },
         { "id": "project.lifecycle.complete-requires-active-manager", "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first", "decision": "deny" }
       ]
     },
