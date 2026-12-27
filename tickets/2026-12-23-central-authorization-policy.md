@@ -55,4 +55,6 @@ These commits are completed work and must not be reopened without a new defect o
 - [ ] Every authorization module in the reviewed strict coverage manifest has 100% statements, branches, functions, and lines; the manifest inventories the policy decision regions and maps them to named tests.
 - [ ] The native C8 gate rejects an unvisited source and an uncovered branch; the focused and whole-application reports use the same fresh per-run data.
 - [ ] Required deterministic PostgreSQL race tests prove real lock contention and assert final persisted state in both operation orders where both are applicable.
+- [ ] PostgreSQL 17 authorization tests are a required CI merge check, fail if the configured database is absent or not PostgreSQL 17+, and do not silently fall back to PGlite.
+- [ ] Every original audit finding is resolved or explicitly documented as an accepted policy decision with regression coverage; no applicable case is skipped or excluded without review.
 - [ ] Any intentional compatibility exception is documented and tested.
