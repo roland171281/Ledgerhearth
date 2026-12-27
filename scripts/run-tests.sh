@@ -77,6 +77,7 @@ FAST_TESTS=(
   tests/project-journal-authorization.unit.test.js
   tests/api.project-sharing.test.js
   tests/api.project-lifecycle-authorization.test.js
+  tests/api.project-management-authorization.test.js
   tests/sse.api.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
@@ -196,6 +197,7 @@ API_TESTS=(
   tests/api.task-assignment.test.js
   tests/api.project-sharing.test.js
   tests/api.project-lifecycle-authorization.test.js
+  tests/api.project-management-authorization.test.js
   tests/sse.api.test.js
   tests/api.tags.test.js
   tests/api.system.test.js

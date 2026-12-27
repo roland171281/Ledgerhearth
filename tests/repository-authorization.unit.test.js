@@ -393,7 +393,7 @@ test('project membership repository covers invalid roles, conflicts and lifecycl
   assert.equal(await repo.removeMember('u1', 'p1', 'u2'), true);
 
   role = null;
-  await assert.rejects(() => repo.listShareCandidates('u1', 'p1'), { status: 403 });
+  await assert.rejects(() => repo.listShareCandidates('u1', 'p1'), { status: 404 });
   role = 'owner';
   assert.deepEqual(await repo.listShareCandidates('u1', 'p1'), [{ id: 'u3', username: 'carol', displayName: 'carol' }]);
 });

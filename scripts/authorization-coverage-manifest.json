@@ -405,6 +405,7 @@
       "tests": [
         "tests/api.admin.test.js",
         "tests/api.project-sharing.test.js",
+        "tests/api.project-management-authorization.test.js",
         "tests/repository-authorization.unit.test.js",
         "tests/project-lifecycle-authorization.unit.test.js",
         "tests/authorization-postgres.test.js",
@@ -425,6 +426,16 @@
         {
           "id": "project.lifecycle-mutations-require-active-manager",
           "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first",
+          "decision": "deny"
+        },
+        {
+          "id": "project.member-management-owner-only",
+          "test": "Project management routes return 404 for outsiders and 403 for viewers",
+          "decision": "deny"
+        },
+        {
+          "id": "project.share-candidates.revocation-serialized",
+          "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
         }
       ]
@@ -473,13 +484,19 @@
       "tests": [
         "tests/api.projects.test.js",
         "tests/api.project-sharing.test.js",
-        "tests/api.project-lifecycle-authorization.test.js"
+        "tests/api.project-lifecycle-authorization.test.js",
+        "tests/api.project-management-authorization.test.js"
       ],
       "rationale": "Project lifecycle, sharing, and history route permissions are checked through API requests.",
       "cases": [
         {
           "id": "project.lifecycle.unreadable-404-readable-viewer-403",
           "test": "Project lifecycle routes return 404 for unreadable projects and 403 for viewers",
+          "decision": "deny"
+        },
+        {
+          "id": "project.member-management.unreadable-404-readable-viewer-403",
+          "test": "Project management routes return 404 for outsiders and 403 for viewers",
           "decision": "deny"
         }
       ]

@@ -99,8 +99,7 @@ function installProjectRepoFn02(__ctx) {
   
     async function addMember(userId, projectId, input = {}) {
       return __ctx.db.transaction(async (tx) => {
-        const ownerRole = await __ctx.roleInTx(tx, userId, projectId);
-        if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Mitglieder verwalten');
+        await __ctx.assertCanManageProjectTx(tx, userId, projectId, 'Nur Owner dürfen Mitglieder verwalten');
         const username = String(input.username || '').trim();
         const role = String(input.role || 'editor');
         if (!['owner', 'editor', 'viewer'].includes(role)) {
@@ -115,8 +114,7 @@ function installProjectRepoFn02(__ctx) {
         await lockMembershipUsers(tx, [userId, userIdToAdd]);
         await requireActiveActor(tx, userId);
         await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
-        const currentOwnerRole = await __ctx.roleInTx(tx, userId, projectId);
-        if (currentOwnerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Mitglieder verwalten');
+        await __ctx.assertCanManageProjectTx(tx, userId, projectId, 'Nur Owner dürfen Mitglieder verwalten');
         const currentUser = await tx.query(
           'SELECT id, username, display_name, is_active, deleted_at FROM users WHERE id = $1 FOR UPDATE', [userIdToAdd]
         );
@@ -143,8 +141,7 @@ function installProjectRepoFn02(__ctx) {
         await lockMembershipUsers(tx, [userId, memberId]);
         await requireActiveActor(tx, userId);
         await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
-        const ownerRole = await __ctx.roleInTx(tx, userId, projectId);
-        if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Rollen ändern');
+        await __ctx.assertCanManageProjectTx(tx, userId, projectId, 'Nur Owner dürfen Rollen ändern');
         const role = String(input.role || '');
         if (!['owner', 'editor', 'viewer'].includes(role)) {
           throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Ungültige Projektrolle');
@@ -182,8 +179,7 @@ function installProjectRepoFn02(__ctx) {
         await lockMembershipUsers(tx, [userId, memberId]);
         await requireActiveActor(tx, userId);
         await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
-        const ownerRole = await __ctx.roleInTx(tx, userId, projectId);
-        if (ownerRole !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Mitglieder entfernen');
+        await __ctx.assertCanManageProjectTx(tx, userId, projectId, 'Nur Owner dürfen Mitglieder entfernen');
         const curR = await tx.query(
           'SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2',
           [projectId, memberId]
@@ -211,19 +207,22 @@ function installProjectRepoFn02(__ctx) {
     }
 
     async function listShareCandidates(userId, projectId) {
-      if ((await __ctx.roleInTx(__ctx.db, userId, projectId)) !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Benutzer suchen');
-      const r = await __ctx.db.query(
-        `SELECT u.id, u.username, u.display_name
-         FROM users u
-         WHERE u.is_active = TRUE
-           AND NOT EXISTS (
-             SELECT 1 FROM project_members pm
-             WHERE pm.project_id = $1 AND pm.user_id = u.id
-           )
-         ORDER BY COALESCE(u.display_name, u.username)`,
-        [projectId]
-      );
-      return r.rows.map((row) => ({ id: row.id, username: row.username, displayName: row.display_name || row.username }));
+      return __ctx.db.transaction(async (tx) => {
+        await __ctx.access.lockProjectTx(tx, projectId);
+        await __ctx.assertCanManageProjectTx(tx, userId, projectId, 'Nur Owner dürfen Benutzer suchen');
+        const r = await tx.query(
+          `SELECT u.id, u.username, u.display_name
+           FROM users u
+           WHERE u.is_active = TRUE
+             AND NOT EXISTS (
+               SELECT 1 FROM project_members pm
+               WHERE pm.project_id = $1 AND pm.user_id = u.id
+             )
+           ORDER BY COALESCE(u.display_name, u.username)`,
+          [projectId]
+        );
+        return r.rows.map((row) => ({ id: row.id, username: row.username, displayName: row.display_name || row.username }));
+      });
     }
 
   return { reopenProject, archiveProject, deleteProject, listMembers, addMember, updateMember, removeMember, listShareCandidates };

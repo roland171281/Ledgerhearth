@@ -248,7 +248,7 @@ curl -b cookies.txt \
 | `GET` | `/api/projects` | Projects with derived open/done counts |
 | `POST` | `/api/projects` | Create a project (`{ name, color?, icon?, description? }`) |
 | `GET` | `/api/projects/:id` | Project detail with counts |
-| `PATCH` | `/api/projects/:id` | Owners may update name/color/icon/description/sort order; editors may update only `description`; mixed editor patches are rejected atomically (`403 PROJECT_FORBIDDEN`) |
+| `PATCH` | `/api/projects/:id` | Owners may update name/color/icon/description/sort order; editors may update only `description`; mixed editor patches are rejected atomically (`403 PROJECT_FORBIDDEN`); nonmembers receive 404 |
 | `DELETE` | `/api/projects/:id` | Delete; tasks are detached; owner only, nonmembers 404 and readable viewers 403 |
 | `POST` | `/api/projects/:id/complete` | Complete with zero open tasks; `409 PROJECT_HAS_OPEN_TASKS` otherwise; owner only, nonmembers 404 and readable viewers 403 |
 | `POST` | `/api/projects/:id/reopen` | Reopen a completed/archived project; owner only, nonmembers 404 and readable viewers 403 |
@@ -258,10 +258,10 @@ curl -b cookies.txt \
 | `DELETE` | `/api/project-comments/:id` | Delete your own project comment; requires current owner/editor access, otherwise `403 FORBIDDEN` for readable projects |
 | `GET` | `/api/projects/:id/history` | Project change history |
 | `GET` | `/api/projects/:id/members` | Project members and roles |
-| `GET` | `/api/projects/:id/share-candidates` | Active users not yet in the project (owner only) |
-| `POST` | `/api/projects/:id/members` | Add member (`{username, role}`); owner only |
-| `PATCH` | `/api/projects/:id/members/:userId` | Change member role; owner only |
-| `DELETE` | `/api/projects/:id/members/:userId` | Remove member; owner only |
+| `GET` | `/api/projects/:id/share-candidates` | Active users not yet in the project; owner only, nonmembers 404 and readable viewers 403 |
+| `POST` | `/api/projects/:id/members` | Add member (`{username, role}`); owner only, nonmembers 404 and readable viewers 403 |
+| `PATCH` | `/api/projects/:id/members/:userId` | Change member role; owner only, nonmembers 404 and readable viewers 403 |
+| `DELETE` | `/api/projects/:id/members/:userId` | Remove member; owner only, nonmembers 404 and readable viewers 403 |
 | `GET` | `/api/projects/:id/pages` | Optional pages; members read. Each page includes `content`, `contentFormat` (`html`\|`blocks`), `doc` (when blocks), `revision`, `position`, `updatedAt`, `updatedBy` |
 | `POST` | `/api/projects/:id/pages` | Create a page (`{ title?, content? }` or `{ title?, markdown? \| doc? }`); owner/editor. Sending `markdown`/`doc` stores `blocks` (Markdown supports LaTeX formulas and GFM pipe tables) |
 | `GET` | `/api/project-pages/:id` | Read one page (same shape as list items); members read, non-members 404 |

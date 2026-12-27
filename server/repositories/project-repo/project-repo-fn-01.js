@@ -177,7 +177,7 @@ function installProjectRepoFn01(__ctx) {
           const ownerFields = ['name', 'color', 'icon', 'sortOrder'];
           const changesOwnerField = ownerFields.some((field) => patch[field] !== undefined);
           const canUpdate = changesOwnerField
-            ? role === 'owner'
+            ? __ctx.access.projectCapabilities(role).manage
             : await __ctx.access.authorize(tx, {
               userId, action: 'project.description.update', resource: { type: 'project', id: projectId },
             });

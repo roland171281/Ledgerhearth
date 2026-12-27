@@ -5,7 +5,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createDatabase } = require('../server/db');
 const { createStore } = require('../server/store');
-const { assertDayExtraRevocationOrder } = require('./helpers/authorization-postgres-project-races');
+const {
+  assertDayExtraRevocationOrder,
+  assertShareCandidateRevocationOrder,
+} = require('./helpers/authorization-postgres-project-races');
 const { assertAttachmentDeleteOrder } = require('./helpers/authorization-postgres-attachment-races');
 
 const connectionString = process.env.AUTHORIZATION_DATABASE_URL;
@@ -251,8 +254,11 @@ function assertOneMembershipChangeSucceeded(results) {
   assert.equal(results.filter((result) => result.status === 'fulfilled' && result.value !== false).length, 1);
   const rejected = results.filter((result) => result.status === 'rejected');
   assert.equal(rejected.length, 1, 'the operation losing the membership race must be denied');
-  assert.equal(rejected[0].reason.status, 403);
-  assert.equal(rejected[0].reason.code, 'PROJECT_FORBIDDEN');
+  const expectedDenial = rejected[0].reason.status === 404
+    ? ['NOT_FOUND', 404]
+    : ['PROJECT_FORBIDDEN', 403];
+  assert.equal(rejected[0].reason.code, expectedDenial[0]);
+  assert.equal(rejected[0].reason.status, expectedDenial[1]);
 }
 
 async function createSharedProject(store, owner, member, suffix) {
@@ -334,6 +340,12 @@ test('PostgreSQL serializes task and project authorization races', {
 
     const project = await createSharedProject(store, alice, bob, suffix);
     projects.push(project.id);
+    await assertShareCandidateRevocationOrder({ store, db, project, owner: alice, worker: bob,
+      applicationName, readFirst: false, queueUnderProjectLock });
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'owner' });
+    await assertShareCandidateRevocationOrder({ store, db, project, owner: alice, worker: bob,
+      applicationName, readFirst: true, queueUnderProjectLock });
+    await store.addMember(alice.id, project.id, { username: bob.username, role: 'owner' });
     projects.push(await assertOppositeProjectMoves(store, db, alice, project, suffix, applicationName));
     await assertTaskTransferRevocationOrder(store, db, project, alice, bob, applicationName);
     await assertWorkLogDeleteOrder(store, db, project, alice.id, bob.id, applicationName, false);

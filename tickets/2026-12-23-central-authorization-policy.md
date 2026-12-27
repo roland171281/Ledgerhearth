@@ -123,6 +123,7 @@ Use the existing C8 tooling with explicit authorization includes and native per-
 - Implemented slice: project responses now include read, task-edit, manage, description-update and page-write capabilities derived by the shared project policy. Project overlays use those capabilities for owner/editor/viewer controls; owner/editor/viewer/outsider capability matrices are tested.
 - Implemented slice: task writes now require the shared project-lock policy at repository construction and cannot silently skip project locking. Trash restore detaches an unavailable or inactive former project only for expected policy errors; unexpected database failures propagate instead of silently changing the restored task's scope. Live revision restore preserves the current project association.
 - Implemented slice: project completion, reopening, archival and deletion use the shared `project.manage` policy under actor and project locks. Lifecycle endpoints conceal missing/unreadable projects with 404 and return 403 to readable viewers without mutation.
+- Implemented slice: project field ownership and member-management operations derive owner capabilities from the shared project policy. These endpoints use 404 for nonmembers and 403 for readable viewers; API tests assert denied changes leave project fields and memberships intact, and PostgreSQL tests serialize share-candidate reads with membership removal in both orders.
 
 ### Phase 3 — Data and History Safety
 
