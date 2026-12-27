@@ -4,6 +4,44 @@
 const test = require('node:test');
 const { assert, startTestServer, createCookieClient, withPage, loginInBrowser } = require('./helpers/e2e-ui');
 
+test('UI E2E: project owner sees policy-gated task delete and comment controls', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const owner = await createOwner(srv);
+  const editor = await srv.store.createUser({ username: 'editor', password: 'secret' });
+  await srv.store.createUser({ username: 'viewer', password: 'secret' });
+  const project = (await owner('POST', '/api/projects', { name: 'Task capabilities' })).data;
+  await owner('POST', `/api/projects/${project.id}/members`, { username: editor.username, role: 'editor' });
+  await owner('POST', `/api/projects/${project.id}/members`, { username: 'viewer', role: 'viewer' });
+  const editorClient = createCookieClient(srv.baseUrl);
+  await editorClient('POST', '/api/auth/login', { username: 'editor', password: 'secret' });
+  const task = (await editorClient('POST', '/api/tasks', { title: 'Editors task', projectId: project.id })).data;
+  await editorClient('POST', `/api/tasks/${task.id}/comments`, { text: 'Editors comment' });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl, { username: 'owner', password: 'secret' });
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Task capabilities' }).click();
+    await page.locator('.project-mini-task .t', { hasText: 'Editors task' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    assert.equal(await page.locator('[data-testid="overlay-delete"]').isVisible(), false);
+    await page.locator('#ov-comments #c-toggle').click();
+    assert.equal(await page.locator('#ov-comments > #c-body > .c-input-row').isVisible(), true);
+    assert.equal(await page.locator('.comment-edit-btn, .mini-x').count(), 0);
+  });
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl, { username: 'viewer', password: 'secret' });
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Task capabilities' }).click();
+    await page.locator('.project-mini-task .t', { hasText: 'Editors task' }).click();
+    await page.locator('[data-testid="task-overlay"]').waitFor();
+    assert.equal(await page.locator('[data-testid="overlay-delete"]').isVisible(), false);
+    await page.locator('#ov-comments #c-toggle').click();
+    assert.equal(await page.locator('#ov-comments > #c-body > .c-input-row').isVisible(), false);
+    assert.equal(await page.locator('.comment-edit-btn, .mini-x').count(), 0);
+  });
+});
+
 test('UI E2E: viewers can add project comments without mutation controls', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
@@ -24,6 +62,64 @@ test('UI E2E: viewers can add project comments without mutation controls', async
     await page.locator('#project-comments-input').press('Enter');
     await page.locator('#project-comments-list .c-item', { hasText: 'Viewer comment' }).waitFor();
     assert.equal(await page.locator('.c-item .comment-edit-btn, .c-item .mini-x').count(), 0);
+  });
+});
+
+test('UI E2E: task author can immediately edit and delete an optimistic comment', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const owner = await createOwner(srv);
+  const project = (await owner('POST', '/api/projects', { name: 'Optimistic task comment' })).data;
+  const task = (await owner('POST', '/api/tasks', { title: 'Comment task', projectId: project.id })).data;
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl, { username: 'owner', password: 'secret' });
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Optimistic task comment' }).click();
+    await page.locator('.project-mini-task .t', { hasText: 'Comment task' }).click();
+    await page.locator('#ov-comments #c-toggle').click();
+    await page.locator('#ov-comments #c-input').fill('New task comment');
+    const created = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes(`/api/tasks/${task.id}/comments`) && response.status() === 201);
+    await page.locator('#ov-comments #c-add').click();
+    await created;
+    const comment = page.locator('#ov-comments .c-item');
+    await comment.locator('.comment-edit-btn').waitFor();
+    await comment.locator('.comment-edit-btn').click();
+    const input = comment.locator('.comment-edit-input');
+    await input.fill('Edited task comment');
+    const updated = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().includes('/api/comments/') && response.status() === 200);
+    await input.press('Enter');
+    await updated;
+    const edited = page.locator('#ov-comments .c-item', { hasText: 'Edited task comment' });
+    await edited.locator('.mini-x').waitFor();
+    const deleted = page.waitForResponse((response) => response.request().method() === 'DELETE' && response.url().includes('/api/comments/') && response.status() === 200);
+    await edited.locator('.mini-x').click();
+    await deleted;
+    await edited.waitFor({ state: 'detached' });
+  });
+  const comments = await srv.db.query('SELECT id FROM comments WHERE task_id = $1', [task.id]);
+  assert.deepEqual(comments.rows, []);
+});
+
+test('UI E2E: new task draft stays editable before and after creation', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await createOwner(srv);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl, { username: 'owner', password: 'secret' });
+    await page.locator('#new-task-btn').click();
+    const title = page.locator('#detail-title');
+    await title.waitFor();
+    assert.equal(await title.isEditable(), true);
+    await page.locator('#ov-comments #c-toggle').click();
+    assert.equal(await page.locator('#ov-comments .c-input-row').isVisible(), true);
+    const created = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/api/tasks') && response.status() === 201);
+    await title.fill('Draft created locally');
+    await created;
+    assert.equal(await title.isEditable(), true);
+    assert.equal(await page.locator('#ov-comments .c-input-row').isVisible(), true);
+    assert.equal(await page.locator('[data-testid="overlay-delete"]').isVisible(), true);
   });
 });
 

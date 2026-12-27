@@ -287,6 +287,12 @@ carry `ownerId` for explicit ownership transfer. `/api/state` includes projects
 with `role`, `capabilities`, `members` and nested `comments`; capabilities are
 derived by the server policy (`read`, `editTasks`, `manage`, `updateDescription`
 and `writePages`) for presentation and do not replace server-side checks.
+Task objects also include policy-derived `capabilities` (`read`, `edit`,
+`transfer`, `delete`, comment creation, attachment upload, and work-log use).
+Comment update/delete controls are per-comment and require authorship as well
+as parent write access; comments expose `canEdit` only to eligible authors.
+The task overlay uses `capabilities.edit` for its read-only presentation state;
+the server remains authoritative for every operation.
 Project history is loaded on demand by the project window. Moving a task validates its final owner against
 the active destination project in the same transaction. Project owners and
 editors can transfer tasks to active members, including viewers. Only the task

@@ -57,6 +57,7 @@ function installTaskRepoFn01(__ctx) {
         };
         t.owned = t.ownerId === userId;
         t.accessRole = t.owned ? 'owner' : (projectRoleById.get(t.projectId) || null);
+        t.capabilities = __ctx.access.taskCapabilities(t.accessRole, t.owned);
         taskMap.set(t.id, t);
         tasks.push(t);
       }
@@ -81,6 +82,7 @@ function installTaskRepoFn01(__ctx) {
           id: c.id,
           text: c.text,
           createdAt: c.created_at,
+          canEdit: c.user_id === userId && t.capabilities.edit,
         });
       }
   

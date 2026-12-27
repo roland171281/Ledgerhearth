@@ -108,6 +108,7 @@ function addTask(title, list, draft = false) {
     ownerId: me ? me.id : null,
     ownerName,
     owned: true,
+    capabilities: { read: true, edit: true, transfer: true, delete: true, createComment: true, uploadAttachment: true, worklog: true },
   };
   if (draft) {
     // Draft: exists only locally and is created only once a title is entered
@@ -170,7 +171,7 @@ function addComment(t, text, dateStr) {
     createdAt = dateStr + 'T' + new Date().toTimeString().slice(0, 8);
   }
   t.comments = t.comments || [];
-  const co = { id: uid(), text, createdAt };
+  const co = { id: uid(), text, createdAt, canEdit: !!t.capabilities?.edit };
   t.comments.push(co);
   afterTaskCreated(t.id, () => api.addComment(t.id, co)).catch((e) => console.error('[addComment]', e));
 }

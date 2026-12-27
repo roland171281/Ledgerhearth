@@ -43,6 +43,13 @@ function createProjectAccess(db) {
     return role === 'owner' || role === 'editor';
   }
 
+  function taskRoleAllows(role, action, isTaskOwner) {
+    if (action === 'task.read') return !!role;
+    if (action.startsWith('worklog.')) return !!role;
+    if (action === 'task.delete') return isTaskOwner === true;
+    return role === 'owner' || role === 'editor';
+  }
+
   /**
    * Builds presentation capabilities from the same project role rules used by authorize.
    * @param {string|null} role Current membership role.
@@ -55,6 +62,24 @@ function createProjectAccess(db) {
       manage: projectRoleAllows(role, 'project.manage'),
       updateDescription: projectRoleAllows(role, 'project.description.update'),
       writePages: projectRoleAllows(role, 'project.pages.write'),
+    };
+  }
+
+  /**
+   * Builds task capabilities from the same rules used by authorize.
+   * @param {string|null} role Current task/project access role.
+   * @param {boolean} isTaskOwner Whether the actor owns the task itself.
+   * @returns {{read: boolean, edit: boolean, transfer: boolean, delete: boolean, createComment: boolean, uploadAttachment: boolean, worklog: boolean}} UI capabilities.
+   */
+  function taskCapabilities(role, isTaskOwner) {
+    return {
+      read: taskRoleAllows(role, 'task.read', isTaskOwner),
+      edit: taskRoleAllows(role, 'task.edit', isTaskOwner),
+      transfer: taskRoleAllows(role, 'task.transfer', isTaskOwner),
+      delete: taskRoleAllows(role, 'task.delete', isTaskOwner),
+      createComment: taskRoleAllows(role, 'task.comment.create', isTaskOwner),
+      uploadAttachment: taskRoleAllows(role, 'task.attachment.upload', isTaskOwner),
+      worklog: taskRoleAllows(role, 'worklog.create', isTaskOwner),
     };
   }
 
@@ -129,13 +154,8 @@ function createProjectAccess(db) {
       const task = await taskRow(q, resource.id);
       if (!task) return false;
       const role = await taskRole(q, userId, task);
-      if (action.startsWith('worklog.')) return !!role;
-      if (action === 'task.attachment.upload') return role === 'owner' || role === 'editor';
-      if (action === 'task.read') return !!role;
-      if (action === 'task.edit' || action === 'task.transfer' || action.startsWith('task.comment.')) {
-        return role === 'owner' || role === 'editor';
-      }
-      if (action === 'task.delete') return (task.owner_id || task.user_id) === userId;
+      const isTaskOwner = (task.owner_id || task.user_id) === userId;
+      return taskRoleAllows(role, action, isTaskOwner);
     }
     throw new TypeError(`Unsupported authorization resource: ${resource.type}`);
   }
@@ -177,6 +197,7 @@ function createProjectAccess(db) {
     projectMembershipPredicate,
     membersFor,
     projectCapabilities,
+    taskCapabilities,
   };
 }
 module.exports = { createProjectAccess };

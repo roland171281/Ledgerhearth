@@ -65,7 +65,7 @@
     },
     {
       "source": "server/services/project-access.js",
-      "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js"],
+      "tests": ["tests/project-access.unit.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js", "tests/api.task-capabilities.test.js", "tests/ui.project-comments.e2e.test.js"],
       "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior.",
       "cases": [
         {
@@ -101,6 +101,31 @@
         {
           "id": "policy.project-ui.capabilities",
           "test": "project capabilities match the owner, editor, viewer and outsider policy",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.task-ui.capabilities-match-actions",
+          "test": "task capabilities match policy actions for owner, editor, viewer and task owner",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.task-ui.capabilities-deny-outsider",
+          "test": "task capabilities match policy actions for owner, editor, viewer and task owner",
+          "decision": "deny"
+        },
+        {
+          "id": "task.ui.delete-hidden-without-ownership",
+          "test": "UI E2E: project owner sees policy-gated task delete and comment controls",
+          "decision": "deny"
+        },
+        {
+          "id": "task.comment.optimistic-author-controls",
+          "test": "UI E2E: task author can immediately edit and delete an optimistic comment",
+          "decision": "allow"
+        },
+        {
+          "id": "task.ui.local-create-capabilities",
+          "test": "UI E2E: new task draft stays editable before and after creation",
           "decision": "allow"
         },
         {
@@ -317,6 +342,7 @@
         "tests/pages-task-authorization.unit.test.js",
         "tests/api.history.test.js",
         "tests/api.work-log-authorization.test.js",
+        "tests/api.task-capabilities.test.js",
         "tests/authorization-postgres.test.js"
       ],
       "rationale": "Task read projections, shared-task access, and private historical diary projection are integration assertions in these suites.",
@@ -329,6 +355,11 @@
         {
           "id": "state.project-comments.shared-membership-predicate",
           "test": "task state uses the shared project membership predicate for comments",
+          "decision": "allow"
+        },
+        {
+          "id": "state.task-capabilities-policy-projection",
+          "test": "Task API returns policy-derived capabilities for owner, editor, viewer and outsider",
           "decision": "allow"
         },
         {

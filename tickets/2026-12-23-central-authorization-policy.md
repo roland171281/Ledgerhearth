@@ -36,6 +36,7 @@ These commits are completed work and must not be reopened without a new defect o
 - `bbb36ca`, `744b09f`: project deletion preserves personal day extras; live restore ownership and no-side-effect checks.
 - `272fbb2`: first-admin setup and automatic CLI admin-role selection serialize with user creation.
 - Task comment create, update and delete now use distinct policy actions while preserving task-owner/editor access, author-only mutation, and parent-lock checks.
+- Task editor read-only presentation now uses task capabilities computed from the shared policy, including the distinction between project-owner rights and actual task ownership.
 
 ## Remaining work
 

@@ -199,6 +199,36 @@ test('shared authorization policy covers project and task action decisions', asy
   await assert.rejects(() => decide('owner', 'task.read', { type: 'other', id: 'x' }), /Unsupported authorization resource/);
 });
 
+test('task capabilities match policy actions for owner, editor, viewer and task owner', async () => {
+  const cases = [
+    ['owner', 'owner', 'owner', [true, true, true, true, true, true, true]],
+    ['editor', 'editor', 'owner', [true, true, true, false, true, true, true]],
+    ['viewer', 'viewer', 'owner', [true, false, false, false, false, false, true]],
+    ['outsider', null, 'owner', [false, false, false, false, false, false, false]],
+    ['project-owner', 'owner', 'creator', [true, true, true, false, true, true, true]],
+  ];
+  const keys = ['read', 'edit', 'transfer', 'delete', 'createComment', 'uploadAttachment', 'worklog'];
+  const actions = ['task.read', 'task.edit', 'task.transfer', 'task.delete', 'task.comment.create',
+    'task.attachment.upload', 'worklog.create'];
+  for (const [userId, role, taskOwner, expected] of cases) {
+    const task = { id: 't1', user_id: taskOwner, owner_id: taskOwner, project_id: 'p1' };
+    const q = { async query(sql) {
+      if (sql === TASK_SQL) return { rows: [task] };
+      if (sql === ROLE_SQL) return { rows: role ? [{ role }] : [] };
+      return { rows: [] };
+    } };
+    const access = createProjectAccess(q);
+    const resolvedRole = await access.taskRole(q, userId, task);
+    const capabilities = access.taskCapabilities(resolvedRole, taskOwner === userId);
+    assert.deepEqual(keys.map((key) => capabilities[key]), expected);
+    for (let index = 0; index < keys.length; index += 1) {
+      assert.equal(capabilities[keys[index]], await access.authorize(q, {
+        userId, action: actions[index], resource: { type: 'task', id: task.id },
+      }));
+    }
+  }
+});
+
 test('project access locks a task project before authorization checks', async () => {
   const calls = [];
   const projectLocks = [];
