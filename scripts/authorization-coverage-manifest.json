@@ -355,6 +355,11 @@
           "decision": "deny"
         },
         {
+          "id": "project-comment.list.shared-membership-policy",
+          "test": "project comments expose edit capability only to their author with current write access",
+          "decision": "allow"
+        },
+        {
           "id": "project-comment.ui-viewer-create",
           "test": "UI E2E: viewers can add project comments without mutation controls",
           "decision": "allow"

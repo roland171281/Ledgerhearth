@@ -8,6 +8,7 @@ const { createProjectJournalRepo } = require('../server/repositories/project-jou
 test('project journal repository rejects missing policy dependencies', () => {
   assert.throws(() => createProjectJournalRepo({}), TypeError);
   assert.throws(() => createProjectJournalRepo({}, { policy: { authorize() {} } }), TypeError);
+  assert.throws(() => createProjectJournalRepo({}, { policy: { authorize() {}, lockProjectTx() {} } }), TypeError);
 });
 
 test('project history denial returns no rows and stops before reading history', async () => {
@@ -19,6 +20,7 @@ test('project history denial returns no rows and stops before reading history', 
   };
   const repo = createProjectJournalRepo(db, { policy: {
     async lockProjectTx() { calls.push('lock'); },
+    projectMembershipPredicate() { return 'shared-membership-predicate'; },
     async authorize(_tx, request) { calls.push(request.action); return false; },
   } });
 
@@ -43,6 +45,7 @@ test('project comment mutation returns 403 only after readable-parent authorizat
   const policyCalls = [];
   const repo = createProjectJournalRepo(db, { policy: {
     async lockProjectTx() { calls.push('lock'); },
+    projectMembershipPredicate() { return 'shared-membership-predicate'; },
     async authorize(_tx, request) {
       policyCalls.push(request.action);
       return request.action === 'project.read';
@@ -68,12 +71,17 @@ test('project comment mutation returns 403 only after readable-parent authorizat
 });
 
 test('project comments expose edit capability only to their author with current write access', async () => {
-  const db = { async query() { return { rows: [
+  let listSql = '';
+  const db = { async query(sql) { listSql = sql; return { rows: [
     { id: 'pc-own', project_id: 'p1', user_id: 'u1', text: 'Own', created_at: 'now' },
     { id: 'pc-other', project_id: 'p1', user_id: 'u2', text: 'Other', created_at: 'then' },
   ] }; } };
   const repo = createProjectJournalRepo(db, { policy: {
     async lockProjectTx() {},
+    projectMembershipPredicate(projectAlias, idColumn) {
+      assert.deepEqual([projectAlias, idColumn], ['pc', 'project_id']);
+      return 'shared-membership-predicate';
+    },
     async authorize(_tx, request) { return request.userId === 'u1' && request.resource.id === 'p1'; },
   } });
 
@@ -81,4 +89,5 @@ test('project comments expose edit capability only to their author with current 
     { id: 'pc-own', projectId: 'p1', text: 'Own', createdAt: 'now', canEdit: true },
     { id: 'pc-other', projectId: 'p1', text: 'Other', createdAt: 'then', canEdit: false },
   ]);
+  assert.match(listSql, /shared-membership-predicate/);
 });

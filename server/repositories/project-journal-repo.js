@@ -16,7 +16,8 @@ const PROJECT_SCALAR_KEYS = ['name', 'color', 'icon', 'description', 'status', '
  * @throws {TypeError} When the shared policy or its required methods are missing.
  */
 function createProjectJournalRepo(db, { policy } = {}) {
-  if (typeof policy?.authorize !== 'function' || typeof policy.lockProjectTx !== 'function') {
+  if (typeof policy?.authorize !== 'function' || typeof policy.lockProjectTx !== 'function' ||
+      typeof policy.projectMembershipPredicate !== 'function') {
     throw new TypeError('createProjectJournalRepo requires the project authorization policy');
   }
 
@@ -139,7 +140,7 @@ function createProjectJournalRepo(db, { policy } = {}) {
   async function listProjectComments(userId) {
     const r = await db.query(
       `SELECT pc.id, pc.project_id, pc.user_id, pc.text, pc.created_at FROM project_comments pc
-       WHERE pc.project_id IN (SELECT project_id FROM project_members WHERE user_id = $1)
+       WHERE ${policy.projectMembershipPredicate('pc', 'project_id')}
        ORDER BY pc.created_at ASC, pc.id ASC`,
       [userId]
     );
