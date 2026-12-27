@@ -151,8 +151,9 @@ change it, protected API routes return `403 PASSWORD_CHANGE_REQUIRED`.
 | `GET` | `/api/events` | SSE stream of `data-changed` events |
 
 Refresh events contain only a timestamp and no resource or mutation details.
-The server closes a user's active streams after account deactivation or
-soft-deletion; clients must authenticate again to reconnect.
+The server closes a user's active streams after account deactivation,
+soft-deletion, password changes, or session/token revocation. Clients must
+reconnect with a valid current session or token.
 
 Project comments in `/api/state` include `canEdit`, which is true only for the
 comment's author while they currently have owner/editor access. Viewers may add

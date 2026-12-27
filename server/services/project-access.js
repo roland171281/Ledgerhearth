@@ -2,19 +2,24 @@
 
 /** Project membership and task-owner access helpers used by repository checks. */
 function createProjectAccess(db) {
+  function projectRoleAllows(role, action) {
+    if (action === 'project.read' || action === 'project.comment.create') return !!role;
+    if (action === 'project.manage') return role === 'owner';
+    return role === 'owner' || role === 'editor';
+  }
+
   /**
    * Builds presentation capabilities from the same project role rules used by authorize.
    * @param {string|null} role Current membership role.
    * @returns {{read: boolean, editTasks: boolean, manage: boolean, updateDescription: boolean, writePages: boolean}} UI capabilities.
    */
   function projectCapabilities(role) {
-    const canEdit = role === 'owner' || role === 'editor';
     return {
-      read: !!role,
-      editTasks: canEdit,
-      manage: role === 'owner',
-      updateDescription: canEdit,
-      writePages: canEdit,
+      read: projectRoleAllows(role, 'project.read'),
+      editTasks: projectRoleAllows(role, 'project.editTasks'),
+      manage: projectRoleAllows(role, 'project.manage'),
+      updateDescription: projectRoleAllows(role, 'project.description.update'),
+      writePages: projectRoleAllows(role, 'project.pages.write'),
     };
   }
 
@@ -77,17 +82,7 @@ function createProjectAccess(db) {
         throw new TypeError(`Unsupported project authorization action: ${action}`);
       }
       const role = await roleFor(q, userId, resource.id);
-      if (action === 'project.read') return !!role;
-      if (action === 'project.editTasks') return role === 'owner' || role === 'editor';
-      if (action === 'project.manage') return role === 'owner';
-      if (action === 'project.attachment.upload') return role === 'owner' || role === 'editor';
-      if (action === 'project.description.update' || action === 'project.pages.write') {
-        return role === 'owner' || role === 'editor';
-      }
-      if (action === 'project.comment.create') return !!role;
-      if (action === 'project.comment.update' || action === 'project.comment.delete') {
-        return role === 'owner' || role === 'editor';
-      }
+      return projectRoleAllows(role, action);
     }
     if (resource.type === 'task') {
       const taskActions = ['task.read', 'task.edit', 'task.transfer', 'task.delete',

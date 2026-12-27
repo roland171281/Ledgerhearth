@@ -87,6 +87,7 @@ function installAdminRoutesFn02(__ctx) {
         __ctx.assertNotSelf(targetId, userId, 'Das eigene Passwort bitte über das Konto ändern');
         const body = await __ctx.readJsonBody(req);
         const user = await __ctx.store.resetUserPassword(targetId, body.password);
+        __ctx.sse.closeUser(targetId);
         await __ctx.audit({
           actorUserId: userId,
           targetUserId: targetId,
@@ -101,6 +102,7 @@ function installAdminRoutesFn02(__ctx) {
         const targetId = __ctx.decodeParam(m[1]);
         __ctx.assertNotSelf(targetId, userId, 'Die eigene Session bitte über das Konto abmelden');
         await __ctx.store.revokeUserSessions(targetId);
+        __ctx.sse.closeUser(targetId);
         await __ctx.audit({
           actorUserId: userId,
           targetUserId: targetId,
@@ -121,6 +123,7 @@ function installAdminRoutesFn02(__ctx) {
       if (method === 'POST' && (m = pathname.match(/^\/api\/admin\/users\/([^/]+)\/tokens\/revoke$/))) {
         const targetId = __ctx.decodeParam(m[1]);
         const count = await __ctx.store.revokeUserTokens(targetId);
+        __ctx.sse.closeUser(targetId);
         await __ctx.audit({
           actorUserId: userId,
           targetUserId: targetId,

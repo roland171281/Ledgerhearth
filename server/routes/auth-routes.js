@@ -4,7 +4,7 @@ const { ERROR_CODES } = require('../errors');
 const { sendJson, sendError, readJsonBody, decodeParam } = require('../http');
 
 /** Public auth endpoints (session/setup/login/logout) and protected account endpoints. */
-function createAuthRoutes({ store, auth, enforceAuthRateLimit }) {
+function createAuthRoutes({ store, auth, sse, enforceAuthRateLimit }) {
   async function handlePublic({ req, res, method, pathname }) {
     if (method === 'GET' && pathname === '/api/auth/session') {
       const session = await auth.authenticateRequest(req);
@@ -61,6 +61,7 @@ function createAuthRoutes({ store, auth, enforceAuthRateLimit }) {
     if (method === 'POST' && pathname === '/api/auth/password') {
       const body = await readJsonBody(req);
       const user = await store.changeUserPassword(userId, body.oldPassword, body.newPassword);
+      sse.closeUser(userId);
       const cookie = auth.formatSessionCookie(req, user.id, user.session_version);
       sendJson(res, 200, { ok: true, user }, { 'Set-Cookie': cookie });
       return true;
@@ -68,6 +69,7 @@ function createAuthRoutes({ store, auth, enforceAuthRateLimit }) {
 
     if (method === 'POST' && pathname === '/api/auth/logout-all') {
       await store.revokeUserSessions(userId);
+      sse.closeUser(userId);
       sendJson(res, 200, { ok: true }, { 'Set-Cookie': auth.formatClearSessionCookie(req) });
       return true;
     }
@@ -95,7 +97,10 @@ function createAuthRoutes({ store, auth, enforceAuthRateLimit }) {
     let m;
     if (method === 'DELETE' && (m = pathname.match(/^\/api\/auth\/tokens\/([^/]+)$/))) {
       const ok = await store.deleteApiToken(userId, decodeParam(m[1]));
-      if (ok) sendJson(res, 200, { ok: true });
+      if (ok) {
+        sse.closeUser(userId);
+        sendJson(res, 200, { ok: true });
+      }
       else sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Token nicht gefunden');
       return true;
     }

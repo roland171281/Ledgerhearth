@@ -17,20 +17,38 @@ function makeAccess(rowsBySql = {}) {
 const ROLE_SQL = 'SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2';
 const TASK_SQL = 'SELECT id, user_id, owner_id, project_id FROM tasks WHERE id = $1';
 
-test('project capabilities match the owner, editor, viewer and outsider policy', () => {
-  const { access } = makeAccess();
-  assert.deepEqual(access.projectCapabilities('owner'), {
-    read: true, editTasks: true, manage: true, updateDescription: true, writePages: true,
-  });
-  assert.deepEqual(access.projectCapabilities('editor'), {
-    read: true, editTasks: true, manage: false, updateDescription: true, writePages: true,
-  });
-  assert.deepEqual(access.projectCapabilities('viewer'), {
-    read: true, editTasks: false, manage: false, updateDescription: false, writePages: false,
-  });
-  assert.deepEqual(access.projectCapabilities(null), {
-    read: false, editTasks: false, manage: false, updateDescription: false, writePages: false,
-  });
+test('project capabilities match the owner, editor, viewer and outsider policy', async () => {
+  const expected = {
+    owner: {
+      read: true, editTasks: true, manage: true, updateDescription: true, writePages: true,
+    },
+    editor: {
+      read: true, editTasks: true, manage: false, updateDescription: true, writePages: true,
+    },
+    viewer: {
+      read: true, editTasks: false, manage: false, updateDescription: false, writePages: false,
+    },
+    outsider: {
+      read: false, editTasks: false, manage: false, updateDescription: false, writePages: false,
+    },
+  };
+  const actions = {
+    read: 'project.read',
+    editTasks: 'project.editTasks',
+    manage: 'project.manage',
+    updateDescription: 'project.description.update',
+    writePages: 'project.pages.write',
+  };
+  for (const [name, role] of [['owner', 'owner'], ['editor', 'editor'], ['viewer', 'viewer'], ['outsider', null]]) {
+    const { access, q } = makeAccess({ [ROLE_SQL]: role ? [{ role }] : [] });
+    const capabilities = access.projectCapabilities(role);
+    assert.deepEqual(capabilities, expected[name]);
+    for (const [capability, action] of Object.entries(actions)) {
+      assert.equal(capabilities[capability], await access.authorize(q, {
+        userId: 'u1', action, resource: { type: 'project', id: 'p1' },
+      }));
+    }
+  }
 });
 
 test('project access handles missing IDs and project membership roles', async () => {

@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createSseHub } = require('../server/services/sse-hub');
+const { createStateRoutes } = require('../server/routes/state-routes');
 
 function client() {
   const req = new EventEmitter();
@@ -60,5 +61,145 @@ test('SSE hub closes only the selected user streams', () => {
   assert.equal(sameUser.res.ended, true);
   assert.equal(otherUser.res.ended, undefined);
   assert.equal(revoked.writes.some((frame) => frame.includes('after-revocation')), false);
+  hub.close();
+});
+
+test('SSE hub keeps a replacement user set after an old close callback', () => {
+  const hub = createSseHub();
+  const oldClient = client();
+  hub.subscribe(oldClient.req, oldClient.res, 'reused-user');
+  hub.closeUser('reused-user');
+
+  const newClient = client();
+  hub.subscribe(newClient.req, newClient.res, 'reused-user');
+  oldClient.res.emit('close');
+  hub.broadcast('reused-user', 'still-connected');
+
+  assert.ok(newClient.writes.some((frame) => frame.includes('event: still-connected')));
+  hub.close();
+});
+
+test('SSE route rejects a pending bearer subscription after token revocation', async () => {
+  const hub = createSseHub();
+  let markLookupStarted;
+  let finishLookup;
+  const lookupStarted = new Promise((resolve) => { markLookupStarted = resolve; });
+  const authentication = new Promise((resolve) => { finishLookup = resolve; });
+  const routes = createStateRoutes({
+    sse: hub,
+    store: {},
+    auth: { authenticateRequest() { markLookupStarted(); return authentication; } },
+  });
+  const req = new EventEmitter();
+  const res = Object.assign(new EventEmitter(), {
+    writeHead(status) { this.status = status; },
+    setHeader() {},
+    end(body) { this.body = body; },
+  });
+
+  const handling = routes.handle({
+    req, res, url: new URL('http://localhost/api/events'), method: 'GET',
+    pathname: '/api/events', userId: 'revoked-user',
+    session: { authType: 'token', user: { session_version: 4 } },
+  });
+  await lookupStarted;
+  hub.closeUser('revoked-user');
+  finishLookup({ user: { id: 'revoked-user', session_version: 4 }, authType: 'token' });
+  assert.equal(await handling, true);
+
+  assert.equal(res.status, 401);
+  assert.equal(JSON.parse(res.body).code, 'AUTH_REQUIRED');
+  hub.close();
+});
+
+test('SSE route rejects a pending bearer subscription when token revalidation fails', async () => {
+  const hub = createSseHub();
+  let markLookupStarted;
+  let finishLookup;
+  const lookupStarted = new Promise((resolve) => { markLookupStarted = resolve; });
+  const authentication = new Promise((resolve) => { finishLookup = resolve; });
+  const routes = createStateRoutes({
+    sse: hub,
+    store: {},
+    auth: { authenticateRequest() { markLookupStarted(); return authentication; } },
+  });
+  const req = new EventEmitter();
+  const res = Object.assign(new EventEmitter(), {
+    writeHead(status) { this.status = status; },
+    setHeader() {},
+    end(body) { this.body = body; },
+  });
+  const handling = routes.handle({
+    req, res, url: new URL('http://localhost/api/events'), method: 'GET',
+    pathname: '/api/events', userId: 'deleted-token-user',
+    session: { authType: 'token', user: { session_version: 2 } },
+  });
+
+  await lookupStarted;
+  hub.closeUser('deleted-token-user');
+  finishLookup(null);
+  assert.equal(await handling, true);
+  assert.equal(res.status, 401);
+  assert.equal(JSON.parse(res.body).code, 'AUTH_REQUIRED');
+  hub.close();
+});
+
+test('SSE route rejects a stale session after account reactivation', async () => {
+  const hub = createSseHub();
+  hub.closeUser('reactivated-user');
+  const routes = createStateRoutes({
+    sse: hub,
+    store: {},
+    auth: { async authenticateRequest() {
+      return { user: { id: 'reactivated-user', session_version: 5 }, authType: 'cookie' };
+    } },
+  });
+  const req = new EventEmitter();
+  const res = Object.assign(new EventEmitter(), {
+    writeHead(status) { this.status = status; },
+    setHeader() {},
+    end(body) { this.body = body; },
+  });
+
+  await routes.handle({
+    req, res, url: new URL('http://localhost/api/events'), method: 'GET',
+    pathname: '/api/events', userId: 'reactivated-user',
+    session: { authType: 'cookie', user: { session_version: 4 } },
+  });
+
+  assert.equal(res.status, 401);
+  assert.equal(JSON.parse(res.body).code, 'AUTH_REQUIRED');
+  hub.close();
+});
+
+test('SSE route does not retain a client that disconnects during account revalidation', async () => {
+  const hub = createSseHub();
+  let markLookupStarted;
+  let finishLookup;
+  const lookupStarted = new Promise((resolve) => { markLookupStarted = resolve; });
+  const authentication = new Promise((resolve) => { finishLookup = resolve; });
+  const routes = createStateRoutes({
+    sse: hub,
+    store: {},
+    auth: { authenticateRequest() { markLookupStarted(); return authentication; } },
+  });
+  const req = new EventEmitter();
+  const res = Object.assign(new EventEmitter(), {
+    writeHead(status) { this.status = status; },
+    setHeader() {},
+    end(body) { this.body = body; },
+  });
+  const handling = routes.handle({
+    req, res, url: new URL('http://localhost/api/events'), method: 'GET',
+    pathname: '/api/events', userId: 'disconnected-user', session: { user: { session_version: 1 } },
+  });
+
+  await lookupStarted;
+  res.destroyed = true;
+  res.emit('close');
+  finishLookup({ user: { id: 'disconnected-user', session_version: 1 }, authType: 'cookie' });
+  assert.equal(await handling, true);
+  assert.equal(res.status, undefined);
+  assert.equal(res.body, undefined);
   hub.close();
 });

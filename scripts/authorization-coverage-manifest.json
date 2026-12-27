@@ -480,10 +480,17 @@
       "source": "server/routes/state-routes.js",
       "tests": [
         "tests/api.auth.test.js",
+        "tests/sse.unit.test.js",
         "tests/api.project-sharing.test.js",
         "tests/api.search.test.js"
       ],
-      "rationale": "Authenticated state projection and multi-actor isolation are exercised at the API boundary."
+      "rationale": "Authenticated state projection, revocation-safe SSE subscription, and multi-actor isolation are exercised at unit and API boundaries.",
+      "cases": [
+        { "id": "sse.subscription.race-revocation", "test": "SSE route rejects a pending bearer subscription after token revocation", "decision": "deny" },
+        { "id": "sse.subscription.revalidation-denies-token", "test": "SSE route rejects a pending bearer subscription when token revalidation fails", "decision": "deny" },
+        { "id": "sse.subscription.stale-session", "test": "SSE route rejects a stale session after account reactivation", "decision": "deny" },
+        { "id": "sse.subscription.disconnect", "test": "SSE route does not retain a client that disconnects during account revalidation", "decision": "deny" }
+      ]
     },
     {
       "source": "server/routes/link-routes.js",
@@ -512,11 +519,15 @@
     {
       "source": "server/routes/admin/admin-routes-fn-02.js",
       "tests": [
-        "tests/api.admin.test.js"
+        "tests/api.admin.test.js",
+        "tests/sse.api.test.js"
       ],
       "rationale": "Admin actions, account status changes, and admin-only operations are covered by admin API tests.",
       "cases": [
-        { "id": "admin.member.create-denied.route", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" }
+        { "id": "admin.member.create-denied.route", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" },
+        { "id": "admin.sessions-revoke.closes-sse", "test": "SSE API closes a user stream after administrator session revocation", "decision": "deny" },
+        { "id": "admin.tokens-revoke.closes-sse", "test": "SSE API closes a bearer stream after administrator token revocation", "decision": "deny" },
+        { "id": "admin.password-reset.closes-sse", "test": "SSE API closes a user stream after administrator password reset", "decision": "deny" }
       ]
     },
     {
@@ -571,9 +582,14 @@
       "source": "server/routes/auth-routes.js",
       "tests": [
         "tests/api.auth.test.js",
-        "tests/api.admin.test.js"
+        "tests/api.admin.test.js",
+        "tests/sse.api.test.js"
       ],
-      "rationale": "Setup, login, logout, token, password and account-session boundaries are exercised through authentication and admin APIs."
+      "rationale": "Setup, login, logout, token, password and account-session boundaries are exercised through authentication, admin, and SSE APIs.",
+      "cases": [
+        { "id": "auth.password-change.closes-sse", "test": "SSE API closes the current user stream after password change", "decision": "deny" },
+        { "id": "auth.logout-all.closes-sse", "test": "SSE API closes the current user stream after logout-all", "decision": "deny" }
+      ]
     },
     {
       "source": "server/repositories/pages-repo.js",
@@ -600,6 +616,11 @@
           "id": "account.soft-delete.closes-sse",
           "test": "SSE API closes a user stream after account soft deletion",
           "decision": "deny"
+        },
+        {
+          "id": "sse.hub.stale-set-cleanup",
+          "test": "SSE hub keeps a replacement user set after an old close callback",
+          "decision": "allow"
         }
       ]
     },

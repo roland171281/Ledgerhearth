@@ -61,7 +61,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
     sse.broadcastAll('data-changed', { ts: Date.now() }, clientId);
   }
 
-  const authRoutes = createAuthRoutes({ store, auth, enforceAuthRateLimit });
+  const authRoutes = createAuthRoutes({ store, auth, sse, enforceAuthRateLimit });
   const activeUpdateChecker = updateChecker || createUpdateChecker();
   const activeSystemStatus = systemStatus || createSystemStatus();
   const activeUpgradeClient = upgradeClient || createUpgradeClient();
@@ -78,7 +78,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
       }
     },
   });
-  const stateRoutes = createStateRoutes({ store, sse });
+  const stateRoutes = createStateRoutes({ store, sse, auth });
   const taskRoutes = createTaskRoutes({ store });
   const historyRoutes = createHistoryRoutes({ store });
   const diaryRoutes = createDiaryRoutes({ store });
