@@ -9,9 +9,15 @@ const { createProjectAccess } = require('../server/services/project-access');
 test('project restore assignment detaches only on expected project errors', async () => {
   let projectRow = null;
   let queryFailure = null;
-  const db = { async query() {
+  const db = { async query(sql) {
     if (queryFailure) throw queryFailure;
-    return { rows: projectRow ? [projectRow] : [] };
+    if (sql.includes('SELECT role FROM project_members')) {
+      return { rows: projectRow ? [{ role: projectRow.role }] : [] };
+    }
+    if (sql === 'SELECT status FROM projects WHERE id = $1') {
+      return { rows: projectRow ? [{ status: projectRow.status }] : [] };
+    }
+    return { rows: projectRow ? [{ id: 'p1' }] : [] };
   } };
   const repo = createProjectRepo(db, { access: createProjectAccess(db) });
 
@@ -24,23 +30,31 @@ test('project restore assignment detaches only on expected project errors', asyn
   await assert.rejects(() => repo.assignableProjectId(db, 'u1', 'p1'), queryFailure);
 });
 
-test('project assignment uses shared project edit capability for destination roles', async () => {
-  let projectRow = null;
-  const db = { async query() { return { rows: projectRow ? [projectRow] : [] }; } };
-  const repo = createProjectRepo(db, { access: createProjectAccess(db) });
+test('project assignment uses named read and edit actions after locking the destination', async () => {
+  const calls = [];
+  let allowed = true;
+  const db = { async query(sql) { calls.push(sql); return { rows: [{ status: 'active' }] }; } };
+  const access = {
+    async lockProjectTx() { calls.push('lock'); },
+    async authorize(_q, request) { calls.push(request); return allowed || request.action === 'project.read'; },
+  };
+  const repo = createProjectRepo(db, { access });
 
-  for (const role of ['owner', 'editor']) {
-    projectRow = { status: 'active', role };
-    assert.equal(await repo.assertAssignable(db, 'u1', 'p1'), 'p1');
-  }
-  projectRow = { status: 'active', role: 'viewer' };
+  assert.equal(await repo.assertAssignable(db, 'u1', 'p1'), 'p1');
+  assert.deepEqual(calls, ['lock',
+    { userId: 'u1', action: 'project.read', resource: { type: 'project', id: 'p1' } },
+    { userId: 'u1', action: 'project.editTasks', resource: { type: 'project', id: 'p1' } },
+    'SELECT status FROM projects WHERE id = $1']);
+  calls.length = 0;
+  allowed = false;
   await assert.rejects(() => repo.assertAssignable(db, 'u1', 'p1'), (error) => {
     assert.equal(error.status, 403);
     assert.equal(error.code, 'PROJECT_FORBIDDEN');
     return true;
   });
-  projectRow = null;
-  await assert.rejects(() => repo.assertAssignable(db, 'u1', 'p1'), (error) => error.status === 404);
+  assert.deepEqual(calls, ['lock',
+    { userId: 'u1', action: 'project.read', resource: { type: 'project', id: 'p1' } },
+    { userId: 'u1', action: 'project.editTasks', resource: { type: 'project', id: 'p1' } }]);
 });
 
 test('project member listing uses the shared project read policy', async () => {

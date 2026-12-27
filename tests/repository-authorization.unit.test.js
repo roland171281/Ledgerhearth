@@ -113,9 +113,9 @@ test('project repository covers assignment guards and unique-race translation', 
   const projectUpdates = [];
   const access = {
     async roleFor() { return projectRole; },
-    async membersFor() { return []; }, async lockProjectTx() {},
-    projectCapabilities,
-    async authorize(_q, { action }) { return action === 'project.description.update' && projectRole !== null; },
+    async membersFor() { return []; }, async lockProjectTx() {}, projectCapabilities,
+    async authorize(_q, { action }) { return action === 'project.read' ? projectRole !== null :
+      ['project.editTasks', 'project.description.update'].includes(action) && ['owner', 'editor'].includes(projectRole); },
   };
   const db = {
     async transaction(fn) { return fn(this); },
@@ -145,7 +145,7 @@ test('project repository covers assignment guards and unique-race translation', 
       return { rows: [] };
     },
   };
-  const repo = createProjectRepo(db, { access });
+  const repo = createProjectRepo(db, { access, links: { async syncSource() {} } });
   assert.equal(await repo.assertAssignable(db, 'u1', null), null);
   await assert.rejects(() => repo.assertAssignable(db, 'u1', 'missing'), { status: 404 });
   assert.equal(await repo.assignableProjectId(db, 'u1', 'missing'), null);

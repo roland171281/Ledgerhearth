@@ -45,6 +45,7 @@ These commits are completed work and must not be reopened without a new defect o
 - Project page reads now use an explicit membership policy action and a `readPages` capability, including state projection.
 - Task history reads now enforce `task.history.read` at the repository boundary as well as through the REST route, under lifecycle and project locks shared with membership revocation.
 - Live task-history restore now uses the owner-only `task.history.restore` action; its returned capability gates restore controls in the task overlay.
+- Project-bound task creation and assignment now lock the destination before checking `project.read` and `project.editTasks` through the shared policy.
 
 ## Remaining work
 

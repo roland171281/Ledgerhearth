@@ -345,7 +345,8 @@
         { "id": "project.editor.write-before-revoke", "test": "PostgreSQL serializes task and project authorization races", "decision": "allow" },
         { "id": "project.editor.write-after-revoke", "test": "PostgreSQL serializes task and project authorization races", "decision": "deny" },
         { "id": "project.restore-assignment.expected-denials-detach", "test": "project restore assignment detaches only on expected project errors", "decision": "deny" },
-        { "id": "project.assignment.destination-policy", "test": "project assignment uses shared project edit capability for destination roles", "decision": "deny" },
+        { "id": "project.assignment.destination-policy", "test": "project assignment uses named read and edit actions after locking the destination", "decision": "deny" },
+        { "id": "project.assignment.locked-policy-actions", "test": "project assignment uses named read and edit actions after locking the destination", "decision": "allow" },
         { "id": "project.lifecycle.complete-requires-active-manager", "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first", "decision": "deny" }
       ]
     },
