@@ -22,8 +22,7 @@ test('subtask repository covers permission, missing-row, no-op, update and delet
   let emptySubtaskRead = false;
   let subtaskParent = 't1';
   let reparentOnLock = false;
-  const calls = [];
-  const mutationWrites = [];
+  const calls = [], policyActions = [], mutationWrites = [];
   const db = { async transaction(fn) { return fn(this); }, async query(sql, params = []) {
     calls.push(sql);
     if (/^(INSERT|UPDATE|DELETE)\b/.test(sql.trim())) mutationWrites.push({ sql, params });
@@ -39,7 +38,7 @@ test('subtask repository covers permission, missing-row, no-op, update and delet
     async recordHistoryTx() { calls.push('history'); },
   };
   const policy = {
-    async authorize(_tx, request) { assert.equal(request.action, 'task.edit'); return permission; },
+    async authorize(_tx, request) { policyActions.push(request.action); return permission; },
   };
   const repo = createSubtaskRepo(db, { history, policy, async lockTaskAccessTx() {
     if (reparentOnLock) { subtaskParent = 't2'; reparentOnLock = false; }
@@ -65,7 +64,7 @@ test('subtask repository covers permission, missing-row, no-op, update and delet
 
   const added = await repo.addSubtask('u1', 't1', { id: 'provided', title: 'New' });
   assert.deepEqual(added, { id: 'provided', title: 'New', done: false, note: '' });
-  assert.equal((await repo.addSubtask('u1', 't1', { id: 'empty-title' })).title, '');
+  assert.match((await repo.addSubtask('u1', 't1')).id, /^s/);
   snapshot = null;
   assert.equal(await repo.addSubtask('u1', 't1'), null);
   snapshot = { title: 'task' };
@@ -99,6 +98,7 @@ test('subtask repository covers permission, missing-row, no-op, update and delet
   assert.equal(await repo.reorderSubtasks('u1', 't1', []), false);
   snapshot = { title: 'task' };
   assert.equal(await repo.reorderSubtasks('u1', 't1', ['s1']), true);
+  assert.deepEqual([...new Set(policyActions)], ['subtask.create', 'subtask.update', 'subtask.delete', 'subtask.reorder']);
 });
 
 test('project repository covers assignment guards and unique-race translation', async () => {

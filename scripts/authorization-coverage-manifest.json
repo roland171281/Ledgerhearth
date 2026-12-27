@@ -184,6 +184,16 @@
           "decision": "deny"
         },
         {
+          "id": "policy.subtask.owner-editor-actions",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.subtask.viewer-outsider-denied",
+          "test": "shared authorization policy covers project and task action decisions",
+          "decision": "deny"
+        },
+        {
           "id": "policy.task-history.member-read",
           "test": "shared authorization policy covers project and task action decisions",
           "decision": "allow"
@@ -289,7 +299,19 @@
     {
       "source": "server/repositories/subtask-repo.js",
       "tests": ["tests/repository-authorization.unit.test.js", "tests/api.tasks.test.js"],
-      "rationale": "Subtask mutation authorization and persistence are covered in repository and API tests."
+      "rationale": "Subtask CRUD and reorder use distinct task-scoped policy actions under the parent lifecycle lock.",
+      "cases": [
+        {
+          "id": "subtask.repository.distinct-actions-allowed",
+          "test": "subtask repository covers permission, missing-row, no-op, update and delete races",
+          "decision": "allow"
+        },
+        {
+          "id": "subtask.repository.distinct-actions-denied-before-write",
+          "test": "subtask repository covers permission, missing-row, no-op, update and delete races",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/repositories/attachment-repo.js",

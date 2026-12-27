@@ -181,6 +181,9 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('owner', 'task.comment.create', taskResource), true);
   assert.equal(await decide('owner', 'task.comment.update', taskResource), true);
   assert.equal(await decide('owner', 'task.comment.delete', taskResource), true);
+  for (const action of ['subtask.create', 'subtask.update', 'subtask.delete', 'subtask.reorder']) {
+    assert.equal(await decide('owner', action, taskResource), true);
+  }
   assert.equal(await decide('owner', 'task.transfer', taskResource), true);
   assert.equal(await decide('owner', 'task.delete', taskResource), true);
   assert.equal(await decide('owner', 'task.attachment.upload', taskResource), true);
@@ -190,6 +193,9 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('editor', 'task.comment.create', taskResource), true);
   assert.equal(await decide('editor', 'task.comment.update', taskResource), true);
   assert.equal(await decide('editor', 'task.comment.delete', taskResource), true);
+  for (const action of ['subtask.create', 'subtask.update', 'subtask.delete', 'subtask.reorder']) {
+    assert.equal(await decide('editor', action, taskResource), true);
+  }
   projectRole = 'viewer';
   assert.equal(await decide('viewer', 'task.read', taskResource), true);
   assert.equal(await decide('viewer', 'task.history.read', taskResource), true);
@@ -197,6 +203,9 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('viewer', 'task.comment.create', taskResource), false);
   assert.equal(await decide('viewer', 'task.comment.update', taskResource), false);
   assert.equal(await decide('viewer', 'task.comment.delete', taskResource), false);
+  for (const action of ['subtask.create', 'subtask.update', 'subtask.delete', 'subtask.reorder']) {
+    assert.equal(await decide('viewer', action, taskResource), false);
+  }
   assert.equal(await decide('viewer', 'worklog.create', taskResource), true);
   assert.equal(await decide('viewer', 'worklog.update', taskResource), true);
   assert.equal(await decide('viewer', 'worklog.delete', taskResource), true);
@@ -206,6 +215,9 @@ test('shared authorization policy covers project and task action decisions', asy
   assert.equal(await decide('outsider', 'task.comment.read', taskResource), false);
   assert.equal(await decide('outsider', 'task.comment.update', taskResource), false);
   assert.equal(await decide('outsider', 'task.comment.delete', taskResource), false);
+  for (const action of ['subtask.create', 'subtask.update', 'subtask.delete', 'subtask.reorder']) {
+    assert.equal(await decide('outsider', action, taskResource), false);
+  }
   assert.equal(await decide('viewer', 'task.attachment.upload', taskResource), false);
   assert.equal(await decide('viewer', 'task.edit', taskResource), false);
   assert.equal(await decide('viewer', 'task.delete', taskResource), false);

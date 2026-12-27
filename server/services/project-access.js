@@ -164,7 +164,8 @@ function createProjectAccess(db) {
     if (resource.type === 'task') {
       const taskActions = ['task.read', 'task.history.read', 'task.comment.read', 'task.edit', 'task.transfer', 'task.delete',
         'worklog.create', 'worklog.update', 'worklog.delete', 'task.attachment.upload',
-        'task.comment.create', 'task.comment.update', 'task.comment.delete'];
+        'task.comment.create', 'task.comment.update', 'task.comment.delete',
+        'subtask.create', 'subtask.update', 'subtask.delete', 'subtask.reorder'];
       if (!taskActions.includes(action)) {
         throw new TypeError(`Unsupported task authorization action: ${action}`);
       }
