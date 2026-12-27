@@ -84,6 +84,11 @@
           "id": "policy.project-comment.viewer-mutation-denied",
           "test": "shared authorization policy covers project and task action decisions",
           "decision": "deny"
+        },
+        {
+          "id": "policy.task.visibility-sql-shared",
+          "test": "task visibility SQL is shared and accepts only safe internal aliases",
+          "decision": "allow"
         }
       ]
     },
@@ -362,10 +367,16 @@
     {
       "source": "server/repositories/search-repo.js",
       "tests": [
+        "tests/project-access.unit.test.js",
         "tests/api.search.test.js"
       ],
-      "rationale": "Search visibility and project-member filtering are tested through REST.",
+      "rationale": "Search requires the shared visibility policy and its filtered results are tested through REST.",
       "cases": [
+        {
+          "id": "search.task-policy.required",
+          "test": "search repository requires task visibility policy",
+          "decision": "deny"
+        },
         {
           "id": "search.owned-task.projects-hidden",
           "test": "Authorization matrix: owned tasks hide unreadable project metadata as detached",
@@ -715,7 +726,7 @@
       "cases": [
         {
           "id": "task.assignment-guards.required",
-          "test": "task repository requires project assignment guards",
+          "test": "task repository requires project assignment guards and visibility policy",
           "decision": "deny"
         }
       ]

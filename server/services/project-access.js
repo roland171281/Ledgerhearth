@@ -2,6 +2,16 @@
 
 /** Project membership and task-owner access helpers used by repository checks. */
 function createProjectAccess(db) {
+  function taskVisibilityPredicate(taskAlias = 't') {
+    if (!/^[a-z][a-z0-9_]*$/i.test(taskAlias)) {
+      throw new TypeError('Task visibility requires a safe SQL alias.');
+    }
+    return `(COALESCE(${taskAlias}.owner_id, ${taskAlias}.user_id) = $1 OR EXISTS (
+      SELECT 1 FROM project_members pm
+      WHERE pm.project_id = ${taskAlias}.project_id AND pm.user_id = $1
+    ))`;
+  }
+
   function projectRoleAllows(role, action) {
     if (action === 'project.read' || action === 'project.comment.create') return !!role;
     if (action === 'project.manage') return role === 'owner';
@@ -135,6 +145,7 @@ function createProjectAccess(db) {
     authorize, roleFor, projectIdsFor, taskRow, taskRole,
     canReadProject, canEditProjectTasks, canManageProject, lockTaskProjectTx, lockProjectTx,
     canReadTask, canEditTask, canDeleteTask, canTransferTask,
+    taskVisibilityPredicate,
     membersFor,
     projectCapabilities,
   };

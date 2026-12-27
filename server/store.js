@@ -81,7 +81,7 @@ function createStore(db) {
   const diary = createDiaryRepo(db, { history, policy: projectAccess, lockTaskAccessTx });
   const attachments = createAttachmentRepo(db, { policy: projectAccess, lockTaskAccessTx });
   const audit = createAuditRepo(db);
-  const search = createSearchRepo(db);
+  const search = createSearchRepo(db, { access: projectAccess });
 
   return composeStoreParts([
     users,

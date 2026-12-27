@@ -28,6 +28,9 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
       typeof projects?.assignableProjectId !== 'function') {
     throw new TypeError('Task repository requires project assignment guards.');
   }
+  if (typeof access?.taskVisibilityPredicate !== 'function') {
+    throw new TypeError('Task repository requires task visibility policy.');
+  }
   const __ctx = {
     db,
     history,

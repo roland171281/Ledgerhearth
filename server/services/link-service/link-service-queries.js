@@ -103,8 +103,7 @@ function installLinkServiceQueries(__ctx) {
                 ) THEN p.name ELSE '' END AS project_name
          FROM tasks t
          LEFT JOIN projects p ON p.id = t.project_id
-         WHERE (COALESCE(t.owner_id, t.user_id) = $1
-                OR t.project_id IN (SELECT project_id FROM project_members WHERE user_id = $1))
+         WHERE ${__ctx.access.taskVisibilityPredicate('t')}
            AND ($2 = '' OR t.title ILIKE '%' || $2 || '%')
          ORDER BY t.title ASC, t.id ASC LIMIT 50`,
         [userId, query]

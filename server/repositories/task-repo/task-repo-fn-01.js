@@ -7,9 +7,7 @@
 function installTaskRepoFn01(__ctx) {
   
     async function getState(userId) {
-      const ownedOrShared = `SELECT id FROM tasks
-        WHERE COALESCE(owner_id, user_id) = $1
-           OR project_id IN (SELECT project_id FROM project_members WHERE user_id = $1)`;
+      const ownedOrShared = `SELECT id FROM tasks t WHERE ${__ctx.access.taskVisibilityPredicate('t')}`;
       const [tasksR, subsR, commentsR, workR, taskTagsR, daysR, extrasR, tagsR, projectsList] = await Promise.all([
         __ctx.db.query(`SELECT t.*, COALESCE(ou.display_name, ou.username, '') AS owner_name
           FROM tasks t LEFT JOIN users ou ON ou.id = COALESCE(t.owner_id, t.user_id)

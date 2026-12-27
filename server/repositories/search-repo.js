@@ -5,25 +5,22 @@ const SEARCH_TYPES = ['task', 'comment', 'day_note', 'project', 'project_page', 
 const VISIBLE_PROJECT_ID = `CASE WHEN EXISTS (
   SELECT 1 FROM project_members pm WHERE pm.project_id = d.project_id AND pm.user_id = $1
 ) THEN d.project_id ELSE NULL END`;
-const VISIBLE_TO_USER = `(
+function visibleToUser(access) {
+  const taskVisibility = access.taskVisibilityPredicate('t');
+  return `(
   (d.source_type = 'task' AND EXISTS (
-    SELECT 1 FROM tasks t WHERE t.id = d.source_id
-      AND (COALESCE(t.owner_id, t.user_id) = $1 OR EXISTS (
-        SELECT 1 FROM project_members pm WHERE pm.project_id = t.project_id AND pm.user_id = $1
-      ))
+    SELECT 1 FROM tasks t WHERE t.id = d.source_id AND ${taskVisibility}
   ))
   OR (d.source_type = 'comment' AND EXISTS (
     SELECT 1 FROM comments c JOIN tasks t ON t.id = c.task_id
-    WHERE c.id = d.source_id
-      AND (COALESCE(t.owner_id, t.user_id) = $1 OR EXISTS (
-        SELECT 1 FROM project_members pm WHERE pm.project_id = t.project_id AND pm.user_id = $1
-      ))
+    WHERE c.id = d.source_id AND ${taskVisibility}
   ))
   OR (d.source_type = 'day_note' AND d.user_id = $1)
   OR (d.source_type IN ('project', 'project_page', 'project_comment') AND EXISTS (
     SELECT 1 FROM project_members pm WHERE pm.project_id = d.project_id AND pm.user_id = $1
   ))
 )`;
+}
 
 function makeSnippet(body, query, maxLength = 180) {
   const text = String(body || '').replace(/\s+/g, ' ').trim();
@@ -44,7 +41,11 @@ function toPrefixTsquery(query) {
 }
 
 /** Creates the ACL-filtered full-text search repository for a database client. */
-function createSearchRepo(db) {
+function createSearchRepo(db, { access } = {}) {
+  if (typeof access?.taskVisibilityPredicate !== 'function') {
+    throw new TypeError('Search repository requires task visibility policy.');
+  }
+  const visibleToUserSql = visibleToUser(access);
   async function searchDocuments(userId, { q, types = null, projectId = null, limit = 20, offset = 0 } = {}) {
     const queryText = String(q || '').trim();
     const tsquery = toPrefixTsquery(queryText);
@@ -64,7 +65,7 @@ function createSearchRepo(db) {
          AND d.source_id = dy.user_id || ':' || dy.work_date
        WHERE numnode(query.terms) > 0
          AND d.search_vector @@ query.terms
-         AND ${VISIBLE_TO_USER}
+         AND ${visibleToUserSql}
          AND ($3::text[] IS NULL OR d.source_type = ANY($3::text[]))
          AND ($4::text IS NULL OR ${VISIBLE_PROJECT_ID} = $4)
        ORDER BY score DESC, d.changed_at DESC, d.source_type ASC, d.source_id ASC
@@ -77,7 +78,7 @@ function createSearchRepo(db) {
        FROM search_documents d CROSS JOIN query
        WHERE numnode(query.terms) > 0
          AND d.search_vector @@ query.terms
-         AND ${VISIBLE_TO_USER}
+         AND ${visibleToUserSql}
          AND ($3::text IS NULL OR ${VISIBLE_PROJECT_ID} = $3)
        GROUP BY d.source_type`,
       [userId, tsquery, projectId]

@@ -6,6 +6,8 @@ const assert = require('node:assert/strict');
 const { createPagesRepo } = require('../server/repositories/pages-repo');
 const { createTaskRepo } = require('../server/repositories/task-repo');
 const { runTaskRepoInit01 } = require('../server/repositories/task-repo/task-repo-init-01');
+const { createProjectAccess } = require('../server/services/project-access');
+const taskVisibilityPredicate = createProjectAccess({}).taskVisibilityPredicate;
 
 function makeProjects(overrides = {}) {
   return {
@@ -15,11 +17,12 @@ function makeProjects(overrides = {}) {
   };
 }
 
-test('task repository requires project assignment guards', () => {
-  const dependencies = { history: {}, tags: {}, access: {} };
+test('task repository requires project assignment guards and visibility policy', () => {
+  const dependencies = { history: {}, tags: {}, access: { taskVisibilityPredicate } };
   assert.throws(() => createTaskRepo({}, { ...dependencies, projects: {} }), TypeError);
   assert.throws(() => createTaskRepo({}, { ...dependencies, projects: { assertAssignable() {} } }), TypeError);
   assert.throws(() => createTaskRepo({}, { ...dependencies, projects: { assignableProjectId() {} } }), TypeError);
+  assert.throws(() => createTaskRepo({}, { ...dependencies, projects: makeProjects(), access: {} }), TypeError);
 });
 
 test('task repository init delegates both project assignment guards', async () => {
@@ -207,6 +210,7 @@ test('task repository denies transfer when the transfer capability is absent', a
     async recordHistoryTx() { historyWrites.push('record'); },
   };
   const access = {
+    taskVisibilityPredicate,
     async canEditTask() { return true; },
     async canTransferTask() { return canTransfer; },
     async canDeleteTask() { return canDelete; },
@@ -316,6 +320,7 @@ test('task writes recheck access after acquiring the lifecycle lock', async () =
     history: { async buildTaskSnapshotTx() { throw new Error('denied deletion must not snapshot'); } },
     tags: {}, projects: makeProjects(),
     access: {
+      taskVisibilityPredicate,
       async canDeleteTask() { calls.push('authorization'); return canDelete; },
       async canEditTask() { calls.push('authorization'); return canEdit; },
     },

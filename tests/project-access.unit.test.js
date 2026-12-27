@@ -1,10 +1,11 @@
 'use strict';
 
-/** Direct decision-path tests for project/task access and comment repositories. */
+/** Direct policy, visibility-query and repository authorization tests. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createProjectAccess } = require('../server/services/project-access');
 const { createCommentRepo } = require('../server/repositories/comment-repo');
+const { createSearchRepo } = require('../server/repositories/search-repo');
 
 function makeAccess(rowsBySql = {}) {
   const q = { async query(sql, params) {
@@ -104,6 +105,17 @@ test('project access resolves task owner, project member and detached task rules
   assert.equal(await access.canTransferTask(q, 'u1', 'missing'), false);
 });
 
+test('task visibility SQL is shared and accepts only safe internal aliases', () => {
+  const { access } = makeAccess();
+  assert.match(access.taskVisibilityPredicate('task_row'), /COALESCE\(task_row\.owner_id, task_row\.user_id\) = \$1/);
+  assert.match(access.taskVisibilityPredicate('task_row'), /pm\.project_id = task_row\.project_id AND pm\.user_id = \$1/);
+  assert.throws(() => access.taskVisibilityPredicate('t; DROP TABLE tasks'), TypeError);
+});
+
+test('search repository requires task visibility policy', () => {
+  assert.throws(() => createSearchRepo({}), TypeError);
+});
+
 test('shared authorization policy covers project and task action decisions', async () => {
   let projectRole = 'owner';
   let task = { id: 't1', user_id: 'owner', owner_id: 'owner', project_id: 'p1' };
@@ -196,6 +208,9 @@ test('project access locks a task project before authorization checks', async ()
   projectId = null;
   assert.equal((await access.lockTaskProjectTx(q, 't1')).project_id, null);
   assert.deepEqual(calls, [TASK_SQL]);
+  await access.lockProjectTx(q, 'p3');
+  assert.equal(calls.at(-1), 'SELECT id FROM projects WHERE id = $1 FOR UPDATE');
+  assert.deepEqual(projectLocks, ['p3']);
 });
 
 test('project access lists memberships and normalizes display names', async () => {
