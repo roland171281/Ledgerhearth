@@ -3,7 +3,6 @@
 const { ERROR_CODES, HttpError } = require('../errors');
 const { DATE_RE, uid, clampHours } = require('../domain');
 
-/** Diary: work logs per task/day, day notes and "extras" (work without a task). */
 /**
  * Creates actor-scoped diary storage with shared authorization and task locks.
  * @param {object} db Query and transaction capable database handle.

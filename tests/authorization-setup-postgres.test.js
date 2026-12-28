@@ -53,7 +53,7 @@ async function withIsolatedStore(run) {
 }
 
 test('PostgreSQL serializes concurrent first-admin setup requests', {
-  skip: !connectionString && !process.env.CI,
+  skip: !connectionString && process.env.CI !== 'true',
 }, async () => {
   assert.ok(connectionString, 'AUTHORIZATION_DATABASE_URL must be set in CI');
   await withIsolatedStore(async ({ db, store, applicationName }) => {
@@ -85,7 +85,7 @@ test('PostgreSQL serializes concurrent first-admin setup requests', {
 });
 
 test('PostgreSQL serializes ordinary user creation with first-admin setup', {
-  skip: !connectionString && !process.env.CI,
+  skip: !connectionString && process.env.CI !== 'true',
 }, async () => {
   assert.ok(connectionString, 'AUTHORIZATION_DATABASE_URL must be set in CI');
   await withIsolatedStore(async ({ db, store, applicationName }) => {
@@ -114,7 +114,7 @@ test('PostgreSQL serializes ordinary user creation with first-admin setup', {
 });
 
 test('PostgreSQL gives exactly one administrator to concurrent automatic setup paths', {
-  skip: !connectionString && !process.env.CI,
+  skip: !connectionString && process.env.CI !== 'true',
 }, async () => {
   assert.ok(connectionString, 'AUTHORIZATION_DATABASE_URL must be set in CI');
   await withIsolatedStore(async ({ db, store, applicationName }) => {
