@@ -145,9 +145,31 @@ async function assertChildRevocationOrder(store, db, project, owner, worker, app
   assert.equal(deletedRows.rows.length, writeFirst ? 0 : 1);
 }
 
+/** Verify project-comment update/delete serialize with membership removal in both orders. */
+async function assertProjectCommentMutationRevocationOrders({ store, db, project, owner, worker, applicationName, queueUnderProjectLock }) {
+  for (const action of ['update', 'delete']) {
+    for (const writeFirst of [true, false]) {
+      await store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
+      const comment = await store.addProjectComment(worker.id, project.id, { text: 'before mutation' });
+      const write = action === 'update'
+        ? () => store.updateProjectComment(worker.id, comment.id, { text: 'after mutation' })
+        : () => store.deleteProjectComment(worker.id, comment.id);
+      const remove = () => store.removeMember(owner.id, project.id, worker.id);
+      const results = await queueUnderProjectLock(
+        db, project.id, applicationName, writeFirst ? [write, remove] : [remove, write]
+      );
+      assert.equal(Boolean(results[writeFirst ? 0 : 1].value), writeFirst);
+      const rows = await db.query('SELECT text FROM project_comments WHERE id = $1', [comment.id]);
+      assert.equal(rows.rows.length, action === 'delete' && writeFirst ? 0 : 1);
+      if (rows.rows[0]) assert.equal(rows.rows[0].text, writeFirst ? 'after mutation' : 'before mutation');
+    }
+  }
+}
+
 module.exports = {
   assertDayExtraRevocationOrder,
   assertChildRevocationOrder,
+  assertProjectCommentMutationRevocationOrders,
   assertShareCandidateRevocationOrder,
   assertTaskHistoryRevocationOrder,
 };
