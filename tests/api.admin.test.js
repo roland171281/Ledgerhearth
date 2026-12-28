@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { startTestServer, createCookieClient } = require('./helpers/test-server');
+const { startTestServer, createCookieClient, createLoggedInClient } = require('./helpers/test-server');
 
 async function setupAdmin(srv) {
   const alice = createCookieClient(srv.baseUrl);
@@ -245,6 +245,43 @@ test('Authorization matrix: admin role does not grant another user project acces
   } finally {
     await srv.close();
   }
+});
+
+test('Authorization matrix: admin cannot read or mutate another user work logs and day extras', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const admin = createCookieClient(srv.baseUrl);
+  assert.equal((await admin('POST', '/api/auth/setup', { username: 'admin', password: 'secret' })).status, 201);
+  const owner = (await createLoggedInClient(srv, { username: 'owner', password: 'secret' })).client;
+  const ownerId = (await srv.store.getUserByUsername('owner')).id;
+  const task = (await owner('POST', '/api/tasks', { title: 'Private work log task' })).data;
+  const date = '2026-12-28';
+  assert.equal((await owner('PUT', `/api/tasks/${task.id}/work/${date}`, { hours: 2.5 })).status, 200);
+  const extra = await owner('POST', `/api/days/${date}/extras`, { title: 'Private admin boundary', hours: 1.5 });
+  assert.equal(extra.status, 201);
+  const ownerState = await owner('GET', '/api/state');
+  const ownerTask = ownerState.data.tasks.find((item) => item.id === task.id);
+  assert.ok(ownerTask);
+  assert.equal(ownerTask.workHours[date], 2.5);
+  assert.equal(ownerState.data.days[date].extras.some((item) => item.id === extra.data.id), true);
+  const adminState = await admin('GET', '/api/state');
+  assert.equal(adminState.data.tasks.some((item) => item.id === task.id), false);
+  assert.equal(adminState.data.days[date]?.extras?.some((item) => item.title === task.title) || false, false);
+  assert.equal(adminState.data.days[date]?.extras?.some((item) => item.id === extra.data.id) || false, false);
+  for (const result of [
+    await admin('PUT', `/api/tasks/${task.id}/work/${date}`, { hours: 9 }),
+    await admin('DELETE', `/api/tasks/${task.id}/work/${date}`),
+    await admin('PATCH', `/api/extras/${extra.data.id}`, { title: 'Unauthorized' }),
+  ]) {
+    assert.equal(result.status, 404);
+    assert.equal(result.data.code, 'NOT_FOUND');
+  }
+  const workLog = await srv.db.query('SELECT hours FROM work_logs WHERE user_id = $1 AND task_id = $2', [ownerId, task.id]);
+  assert.deepEqual(workLog.rows.map((row) => Number(row.hours)), [2.5]);
+  const persistedExtra = await srv.db.query('SELECT title, hours FROM day_extras WHERE id = $1', [extra.data.id]);
+  assert.deepEqual(persistedExtra.rows.map((row) => ({ title: row.title, hours: Number(row.hours) })), [
+    { title: 'Private admin boundary', hours: 1.5 },
+  ]);
 });
 
 test('Admin: password change revokes other sessions but keeps the current one', async () => {
