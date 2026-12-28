@@ -285,3 +285,62 @@ test('MCP stdio: internal task/project links roundtrip and update backlinks', as
   const after = await alice('GET', `/api/links/backlinks?toType=task&toId=${task.id}`);
   assert.equal(after.data.links.length, 0);
 });
+
+test('MCP stdio matrix: administrator cannot read another user private project data', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+
+  const admin = createCookieClient(srv.baseUrl);
+  assert.equal((await admin('POST', '/api/auth/setup', {
+    username: 'stdio-admin', password: 'secret',
+  })).status, 201);
+  const adminToken = await admin('POST', '/api/auth/tokens', { label: 'MCP stdio admin' });
+  assert.equal(adminToken.status, 201);
+
+  await srv.store.createUser({ username: 'stdio-owner', password: 'secret' });
+  const owner = createCookieClient(srv.baseUrl);
+  assert.equal((await owner('POST', '/api/auth/login', {
+    username: 'stdio-owner', password: 'secret',
+  })).status, 200);
+  const ownerToken = await owner('POST', '/api/auth/tokens', { label: 'MCP stdio owner' });
+  assert.equal(ownerToken.status, 201);
+
+  const project = await owner('POST', '/api/projects', { name: 'Private stdio project' });
+  const page = await owner('POST', `/api/projects/${project.data.id}/pages`, {
+    title: 'Private stdio page', markdown: 'Private body',
+  });
+  const task = await owner('POST', '/api/tasks', {
+    title: 'Private stdio task', list: 'inbox', projectId: project.data.id,
+  });
+  assert.deepEqual([project.status, page.status, task.status], [201, 201, 201]);
+
+  const ownerMcp = startMcpClient({ apiUrl: srv.baseUrl, apiToken: ownerToken.data.token });
+  const adminMcp = startMcpClient({ apiUrl: srv.baseUrl, apiToken: adminToken.data.token });
+  t.after(() => Promise.all([ownerMcp.close(), adminMcp.close()]));
+  await Promise.all([
+    ownerMcp.call('initialize', { protocolVersion: '2024-11-05' }),
+    adminMcp.call('initialize', { protocolVersion: '2024-11-05' }),
+  ]);
+
+  const visibleProject = await ownerMcp.callTool('list_projects');
+  const visiblePage = await ownerMcp.callTool('get_page', { id: page.data.id });
+  const visibleTask = await ownerMcp.callTool('get_task', { id: task.data.id });
+  assert.match(visibleProject.content[0].text, /Private stdio project/);
+  assert.match(visiblePage.content[0].text, /Private stdio page/);
+  assert.match(visibleTask.content[0].text, /Private stdio task/);
+
+  const hiddenProject = await adminMcp.callTool('list_projects');
+  const hiddenTask = await adminMcp.callTool('list_tasks');
+  assert.doesNotMatch(hiddenProject.content[0].text, /Private stdio project/);
+  assert.doesNotMatch(hiddenTask.content[0].text, /Private stdio task/);
+  for (const result of [
+    await adminMcp.callTool('get_project', { project_id: project.data.id }),
+    await adminMcp.callTool('list_pages', { project_id: project.data.id }),
+    await adminMcp.callTool('get_page', { id: page.data.id }),
+    await adminMcp.callTool('get_task', { id: task.data.id }),
+  ]) {
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /^Fehler: /);
+    assert.doesNotMatch(result.content[0].text, /Private stdio (project|page|task)/);
+  }
+});

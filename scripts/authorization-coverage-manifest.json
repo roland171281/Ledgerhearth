@@ -1137,11 +1137,13 @@
       "source": "mcp/tools/handlers.js",
       "tests": [
         "tests/mcp.test.js",
+        "tests/mcp.projects.test.js",
         "tests/mcp.http.test.js"
       ],
       "rationale": "MCP tool dispatch uses the shared authenticated API and is exercised in both transports.",
       "cases": [
-        { "id": "mcp.http.admin-private-data-isolated", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" }
+        { "id": "mcp.http.admin-private-data-isolated", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" },
+        { "id": "mcp.stdio.admin-private-data-isolated", "test": "MCP stdio matrix: administrator cannot read another user private project data", "decision": "deny" }
       ]
     },
     {
@@ -1153,7 +1155,8 @@
       ],
       "rationale": "MCP project operations are exercised for membership and resource access.",
       "cases": [
-        { "id": "mcp.project.admin-private-read-denied", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" }
+        { "id": "mcp.project.admin-private-read-denied", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" },
+        { "id": "mcp.project.stdio-admin-private-read-denied", "test": "MCP stdio matrix: administrator cannot read another user private project data", "decision": "deny" }
       ]
     },
     {
@@ -1454,9 +1457,13 @@
     {
       "source": "mcp/server.js",
       "tests": [
-        "tests/mcp.test.js"
+        "tests/mcp.test.js",
+        "tests/mcp.projects.test.js"
       ],
-      "rationale": "The stdio MCP transport is exercised through authenticated tool and invalid-token API tests."
+      "rationale": "The stdio MCP transport is exercised through authenticated tool and invalid-token API tests.",
+      "cases": [
+        { "id": "mcp.stdio.admin-token-user-context", "test": "MCP stdio matrix: administrator cannot read another user private project data", "decision": "deny" }
+      ]
     },
     {
       "source": "desktop/window.js",
