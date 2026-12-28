@@ -226,6 +226,27 @@ test('Authorization matrix: admin role does not grant another user task access',
   }
 });
 
+test('Authorization matrix: admin role does not grant another user project access', async () => {
+  const srv = await startTestServer();
+  try {
+    const { admin, member } = await setupAdminAndMember(srv);
+    const project = await member('POST', '/api/projects', { name: 'Private member project' });
+    assert.equal(project.status, 201);
+    const adminState = await admin('GET', '/api/state');
+    assert.equal(adminState.data.projects.some((item) => item.id === project.data.id), false);
+    const read = await admin('GET', `/api/projects/${project.data.id}`);
+    assert.equal(read.status, 404);
+    assert.equal(read.data.code, 'NOT_FOUND');
+    const write = await admin('PATCH', `/api/projects/${project.data.id}`, { description: 'Unauthorized' });
+    assert.equal(write.status, 404);
+    assert.equal(write.data.code, 'NOT_FOUND');
+    const stored = await srv.db.query('SELECT description FROM projects WHERE id = $1', [project.data.id]);
+    assert.equal(stored.rows[0].description, '');
+  } finally {
+    await srv.close();
+  }
+});
+
 test('Admin: password change revokes other sessions but keeps the current one', async () => {
   const srv = await startTestServer();
   try {
