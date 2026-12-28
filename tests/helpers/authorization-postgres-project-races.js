@@ -23,6 +23,7 @@ async function assertDayExtraRevocationOrder({
   const remove = () => store.removeMember(owner.id, project.id, worker.id);
   const operations = writeFirst ? [write, remove] : [remove, write];
   const results = await queueUnderProjectLock(db, project.id, applicationName, operations);
+  assert.equal(results.every((result) => result.status === 'fulfilled'), true);
   assert.equal(results[writeFirst ? 0 : 1].status, 'fulfilled');
   assert.equal(Boolean(results[writeFirst ? 0 : 1].value), writeFirst);
   assert.equal(results[writeFirst ? 1 : 0].value, true);
@@ -52,6 +53,7 @@ async function assertShareCandidateRevocationOrder({
   );
   const listResult = results[readFirst ? 0 : 1];
   const removeResult = results[readFirst ? 1 : 0];
+  assert.equal(listResult.status, readFirst ? 'fulfilled' : 'rejected');
   assert.equal(removeResult.value, true);
   if (readFirst) assert.equal(Array.isArray(listResult.value), true);
   else assert.equal(listResult.reason?.code, 'NOT_FOUND');
@@ -77,11 +79,13 @@ async function assertTaskHistoryRevocationOrder({
   const remove = () => store.removeMember(owner.id, project.id, worker.id);
   const read = () => store.getTaskHistory(worker.id, task.id);
   const denied = await queueUnderProjectLock(db, project.id, applicationName, [remove, read]);
+  assert.equal(denied[0].status, 'fulfilled');
   assert.equal(denied[0].value, true);
   assert.equal(denied[1].status, 'rejected');
   assert.equal(denied[1].reason?.code, 'NOT_FOUND');
   await store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
   const allowed = await queueUnderProjectLock(db, project.id, applicationName, [read, remove]);
+  assert.equal(allowed.every((result) => result.status === 'fulfilled'), true);
   assert.equal(Array.isArray(allowed[0].value), true);
   assert.equal(allowed[1].value, true);
 
@@ -119,6 +123,8 @@ async function assertChildRevocationOrder(store, db, project, owner, worker, app
   const remove = () => store.removeMember(owner.id, project.id, worker.id);
   const create = seed;
   const created = await queue(db, project.id, applicationName, writeFirst ? [create, remove] : [remove, create]);
+  assert.equal(created.every((result) => result.status === 'fulfilled'), true);
+  assert.equal(created[writeFirst ? 1 : 0].value, true);
   assert.equal(Boolean(created[writeFirst ? 0 : 1].value), writeFirst);
   const initial = await db.query(`SELECT id FROM ${table} WHERE task_id = $1 AND user_id = $2`, [task.id, worker.id]);
   assert.equal(initial.rows.length, writeFirst ? 1 : 0);
@@ -129,6 +135,8 @@ async function assertChildRevocationOrder(store, db, project, owner, worker, app
     ? () => store.updateComment(worker.id, child.id, { text: 'after update' })
     : () => store.updateSubtask(worker.id, child.id, { title: 'after update' });
   const updated = await queue(db, project.id, applicationName, writeFirst ? [update, remove] : [remove, update]);
+  assert.equal(updated.every((result) => result.status === 'fulfilled'), true);
+  assert.equal(updated[writeFirst ? 1 : 0].value, true);
   assert.equal(Boolean(updated[writeFirst ? 0 : 1].value), writeFirst);
   const column = kind === 'comment' ? 'text' : 'title';
   const updatedRows = await db.query(`SELECT ${column} FROM ${table} WHERE id = $1`, [child.id]);
@@ -140,6 +148,8 @@ async function assertChildRevocationOrder(store, db, project, owner, worker, app
     ? () => store.deleteComment(worker.id, removable.id)
     : () => store.deleteSubtask(worker.id, removable.id);
   const deleted = await queue(db, project.id, applicationName, writeFirst ? [deleteChild, remove] : [remove, deleteChild]);
+  assert.equal(deleted.every((result) => result.status === 'fulfilled'), true);
+  assert.equal(deleted[writeFirst ? 1 : 0].value, true);
   assert.equal(Boolean(deleted[writeFirst ? 0 : 1].value), writeFirst);
   const deletedRows = await db.query(`SELECT id FROM ${table} WHERE id = $1`, [removable.id]);
   assert.equal(deletedRows.rows.length, writeFirst ? 0 : 1);
@@ -158,6 +168,8 @@ async function assertProjectCommentMutationRevocationOrders({ store, db, project
       const results = await queueUnderProjectLock(
         db, project.id, applicationName, writeFirst ? [write, remove] : [remove, write]
       );
+      assert.equal(results.every((result) => result.status === 'fulfilled'), true);
+      assert.equal(results[writeFirst ? 1 : 0].value, true);
       assert.equal(Boolean(results[writeFirst ? 0 : 1].value), writeFirst);
       const rows = await db.query('SELECT text FROM project_comments WHERE id = $1', [comment.id]);
       assert.equal(rows.rows.length, action === 'delete' && writeFirst ? 0 : 1);
@@ -180,7 +192,9 @@ async function assertProjectPageMutationRevocationOrders({ store, db, project, o
         db, project.id, applicationName, writeFirst ? [write, remove] : [remove, write]
       );
       assert.equal(results[writeFirst ? 1 : 0].value, true);
-      if (writeFirst) assert.equal(results[0].status, 'fulfilled');
+      const writeResult = results[writeFirst ? 0 : 1];
+      assert.equal(writeResult.status, writeFirst ? 'fulfilled' : 'rejected');
+      if (!writeFirst) assert.equal(writeResult.reason?.code, 'NOT_FOUND');
       const rows = await db.query('SELECT title FROM project_pages WHERE id = $1', [page.id]);
       assert.equal(rows.rows.length, action === 'delete' && writeFirst ? 0 : 1);
       if (rows.rows[0]) assert.equal(rows.rows[0].title, action === 'update' && writeFirst ? 'Updated page' : `Page ${action} ${writeFirst}`);
@@ -200,13 +214,13 @@ async function assertWorkLogDeleteRevocationOrders({ store, db, project, owner, 
     const results = await queueUnderProjectLock(
       db, project.id, applicationName, writeFirst ? [removeLog, removeMember] : [removeMember, removeLog]
     );
+    assert.equal(results.every((result) => result.status === 'fulfilled'), true);
     assert.equal(results[writeFirst ? 0 : 1].value, writeFirst);
     assert.equal(results[writeFirst ? 1 : 0].value, true);
     const rows = await db.query('SELECT user_id FROM work_logs WHERE user_id = $1 AND task_id = $2 AND work_date = $3', [worker.id, task.id, date]);
     assert.equal(rows.rows.length, writeFirst ? 0 : 1);
   }
 }
-
 module.exports = {
   assertDayExtraRevocationOrder,
   assertChildRevocationOrder,

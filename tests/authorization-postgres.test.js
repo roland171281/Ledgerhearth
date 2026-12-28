@@ -15,6 +15,7 @@ const {
   assertTaskHistoryRevocationOrder,
 } = require('./helpers/authorization-postgres-project-races');
 const { assertAttachmentDeleteOrder } = require('./helpers/authorization-postgres-attachment-races');
+const resourceRaces = require('./helpers/authorization-postgres-resource-races');
 
 const connectionString = process.env.AUTHORIZATION_DATABASE_URL;
 
@@ -369,6 +370,11 @@ test('PostgreSQL serializes task and project authorization races', {
     await assertProjectEditorWriteRevocationOrder(store, db, project, alice, bob, applicationName, 'description', false);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertProjectEditorWriteRevocationOrder(store, db, project, alice, bob, applicationName, 'description', true);
+    await resourceRaces.assertProjectPageOrderRevocation({ store, db, project, owner: alice, worker: bob, applicationName, queue: queueUnderProjectLock });
+    await resourceRaces.assertSubtaskOrderRevocation({ store, db, project, owner: alice, worker: bob, applicationName, queue: queueUnderProjectLock });
+    await resourceRaces.assertWorkLogUpdateRevocation({ store, db, project, owner: alice, worker: bob, applicationName, queue: queueUnderProjectLock });
+    await resourceRaces.assertTaskFieldUpdateRevocation({ store, db, project, owner: alice, worker: bob, applicationName, queue: queueUnderProjectLock });
+    await resourceRaces.assertOwnerWriteBeforeDeactivation({ store, db, project, owner: alice, worker: bob, applicationName, queue: queueUnderProjectLock });
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'viewer' });
     await assertDayExtraRevocationOrder({ store, db, project, owner: alice, worker: bob,
       applicationName, writeFirst: false, queueUnderProjectLock });
