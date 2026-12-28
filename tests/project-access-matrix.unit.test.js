@@ -40,6 +40,7 @@ test('shared policy matches every system/project/task role and action matrix cel
   for (const [userId, role, isTaskOwner] of actors) {
     const task = { id: 't1', user_id: 'creator', owner_id: isTaskOwner ? userId : 'another', project_id: 'p1' };
     const q = { async query(sql) {
+      if (sql === 'SELECT id FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL FOR SHARE') return { rows: [{ id: userId }] };
       if (sql.startsWith('SELECT role FROM project_members')) return { rows: role ? [{ role }] : [] };
       if (sql.startsWith('SELECT id, user_id, owner_id, project_id FROM tasks')) return { rows: [task] };
       return { rows: [] };

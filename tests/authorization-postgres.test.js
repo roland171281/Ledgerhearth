@@ -374,7 +374,7 @@ test('PostgreSQL serializes task and project authorization races', {
     await resourceRaces.assertSubtaskOrderRevocation({ store, db, project, owner: alice, worker: bob, applicationName, queue: queueUnderProjectLock });
     await resourceRaces.assertWorkLogUpdateRevocation({ store, db, project, owner: alice, worker: bob, applicationName, queue: queueUnderProjectLock });
     await resourceRaces.assertTaskFieldUpdateRevocation({ store, db, project, owner: alice, worker: bob, applicationName, queue: queueUnderProjectLock });
-    await resourceRaces.assertOwnerWriteBeforeDeactivation({ store, db, project, owner: alice, worker: bob, applicationName, queue: queueUnderProjectLock });
+    await resourceRaces.assertTaskWriteDeactivationOrders({ store, db, project, owner: alice, worker: bob, applicationName, queue: queueUnderProjectLock });
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'viewer' });
     await assertDayExtraRevocationOrder({ store, db, project, owner: alice, worker: bob,
       applicationName, writeFirst: false, queueUnderProjectLock });

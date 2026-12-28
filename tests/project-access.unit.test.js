@@ -9,7 +9,7 @@ const { createSearchRepo } = require('../server/repositories/search-repo');
 
 function makeAccess(rowsBySql = {}) {
   const q = { async query(sql, params) {
-    const result = rowsBySql[sql] || [];
+    const result = rowsBySql[sql] ?? (sql === ACTIVE_USER_SQL ? ([userId]) => [{ id: userId }] : []);
     return { rows: typeof result === 'function' ? result(params) : result };
   } };
   return { access: createProjectAccess(q), q };
@@ -17,6 +17,7 @@ function makeAccess(rowsBySql = {}) {
 
 const ROLE_SQL = 'SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2';
 const TASK_SQL = 'SELECT id, user_id, owner_id, project_id FROM tasks WHERE id = $1';
+const ACTIVE_USER_SQL = 'SELECT id FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL FOR SHARE';
 
 test('project capabilities match the owner, editor, viewer and outsider policy', async () => {
   const expected = {
@@ -71,6 +72,13 @@ test('project access handles missing IDs and project membership roles', async ()
   assert.equal(await empty.canEditProjectTasks(emptyQ, 'u1', 'missing'), false);
   assert.equal(await empty.canManageProject(emptyQ, 'u1', 'missing'), false);
   assert.deepEqual(await empty.projectIdsFor(emptyQ, 'u1'), []);
+  const { access: inactive, q: inactiveQ } = makeAccess({ [ACTIVE_USER_SQL]: [] });
+  assert.equal(await inactive.authorize(inactiveQ, {
+    userId: 'u1', action: 'project.read', resource: { type: 'project', id: 'p1' },
+  }), false);
+  assert.equal(await inactive.authorize(inactiveQ, {
+    userId: 'u1', action: 'task.edit', resource: { type: 'task', id: 't1' },
+  }), false);
 });
 
 test('project access resolves task owner, project member and detached task rules', async () => {
@@ -125,6 +133,7 @@ test('shared authorization policy covers project and task action decisions', asy
   let projectRole = 'owner';
   let task = { id: 't1', user_id: 'owner', owner_id: 'owner', project_id: 'p1' };
   const q = { async query(sql, params) {
+    if (sql === ACTIVE_USER_SQL) return { rows: [{ id: params[0] }] };
     if (sql === ROLE_SQL) return { rows: projectRole && params[1] !== 'outsider' ? [{ role: projectRole }] : [] };
     if (sql === TASK_SQL) return { rows: task ? [task] : [] };
     return { rows: [] };
@@ -256,7 +265,8 @@ test('task capabilities match policy actions for owner, editor, viewer and task 
     'task.attachment.upload', 'worklog.create'];
   for (const [userId, role, taskOwner, expected] of cases) {
     const task = { id: 't1', user_id: taskOwner, owner_id: taskOwner, project_id: 'p1' };
-    const q = { async query(sql) {
+    const q = { async query(sql, params) {
+      if (sql === ACTIVE_USER_SQL) return { rows: [{ id: params[0] }] };
       if (sql === TASK_SQL) return { rows: [task] };
       if (sql === ROLE_SQL) return { rows: role ? [{ role }] : [] };
       return { rows: [] };

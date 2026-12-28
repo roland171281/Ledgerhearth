@@ -14,13 +14,13 @@ function installUserRepoFn01(__ctx) {
 
     async function lockUserProjects(tx, userId) {
       const memberships = await tx.query(
-        "SELECT project_id FROM project_members WHERE user_id = $1 AND role = 'owner' ORDER BY project_id", [userId]
+        'SELECT project_id, role FROM project_members WHERE user_id = $1 ORDER BY project_id', [userId]
       );
       const projectIds = memberships.rows.map((row) => row.project_id);
       for (const projectId of projectIds) {
         await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
       }
-      return projectIds;
+      return memberships.rows.filter((row) => row.role === 'owner').map((row) => row.project_id);
     }
 
     async function assertActiveProjectOwnersRemain(tx, userId, projectIds) {

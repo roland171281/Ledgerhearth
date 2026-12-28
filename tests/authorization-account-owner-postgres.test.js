@@ -202,6 +202,13 @@ test('PostgreSQL serializes account deactivation and deletion against project ow
     const createdProjectId = await assertProjectCreationOwnerRace(store, db, createFirst, appName, true);
     if (createdProjectId) projects.push(createdProjectId);
     assert.equal(await assertProjectCreationOwnerRace(store, db, deactivateFirst, appName, false), null);
+    const ownerlessProject = await store.createProject(owner.id, { name: `Ownerless editor ${suffix}` });
+    const orphanEditor = await store.createUser({ username: `acct-orphan-editor-${suffix}`, password: 'StrongPass!234' });
+    users.push(orphanEditor.id);
+    projects.push(ownerlessProject.id);
+    await store.addMember(owner.id, ownerlessProject.id, { username: orphanEditor.username, role: 'editor' });
+    await db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [ownerlessProject.id, owner.id]);
+    assert.equal((await store.setUserActive(orphanEditor.id, false)).is_active, false);
   } finally {
     if (projects.length) await db.query('DELETE FROM projects WHERE id = ANY($1::text[])', [projects]);
     if (users.length) await db.query('DELETE FROM users WHERE id = ANY($1::text[])', [users]);

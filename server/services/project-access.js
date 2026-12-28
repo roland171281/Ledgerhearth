@@ -24,6 +24,13 @@ const SYSTEM_ACTIONS = Object.freeze([
  * @returns {object} Project and task authorization policy methods.
  */
 function createProjectAccess(db) {
+  async function actorIsActive(q, userId) {
+    const result = await q.query(
+      'SELECT id FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL FOR SHARE', [userId]
+    );
+    return result.rows.length > 0;
+  }
+
   /**
    * Builds the shared SQL predicate for task visibility.
    * @param {string} [taskAlias='t'] Internal task table alias.
@@ -184,6 +191,7 @@ function createProjectAccess(db) {
       if (!PROJECT_ACTIONS.includes(action)) {
         throw new TypeError(`Unsupported project authorization action: ${action}`);
       }
+      if (!(await actorIsActive(q, userId))) return false;
       const role = await roleFor(q, userId, resource.id);
       return projectRoleAllows(role, action);
     }
@@ -191,6 +199,7 @@ function createProjectAccess(db) {
       if (!TASK_ACTIONS.includes(action)) {
         throw new TypeError(`Unsupported task authorization action: ${action}`);
       }
+      if (!(await actorIsActive(q, userId))) return false;
       const task = await taskRow(q, resource.id);
       if (!task) return false;
       const role = await taskRole(q, userId, task);
