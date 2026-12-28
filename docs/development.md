@@ -168,8 +168,9 @@ fully covered control case. The whole-application aggregate remains
 informational and has no percentage threshold. A separate PostgreSQL 17 CI
 service runs three authorization PostgreSQL suites, including first-admin setup
 serialization against other user creation, task deletion and work-log writes,
-project-member revocation including project- and task-bound attachment uploads, opposing
-project moves, and last-owner invariants under real lock contention.
+project-member revocation including task creation, editor-role demotion, project-time association, and
+project- and task-bound attachment uploads, opposing project moves, and last-owner
+invariants under real lock contention.
 Its coverage data is collected into the shared `coverage/tmp` directory used
 by both reports; it adds no files to the twelve-file focused include list. The
 operator-only owner remediation module is part of that strict metric list.

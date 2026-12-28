@@ -57,7 +57,7 @@ These commits are completed work and must not be reopened without a new defect o
 
 ## Remaining work
 
-1. Complete deterministic deactivation/revocation races across every protected mutation class, then execute the PostgreSQL 17 suite. The suite now checks project- and task-bound attachment uploads against membership removal in both lock orders. Current-document/MCP typed-link projection and actor/resource-bound preservation for unchanged redacted saves are now covered. History/trash typed-link redaction, per-method unauthenticated route contracts, resource-specific denial assertions, resource-free SSE refresh, and non-revivable bearer tokens are also covered.
+1. Complete deterministic deactivation/revocation races across every protected mutation class, then execute the PostgreSQL 17 suite. The suite now checks task creation, project-time association, and project description writes against membership removal or editor-role demotion; task deletion against account deactivation; and project- and task-bound attachment uploads against membership removal in both lock orders. Current-document/MCP typed-link projection and actor/resource-bound preservation for unchanged redacted saves are now covered. History/trash typed-link redaction, per-method unauthenticated route contracts, resource-specific denial assertions, resource-free SSE refresh, and non-revivable bearer tokens are also covered.
 2. Keep migration/backfill, legacy attachment-cache transition, and grandfathered lifecycle compatibility work in the linked lifecycle follow-up; they are outside the remaining central-policy matrix cells.
 
 ## Acceptance criteria

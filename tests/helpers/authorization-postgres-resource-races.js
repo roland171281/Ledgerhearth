@@ -148,6 +148,70 @@ async function assertTaskFieldUpdateRevocation({ store, db, project, owner, work
     if (!writeFirst) assert.deepEqual(after, before);
     else assert.equal(after.history.length, before.history.length + 1);
   }
+  await assertTaskCreateRevocationOrders({ store, db, project, owner, worker, applicationName, queue });
+}
+
+async function assertTaskCreateRevocationOrders({ store, db, project, owner, worker, applicationName, queue }) {
+  for (const createFirst of [true, false]) {
+    await ensureProjectEditor(store, db, project, owner, worker);
+    const title = `Task create race ${createFirst}`;
+    const create = () => store.createTask(worker.id, { title, projectId: project.id });
+    const remove = () => store.removeMember(owner.id, project.id, worker.id);
+    const results = await queue(db, project.id, applicationName, createFirst ? [create, remove] : [remove, create]);
+    const created = results[createFirst ? 0 : 1];
+    const revoked = results[createFirst ? 1 : 0];
+    if (createFirst) {
+      assert.equal(created.status, 'fulfilled');
+      assert.equal(revoked.reason?.code, 'PROJECT_MEMBER_HAS_TASKS');
+      const state = await captureTaskRows(db, created.value.id);
+      assert.equal(state.tasks[0].title, title);
+      assert.equal(state.history.at(-1).action, 'create');
+      await store.updateTask(owner.id, created.value.id, { ownerId: owner.id });
+    } else {
+      assert.equal(revoked.value, true);
+      assert.equal(created.reason?.status, 404);
+      assert.equal(created.reason?.code, 'NOT_FOUND');
+      const rows = await db.query('SELECT id FROM tasks WHERE title = $1', [title]);
+      assert.deepEqual(rows.rows, []);
+    }
+  }
+}
+
+async function ensureProjectEditor(store, db, project, owner, worker) {
+  const member = await db.query('SELECT 1 FROM project_members WHERE project_id = $1 AND user_id = $2', [project.id, worker.id]);
+  if (member.rows.length) return store.updateMember(owner.id, project.id, worker.id, { role: 'editor' });
+  return store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
+}
+
+/** Check project editor writes against role demotion to viewer in both orders. */
+async function assertProjectWriteDemotionOrders({ store, db, project, owner, worker, applicationName, queue }) {
+  for (const writeFirst of [true, false]) {
+    await ensureProjectEditor(store, db, project, owner, worker);
+    const description = `Project description race ${writeFirst}`;
+    const beforeProject = await db.query('SELECT * FROM projects WHERE id = $1', [project.id]);
+    const beforeHistory = await db.query('SELECT * FROM project_history WHERE project_id = $1 ORDER BY rev', [project.id]);
+    const write = () => store.updateProject(worker.id, project.id, { description }, `race-project-write-${writeFirst}`);
+    const demote = () => store.updateMember(owner.id, project.id, worker.id, { role: 'viewer' });
+    const results = await queue(db, project.id, applicationName, writeFirst ? [write, demote] : [demote, write]);
+    const changed = results[writeFirst ? 0 : 1];
+    const demoted = results[writeFirst ? 1 : 0];
+    assert.equal(demoted.status, 'fulfilled');
+    assert.equal(demoted.value?.role, 'viewer');
+    assert.equal(changed.status, writeFirst ? 'fulfilled' : 'rejected');
+    if (writeFirst) assert.equal(changed.value?.description, description);
+    else {
+      assert.equal(changed.reason.status, 403);
+      assert.equal(changed.reason.code, 'PROJECT_FORBIDDEN');
+    }
+    const afterProject = await db.query('SELECT * FROM projects WHERE id = $1', [project.id]);
+    const afterHistory = await db.query('SELECT * FROM project_history WHERE project_id = $1 ORDER BY rev', [project.id]);
+    if (writeFirst) assert.equal(afterHistory.rows.length, beforeHistory.rows.length + 1);
+    else {
+      assert.deepEqual(afterProject.rows, beforeProject.rows);
+      assert.deepEqual(afterHistory.rows, beforeHistory.rows);
+    }
+  }
+  await store.removeMember(owner.id, project.id, worker.id);
 }
 
 /** Check task-owner writes against account deactivation in both orders. */
@@ -189,6 +253,29 @@ async function assertPersonalTaskDeactivationOrders({ store, db, worker, applica
     else assert.deepEqual(after, before);
     await store.setUserActive(worker.id, true);
   }
+  await assertPersonalTaskDeleteDeactivationOrders({ store, db, worker, applicationName });
+}
+
+async function assertPersonalTaskDeleteDeactivationOrders({ store, db, worker, applicationName }) {
+  for (const deleteFirst of [true, false]) {
+    const task = await store.createTask(worker.id, { title: `Personal delete ${deleteFirst}` });
+    const before = await captureTaskRows(db, task.id);
+    const remove = () => store.deleteTask(worker.id, task.id);
+    const deactivate = () => store.setUserActive(worker.id, false);
+    const results = await queueUnderUserRowLock(db, worker.id, applicationName,
+      deleteFirst ? [remove, deactivate] : [deactivate, remove]);
+    const deletion = results[deleteFirst ? 0 : 1];
+    const disabled = results[deleteFirst ? 1 : 0];
+    assert.equal(disabled.value?.is_active, false);
+    assert.equal(deletion.value, deleteFirst);
+    const after = await captureTaskRows(db, task.id);
+    if (deleteFirst) {
+      assert.deepEqual(after.tasks, []);
+      assert.equal(after.history.length, before.history.length + 1);
+      assert.equal(after.history.at(-1).action, 'delete');
+    } else assert.deepEqual(after, before);
+    await store.setUserActive(worker.id, true);
+  }
 }
 
 module.exports = {
@@ -196,5 +283,6 @@ module.exports = {
   assertSubtaskOrderRevocation,
   assertWorkLogUpdateRevocation,
   assertTaskFieldUpdateRevocation,
+  assertProjectWriteDemotionOrders,
   assertTaskWriteDeactivationOrders,
 };
