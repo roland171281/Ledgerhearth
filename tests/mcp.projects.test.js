@@ -344,3 +344,33 @@ test('MCP stdio matrix: administrator cannot read another user private project d
     assert.doesNotMatch(result.content[0].text, /Private stdio (project|page|task)/);
   }
 });
+
+test('MCP stdio matrix: editor can update description but not owner project fields', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const owner = createCookieClient(srv.baseUrl);
+  assert.equal((await owner('POST', '/api/auth/setup', { username: 'page-owner', password: 'secret' })).status, 201);
+  await srv.store.createUser({ username: 'page-editor', password: 'secret' });
+  const project = await owner('POST', '/api/projects', { name: 'Owner project', description: 'Original' });
+  assert.equal((await owner('POST', `/api/projects/${project.data.id}/members`, {
+    username: 'page-editor', role: 'editor',
+  })).status, 201);
+  const editor = createCookieClient(srv.baseUrl);
+  assert.equal((await editor('POST', '/api/auth/login', { username: 'page-editor', password: 'secret' })).status, 200);
+  const token = await editor('POST', '/api/auth/tokens', { label: 'MCP editor' });
+  const mcp = startMcpClient({ apiUrl: srv.baseUrl, apiToken: token.data.token });
+  t.after(() => mcp.close());
+  await mcp.call('initialize', { protocolVersion: '2024-11-05' });
+
+  const description = await mcp.callTool('update_project', {
+    project_id: project.data.id, description: 'Editor description',
+  });
+  assert.notEqual(description.isError, true);
+  const mixed = await mcp.callTool('update_project', {
+    project_id: project.data.id, name: 'Denied rename', description: 'Must not persist',
+  });
+  assert.equal(mixed.isError, true);
+  assert.match(mixed.content[0].text, /^Fehler: /);
+  const persisted = await owner('GET', `/api/projects/${project.data.id}`);
+  assert.deepEqual([persisted.data.name, persisted.data.description], ['Owner project', 'Editor description']);
+});

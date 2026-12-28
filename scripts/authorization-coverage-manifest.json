@@ -65,7 +65,7 @@
     },
     {
       "source": "server/services/project-access.js",
-      "tests": ["tests/project-access.unit.test.js", "tests/task-owner-policy.unit.test.js", "tests/admin-policy.unit.test.js", "tests/api.admin.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js", "tests/api.task-capabilities.test.js", "tests/api.task-owner-capabilities.test.js", "tests/api.project-page-read-policy.test.js", "tests/ui.project-comments.e2e.test.js", "tests/task-assignment-policy.unit.test.js"],
+      "tests": ["tests/project-access.unit.test.js", "tests/project-access-matrix.unit.test.js", "tests/task-owner-policy.unit.test.js", "tests/admin-policy.unit.test.js", "tests/api.admin.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js", "tests/api.task-capabilities.test.js", "tests/api.task-owner-capabilities.test.js", "tests/api.project-page-read-policy.test.js", "tests/ui.project-comments.e2e.test.js", "tests/task-assignment-policy.unit.test.js"],
       "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior.",
       "cases": [
         {
@@ -106,6 +106,16 @@
         {
           "id": "policy.project-task.denies",
           "test": "shared authorization policy covers project and task action decisions",
+          "decision": "deny"
+        },
+        {
+          "id": "policy.project-task.exhaustive-role-matrix-allow",
+          "test": "shared policy matches every system/project/task role and action matrix cell",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.project-task.exhaustive-role-matrix-deny",
+          "test": "shared policy matches every system/project/task role and action matrix cell",
           "decision": "deny"
         },
         {
@@ -507,6 +517,7 @@
         "tests/api.admin.test.js",
         "tests/api.auth.test.js",
         "tests/mcp.http.test.js",
+        "tests/sse.api.test.js",
         "tests/api.misc.test.js"
       ],
       "rationale": "Protected transport dispatch and resource-free global refresh events are exercised through HTTP suites.",
@@ -514,6 +525,11 @@
         {
           "id": "sse.resource-free-refresh",
           "test": "SSE: erfordert Auth und sendet data-changed Events (ohne Echo an eigenen Client)",
+          "decision": "deny"
+        },
+        {
+          "id": "sse.project-revocation.resource-free-refresh",
+          "test": "SSE API sends a resource-free refresh after project membership revocation",
           "decision": "deny"
         },
         {
@@ -538,6 +554,7 @@
         { "id": "auth.bearer.inactive-deleted", "test": "auth matrix: inactive or deleted bearer identity denies", "decision": "deny" },
         { "id": "auth.cookie.valid", "test": "auth matrix: valid signed cookie allows the active matching session version", "decision": "allow" },
         { "id": "auth.cookie.unknown-user", "test": "auth matrix: signed cookie for an unknown user denies", "decision": "deny" },
+        { "id": "auth.protected-route-method-inventory", "test": "Auth matrix: protected REST methods require authentication before lookup", "decision": "deny" },
         { "id": "auth.cookie.invalid-state", "test": "auth matrix: expired, tampered, stale, inactive, or deleted cookie denies", "decision": "deny" },
         { "id": "auth.rest.unauthenticated", "test": "Auth matrix: unauthenticated REST denial has stable shape and no task side effect", "decision": "deny" },
         { "id": "auth.mcp.password-gate", "test": "MCP HTTP matrix: forced password change blocks tool dispatch without domain writes", "decision": "deny" }
@@ -574,6 +591,7 @@
         "tests/api.task-owner-capabilities.test.js",
         "tests/api.admin.test.js",
         "tests/api.tags.test.js",
+        "tests/mcp.authorization-matrix.test.js",
         "tests/authorization-postgres.test.js"
       ],
       "rationale": "Task read projections, shared-task access, and private historical diary projection are integration assertions in these suites.",
@@ -621,6 +639,11 @@
         {
           "id": "worklog.revoked-member-detached-diary-projection",
           "test": "Authorization matrix: revoked project members retain diary hours without task navigation IDs",
+          "decision": "deny"
+        },
+        {
+          "id": "state.mcp.detached-task-owner-project-redaction",
+          "test": "MCP stdio matrix: detached task owner sees task without hidden project metadata",
           "decision": "deny"
         }
       ]
@@ -1005,7 +1028,8 @@
         "tests/api.admin.test.js",
         "tests/api.project-sharing.test.js",
         "tests/api.project-lifecycle-authorization.test.js",
-        "tests/api.project-management-authorization.test.js"
+        "tests/api.project-management-authorization.test.js",
+        "tests/sse.api.test.js"
       ],
       "rationale": "Project lifecycle, sharing, and history route permissions are checked through API requests.",
       "cases": [
@@ -1027,6 +1051,11 @@
         {
           "id": "project.route.admin-comments-hidden",
           "test": "Authorization matrix: administrator cannot read or create private project comments",
+          "decision": "deny"
+        },
+        {
+          "id": "project.member.revoke-resource-free-refresh",
+          "test": "SSE API sends a resource-free refresh after project membership revocation",
           "decision": "deny"
         }
       ]
@@ -1175,12 +1204,14 @@
       "tests": [
         "tests/mcp.test.js",
         "tests/mcp.projects.test.js",
+        "tests/mcp.authorization-matrix.test.js",
         "tests/mcp.http.test.js"
       ],
       "rationale": "MCP tool dispatch uses the shared authenticated API and is exercised in both transports.",
       "cases": [
         { "id": "mcp.http.admin-private-data-isolated", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" },
-        { "id": "mcp.stdio.admin-private-data-isolated", "test": "MCP stdio matrix: administrator cannot read another user private project data", "decision": "deny" }
+        { "id": "mcp.stdio.admin-private-data-isolated", "test": "MCP stdio matrix: administrator cannot read another user private project data", "decision": "deny" },
+        { "id": "mcp.stdio.detached-task-owner-project-redaction", "test": "MCP stdio matrix: detached task owner sees task without hidden project metadata", "decision": "deny" }
       ]
     },
     {
@@ -1193,7 +1224,9 @@
       "rationale": "MCP project operations are exercised for membership and resource access.",
       "cases": [
         { "id": "mcp.project.admin-private-read-denied", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" },
-        { "id": "mcp.project.stdio-admin-private-read-denied", "test": "MCP stdio matrix: administrator cannot read another user private project data", "decision": "deny" }
+        { "id": "mcp.project.stdio-admin-private-read-denied", "test": "MCP stdio matrix: administrator cannot read another user private project data", "decision": "deny" },
+        { "id": "mcp.project.editor-description-allowed", "test": "MCP stdio matrix: editor can update description but not owner project fields", "decision": "allow" },
+        { "id": "mcp.project.editor-mixed-owner-field-denied", "test": "MCP stdio matrix: editor can update description but not owner project fields", "decision": "deny" }
       ]
     },
     {
@@ -1347,11 +1380,32 @@
       "tests": [
         "tests/api.auth.test.js",
         "tests/api.admin.test.js",
+        "tests/user-account-policy.unit.test.js",
         "tests/authorization-account-owner-postgres.test.js",
         "tests/authorization-setup-postgres.test.js"
       ],
       "rationale": "User credential and session operations are exercised by authentication and administration flows.",
       "cases": [
+        {
+          "id": "auth.account.stale-session-token-denied",
+          "test": "user account policy rejects token creation from stale or inactive sessions",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.password-reset.token-creation-race",
+          "test": "PostgreSQL serializes API token creation with password and token revocation",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.deactivation.token-does-not-revive",
+          "test": "Authorization matrix: deactivation permanently revokes bearer tokens across reactivation",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.deactivation.token-creation-race",
+          "test": "PostgreSQL serializes API token creation with account deactivation in both orders",
+          "decision": "deny"
+        },
         {
           "id": "admin.deactivation.last-active-project-owner-denied",
           "test": "admin account removal denies deactivating or deleting a last active project owner",
@@ -1393,11 +1447,27 @@
       "source": "server/repositories/user-repo/user-repo-fn-02.js",
       "tests": [
         "tests/api.admin.test.js",
+        "tests/user-account-policy.unit.test.js",
         "tests/authorization-account-owner-postgres.test.js",
         "tests/mcp.http.test.js"
       ],
       "rationale": "User status, token, and administrative persistence paths are exercised through admin APIs.",
       "cases": [
+        {
+          "id": "auth.token.stale-session-denied",
+          "test": "user account policy rejects token creation from stale or inactive sessions",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.token.creation-revocation-race",
+          "test": "PostgreSQL serializes API token creation with password and token revocation",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.token.creation-serialized-with-deactivation",
+          "test": "PostgreSQL serializes API token creation with account deactivation in both orders",
+          "decision": "deny"
+        },
         {
           "id": "auth.token.denied-call-telemetry",
           "test": "MCP HTTP matrix: denied bearer calls update token telemetry without domain writes",

@@ -60,7 +60,7 @@ function createAuthRoutes({ store, auth, sse, enforceAuthRateLimit }) {
     return false;
   }
 
-  async function handleProtected({ req, res, method, pathname, userId }) {
+  async function handleProtected({ req, res, method, pathname, userId, session }) {
     if (method === 'POST' && pathname === '/api/auth/password') {
       const body = await readJsonBody(req);
       const user = await store.changeUserPassword(userId, body.oldPassword, body.newPassword);
@@ -92,7 +92,7 @@ function createAuthRoutes({ store, auth, sse, enforceAuthRateLimit }) {
 
     if (method === 'POST' && pathname === '/api/auth/tokens') {
       const body = await readJsonBody(req);
-      const created = await store.createApiToken(userId, body.label || 'MCP');
+      const created = await store.createApiToken(userId, body.label || 'MCP', session.user.session_version, session.tokenId);
       sendJson(res, 201, created);
       return true;
     }

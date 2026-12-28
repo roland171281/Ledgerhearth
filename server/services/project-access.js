@@ -1,5 +1,23 @@
 'use strict';
 
+/** @type {readonly string[]} Actions authorized against project resources. */
+const PROJECT_ACTIONS = Object.freeze([
+  'project.read', 'project.pages.read', 'project.comment.read', 'project.editTasks', 'project.manage',
+  'project.attachment.upload', 'project.description.update', 'project.pages.write',
+  'project.comment.create', 'project.comment.update', 'project.comment.delete',
+]);
+/** @type {readonly string[]} Actions authorized against task resources. */
+const TASK_ACTIONS = Object.freeze([
+  'task.read', 'task.history.read', 'task.history.restore', 'task.comment.read', 'task.edit', 'task.move',
+  'task.detach', 'task.transfer', 'task.owner.clear', 'task.delete', 'worklog.create', 'worklog.update',
+  'worklog.delete', 'task.attachment.upload', 'task.comment.create', 'task.comment.update',
+  'task.comment.delete', 'subtask.create', 'subtask.update', 'subtask.delete', 'subtask.reorder',
+]);
+/** @type {readonly string[]} Actions restricted to cookie-authenticated admins. */
+const SYSTEM_ACTIONS = Object.freeze([
+  'system.admin.access', 'system.account.recover', 'system.backup.configure', 'system.backup.read', 'system.backup.start',
+]);
+
 /**
  * Creates shared project membership and task-owner access helpers.
  * @param {object} db Query-capable database handle.
@@ -157,27 +175,20 @@ function createProjectAccess(db) {
   async function authorize(q, { userId, action, resource, authType, actorRole } = {}) {
     if (!userId || !resource?.id) return false;
     if (resource.type === 'system') {
-      if (!['system.admin.access', 'system.account.recover', 'system.backup.configure', 'system.backup.read', 'system.backup.start'].includes(action)) {
+      if (!SYSTEM_ACTIONS.includes(action)) {
         throw new TypeError(`Unsupported system authorization action: ${action}`);
       }
       return authType === 'cookie' && actorRole === 'admin';
     }
     if (resource.type === 'project') {
-      if (!['project.read', 'project.pages.read', 'project.comment.read', 'project.editTasks', 'project.manage', 'project.attachment.upload',
-        'project.description.update', 'project.pages.write', 'project.comment.create',
-        'project.comment.update', 'project.comment.delete'].includes(action)) {
+      if (!PROJECT_ACTIONS.includes(action)) {
         throw new TypeError(`Unsupported project authorization action: ${action}`);
       }
       const role = await roleFor(q, userId, resource.id);
       return projectRoleAllows(role, action);
     }
     if (resource.type === 'task') {
-      const taskActions = ['task.read', 'task.history.read', 'task.history.restore', 'task.comment.read', 'task.edit', 'task.move', 'task.detach',
-        'task.transfer', 'task.owner.clear', 'task.delete',
-        'worklog.create', 'worklog.update', 'worklog.delete', 'task.attachment.upload',
-        'task.comment.create', 'task.comment.update', 'task.comment.delete',
-        'subtask.create', 'subtask.update', 'subtask.delete', 'subtask.reorder'];
-      if (!taskActions.includes(action)) {
+      if (!TASK_ACTIONS.includes(action)) {
         throw new TypeError(`Unsupported task authorization action: ${action}`);
       }
       const task = await taskRow(q, resource.id);
@@ -229,4 +240,4 @@ function createProjectAccess(db) {
     taskCapabilities,
   };
 }
-module.exports = { createProjectAccess };
+module.exports = { createProjectAccess, PROJECT_ACTIONS, TASK_ACTIONS, SYSTEM_ACTIONS };

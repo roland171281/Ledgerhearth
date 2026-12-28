@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const { createDatabase } = require('../server/db');
 const { createStore } = require('../server/store');
 const { createProjectOwnerRemediation } = require('../scripts/project-owner-remediation');
+const { createAuthManager } = require('../server/auth');
 
 const connectionString = process.env.AUTHORIZATION_DATABASE_URL;
 
@@ -203,6 +204,82 @@ test('PostgreSQL serializes account deactivation and deletion against project ow
     assert.equal(await assertProjectCreationOwnerRace(store, db, deactivateFirst, appName, false), null);
   } finally {
     if (projects.length) await db.query('DELETE FROM projects WHERE id = ANY($1::text[])', [projects]);
+    if (users.length) await db.query('DELETE FROM users WHERE id = ANY($1::text[])', [users]);
+    await db.close();
+  }
+});
+
+test('PostgreSQL serializes API token creation with account deactivation in both orders', {
+  skip: !connectionString && process.env.CI !== 'true',
+}, async () => {
+  assert.ok(connectionString, 'AUTHORIZATION_DATABASE_URL must be set in CI');
+  const appName = `ledger-token-deactivation-${process.pid}`;
+  const databaseUrl = new URL(connectionString);
+  databaseUrl.searchParams.set('application_name', appName);
+  const db = createDatabase({ databaseUrl: databaseUrl.toString() });
+  const store = createStore(db);
+  const suffix = `${process.pid}-${Date.now()}`;
+  const users = [];
+  try {
+    await db.initSchema();
+    assert.equal(db.getMode(), 'pg', 'token deactivation races require PostgreSQL');
+    for (const tokenFirst of [true, false]) {
+      const user = await store.createUser({ username: `token-race-${tokenFirst}-${suffix}`, password: 'StrongPass!234' });
+      users.push(user.id);
+      const operations = tokenFirst
+        ? [() => store.createApiToken(user.id, 'race'), () => store.setUserActive(user.id, false)]
+        : [() => store.setUserActive(user.id, false), () => store.createApiToken(user.id, 'race')];
+      const results = await queueUnderMembershipLock(db, user.id, appName, operations);
+      const tokenResult = results[tokenFirst ? 0 : 1];
+      const deactivateResult = results[tokenFirst ? 1 : 0];
+      assert.equal(deactivateResult.status, 'fulfilled');
+      assert.equal(tokenResult.status, tokenFirst ? 'fulfilled' : 'rejected');
+      if (!tokenFirst) assert.equal(tokenResult.reason.code, 'USER_INACTIVE');
+      assert.equal(Number((await db.query('SELECT COUNT(*)::int AS count FROM api_tokens WHERE user_id = $1', [user.id])).rows[0].count), 0);
+      await store.setUserActive(user.id, true);
+      if (tokenFirst) assert.equal(await store.getUserByTokenHash(require('../server/auth').hashToken(tokenResult.value.token)), null);
+    }
+  } finally {
+    if (users.length) await db.query('DELETE FROM users WHERE id = ANY($1::text[])', [users]);
+    await db.close();
+  }
+});
+
+test('PostgreSQL serializes API token creation with password and token revocation', {
+  skip: !connectionString && process.env.CI !== 'true',
+}, async () => {
+  assert.ok(connectionString, 'AUTHORIZATION_DATABASE_URL must be set in CI');
+  const appName = `ledger-token-revoke-${process.pid}`;
+  const databaseUrl = new URL(connectionString);
+  databaseUrl.searchParams.set('application_name', appName);
+  const db = createDatabase({ databaseUrl: databaseUrl.toString() });
+  const store = createStore(db);
+  const suffix = `${process.pid}-${Date.now()}`;
+  const users = [];
+  try {
+    await db.initSchema();
+    assert.equal(db.getMode(), 'pg', 'token revocation races require PostgreSQL');
+    for (const revocation of ['password-reset', 'token-revoke']) {
+      for (const tokenFirst of [true, false]) {
+        const user = await store.createUser({ username: `token-${revocation}-${tokenFirst}-${suffix}`, password: 'StrongPass!234' });
+        users.push(user.id);
+        const originalToken = await store.createApiToken(user.id, 'request-auth');
+        const session = await createAuthManager(store).authenticateRequest({
+          headers: { authorization: `Bearer ${originalToken.token}` },
+        });
+        assert.ok(session?.tokenId);
+        const create = () => store.createApiToken(user.id, 'race', session.user.session_version, session.tokenId);
+        const revoke = () => revocation === 'password-reset'
+          ? store.resetUserPassword(user.id, 'NewPass!234') : store.revokeUserTokens(user.id);
+        const results = await queueUnderMembershipLock(db, user.id, appName, tokenFirst ? [create, revoke] : [revoke, create]);
+        const tokenResult = results[tokenFirst ? 0 : 1];
+        assert.equal(results[tokenFirst ? 1 : 0].status, 'fulfilled');
+        assert.equal(tokenResult.status, tokenFirst ? 'fulfilled' : 'rejected');
+        if (tokenResult.status === 'rejected') assert.equal(tokenResult.reason.code, 'AUTH_REQUIRED');
+        assert.equal(Number((await db.query('SELECT COUNT(*)::int AS count FROM api_tokens WHERE user_id = $1', [user.id])).rows[0].count), 0);
+      }
+    }
+  } finally {
     if (users.length) await db.query('DELETE FROM users WHERE id = ANY($1::text[])', [users]);
     await db.close();
   }

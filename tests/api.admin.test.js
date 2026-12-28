@@ -185,6 +185,29 @@ test('Admin: local user lifecycle, roles, sessions, tokens, deletion and audit',
   }
 });
 
+test('Authorization matrix: deactivation permanently revokes bearer tokens across reactivation', async () => {
+  const srv = await startTestServer();
+  try {
+    const { alice } = await setupAdmin(srv);
+    const user = await srv.store.createUser({ username: 'reactivated-user', password: 'secret' });
+    const login = createCookieClient(srv.baseUrl);
+    assert.equal((await login('POST', '/api/auth/login', { username: 'reactivated-user', password: 'secret' })).status, 200);
+    const token = await login('POST', '/api/auth/tokens', { label: 'before-deactivation' });
+    assert.equal(token.status, 201);
+    const bearer = { Authorization: `Bearer ${token.data.token}` };
+    assert.equal((await fetch(`${srv.baseUrl}/api/state`, { headers: bearer })).status, 200);
+
+    assert.equal((await alice('PATCH', `/api/admin/users/${user.id}`, { isActive: false })).status, 200);
+    assert.equal((await fetch(`${srv.baseUrl}/api/state`, { headers: bearer })).status, 401);
+    assert.equal((await alice('PATCH', `/api/admin/users/${user.id}`, { isActive: true })).status, 200);
+    assert.equal((await fetch(`${srv.baseUrl}/api/state`, { headers: bearer })).status, 401);
+    const persistedTokens = await srv.db.query('SELECT id FROM api_tokens WHERE user_id = $1', [user.id]);
+    assert.deepEqual(persistedTokens.rows, []);
+  } finally {
+    await srv.close();
+  }
+});
+
 test('Authorization matrix: non-admin cannot create administrator-managed users', async () => {
   const srv = await startTestServer();
   try {

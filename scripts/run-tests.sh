@@ -65,6 +65,7 @@ FAST_TESTS=(
   tests/architecture.test.js
   tests/api.admin.test.js
   tests/admin-policy.unit.test.js
+  tests/project-access-matrix.unit.test.js
   tests/api.attachments.test.js
   tests/api.auth.test.js
   tests/api.setup-race.test.js
@@ -93,6 +94,7 @@ FAST_TESTS=(
   tests/api.tasks.test.js
   tests/api.version.test.js
   tests/auth-boundary.unit.test.js
+  tests/user-account-policy.unit.test.js
   tests/attachment-repository.unit.test.js
   tests/server-startup.test.js
   tests/auth.unit.test.js
@@ -123,6 +125,7 @@ FAST_TESTS=(
   tests/mcp.test.js
   tests/mcp.search.test.js
   tests/mcp.projects.test.js
+  tests/mcp.authorization-matrix.test.js
   tests/mcp.http.test.js
   tests/migration.test.js
   tests/settings.unit.test.js
@@ -172,9 +175,11 @@ E2E_TESTS=(
 UNIT_TESTS=(
   tests/attachment-repository.unit.test.js
   tests/auth-boundary.unit.test.js
+  tests/user-account-policy.unit.test.js
   tests/auth.unit.test.js
   tests/authorization-coverage.unit.test.js
   tests/project-access.unit.test.js
+  tests/project-access-matrix.unit.test.js
   tests/task-owner-policy.unit.test.js
   tests/admin-policy.unit.test.js
   tests/project-journal-authorization.unit.test.js
@@ -243,6 +248,7 @@ API_TESTS=(
   tests/mcp.test.js
   tests/mcp.search.test.js
   tests/mcp.projects.test.js
+  tests/mcp.authorization-matrix.test.js
   tests/mcp.http.test.js
   tests/migration.test.js
 )

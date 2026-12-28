@@ -1,6 +1,6 @@
 # Central Authorization Policy and Enforced Resource Permissions
 
-Status: IN PROGRESS — accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md). Several implementation slices are already committed; this ticket tracks the remaining central-policy work.
+Status: IN PROGRESS — the system/project/task policy-function matrix and local full coverage gate pass. Integration matrix cells and PostgreSQL 17 branch-protection evidence remain open. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
 Related: [Workspace & Policy Foundation](2026-12-18-workspace-policy-foundation.md).
 
 ## Problem
@@ -53,26 +53,26 @@ These commits are completed work and must not be reopened without a new defect o
 - Link target resolution now requires the shared policy and explicitly authorizes task reads and project/page reads before returning target metadata.
 - Comment, subtask and diary repositories reject truthy but non-callable authorization or lock dependencies at construction.
 - The project repository now rejects incomplete shared-policy injection before exposing its protected methods.
+- System, project, and task policy actions now share an executable actor-role matrix; MCP and REST route-family boundary cases are registered in the strict inventory.
 
 ## Remaining work
 
-1. Audit each currently registered policy source and list the concrete action/resource decisions it owns. Identify duplicated checks that still do not derive from the shared policy.
-2. Complete the applicable actor × action × resource matrix for remaining protected entry points, including store-level calls and state/search/link/MCP paths. Each denial case must assert response shape and persisted side effects at its designated layer. Track the decision-to-test mapping and unresolved cells in [the authorization matrix index](../docs/authorization-policy-matrix.md).
-3. Close remaining REST/MCP/desktop capability and error-contract parity gaps, or record a specific accepted exception with tests and documentation.
-4. Review the current lock order across remaining protected writes and add deterministic PostgreSQL tests only where a real race remains unproven.
-5. Keep the strict coverage manifest synchronized with policy sources and named cases; retain the real C8 negative controls and PostgreSQL CI gate. The central-policy ticket owns the actor/action/resource/state authorization matrix. Lifecycle-specific persistence and compatibility matrices belong to the follow-up ticket.
+1. Add the remaining central-policy integration cells listed in [the matrix index](../docs/authorization-policy-matrix.md): typed-link redaction in saved history/trash documents and deterministic deactivation/revocation races across every protected mutation class. Per-method unauthenticated route contracts, resource-specific denial assertions, resource-free SSE refresh, and non-revivable bearer tokens are now covered.
+2. Run the PostgreSQL 17 authorization contention suites in CI with `AUTHORIZATION_DATABASE_URL` set and preserve the no-fallback behavior. The local environment did not provide that database URL.
+3. Configure and verify the PostgreSQL 17 job as a required status check on `main`. The current GitHub branch-protection lookup returns HTTP 404 (“Branch not protected”).
+4. Keep migration/backfill, legacy attachment-cache transition, and grandfathered lifecycle compatibility work in the linked lifecycle follow-up; they are outside the remaining central-policy matrix cells.
 
 ## Acceptance criteria
 
-- [ ] One mandatory server-side policy defines the applicable actor/action/resource decisions.
-- [ ] Protected routes and store/repository entry points cannot bypass or silently omit that policy.
+- [x] One mandatory server-side policy defines the applicable actor/action/resource decisions.
+- [x] Protected routes and store/repository entry points cannot bypass or silently omit that policy.
 - [ ] Search, links, state, MCP and desktop-facing server paths return the same authorized projection as direct reads.
 - [ ] Protected writes combine resource resolution, authorization and mutation under the documented locking rules.
-- [ ] UI capabilities come from server policy and do not determine authorization.
-- [ ] Every applicable central-policy actor × action × resource × state cell has a named, executed assertion at its designated layer, including denial response shape, persisted side effects, and non-disclosure checks.
-- [ ] Every authorization module in the reviewed strict coverage manifest has 100% statements, branches, functions, and lines; the manifest inventories the policy decision regions and maps them to named tests.
-- [ ] The native C8 gate rejects an unvisited source and an uncovered branch; the focused and whole-application reports use the same fresh per-run data.
+- [x] UI capabilities come from server policy and do not determine authorization.
+- [ ] Every applicable central-policy actor × action × resource × state cell has a named, executed assertion at its designated layer, including denial response shape, persisted side effects, and non-disclosure checks. The policy-function matrix and local full gate pass; the integration cells listed above and PostgreSQL contention execution remain open.
+- [x] Every authorization module in the reviewed strict coverage manifest has 100% statements, branches, functions, and lines; the manifest inventories the policy decision regions and maps them to named tests.
+- [x] The native C8 gate rejects an unvisited source and an uncovered branch; the focused and whole-application reports use the same fresh per-run data.
 - [ ] Required deterministic PostgreSQL race tests prove real lock contention and assert final persisted state in both operation orders where both are applicable.
 - [ ] PostgreSQL 17 authorization tests are a required CI merge check, fail if the configured database is absent or not PostgreSQL 17+, and do not silently fall back to PGlite.
-- [ ] Every original audit finding is resolved or explicitly documented as an accepted policy decision with regression coverage; no applicable case is skipped or excluded without review.
-- [ ] Any intentional compatibility exception is documented and tested.
+- [ ] Every original audit finding is resolved or explicitly documented as an accepted policy decision with regression coverage; no applicable case is skipped or excluded without review. The remaining matrix and lifecycle compatibility items are listed in their linked tickets.
+- [x] Any intentional compatibility exception is documented and tested.

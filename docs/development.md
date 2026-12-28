@@ -176,10 +176,13 @@ operator-only owner remediation module is part of that strict metric list.
 Local runs skip the PostgreSQL suite when `AUTHORIZATION_DATABASE_URL` is
 unset; CI fails with a clear assertion if the variable is missing. Set it to a
 PostgreSQL 17 database to run it locally.
-The decision-level authorization coverage index and its remaining matrix gates
-are tracked in [Central Authorization Policy Matrix](authorization-policy-matrix.md).
-The index is not a completion claim; lifecycle persistence and compatibility
-checks remain tracked in the linked lifecycle follow-up ticket.
+The authorization matrix index records the exhaustive system/project/task
+policy-action tests and route-level allow/deny evidence in
+[Central Authorization Policy Matrix](authorization-policy-matrix.md). The
+local full gate passed on 2026-12-28. PostgreSQL 17 contention execution and
+the GitHub required-status-check setting remain external completion gates;
+lifecycle persistence and compatibility work stays in the linked follow-up
+ticket.
 
 Remote MCP is covered by `tests/mcp.http.test.js` (Streamable HTTP handshake,
 tools, per-user isolation, revoked tokens). Local stdio MCP is covered by

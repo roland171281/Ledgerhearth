@@ -157,19 +157,23 @@ function installUserRepoFn01(__ctx) {
   
   
     async function changeUserPassword(userId, oldPassword, newPassword) {
-      const r = await __ctx.db.query('SELECT id, password_hash, deleted_at FROM users WHERE id = $1', [userId]);
-      const row = r.rows[0];
-      if (!row || row.deleted_at) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
-      if (row.password_hash && !__ctx.verifyPassword(oldPassword, row.password_hash)) {
-        throw new __ctx.HttpError(400, __ctx.ERROR_CODES.INVALID_CREDENTIALS, 'Aktuelles Passwort ist falsch');
-      }
       const nextHash = __ctx.hashPassword(newPassword);
-      await __ctx.db.query(
-        `UPDATE users
-         SET password_hash = $1, must_change_password = FALSE, session_version = session_version + 1
-         WHERE id = $2`,
-        [nextHash, userId]
-      );
+      await __ctx.db.transaction(async (tx) => {
+        await __ctx.lockMembershipUsers(tx, [userId]);
+        const r = await tx.query('SELECT password_hash, is_active, deleted_at FROM users WHERE id = $1 FOR UPDATE', [userId]);
+        const row = r.rows[0];
+        if (!row || row.deleted_at) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
+        if (!row.is_active) throw new __ctx.HttpError(401, __ctx.ERROR_CODES.USER_INACTIVE, 'Benutzerkonto ist deaktiviert');
+        if (row.password_hash && !__ctx.verifyPassword(oldPassword, row.password_hash)) {
+          throw new __ctx.HttpError(400, __ctx.ERROR_CODES.INVALID_CREDENTIALS, 'Aktuelles Passwort ist falsch');
+        }
+        await tx.query(
+          `UPDATE users
+           SET password_hash = $1, must_change_password = FALSE, session_version = session_version + 1
+           WHERE id = $2`,
+          [nextHash, userId]
+        );
+      });
       return __ctx.getUserById(userId);
     }
   
@@ -240,6 +244,9 @@ function installUserRepoFn01(__ctx) {
            WHERE id = $2`,
           [nextActive, userId]
         );
+        if (!nextActive && user.is_active) {
+          await tx.query('DELETE FROM api_tokens WHERE user_id = $1', [userId]);
+        }
         return true;
       }).then(() => __ctx.getUserById(userId));
     }
@@ -249,7 +256,8 @@ function installUserRepoFn01(__ctx) {
     async function resetUserPassword(userId, newPassword) {
       const nextHash = __ctx.hashPassword(newPassword);
       return __ctx.db.transaction(async (tx) => {
-        const r = await tx.query('SELECT id, deleted_at FROM users WHERE id = $1', [userId]);
+        await __ctx.lockMembershipUsers(tx, [userId]);
+        const r = await tx.query('SELECT id, deleted_at FROM users WHERE id = $1 FOR UPDATE', [userId]);
         if (!r.rows[0] || r.rows[0].deleted_at) {
           throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Benutzer nicht gefunden');
         }
@@ -278,8 +286,11 @@ function installUserRepoFn01(__ctx) {
   
   
     async function revokeUserTokens(userId) {
-      const r = await __ctx.db.query('DELETE FROM api_tokens WHERE user_id = $1', [userId]);
-      return r.rowCount || 0;
+      return __ctx.db.transaction(async (tx) => {
+        await __ctx.lockMembershipUsers(tx, [userId]);
+        const r = await tx.query('DELETE FROM api_tokens WHERE user_id = $1', [userId]);
+        return r.rowCount || 0;
+      });
     }
 
   return { countUsers, countActiveAdmins, lockActiveAdmins, createUser, createInitialAdmin, createUserWithFirstAdminRole, getUserById, getUserByUsername, verifyUserCredentials, verifyUserPassword, changeUserPassword, listUsers, setUserRole, setUserActive, resetUserPassword, revokeUserSessions, revokeUserTokens };

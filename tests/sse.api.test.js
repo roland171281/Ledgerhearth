@@ -87,6 +87,39 @@ test('SSE API delivers same-user mutations to peers and excludes the source clie
   assert.equal(sourceFrame, 'no-frame');
 });
 
+test('SSE API sends a resource-free refresh after project membership revocation', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const setup = await fetch(`${srv.baseUrl}/api/auth/setup`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'sse-owner', password: 'secret' }),
+  });
+  assert.equal(setup.status, 201);
+  const ownerCookie = setup.headers.get('set-cookie').split(';')[0];
+  const owner = createCookieClient(srv.baseUrl);
+  assert.equal((await owner('POST', '/api/auth/login', { username: 'sse-owner', password: 'secret' })).status, 200);
+  const memberRecord = await srv.store.createUser({ username: 'sse-member', password: 'secret' });
+  const project = (await owner('POST', '/api/projects', { name: 'Private revocation project' })).data;
+  assert.equal((await owner('POST', `/api/projects/${project.id}/members`, {
+    username: 'sse-member', role: 'viewer',
+  })).status, 201);
+  const memberLogin = await fetch(`${srv.baseUrl}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'sse-member', password: 'secret' }),
+  });
+  const memberCookie = memberLogin.headers.get('set-cookie').split(';')[0];
+  const ownerReader = await openUserStream(srv.baseUrl, ownerCookie);
+  const memberReader = await openUserStream(srv.baseUrl, memberCookie);
+  t.after(() => Promise.all([ownerReader.cancel(), memberReader.cancel()]));
+  const revoked = await owner('DELETE', `/api/projects/${project.id}/members/${memberRecord.id}`);
+  assert.equal(revoked.status, 200);
+  const frame = new TextDecoder().decode((await memberReader.read()).value);
+  assert.match(frame, /event: data-changed/);
+  const payload = JSON.parse(frame.split('\n').find((line) => line.startsWith('data: ')).slice(6));
+  assert.deepEqual(Object.keys(payload), ['ts']);
+  assert.doesNotMatch(frame, new RegExp(`${project.id}|Private revocation project`));
+});
+
 test('SSE API closes a user stream after account deactivation', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

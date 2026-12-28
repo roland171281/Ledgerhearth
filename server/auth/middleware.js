@@ -16,7 +16,8 @@ function createAuthManager(store, options = {}) {
         const tokenHash = hashToken(raw);
         const user = await store.getUserByTokenHash(tokenHash);
         if (user && user.is_active && !user.deleted_at) {
-          return { user, authType: 'token' };
+          const { apiTokenId, ...safeUser } = user;
+          return { user: safeUser, authType: 'token', ...(apiTokenId ? { tokenId: apiTokenId } : {}) };
         }
       }
       return null;
