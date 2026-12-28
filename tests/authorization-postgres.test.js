@@ -14,7 +14,7 @@ const {
   assertShareCandidateRevocationOrder,
   assertTaskHistoryRevocationOrder,
 } = require('./helpers/authorization-postgres-project-races');
-const { assertAttachmentDeleteOrder } = require('./helpers/authorization-postgres-attachment-races');
+const attachmentRaces = require('./helpers/authorization-postgres-attachment-races');
 const resourceRaces = require('./helpers/authorization-postgres-resource-races');
 
 const connectionString = process.env.AUTHORIZATION_DATABASE_URL;
@@ -340,10 +340,12 @@ test('PostgreSQL serializes task and project authorization races', {
     await assertTaskTransferRevocationOrder(store, db, project, alice, bob, applicationName);
     await assertWorkLogDeleteOrder(store, db, project, alice.id, bob.id, applicationName, false);
     await assertWorkLogDeleteOrder(store, db, project, alice.id, bob.id, applicationName, true);
-    await assertAttachmentDeleteOrder({ store, db, project, ownerId: alice.id, applicationName,
+    await attachmentRaces.assertAttachmentDeleteOrder({ store, db, project, ownerId: alice.id, applicationName,
       uploadFirst: false, queueUnderTaskLifecycleLock });
-    await assertAttachmentDeleteOrder({ store, db, project, ownerId: alice.id, applicationName,
+    await attachmentRaces.assertAttachmentDeleteOrder({ store, db, project, ownerId: alice.id, applicationName,
       uploadFirst: true, queueUnderTaskLifecycleLock });
+    await attachmentRaces.assertProjectAttachmentUploadRevocationOrders({ store, db, project,
+      owner: alice, worker: bob, applicationName, queueUnderProjectLock });
     await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, false);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, true);

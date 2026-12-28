@@ -55,4 +55,55 @@ async function checkSerialOrder(store, ownerId, project, uploadTask, uploadFirst
   assert.equal(await store.purgeTask(ownerId, task.id), true);
 }
 
-module.exports = { assertAttachmentDeleteOrder };
+/** Verify project attachment uploads serialize with membership removal in both orders. */
+async function assertProjectAttachmentUploadRevocationOrders({
+  store, db, project, owner, worker, applicationName, queueUnderProjectLock,
+}) {
+  for (const uploadFirst of [true, false]) {
+    await ensureProjectEditor(store, db, project, owner, worker);
+    const filename = `project-race-${uploadFirst}.png`;
+    const write = () => store.saveAttachment(worker.id, {
+      filename, mime: 'image/png', buffer: Buffer.from(filename), projectId: project.id,
+    });
+    const remove = () => store.removeMember(owner.id, project.id, worker.id);
+    const before = await projectAttachmentRows(db, project.id);
+    const results = await queueUnderProjectLock(db, project.id, applicationName,
+      uploadFirst ? [write, remove] : [remove, write]);
+    const upload = results[uploadFirst ? 0 : 1];
+    assert.equal(results[uploadFirst ? 1 : 0].value, true);
+    assert.equal(upload.status, uploadFirst ? 'fulfilled' : 'rejected');
+    const after = await projectAttachmentRows(db, project.id);
+    if (uploadFirst) assertProjectAttachmentCreated(after, before, upload.value, worker, project, filename);
+    else {
+      assert.equal(upload.reason.status, 404);
+      assert.equal(upload.reason.code, 'NOT_FOUND');
+      assert.deepEqual(after, before);
+    }
+  }
+  await ensureProjectEditor(store, db, project, owner, worker);
+}
+
+async function ensureProjectEditor(store, db, project, owner, worker) {
+  const membership = await db.query('SELECT 1 FROM project_members WHERE project_id = $1 AND user_id = $2', [project.id, worker.id]);
+  if (membership.rows.length) return store.updateMember(owner.id, project.id, worker.id, { role: 'editor' });
+  return store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
+}
+
+function assertProjectAttachmentCreated(after, before, upload, worker, project, filename) {
+  assert.equal(after.length, before.length + 1);
+  const row = after.find((attachment) => attachment.id === upload?.id);
+  assert.ok(row, 'the successful upload id must be persisted');
+  assert.equal(row.user_id, worker.id);
+  assert.equal(row.project_id, project.id);
+  assert.equal(row.scope_type, 'project');
+  assert.equal(row.filename, filename);
+  assert.equal(row.mime, 'image/png');
+  assert.deepEqual(Buffer.from(row.data), Buffer.from(filename));
+}
+
+async function projectAttachmentRows(db, projectId) {
+  const result = await db.query('SELECT * FROM attachments WHERE project_id = $1 ORDER BY id', [projectId]);
+  return result.rows;
+}
+
+module.exports = { assertAttachmentDeleteOrder, assertProjectAttachmentUploadRevocationOrders };
