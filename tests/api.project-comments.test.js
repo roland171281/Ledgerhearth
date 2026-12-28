@@ -3,7 +3,7 @@
 /** Project comment authorization and visibility tests. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, createCookieClient } = require('./helpers/test-server');
+const { startTestServer, createCookieClient, createLoggedInClient } = require('./helpers/test-server');
 
 async function addProjectMember(srv, owner, projectId, username, role) {
   const user = await srv.store.createUser({ username, password: 'secret' });
@@ -63,6 +63,28 @@ test('Authorization matrix: project comments allow viewer creation but require a
   } finally {
     await srv.close();
   }
+});
+
+test('Authorization matrix: administrator cannot read or create private project comments', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const admin = createCookieClient(srv.baseUrl);
+  assert.equal((await admin('POST', '/api/auth/setup', { username: 'admin', password: 'secret' })).status, 201);
+  const owner = (await createLoggedInClient(srv, { username: 'owner', password: 'secret' })).client;
+  const project = (await owner('POST', '/api/projects', { name: 'Private comments' })).data;
+  const comment = await owner('POST', `/api/projects/${project.id}/comments`, { text: 'Private project note' });
+  assert.equal(comment.status, 201);
+  const ownerState = await owner('GET', '/api/state');
+  assert.equal(ownerState.data.projects.find((item) => item.id === project.id).comments[0].text, 'Private project note');
+  assert.equal((await owner('GET', `/api/projects/${project.id}/history`)).status, 200);
+  const adminState = await admin('GET', '/api/state');
+  assert.equal(adminState.data.projects.some((item) => item.id === project.id), false);
+  const history = await admin('GET', `/api/projects/${project.id}/history`);
+  assert.equal(history.status, 404);
+  assert.equal(history.data.code, 'NOT_FOUND');
+  assertNotFound(await admin('POST', `/api/projects/${project.id}/comments`, { text: 'Admin attempt' }));
+  const rows = await srv.db.query('SELECT text FROM project_comments WHERE project_id = $1', [project.id]);
+  assert.deepEqual(rows.rows.map((row) => row.text), ['Private project note']);
 });
 
 async function assertCommentCannotMutate(client, commentId) {
