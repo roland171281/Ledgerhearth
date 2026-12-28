@@ -29,10 +29,21 @@ function installPagesRepoFn01(__ctx) {
     async function projectPage(q, userId, row) {
       const page = __ctx.mapPage(row);
       if (!__ctx.projectNote || typeof __ctx.links?.resolveLinkTargetFor !== 'function' || !userId) return page;
+      const originalContent = page.content;
       const projected = await __ctx.projectNote(q, userId, `project_page:${page.id}:content`, page.content);
       page.content = projected.note;
       if (projected.preservationToken) page.preservationToken = projected.preservationToken;
-      if (page.contentFormat === 'blocks') page.doc = __ctx.htmlToDoc(page.content);
+      if (page.contentFormat === 'blocks') {
+        page.doc = __ctx.htmlToDoc(page.content);
+        if (projected.preservationToken && typeof __ctx.preservation?.issue === 'function') {
+          page.preservationToken = __ctx.preservation.issue(
+            userId,
+            `project_page:${page.id}:content`,
+            originalContent,
+            __ctx.docToHtml(page.doc)
+          );
+        }
+      }
       return page;
     }
   

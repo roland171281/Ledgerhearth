@@ -33,6 +33,22 @@ test('Authorization matrix: current documents redact hidden links and preserve u
   const preserved = await srv.db.query('SELECT content FROM project_pages WHERE id = $1', [source.id]);
   assert.match(preserved.rows[0].content, new RegExp(target.id));
 
+  const blockSource = (await owner('POST', `/api/projects/${sourceProject.id}/pages`, {
+    title: 'Visible block source', doc: {
+      version: 1,
+      blocks: [{ type: 'paragraph', content: [{ text: 'block label', marks: [{ type: 'link', kind: 'page', pageId: target.id }] }] }],
+    },
+  })).data;
+  const blockRead = await editor('GET', `/api/project-pages/${blockSource.id}`);
+  assert.doesNotMatch(JSON.stringify(blockRead.data), new RegExp(target.id));
+  assert.equal(typeof blockRead.data.preservationToken, 'string');
+  const blockSave = await editor('PATCH', `/api/project-pages/${blockSource.id}`, {
+    doc: blockRead.data.doc, preservationToken: blockRead.data.preservationToken,
+  });
+  assert.equal(blockSave.status, 200);
+  const preservedBlocks = await srv.db.query('SELECT content FROM project_pages WHERE id = $1', [blockSource.id]);
+  assert.match(preservedBlocks.rows[0].content, new RegExp(target.id));
+
   const state = await editor('GET', '/api/state');
   const statePage = state.data.projects.find((project) => project.id === sourceProject.id).pages[0];
   assert.doesNotMatch(JSON.stringify(statePage), new RegExp(target.id));
