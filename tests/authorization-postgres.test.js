@@ -346,6 +346,8 @@ test('PostgreSQL serializes task and project authorization races', {
       uploadFirst: true, queueUnderTaskLifecycleLock });
     await attachmentRaces.assertProjectAttachmentUploadRevocationOrders({ store, db, project,
       owner: alice, worker: bob, applicationName, queueUnderProjectLock });
+    await attachmentRaces.assertTaskAttachmentUploadRevocationOrders({ store, db, project,
+      owner: alice, worker: bob, applicationName, queueUnderProjectLock });
     await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, false);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, true);
