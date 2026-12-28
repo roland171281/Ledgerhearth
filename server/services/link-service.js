@@ -43,6 +43,7 @@ function createLinkService(db, { access } = {}) {
     backfillLinks: __ctx.backfillLinks,
     listTargets: __ctx.listTargets,
     resolveLinkTarget: __ctx.resolveLinkTarget,
+    resolveLinkTargetFor: __ctx.resolveLinkTargetFor,
     listForward: __ctx.listForward,
     listBacklinks: __ctx.listBacklinks,
   };

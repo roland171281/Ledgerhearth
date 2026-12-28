@@ -94,6 +94,11 @@ function installLinkServiceQueries(__ctx) {
     return publicObject(object);
   }
 
+  async function resolveLinkTargetFor(q, userId, type, id) {
+    const object = await readableObject(q, userId, type, id, false);
+    return publicObject(object);
+  }
+
   async function listTargets(userId, { q = '', types = null, limit = 20 } = {}) {
     const query = String(q || '').trim().slice(0, 200);
     const selected = types && types.length ? types.map(__ctx.assertObjectType) : [...__ctx.OBJECT_TYPES];
@@ -200,7 +205,7 @@ function installLinkServiceQueries(__ctx) {
     return links;
   }
 
-  return { objectExists, readableObject, publicObject, resolveLinkTarget, listTargets, listForward, listBacklinks };
+  return { objectExists, readableObject, publicObject, resolveLinkTarget, resolveLinkTargetFor, listTargets, listForward, listBacklinks };
 }
 
 module.exports = { installLinkServiceQueries };

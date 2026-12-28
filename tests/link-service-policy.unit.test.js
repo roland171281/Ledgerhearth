@@ -22,10 +22,13 @@ test('link targets dispatch exact task, project, and page read actions', async (
   await links.resolveLinkTarget('reader', 'task', 't1');
   await links.resolveLinkTarget('reader', 'project', 'p1');
   await links.resolveLinkTarget('reader', 'project_page', 'page1');
+  assert.equal((await links.resolveLinkTargetFor(db, 'reader', 'task', 't1')).id, 't1');
   assert.deepEqual(requests, [
     { userId: 'reader', action: 'task.read', resource: { type: 'task', id: 't1' } },
     { userId: 'reader', action: 'project.read', resource: { type: 'project', id: 'p1' } },
     { userId: 'reader', action: 'project.read', resource: { type: 'project', id: 'p1' } },
     { userId: 'reader', action: 'project.read', resource: { type: 'project', id: 'p2' } },
+    { userId: 'reader', action: 'task.read', resource: { type: 'task', id: 't1' } },
+    { userId: 'reader', action: 'project.read', resource: { type: 'project', id: 'p1' } },
   ]);
 });

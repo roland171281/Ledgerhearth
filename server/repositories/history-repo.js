@@ -2,6 +2,7 @@
 
 const { uid } = require('../domain');
 const { ERROR_CODES, HttpError } = require('../errors');
+const { createHistoryDocumentProjector } = require('./history-document-projection');
 const {
   HISTORY_COALESCE_MS,
   parseJsonCol,
@@ -16,15 +17,16 @@ const {
 /**
  * Creates task-history persistence and applies shared project visibility.
  * @param {object} db Query-capable database handle.
- * @param {{access: {authorize: Function, projectIdsFor: Function, lockTaskAccessTx: Function}}} dependencies Central access policy.
+ * @param {{access: {authorize: Function, projectIdsFor: Function, lockTaskAccessTx: Function}, links: {resolveLinkTargetFor: Function}}} dependencies Central access and typed-link projection.
  * @returns {object} History and trash repository methods.
- * @throws {TypeError} When shared authorization, visibility, or task locking is missing.
+ * @throws {TypeError} When shared authorization, visibility, task locking, or link projection is missing.
  */
-function createHistoryRepo(db, { access } = {}) {
+function createHistoryRepo(db, { access, links } = {}) {
   if (typeof access?.authorize !== 'function' || typeof access?.projectIdsFor !== 'function' ||
-      typeof access?.lockTaskAccessTx !== 'function') {
-    throw new TypeError('History repository requires the shared authorization and visibility policy.');
+      typeof access?.lockTaskAccessTx !== 'function' || typeof links?.resolveLinkTargetFor !== 'function') {
+    throw new TypeError('History repository requires shared authorization, visibility, locking, and link projection.');
   }
+  const { redactSnapshotDocuments } = createHistoryDocumentProjector(links);
 
   function isPrivateWorkOnlyRevision(changes) {
     const keys = Object.keys(changes);
@@ -202,6 +204,7 @@ function createHistoryRepo(db, { access } = {}) {
           snapshot,
         }];
       });
+      for (const entry of visible) await redactSnapshotDocuments(tx, userId, entry.changes, entry.snapshot);
       return visible.map((entry, index) => ({ ...entry, displayRev: visible.length - index }));
     });
   }
@@ -226,7 +229,7 @@ function createHistoryRepo(db, { access } = {}) {
       [userId]
     );
     const readableIds = await readableProjectIds(db, userId, r.rows.map((row) => parseJsonCol(row.snapshot)));
-    return r.rows.map((row) => {
+    const deleted = r.rows.map((row) => {
       const snapshot = parseJsonCol(row.snapshot);
       if (row.user_id !== userId) {
         snapshot.workDays = [];
@@ -234,6 +237,7 @@ function createHistoryRepo(db, { access } = {}) {
       }
       snapshot.projectId = projectIdForReader(snapshot.projectId, readableIds);
       return {
+        userId: row.user_id,
         taskId: row.task_id,
         historyId: row.id,
         rev: row.user_id === userId ? Number(row.rev) : null,
@@ -245,6 +249,11 @@ function createHistoryRepo(db, { access } = {}) {
         snapshot,
       };
     });
+    for (const entry of deleted) {
+      await redactSnapshotDocuments(db, userId, {}, entry.snapshot);
+      delete entry.userId;
+    }
+    return deleted;
   }
 
   return {

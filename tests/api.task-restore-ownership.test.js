@@ -46,6 +46,60 @@ test('Authorization matrix: task owner without project membership can restore a 
   } finally { await f.srv.close(); }
 });
 
+test('Authorization matrix: history and trash redact hidden typed-link targets', async () => {
+  const f = await transferredTaskFixture();
+  try {
+    const page = await f.alice('POST', `/api/projects/${f.projectId}/pages`, {
+      title: 'Private linked page', content: '<p>Private target</p>',
+    });
+    assert.equal(page.status, 201);
+    const note = `<p>Keep <a href="#page-${page.data.id}" data-page-id="${page.data.id}">visible label</a>` +
+      `<a href="https://example.com" data-page-id="${page.data.id}">external conflict</a>` +
+      `<a data-page-id="${page.data.id}">missing href</a>` +
+      `<a href="#task-${f.taskId}" data-page-id="${page.data.id}">mismatched target</a>` +
+      `<a href="#page-${page.data.id}" href="https://example.com">duplicate href</a>` +
+      `<a href="&#35page-${page.data.id}">semicolonless entity</a>` +
+      `<a href="&num;page-${page.data.id}">named entity</a>` +
+      `<a href="&Tab;#page-${page.data.id}">leading whitespace entity</a>` +
+      `<a href="#pa&#9;ge-${page.data.id}">embedded whitespace entity</a>` +
+      `<a href="&#1;#page-${page.data.id}">leading control entity</a></p>`;
+    const subtaskNote = `<p>Subtask <a href="#page-${page.data.id}" data-page-id="${page.data.id}">nested label</a></p>`;
+    assert.equal((await f.alice('POST', `/api/tasks/${f.taskId}/subtasks`, {
+      title: 'Linked subtask', note: subtaskNote,
+    })).status, 201);
+    assert.equal((await f.alice('PATCH', `/api/tasks/${f.taskId}`, { note })).status, 200);
+    const bobId = (await f.srv.store.getUserByUsername('bob')).id;
+    await f.srv.db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [f.projectId, bobId]);
+
+    const history = await f.bob('GET', `/api/tasks/${f.taskId}/history`);
+    assert.equal(history.status, 200);
+    assert.match(history.data.history[0].snapshot.note, /visible label/);
+    assert.match(history.data.history[0].snapshot.note, /external conflict/);
+    assert.match(history.data.history[0].snapshot.note, /missing href/);
+    assert.match(history.data.history[0].snapshot.note, /mismatched target/);
+    assert.match(history.data.history[0].snapshot.note, /duplicate href/);
+    assert.match(history.data.history[0].snapshot.note, /semicolonless entity/);
+    assert.match(history.data.history[0].snapshot.note, /named entity/);
+    assert.match(history.data.history[0].snapshot.note, /leading whitespace entity/);
+    assert.match(history.data.history[0].snapshot.note, /embedded whitespace entity/);
+    assert.match(history.data.history[0].snapshot.note, /leading control entity/);
+    assert.match(history.data.history[0].snapshot.subtasks.find((item) => item.title === 'Linked subtask').note,
+      /nested label/);
+    assert.doesNotMatch(JSON.stringify(history.data.history), new RegExp(page.data.id));
+    assert.doesNotMatch(JSON.stringify(history.data.history), /data-page-id|href="#page-/);
+
+    assert.equal((await f.bob('DELETE', `/api/tasks/${f.taskId}`)).status, 200);
+    const trash = await f.bob('GET', '/api/trash');
+    assert.equal(trash.status, 200);
+    const deleted = trash.data.deleted.find((entry) => entry.taskId === f.taskId);
+    assert.ok(deleted);
+    assert.match(deleted.snapshot.note, /visible label/);
+    assert.match(deleted.snapshot.subtasks.find((item) => item.title === 'Linked subtask').note, /nested label/);
+    assert.doesNotMatch(JSON.stringify(deleted), new RegExp(page.data.id));
+    assert.doesNotMatch(JSON.stringify(deleted), /data-page-id|href="#page-/);
+  } finally { await f.srv.close(); }
+});
+
 test('Authorization matrix: former task owner cannot restore after ownership transfer', async () => {
   const f = await transferredTaskFixture();
   try {

@@ -1,6 +1,6 @@
 # Central Authorization Policy and Enforced Resource Permissions
 
-Status: IN PROGRESS — the system/project/task policy-function matrix and local full coverage gate pass. Typed-link redaction and cross-class revocation races remain open. The PostgreSQL 17 CI job is required on `main` and passed for `edaeb78`. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
+Status: IN PROGRESS — the system/project/task policy-function matrix and local full coverage gate pass. History/trash typed-link redaction is implemented; current document projections, preservation tokens, and remaining revocation-race cells remain open. The PostgreSQL 17 CI job is required on `main` and passed for `edaeb78`. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
 Related: [Workspace & Policy Foundation](2026-12-18-workspace-policy-foundation.md).
 
 ## Problem
@@ -57,7 +57,7 @@ These commits are completed work and must not be reopened without a new defect o
 
 ## Remaining work
 
-1. Add the remaining central-policy integration cells listed in [the matrix index](../docs/authorization-policy-matrix.md): typed-link redaction in saved history/trash documents and deterministic deactivation/revocation races across every protected mutation class. Per-method unauthenticated route contracts, resource-specific denial assertions, resource-free SSE refresh, and non-revivable bearer tokens are now covered.
+1. Add the remaining central-policy integration cells listed in [the matrix index](../docs/authorization-policy-matrix.md): authorized typed-link projection for current documents/MCP, actor/resource-bound preservation tokens for unchanged redacted document saves, and deterministic deactivation/revocation races across every protected mutation class. History/trash typed-link redaction, per-method unauthenticated route contracts, resource-specific denial assertions, resource-free SSE refresh, and non-revivable bearer tokens are now covered.
 2. Keep migration/backfill, legacy attachment-cache transition, and grandfathered lifecycle compatibility work in the linked lifecycle follow-up; they are outside the remaining central-policy matrix cells.
 
 ## Acceptance criteria

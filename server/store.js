@@ -44,10 +44,10 @@ function composeStoreParts(parts) {
 function createStore(db) {
   const projectAccess = createProjectAccess(db);
   const tags = createTagRepo(db);
-  const history = createHistoryRepo(db, { access: projectAccess });
   const users = createUserRepo(db);
   const projectJournal = createProjectJournalRepo(db, { policy: projectAccess });
   const links = createLinkService(db, { access: projectAccess });
+  const history = createHistoryRepo(db, { access: projectAccess, links });
   const projects = createProjectRepo(db, { journal: projectJournal, access: projectAccess, links });
   // Optional project description pages: owners/editors write, members read, untouched
   // projects keep using projects.description.
