@@ -156,6 +156,42 @@ test('Authorization matrix: link targets hide unreadable project metadata from t
   assert.equal(memberTarget.data.target.projectName, 'Hidden link project');
 });
 
+test('Authorization matrix: administrator cannot resolve or backlink private project pages', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const { alice, bob } = await setupUsers(srv);
+  const project = (await bob('POST', '/api/projects', { name: 'Private link project' })).data;
+  const page = (await bob('POST', `/api/projects/${project.id}/pages`, {
+    title: 'Private link page', content: '<p>Private content</p>',
+  })).data;
+  const source = (await bob('POST', '/api/tasks', {
+    title: 'Private link source', note: `<p><a href="#page-${page.id}">Private page</a></p>`,
+  })).data;
+  const ownerTarget = await bob('GET', `/api/link-targets/resolve?type=project_page&id=${page.id}`);
+  assert.equal(ownerTarget.status, 200);
+  assert.equal(ownerTarget.data.target.id, page.id);
+  const ownerForward = await bob('GET', `/api/links?fromType=task&fromId=${source.id}`);
+  assert.equal(ownerForward.status, 200);
+  assert.equal(ownerForward.data.links.length, 1);
+  assert.equal(ownerForward.data.links[0].target.id, page.id);
+  const ownerBacklinks = await bob('GET', `/api/links/backlinks?toType=project_page&toId=${page.id}`);
+  assert.equal(ownerBacklinks.status, 200);
+  assert.equal(ownerBacklinks.data.links.length, 1);
+  assert.equal(ownerBacklinks.data.links[0].source.id, source.id);
+  const adminTarget = await alice('GET', `/api/link-targets/resolve?type=project_page&id=${page.id}`);
+  assert.equal(adminTarget.status, 404);
+  assert.equal(adminTarget.data.code, 'NOT_FOUND');
+  const targets = await alice('GET', '/api/link-targets?types=project,project_page');
+  assert.equal(targets.status, 200);
+  assert.deepEqual(targets.data.targets, []);
+  const backlinks = await alice('GET', `/api/links/backlinks?toType=project_page&toId=${page.id}`);
+  assert.equal(backlinks.status, 404);
+  assert.equal(backlinks.data.code, 'NOT_FOUND');
+  const forward = await alice('GET', `/api/links?fromType=task&fromId=${source.id}`);
+  assert.equal(forward.status, 404);
+  assert.equal(forward.data.code, 'NOT_FOUND');
+});
+
 test('Links API: revoked targets, cleanup and idempotent backfill', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

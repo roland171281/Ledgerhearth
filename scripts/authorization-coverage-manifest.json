@@ -896,6 +896,16 @@
           "id": "links.targets.named-read-policy-actions",
           "test": "link targets dispatch exact task, project, and page read actions",
           "decision": "allow"
+        },
+        {
+          "id": "links.admin.private-project-denied",
+          "test": "Authorization matrix: administrator cannot resolve or backlink private project pages",
+          "decision": "deny"
+        },
+        {
+          "id": "links.member.private-project-visible",
+          "test": "Authorization matrix: administrator cannot resolve or backlink private project pages",
+          "decision": "allow"
         }
       ]
     },
@@ -1016,7 +1026,19 @@
       "tests": [
         "tests/api.links.test.js"
       ],
-      "rationale": "Link resolution and backlink access are exercised through REST."
+      "rationale": "Link resolution and backlink access are exercised through REST.",
+      "cases": [
+        {
+          "id": "links.route.admin-private-project-denied",
+          "test": "Authorization matrix: administrator cannot resolve or backlink private project pages",
+          "decision": "deny"
+        },
+        {
+          "id": "links.route.member-private-project-visible",
+          "test": "Authorization matrix: administrator cannot resolve or backlink private project pages",
+          "decision": "allow"
+        }
+      ]
     },
     {
       "source": "server/routes/search-routes.js",
