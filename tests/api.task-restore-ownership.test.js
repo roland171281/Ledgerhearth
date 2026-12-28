@@ -25,6 +25,27 @@ test('Authorization matrix: viewer task owner can restore a shared revision', as
   } finally { await f.srv.close(); }
 });
 
+test('Authorization matrix: task owner without project membership can restore a shared revision', async () => {
+  const f = await transferredTaskFixture();
+  try {
+    assert.equal((await f.alice('PATCH', `/api/tasks/${f.taskId}`, { title: 'Later shared change' })).status, 200);
+    const bobId = (await f.srv.store.getUserByUsername('bob')).id;
+    await f.srv.db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [f.projectId, bobId]);
+    const current = await f.bob('GET', `/api/tasks/${f.taskId}`);
+    assert.equal(current.status, 200);
+    assert.equal(current.data.projectId, null);
+    const history = await f.bob('GET', `/api/tasks/${f.taskId}/history`);
+    assert.equal(history.status, 200);
+    assert.equal(history.data.history[0].snapshot.projectId, null);
+    const restored = await f.bob('POST', `/api/tasks/${f.taskId}/restore`, { historyId: f.historyId });
+    assert.equal(restored.status, 200, JSON.stringify(restored.data));
+    assert.equal(restored.data.title, 'Original shared title');
+    assert.equal(restored.data.projectId, null);
+    const persisted = await f.srv.db.query('SELECT project_id FROM tasks WHERE id = $1', [f.taskId]);
+    assert.equal(persisted.rows[0].project_id, f.projectId);
+  } finally { await f.srv.close(); }
+});
+
 test('Authorization matrix: former task owner cannot restore after ownership transfer', async () => {
   const f = await transferredTaskFixture();
   try {
@@ -66,7 +87,7 @@ async function transferredTaskFixture(memberRole = 'editor') {
   assert.equal((await alice('PUT', `/api/tasks/${task.id}/work/2026-12-27`, { hours: 1.25 })).status, 200);
   const bob = createCookieClient(srv.baseUrl);
   assert.equal((await bob('POST', '/api/auth/login', { username: 'bob', password: 'secret' })).status, 200);
-  return { srv, alice, bob, taskId: task.id, historyId: history.rows[0].id };
+  return { srv, alice, bob, taskId: task.id, projectId: project.id, historyId: history.rows[0].id };
 }
 
 async function taskState(db, taskId) {
