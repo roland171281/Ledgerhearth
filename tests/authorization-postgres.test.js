@@ -9,6 +9,8 @@ const {
   assertDayExtraRevocationOrder,
   assertChildRevocationOrder,
   assertProjectCommentMutationRevocationOrders,
+  assertProjectPageMutationRevocationOrders,
+  assertWorkLogDeleteRevocationOrders,
   assertShareCandidateRevocationOrder,
   assertTaskHistoryRevocationOrder,
 } = require('./helpers/authorization-postgres-project-races');
@@ -357,6 +359,8 @@ test('PostgreSQL serializes task and project authorization races', {
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'subtask', true, queueUnderProjectLock);
     await assertProjectCommentMutationRevocationOrders({ store, db, project, owner: alice, worker: bob, applicationName, queueUnderProjectLock });
+    await assertProjectPageMutationRevocationOrders({ store, db, project, owner: alice, worker: bob, applicationName, queueUnderProjectLock });
+    await assertWorkLogDeleteRevocationOrders({ store, db, project, owner: alice, worker: bob, applicationName, queueUnderProjectLock });
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertProjectEditorWriteRevocationOrder(store, db, project, alice, bob, applicationName, 'page', false);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });

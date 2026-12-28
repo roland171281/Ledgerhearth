@@ -166,10 +166,53 @@ async function assertProjectCommentMutationRevocationOrders({ store, db, project
   }
 }
 
+/** Verify project-page update/delete serialize with membership removal in both orders. */
+async function assertProjectPageMutationRevocationOrders({ store, db, project, owner, worker, applicationName, queueUnderProjectLock }) {
+  for (const action of ['update', 'delete']) {
+    for (const writeFirst of [true, false]) {
+      await store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
+      const page = await store.createProjectPage(owner.id, project.id, { title: `Page ${action} ${writeFirst}` });
+      const write = action === 'update'
+        ? () => store.updateProjectPage(worker.id, page.id, { title: 'Updated page' })
+        : () => store.deleteProjectPage(worker.id, page.id);
+      const remove = () => store.removeMember(owner.id, project.id, worker.id);
+      const results = await queueUnderProjectLock(
+        db, project.id, applicationName, writeFirst ? [write, remove] : [remove, write]
+      );
+      assert.equal(results[writeFirst ? 1 : 0].value, true);
+      if (writeFirst) assert.equal(results[0].status, 'fulfilled');
+      const rows = await db.query('SELECT title FROM project_pages WHERE id = $1', [page.id]);
+      assert.equal(rows.rows.length, action === 'delete' && writeFirst ? 0 : 1);
+      if (rows.rows[0]) assert.equal(rows.rows[0].title, action === 'update' && writeFirst ? 'Updated page' : `Page ${action} ${writeFirst}`);
+    }
+  }
+}
+
+/** Verify actor-owned work-log deletion serializes with membership removal in both orders. */
+async function assertWorkLogDeleteRevocationOrders({ store, db, project, owner, worker, applicationName, queueUnderProjectLock }) {
+  const task = await store.createTask(owner.id, { title: 'Work-log membership race', projectId: project.id });
+  for (const writeFirst of [true, false]) {
+    await store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
+    const date = writeFirst ? '2026-12-29' : '2026-12-30';
+    await store.setWorkLog(worker.id, task.id, date, 1.5, 'race-test');
+    const removeLog = () => store.deleteWorkLog(worker.id, task.id, date, 'race-test');
+    const removeMember = () => store.removeMember(owner.id, project.id, worker.id);
+    const results = await queueUnderProjectLock(
+      db, project.id, applicationName, writeFirst ? [removeLog, removeMember] : [removeMember, removeLog]
+    );
+    assert.equal(results[writeFirst ? 0 : 1].value, writeFirst);
+    assert.equal(results[writeFirst ? 1 : 0].value, true);
+    const rows = await db.query('SELECT user_id FROM work_logs WHERE user_id = $1 AND task_id = $2 AND work_date = $3', [worker.id, task.id, date]);
+    assert.equal(rows.rows.length, writeFirst ? 0 : 1);
+  }
+}
+
 module.exports = {
   assertDayExtraRevocationOrder,
   assertChildRevocationOrder,
   assertProjectCommentMutationRevocationOrders,
+  assertProjectPageMutationRevocationOrders,
+  assertWorkLogDeleteRevocationOrders,
   assertShareCandidateRevocationOrder,
   assertTaskHistoryRevocationOrder,
 };
