@@ -1,6 +1,6 @@
 # Central Authorization Policy and Enforced Resource Permissions
 
-Status: IN PROGRESS — the system/project/task policy-function matrix and local full coverage gate pass. Integration matrix cells and PostgreSQL 17 branch-protection evidence remain open. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
+Status: IN PROGRESS — the system/project/task policy-function matrix and local full coverage gate pass. Typed-link redaction and cross-class revocation races remain open. The PostgreSQL 17 CI job is required on `main` and passed for `edaeb78`. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
 Related: [Workspace & Policy Foundation](2026-12-18-workspace-policy-foundation.md).
 
 ## Problem
@@ -58,9 +58,7 @@ These commits are completed work and must not be reopened without a new defect o
 ## Remaining work
 
 1. Add the remaining central-policy integration cells listed in [the matrix index](../docs/authorization-policy-matrix.md): typed-link redaction in saved history/trash documents and deterministic deactivation/revocation races across every protected mutation class. Per-method unauthenticated route contracts, resource-specific denial assertions, resource-free SSE refresh, and non-revivable bearer tokens are now covered.
-2. Run the PostgreSQL 17 authorization contention suites in CI with `AUTHORIZATION_DATABASE_URL` set and preserve the no-fallback behavior. The local environment did not provide that database URL.
-3. Configure and verify the PostgreSQL 17 job as a required status check on `main`. The current GitHub branch-protection lookup returns HTTP 404 (“Branch not protected”).
-4. Keep migration/backfill, legacy attachment-cache transition, and grandfathered lifecycle compatibility work in the linked lifecycle follow-up; they are outside the remaining central-policy matrix cells.
+2. Keep migration/backfill, legacy attachment-cache transition, and grandfathered lifecycle compatibility work in the linked lifecycle follow-up; they are outside the remaining central-policy matrix cells.
 
 ## Acceptance criteria
 
@@ -73,6 +71,6 @@ These commits are completed work and must not be reopened without a new defect o
 - [x] Every authorization module in the reviewed strict coverage manifest has 100% statements, branches, functions, and lines; the manifest inventories the policy decision regions and maps them to named tests.
 - [x] The native C8 gate rejects an unvisited source and an uncovered branch; the focused and whole-application reports use the same fresh per-run data.
 - [ ] Required deterministic PostgreSQL race tests prove real lock contention and assert final persisted state in both operation orders where both are applicable.
-- [ ] PostgreSQL 17 authorization tests are a required CI merge check, fail if the configured database is absent or not PostgreSQL 17+, and do not silently fall back to PGlite.
+- [x] PostgreSQL 17 authorization tests are a required CI merge check, fail if the configured database is absent or not PostgreSQL 17+, and do not silently fall back to PGlite. GitHub branch protection requires `Tests (Node 22 + Chrome)` on `main`; the job uses the PostgreSQL 17 service and sets `AUTHORIZATION_DATABASE_URL`.
 - [ ] Every original audit finding is resolved or explicitly documented as an accepted policy decision with regression coverage; no applicable case is skipped or excluded without review. The remaining matrix and lifecycle compatibility items are listed in their linked tickets.
 - [x] Any intentional compatibility exception is documented and tested.
