@@ -7,8 +7,12 @@
 function installAdminRoutesFn01(__ctx) {
   
     async function assertAdmin(session, userId) {
+      return assertSystemAction(session, userId, 'system.admin.access');
+    }
+
+    async function assertSystemAction(session, userId, action) {
       const allowed = await __ctx.policy.authorize(null, {
-        userId, action: 'system.admin.access',
+        userId, action,
         resource: { type: 'system', id: 'admin' },
         authType: session?.authType, actorRole: session?.user?.role,
       });
@@ -70,7 +74,7 @@ function installAdminRoutesFn01(__ctx) {
       }
     }
 
-  return { assertAdmin, assertNotSelf, audit, assertBackupRequest, assertUpgradeRequest };
+  return { assertAdmin, assertSystemAction, assertNotSelf, audit, assertBackupRequest, assertUpgradeRequest };
 }
 
 module.exports = { installAdminRoutesFn01 };

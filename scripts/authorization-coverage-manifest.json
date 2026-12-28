@@ -119,6 +119,26 @@
           "decision": "deny"
         },
         {
+          "id": "policy.system.backup-actions",
+          "test": "shared policy grants admin access only to cookie-authenticated administrators",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.system.backup-nonadmin-denied",
+          "test": "shared policy grants admin access only to cookie-authenticated administrators",
+          "decision": "deny"
+        },
+        {
+          "id": "policy.system.account-recovery",
+          "test": "shared policy grants admin access only to cookie-authenticated administrators",
+          "decision": "allow"
+        },
+        {
+          "id": "policy.system.account-recovery-nonadmin-denied",
+          "test": "shared policy grants admin access only to cookie-authenticated administrators",
+          "decision": "deny"
+        },
+        {
           "id": "policy.project-ui.capabilities",
           "test": "project capabilities match the owner, editor, viewer and outsider policy",
           "decision": "allow"
@@ -1136,11 +1156,15 @@
       "source": "server/routes/admin/admin-routes-fn-02.js",
       "tests": [
         "tests/api.admin.test.js",
+        "tests/api.system.test.js",
         "tests/sse.api.test.js"
       ],
       "rationale": "Admin actions, account status changes, and admin-only operations are covered by admin API tests.",
       "cases": [
         { "id": "admin.member.create-denied.route", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" },
+        { "id": "admin.account.password-reset-member-denied", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" },
+        { "id": "admin.system.backup-admin-only", "test": "Admin system API: update, backup, and explicit system authorization", "decision": "allow" },
+        { "id": "admin.system.backup-member-denied", "test": "Admin system API: update, backup, and explicit system authorization", "decision": "deny" },
         { "id": "admin.sessions-revoke.closes-sse", "test": "SSE API closes a user stream after administrator session revocation", "decision": "deny" },
         { "id": "admin.tokens-revoke.closes-sse", "test": "SSE API closes a bearer stream after administrator token revocation", "decision": "deny" },
         { "id": "admin.password-reset.closes-sse", "test": "SSE API closes a user stream after administrator password reset", "decision": "deny" }

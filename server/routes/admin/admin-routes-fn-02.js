@@ -83,6 +83,7 @@ function installAdminRoutesFn02(__ctx) {
       }
   
       if (method === 'POST' && (m = pathname.match(/^\/api\/admin\/users\/([^/]+)\/password-reset$/))) {
+        await __ctx.assertSystemAction(session, userId, 'system.account.recover');
         const targetId = __ctx.decodeParam(m[1]);
         __ctx.assertNotSelf(targetId, userId, 'Das eigene Passwort bitte über das Konto ändern');
         const body = await __ctx.readJsonBody(req);
@@ -171,6 +172,7 @@ function installAdminRoutesFn02(__ctx) {
       }
   
       if (method === 'PATCH' && pathname === '/api/admin/system/settings') {
+        await __ctx.assertSystemAction(session, userId, 'system.backup.configure');
         const body = await __ctx.readJsonBody(req);
         let backupDir;
         try {
@@ -188,6 +190,7 @@ function installAdminRoutesFn02(__ctx) {
       }
   
       if (method === 'POST' && pathname === '/api/admin/system/backup') {
+        await __ctx.assertSystemAction(session, userId, 'system.backup.start');
         if (__ctx.enforceUpgradeRateLimit) __ctx.enforceUpgradeRateLimit(req);
         const body = await __ctx.readJsonBody(req);
         const version = __ctx.db ? await __ctx.getVersionInfo(__ctx.db) : null;
@@ -212,6 +215,7 @@ function installAdminRoutesFn02(__ctx) {
       }
   
       if (method === 'GET' && pathname === '/api/admin/system/backup') {
+        await __ctx.assertSystemAction(session, userId, 'system.backup.read');
         if (!__ctx.upgradeClient || !__ctx.upgradeClient.enabled) {
           __ctx.sendJson(res, 200, { enabled: false, job: null });
           return true;

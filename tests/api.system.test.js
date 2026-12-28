@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 const pkg = require('../package.json');
 
-test('Admin system API: version/status and explicit update check', async () => {
+test('Admin system API: update, backup, and explicit system authorization', async () => {
   const calls = [];
   const updateChecker = {
     peek: () => null,
@@ -119,6 +119,13 @@ test('Admin system API: version/status and explicit update check', async () => {
     assert.equal((await bob('GET', '/api/admin/system')).status, 403);
     assert.equal((await bob('POST', '/api/admin/system/update-check')).status, 403);
     assert.equal((await bob('GET', '/api/admin/system/upgrade')).status, 403);
+    const callsBeforeDeniedBackup = upgradeCalls.length;
+    const deniedBackup = await bob('POST', '/api/admin/system/backup', {
+      mode: 'local', password: 'bobpass',
+    }, { 'X-MyTODOS-Confirm': 'backup' });
+    assert.equal(deniedBackup.status, 403);
+    assert.equal(deniedBackup.data.code, 'FORBIDDEN');
+    assert.equal(upgradeCalls.length, callsBeforeDeniedBackup);
   } finally {
     await srv.close();
   }

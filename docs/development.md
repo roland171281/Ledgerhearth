@@ -176,12 +176,14 @@ operator-only owner remediation module is part of that strict metric list.
 Local runs skip the PostgreSQL suite when `AUTHORIZATION_DATABASE_URL` is
 unset; CI fails with a clear assertion if the variable is missing. Set it to a
 PostgreSQL 17 database to run it locally.
-This coverage gate does not complete the separate authorization matrix or all
-persistence assertions in the central authorization ticket.
+The decision-level authorization coverage index and its remaining matrix gates
+are tracked in [Central Authorization Policy Matrix](authorization-policy-matrix.md).
+The index is not a completion claim; lifecycle persistence and compatibility
+checks remain tracked in the linked lifecycle follow-up ticket.
 
 Remote MCP is covered by `tests/mcp.http.test.js` (Streamable HTTP handshake,
-tools, per-user isolation, revoked tokens). Local stdio MCP remains covered by
-`tests/mcp.test.js`.
+tools, per-user isolation, revoked tokens). Local stdio MCP is covered by
+`tests/mcp.test.js` and `tests/mcp.projects.test.js` (per-user isolation).
 
 ### Regression coverage
 

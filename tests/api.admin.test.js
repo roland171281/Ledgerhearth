@@ -195,6 +195,12 @@ test('Authorization matrix: non-admin cannot create administrator-managed users'
     assert.equal(deniedUser.status, 403);
     assert.equal(deniedUser.data.code, 'FORBIDDEN');
     assert.equal((await srv.db.query('SELECT id FROM users WHERE username = $1', ['matrix-intruder'])).rows.length, 0);
+    const deniedReset = await member('POST', `/api/admin/users/${memberId}/password-reset`, { password: 'attacker-reset' });
+    assert.equal(deniedReset.status, 403);
+    assert.equal(deniedReset.data.code, 'FORBIDDEN');
+    assert.equal((await createCookieClient(srv.baseUrl)('POST', '/api/auth/login', {
+      username: 'matrix-bob', password: 'matrix-bob-password',
+    })).status, 200);
     const audit = await srv.db.query(
       'SELECT COUNT(*)::int AS count FROM audit_log WHERE action = $1 AND actor_user_id = $2',
       ['user.create', memberId],

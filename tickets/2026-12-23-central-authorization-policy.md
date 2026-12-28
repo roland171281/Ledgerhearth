@@ -57,7 +57,7 @@ These commits are completed work and must not be reopened without a new defect o
 ## Remaining work
 
 1. Audit each currently registered policy source and list the concrete action/resource decisions it owns. Identify duplicated checks that still do not derive from the shared policy.
-2. Complete the applicable actor × action × resource matrix for remaining protected entry points, including store-level calls and state/search/link/MCP paths. Each denial case must assert response shape and persisted side effects at its designated layer.
+2. Complete the applicable actor × action × resource matrix for remaining protected entry points, including store-level calls and state/search/link/MCP paths. Each denial case must assert response shape and persisted side effects at its designated layer. Track the decision-to-test mapping and unresolved cells in [the authorization matrix index](../docs/authorization-policy-matrix.md).
 3. Close remaining REST/MCP/desktop capability and error-contract parity gaps, or record a specific accepted exception with tests and documentation.
 4. Review the current lock order across remaining protected writes and add deterministic PostgreSQL tests only where a real race remains unproven.
 5. Keep the strict coverage manifest synchronized with policy sources and named cases; retain the real C8 negative controls and PostgreSQL CI gate. The central-policy ticket owns the actor/action/resource/state authorization matrix. Lifecycle-specific persistence and compatibility matrices belong to the follow-up ticket.

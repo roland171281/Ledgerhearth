@@ -157,7 +157,7 @@ function createProjectAccess(db) {
   async function authorize(q, { userId, action, resource, authType, actorRole } = {}) {
     if (!userId || !resource?.id) return false;
     if (resource.type === 'system') {
-      if (action !== 'system.admin.access') {
+      if (!['system.admin.access', 'system.account.recover', 'system.backup.configure', 'system.backup.read', 'system.backup.start'].includes(action)) {
         throw new TypeError(`Unsupported system authorization action: ${action}`);
       }
       return authType === 'cookie' && actorRole === 'admin';
