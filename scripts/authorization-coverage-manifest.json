@@ -1,6 +1,7 @@
 {
   "files": [
     "server/services/project-access.js",
+    "server/services/document-preservation.js",
     "server/repositories/task-repo/task-repo-fn-02.js",
     "server/repositories/project-repo/project-repo-fn-01.js",
     "server/repositories/project-repo/project-repo-fn-02.js",
@@ -16,7 +17,10 @@
   "semanticChecks": [
     {
       "source": "scripts/project-owner-remediation.js",
-      "tests": ["tests/project-owner-remediation.unit.test.js", "tests/authorization-account-owner-postgres.test.js"],
+      "tests": [
+        "tests/project-owner-remediation.unit.test.js",
+        "tests/authorization-account-owner-postgres.test.js"
+      ],
       "rationale": "The one-time direct database repair promotes existing members or adds new owners, serializes with membership changes, and writes an audit event.",
       "cases": [
         {
@@ -53,7 +57,10 @@
     },
     {
       "source": "server/repositories/membership-lock.js",
-      "tests": ["tests/repository-authorization.unit.test.js", "tests/authorization-account-owner-postgres.test.js"],
+      "tests": [
+        "tests/repository-authorization.unit.test.js",
+        "tests/authorization-account-owner-postgres.test.js"
+      ],
       "rationale": "Shared advisory locks and active-actor checks serialize project membership and account changes.",
       "cases": [
         {
@@ -65,7 +72,20 @@
     },
     {
       "source": "server/services/project-access.js",
-      "tests": ["tests/project-access.unit.test.js", "tests/project-access-matrix.unit.test.js", "tests/task-owner-policy.unit.test.js", "tests/admin-policy.unit.test.js", "tests/api.admin.test.js", "tests/api.project-sharing.test.js", "tests/api.project-comments.test.js", "tests/api.task-capabilities.test.js", "tests/api.task-owner-capabilities.test.js", "tests/api.project-page-read-policy.test.js", "tests/ui.project-comments.e2e.test.js", "tests/task-assignment-policy.unit.test.js"],
+      "tests": [
+        "tests/project-access.unit.test.js",
+        "tests/project-access-matrix.unit.test.js",
+        "tests/task-owner-policy.unit.test.js",
+        "tests/admin-policy.unit.test.js",
+        "tests/api.admin.test.js",
+        "tests/api.project-sharing.test.js",
+        "tests/api.project-comments.test.js",
+        "tests/api.task-capabilities.test.js",
+        "tests/api.task-owner-capabilities.test.js",
+        "tests/api.project-page-read-policy.test.js",
+        "tests/ui.project-comments.e2e.test.js",
+        "tests/task-assignment-policy.unit.test.js"
+      ],
       "rationale": "Project membership and task-owner access rules are asserted directly and through shared-project API behavior.",
       "cases": [
         {
@@ -301,8 +321,33 @@
       ]
     },
     {
+      "source": "server/services/document-preservation.js",
+      "tests": [
+        "tests/document-preservation.unit.test.js",
+        "tests/api.task-restore-ownership.test.js"
+      ],
+      "rationale": "Opaque preservation tokens restore unchanged redacted content only for the issuing actor and resource.",
+      "cases": [
+        {
+          "id": "document.preservation.actor-resource-bound",
+          "test": "document preservation tokens restore only unchanged content for their actor and resource",
+          "decision": "deny"
+        }
+      ]
+    },
+    {
       "source": "server/repositories/task-repo/task-repo-fn-02.js",
-      "tests": ["tests/pages-task-authorization.unit.test.js", "tests/api.tasks.test.js", "tests/api.tags.test.js", "tests/api.history.test.js", "tests/api.project-sharing.test.js", "tests/api.task-assignment.test.js", "tests/authorization-postgres.test.js", "tests/task-assignment-policy.unit.test.js"],
+      "tests": [
+        "tests/pages-task-authorization.unit.test.js",
+        "tests/api.tasks.test.js",
+        "tests/api.tags.test.js",
+        "tests/api.history.test.js",
+        "tests/api.project-sharing.test.js",
+        "tests/api.task-assignment.test.js",
+        "tests/authorization-postgres.test.js",
+        "tests/task-assignment-policy.unit.test.js",
+        "tests/api.task-restore-ownership.test.js"
+      ],
       "rationale": "Task write, transfer, delete, and retained lifecycle-ID rules are asserted at repository and API layers.",
       "cases": [
         {
@@ -379,28 +424,80 @@
           "id": "task.labels.shared-independent",
           "test": "Shared task labels do not modify either member personal tag registry",
           "decision": "allow"
+        },
+        {
+          "id": "task.note.hidden-link-preservation-token",
+          "test": "Authorization matrix: history and trash redact hidden typed-link targets",
+          "decision": "allow"
         }
       ]
     },
     {
       "source": "server/repositories/project-repo/project-repo-fn-01.js",
-      "tests": ["tests/repository-authorization.unit.test.js", "tests/project-repo-assignment.unit.test.js", "tests/project-lifecycle-authorization.unit.test.js", "tests/api.project-sharing.test.js", "tests/api.admin.test.js", "tests/authorization-postgres.test.js"],
+      "tests": [
+        "tests/repository-authorization.unit.test.js",
+        "tests/project-repo-assignment.unit.test.js",
+        "tests/project-lifecycle-authorization.unit.test.js",
+        "tests/api.project-sharing.test.js",
+        "tests/api.admin.test.js",
+        "tests/authorization-postgres.test.js"
+      ],
       "rationale": "Project assignment and owner lifecycle decisions are asserted at repository and API layers; PostgreSQL tests serialize editor writes with membership revocation.",
       "cases": [
-        { "id": "project.editor.write-before-revoke", "test": "PostgreSQL serializes task and project authorization races", "decision": "allow" },
-        { "id": "project.editor.write-after-revoke", "test": "PostgreSQL serializes task and project authorization races", "decision": "deny" },
-        { "id": "project.restore-assignment.expected-denials-detach", "test": "project restore assignment detaches only on expected project errors", "decision": "deny" },
-        { "id": "project.assignment.destination-policy", "test": "project assignment uses named read and edit actions after locking the destination", "decision": "deny" },
-        { "id": "project.assignment.locked-policy-actions", "test": "project assignment uses named read and edit actions after locking the destination", "decision": "allow" },
-        { "id": "project.fields.owner-requires-manage-policy", "test": "owner project fields use project.manage under the project lock", "decision": "deny" },
-        { "id": "project.members.manage-policy-action", "test": "project member management uses project.manage after readability", "decision": "deny" },
-        { "id": "project.admin.no-implicit-access", "test": "Authorization matrix: admin role does not grant another user project access", "decision": "deny" },
-        { "id": "project.lifecycle.complete-requires-active-manager", "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first", "decision": "deny" }
+        {
+          "id": "project.editor.write-before-revoke",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "allow"
+        },
+        {
+          "id": "project.editor.write-after-revoke",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
+        },
+        {
+          "id": "project.restore-assignment.expected-denials-detach",
+          "test": "project restore assignment detaches only on expected project errors",
+          "decision": "deny"
+        },
+        {
+          "id": "project.assignment.destination-policy",
+          "test": "project assignment uses named read and edit actions after locking the destination",
+          "decision": "deny"
+        },
+        {
+          "id": "project.assignment.locked-policy-actions",
+          "test": "project assignment uses named read and edit actions after locking the destination",
+          "decision": "allow"
+        },
+        {
+          "id": "project.fields.owner-requires-manage-policy",
+          "test": "owner project fields use project.manage under the project lock",
+          "decision": "deny"
+        },
+        {
+          "id": "project.members.manage-policy-action",
+          "test": "project member management uses project.manage after readability",
+          "decision": "deny"
+        },
+        {
+          "id": "project.admin.no-implicit-access",
+          "test": "Authorization matrix: admin role does not grant another user project access",
+          "decision": "deny"
+        },
+        {
+          "id": "project.lifecycle.complete-requires-active-manager",
+          "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first",
+          "decision": "deny"
+        }
       ]
     },
     {
       "source": "server/repositories/comment-repo.js",
-      "tests": ["tests/project-access.unit.test.js", "tests/api.tasks.test.js", "tests/policy-dependency-validation.unit.test.js"],
+      "tests": [
+        "tests/project-access.unit.test.js",
+        "tests/api.tasks.test.js",
+        "tests/policy-dependency-validation.unit.test.js"
+      ],
       "rationale": "Task comment create, update and delete use distinct policy actions under the task lock, with authorship enforced by the repository.",
       "cases": [
         {
@@ -422,7 +519,12 @@
     },
     {
       "source": "server/repositories/subtask-repo.js",
-      "tests": ["tests/repository-authorization.unit.test.js", "tests/api.tasks.test.js", "tests/policy-dependency-validation.unit.test.js"],
+      "tests": [
+        "tests/repository-authorization.unit.test.js",
+        "tests/api.tasks.test.js",
+        "tests/policy-dependency-validation.unit.test.js",
+        "tests/api.task-restore-ownership.test.js"
+      ],
       "rationale": "Subtask CRUD and reorder use distinct task-scoped policy actions under the parent lifecycle lock.",
       "cases": [
         {
@@ -439,12 +541,23 @@
           "id": "subtask.repository.callable-policy-required",
           "test": "comment, subtask, and diary repositories reject incomplete policy functions",
           "decision": "deny"
+        },
+        {
+          "id": "subtask.note.hidden-link-preservation-token",
+          "test": "Authorization matrix: history and trash redact hidden typed-link targets",
+          "decision": "allow"
         }
       ]
     },
     {
       "source": "server/repositories/attachment-repo.js",
-      "tests": ["tests/attachment-repository.unit.test.js", "tests/api.attachments.test.js", "tests/api.project-sharing.test.js", "tests/api.history.test.js", "tests/authorization-postgres.test.js"],
+      "tests": [
+        "tests/attachment-repository.unit.test.js",
+        "tests/api.attachments.test.js",
+        "tests/api.project-sharing.test.js",
+        "tests/api.history.test.js",
+        "tests/authorization-postgres.test.js"
+      ],
       "rationale": "Attachment storage scope, trash visibility, and purge behavior are exercised directly and through REST.",
       "cases": [
         {
@@ -457,14 +570,32 @@
           "test": "Authorization matrix: administrators cannot read or upload project attachments without membership",
           "decision": "allow"
         },
-        { "id": "attachment.task-bound-purge", "test": "Trash purge deletes the lifecycle only for its deleting actor", "decision": "deny" },
-        { "id": "attachment.task-upload-denied", "test": "Projects sharing: owners, editors, viewers and explicit task owner transfer", "decision": "deny" },
-        { "id": "attachment.purge-race", "test": "PostgreSQL serializes task and project authorization races", "decision": "deny" }
+        {
+          "id": "attachment.task-bound-purge",
+          "test": "Trash purge deletes the lifecycle only for its deleting actor",
+          "decision": "deny"
+        },
+        {
+          "id": "attachment.task-upload-denied",
+          "test": "Projects sharing: owners, editors, viewers and explicit task owner transfer",
+          "decision": "deny"
+        },
+        {
+          "id": "attachment.purge-race",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
+        }
       ]
     },
     {
       "source": "server/repositories/pages-repo/pages-repo-fn-01.js",
-      "tests": ["tests/pages-policy.unit.test.js", "tests/pages-task-authorization.unit.test.js", "tests/api.projects.test.js", "tests/api.project-page-read-policy.test.js"],
+      "tests": [
+        "tests/pages-policy.unit.test.js",
+        "tests/pages-task-authorization.unit.test.js",
+        "tests/api.projects.test.js",
+        "tests/api.project-page-read-policy.test.js",
+        "tests/api.document-link-projection.test.js"
+      ],
       "rationale": "Page access uses explicit shared read/write project actions; creation and update paths are covered in repository and project API tests.",
       "cases": [
         {
@@ -481,6 +612,11 @@
           "id": "pages.policy.actions-direct",
           "test": "pages repository authorizes reads and writes after locking with named project actions",
           "decision": "allow"
+        },
+        {
+          "id": "pages.document.hidden-target-redacted",
+          "test": "Authorization matrix: current documents redact hidden links and preserve unchanged saves",
+          "decision": "deny"
         }
       ]
     },
@@ -490,7 +626,8 @@
         "tests/pages-task-authorization.unit.test.js",
         "tests/api.projects.test.js",
         "tests/api.project-sharing.test.js",
-        "tests/api.project-page-order-authorization.test.js"
+        "tests/api.project-page-order-authorization.test.js",
+        "tests/api.document-link-projection.test.js"
       ],
       "rationale": "Page reorder authorization and atomic rejection of duplicate or foreign IDs are covered at repository and API layers.",
       "cases": [
@@ -508,6 +645,11 @@
           "id": "pages.state.live-membership-filter",
           "test": "pages repositories cover document format conflicts, fallback conversion and DB races",
           "decision": "deny"
+        },
+        {
+          "id": "pages.document.preservation-token",
+          "test": "Authorization matrix: current documents redact hidden links and preserve unchanged saves",
+          "decision": "allow"
         }
       ]
     },
@@ -518,7 +660,8 @@
         "tests/api.auth.test.js",
         "tests/mcp.http.test.js",
         "tests/sse.api.test.js",
-        "tests/api.misc.test.js"
+        "tests/api.misc.test.js",
+        "tests/api.document-link-projection.test.js"
       ],
       "rationale": "Protected transport dispatch and resource-free global refresh events are exercised through HTTP suites.",
       "cases": [
@@ -536,6 +679,11 @@
           "id": "admin.routes.policy-injected",
           "test": "Admin: local user lifecycle, roles, sessions, tokens, deletion and audit",
           "decision": "allow"
+        },
+        {
+          "id": "http.document-preservation-secret-shared",
+          "test": "Authorization matrix: current documents redact hidden links and preserve unchanged saves",
+          "decision": "allow"
         }
       ]
     },
@@ -548,16 +696,56 @@
       ],
       "rationale": "Named bearer and cookie allow/deny cases exercise authentication decisions directly and at the protected API boundary.",
       "cases": [
-        { "id": "auth.bearer.active", "test": "auth matrix: active bearer allows and takes precedence over a valid cookie", "decision": "allow" },
-        { "id": "auth.bearer.scheme-case", "test": "auth matrix: bearer scheme is case-insensitive", "decision": "allow" },
-        { "id": "auth.bearer.invalid", "test": "auth matrix: invalid or empty bearer denies without cookie fallback", "decision": "deny" },
-        { "id": "auth.bearer.inactive-deleted", "test": "auth matrix: inactive or deleted bearer identity denies", "decision": "deny" },
-        { "id": "auth.cookie.valid", "test": "auth matrix: valid signed cookie allows the active matching session version", "decision": "allow" },
-        { "id": "auth.cookie.unknown-user", "test": "auth matrix: signed cookie for an unknown user denies", "decision": "deny" },
-        { "id": "auth.protected-route-method-inventory", "test": "Auth matrix: protected REST methods require authentication before lookup", "decision": "deny" },
-        { "id": "auth.cookie.invalid-state", "test": "auth matrix: expired, tampered, stale, inactive, or deleted cookie denies", "decision": "deny" },
-        { "id": "auth.rest.unauthenticated", "test": "Auth matrix: unauthenticated REST denial has stable shape and no task side effect", "decision": "deny" },
-        { "id": "auth.mcp.password-gate", "test": "MCP HTTP matrix: forced password change blocks tool dispatch without domain writes", "decision": "deny" }
+        {
+          "id": "auth.bearer.active",
+          "test": "auth matrix: active bearer allows and takes precedence over a valid cookie",
+          "decision": "allow"
+        },
+        {
+          "id": "auth.bearer.scheme-case",
+          "test": "auth matrix: bearer scheme is case-insensitive",
+          "decision": "allow"
+        },
+        {
+          "id": "auth.bearer.invalid",
+          "test": "auth matrix: invalid or empty bearer denies without cookie fallback",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.bearer.inactive-deleted",
+          "test": "auth matrix: inactive or deleted bearer identity denies",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.cookie.valid",
+          "test": "auth matrix: valid signed cookie allows the active matching session version",
+          "decision": "allow"
+        },
+        {
+          "id": "auth.cookie.unknown-user",
+          "test": "auth matrix: signed cookie for an unknown user denies",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.protected-route-method-inventory",
+          "test": "Auth matrix: protected REST methods require authentication before lookup",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.cookie.invalid-state",
+          "test": "auth matrix: expired, tampered, stale, inactive, or deleted cookie denies",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.rest.unauthenticated",
+          "test": "Auth matrix: unauthenticated REST denial has stable shape and no task side effect",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.mcp.password-gate",
+          "test": "MCP HTTP matrix: forced password change blocks tool dispatch without domain writes",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -565,13 +753,19 @@
       "tests": [
         "tests/api.project-sharing.test.js",
         "tests/api.project-page-read-policy.test.js",
-        "tests/store.unit.test.js"
+        "tests/store.unit.test.js",
+        "tests/api.document-link-projection.test.js"
       ],
       "rationale": "Store capability wiring and explicit project-page read authorization are covered through the shared-project API and store tests.",
       "cases": [
         {
           "id": "store.project-page-read-policy",
           "test": "Project page reads allow members and conceal pages from outsiders",
+          "decision": "allow"
+        },
+        {
+          "id": "store.document-preservation-wiring",
+          "test": "Authorization matrix: current documents redact hidden links and preserve unchanged saves",
           "decision": "allow"
         }
       ]
@@ -592,7 +786,9 @@
         "tests/api.admin.test.js",
         "tests/api.tags.test.js",
         "tests/mcp.authorization-matrix.test.js",
-        "tests/authorization-postgres.test.js"
+        "tests/authorization-postgres.test.js",
+        "tests/api.task-restore-ownership.test.js",
+        "tests/api.document-link-projection.test.js"
       ],
       "rationale": "Task read projections, shared-task access, and private historical diary projection are integration assertions in these suites.",
       "cases": [
@@ -645,6 +841,16 @@
           "id": "state.mcp.detached-task-owner-project-redaction",
           "test": "MCP stdio matrix: detached task owner sees task without hidden project metadata",
           "decision": "deny"
+        },
+        {
+          "id": "state.task.hidden-typed-links-redacted",
+          "test": "Authorization matrix: history and trash redact hidden typed-link targets",
+          "decision": "deny"
+        },
+        {
+          "id": "state.page.hidden-target-redacted",
+          "test": "Authorization matrix: current documents redact hidden links and preserve unchanged saves",
+          "decision": "deny"
         }
       ]
     },
@@ -658,13 +864,41 @@
       ],
       "rationale": "Live and trash restore plus deleter-only permanent purge are asserted through the history API.",
       "cases": [
-        { "id": "task.live-restore.project-preserved", "test": "Task live revision restore preserves the current project association", "decision": "allow" },
-        { "id": "task.live-restore.current-owner-allowed", "test": "Authorization matrix: current task owner can restore an older shared revision", "decision": "allow" },
-        { "id": "task.live-restore.viewer-owner-allowed", "test": "Authorization matrix: viewer task owner can restore a shared revision", "decision": "allow" },
-        { "id": "task.live-restore.detached-owner-allowed", "test": "Authorization matrix: task owner without project membership can restore a shared revision", "decision": "allow" },
-        { "id": "task.live-restore.former-owner-denied", "test": "Authorization matrix: former task owner cannot restore after ownership transfer", "decision": "deny" },
-        { "id": "task.live-restore.owner-policy-action", "test": "Authorization matrix: former task owner cannot restore after ownership transfer", "decision": "deny" },
-        { "id": "task.trash.purge-deleter-only", "test": "Trash purge deletes the lifecycle only for its deleting actor", "decision": "deny" }
+        {
+          "id": "task.live-restore.project-preserved",
+          "test": "Task live revision restore preserves the current project association",
+          "decision": "allow"
+        },
+        {
+          "id": "task.live-restore.current-owner-allowed",
+          "test": "Authorization matrix: current task owner can restore an older shared revision",
+          "decision": "allow"
+        },
+        {
+          "id": "task.live-restore.viewer-owner-allowed",
+          "test": "Authorization matrix: viewer task owner can restore a shared revision",
+          "decision": "allow"
+        },
+        {
+          "id": "task.live-restore.detached-owner-allowed",
+          "test": "Authorization matrix: task owner without project membership can restore a shared revision",
+          "decision": "allow"
+        },
+        {
+          "id": "task.live-restore.former-owner-denied",
+          "test": "Authorization matrix: former task owner cannot restore after ownership transfer",
+          "decision": "deny"
+        },
+        {
+          "id": "task.live-restore.owner-policy-action",
+          "test": "Authorization matrix: former task owner cannot restore after ownership transfer",
+          "decision": "deny"
+        },
+        {
+          "id": "task.trash.purge-deleter-only",
+          "test": "Trash purge deletes the lifecycle only for its deleting actor",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -679,22 +913,60 @@
       ],
       "rationale": "History and trash visibility are tested with multiple actors, including private work-log-only revision timing.",
       "cases": [
-        { "id": "history.task-read.detached-owner-allowed", "test": "Authorization matrix: task owner without project membership can restore a shared revision", "decision": "allow" },
-        { "id": "history.task-read.repository-policy", "test": "history repository requires and uses shared project visibility policy", "decision": "allow" },
-        { "id": "history.task-read.direct-store-denied", "test": "task history repository conceals direct store reads without task access", "decision": "deny" },
-        { "id": "history.task-read.revocation-serialized", "test": "PostgreSQL serializes task and project authorization races", "decision": "deny" },
-        { "id": "history.task-read.hidden-typed-links-redacted", "test": "Authorization matrix: history and trash redact hidden typed-link targets", "decision": "deny" },
-        { "id": "history.worklog-only-private", "test": "Authorization matrix: other readers do not see work-log-only history timing", "decision": "deny" },
-        { "id": "history.owned-task.projects-hidden", "test": "Authorization matrix: task history and trash hide unreadable project associations", "decision": "deny" },
-        { "id": "history.project-visibility.shared-policy", "test": "history repository requires and uses shared project visibility policy", "decision": "deny" }
+        {
+          "id": "history.task-read.detached-owner-allowed",
+          "test": "Authorization matrix: task owner without project membership can restore a shared revision",
+          "decision": "allow"
+        },
+        {
+          "id": "history.task-read.repository-policy",
+          "test": "history repository requires and uses shared project visibility policy",
+          "decision": "allow"
+        },
+        {
+          "id": "history.task-read.direct-store-denied",
+          "test": "task history repository conceals direct store reads without task access",
+          "decision": "deny"
+        },
+        {
+          "id": "history.task-read.revocation-serialized",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
+        },
+        {
+          "id": "history.task-read.hidden-typed-links-redacted",
+          "test": "Authorization matrix: history and trash redact hidden typed-link targets",
+          "decision": "deny"
+        },
+        {
+          "id": "history.worklog-only-private",
+          "test": "Authorization matrix: other readers do not see work-log-only history timing",
+          "decision": "deny"
+        },
+        {
+          "id": "history.owned-task.projects-hidden",
+          "test": "Authorization matrix: task history and trash hide unreadable project associations",
+          "decision": "deny"
+        },
+        {
+          "id": "history.project-visibility.shared-policy",
+          "test": "history repository requires and uses shared project visibility policy",
+          "decision": "deny"
+        }
       ]
     },
     {
       "source": "server/repositories/history-document-projection.js",
-      "tests": ["tests/history-repository-policy.unit.test.js"],
+      "tests": [
+        "tests/history-repository-policy.unit.test.js"
+      ],
       "rationale": "History and trash note projections remove typed targets that the reader cannot resolve while retaining visible labels.",
       "cases": [
-        { "id": "history.document.hidden-typed-target-redacted", "test": "history and trash redact hidden typed-link targets but retain labels", "decision": "deny" }
+        {
+          "id": "history.document.hidden-typed-target-redacted",
+          "test": "history and trash redact hidden typed-link targets but retain labels",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -1026,12 +1298,36 @@
       ],
       "rationale": "Task and work-log routes use policy-derived capabilities and are checked through API requests, including admin role isolation from another user's task.",
       "cases": [
-        { "id": "task.admin.no-implicit-access", "test": "Authorization matrix: admin role does not grant another user task access", "decision": "deny" },
-        { "id": "task.owner.viewer-role-write", "test": "Task owner keeps task capabilities while remaining a project viewer", "decision": "allow" },
-        { "id": "worklog.route.project-member-roles", "test": "Authorization matrix: project owners, editors and viewers can create, update and delete own work logs", "decision": "allow" },
-        { "id": "worklog.route.policy-capability-gate", "test": "work-log routes conceal a visible task without worklog capability before mutation", "decision": "deny" },
-        { "id": "worklog.route.outsider-concealed", "test": "Authorization matrix: outsiders cannot write logs or delete another actor work", "decision": "deny" },
-        { "id": "worklog.route.admin-concealed", "test": "Authorization matrix: admin cannot read or mutate another user work logs and day extras", "decision": "deny" }
+        {
+          "id": "task.admin.no-implicit-access",
+          "test": "Authorization matrix: admin role does not grant another user task access",
+          "decision": "deny"
+        },
+        {
+          "id": "task.owner.viewer-role-write",
+          "test": "Task owner keeps task capabilities while remaining a project viewer",
+          "decision": "allow"
+        },
+        {
+          "id": "worklog.route.project-member-roles",
+          "test": "Authorization matrix: project owners, editors and viewers can create, update and delete own work logs",
+          "decision": "allow"
+        },
+        {
+          "id": "worklog.route.policy-capability-gate",
+          "test": "work-log routes conceal a visible task without worklog capability before mutation",
+          "decision": "deny"
+        },
+        {
+          "id": "worklog.route.outsider-concealed",
+          "test": "Authorization matrix: outsiders cannot write logs or delete another actor work",
+          "decision": "deny"
+        },
+        {
+          "id": "worklog.route.admin-concealed",
+          "test": "Authorization matrix: admin cannot read or mutate another user work logs and day extras",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -1105,13 +1401,41 @@
       ],
       "rationale": "History, restore, and permanent-purge guards are exercised with owners and non-owners.",
       "cases": [
-        { "id": "history.route.worklog-only-private", "test": "Authorization matrix: other readers do not see work-log-only history timing", "decision": "deny" },
-        { "id": "history.route.live-restore-policy-capability", "test": "Authorization matrix: former task owner cannot restore after ownership transfer", "decision": "deny" },
-        { "id": "history.route.viewer-owner-restore-allowed", "test": "Authorization matrix: viewer task owner can restore a shared revision", "decision": "allow" },
-        { "id": "history.route.detached-owner-restore-allowed", "test": "Authorization matrix: task owner without project membership can restore a shared revision", "decision": "allow" },
-        { "id": "history.route.purge-deleter-only", "test": "Trash purge deletes the lifecycle only for its deleting actor", "decision": "deny" },
-        { "id": "history.route.purge-ui-deleter-only", "test": "UI E2E: deleting actor can permanently purge a trash task", "decision": "allow" },
-        { "id": "history.route.typed-link-targets-redacted", "test": "Authorization matrix: history and trash redact hidden typed-link targets", "decision": "deny" }
+        {
+          "id": "history.route.worklog-only-private",
+          "test": "Authorization matrix: other readers do not see work-log-only history timing",
+          "decision": "deny"
+        },
+        {
+          "id": "history.route.live-restore-policy-capability",
+          "test": "Authorization matrix: former task owner cannot restore after ownership transfer",
+          "decision": "deny"
+        },
+        {
+          "id": "history.route.viewer-owner-restore-allowed",
+          "test": "Authorization matrix: viewer task owner can restore a shared revision",
+          "decision": "allow"
+        },
+        {
+          "id": "history.route.detached-owner-restore-allowed",
+          "test": "Authorization matrix: task owner without project membership can restore a shared revision",
+          "decision": "allow"
+        },
+        {
+          "id": "history.route.purge-deleter-only",
+          "test": "Trash purge deletes the lifecycle only for its deleting actor",
+          "decision": "deny"
+        },
+        {
+          "id": "history.route.purge-ui-deleter-only",
+          "test": "UI E2E: deleting actor can permanently purge a trash task",
+          "decision": "allow"
+        },
+        {
+          "id": "history.route.typed-link-targets-redacted",
+          "test": "Authorization matrix: history and trash redact hidden typed-link targets",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -1143,13 +1467,41 @@
       ],
       "rationale": "Authenticated state projection, revocation-safe SSE subscription, and multi-actor isolation are exercised at unit and API boundaries.",
       "cases": [
-        { "id": "state.revoked-worklog-no-task-metadata", "test": "Authorization matrix: revoked project members retain diary hours without task navigation IDs", "decision": "deny" },
-        { "id": "state.route.admin-private-diary-hidden", "test": "Authorization matrix: admin cannot read or mutate another user work logs and day extras", "decision": "deny" },
-        { "id": "state.route.admin-personal-tags-hidden", "test": "Authorization matrix: administrators cannot read or change another user personal tags", "decision": "deny" },
-        { "id": "sse.subscription.race-revocation", "test": "SSE route rejects a pending bearer subscription after token revocation", "decision": "deny" },
-        { "id": "sse.subscription.revalidation-denies-token", "test": "SSE route rejects a pending bearer subscription when token revalidation fails", "decision": "deny" },
-        { "id": "sse.subscription.stale-session", "test": "SSE route rejects a stale session after account reactivation", "decision": "deny" },
-        { "id": "sse.subscription.disconnect", "test": "SSE route does not retain a client that disconnects during account revalidation", "decision": "deny" }
+        {
+          "id": "state.revoked-worklog-no-task-metadata",
+          "test": "Authorization matrix: revoked project members retain diary hours without task navigation IDs",
+          "decision": "deny"
+        },
+        {
+          "id": "state.route.admin-private-diary-hidden",
+          "test": "Authorization matrix: admin cannot read or mutate another user work logs and day extras",
+          "decision": "deny"
+        },
+        {
+          "id": "state.route.admin-personal-tags-hidden",
+          "test": "Authorization matrix: administrators cannot read or change another user personal tags",
+          "decision": "deny"
+        },
+        {
+          "id": "sse.subscription.race-revocation",
+          "test": "SSE route rejects a pending bearer subscription after token revocation",
+          "decision": "deny"
+        },
+        {
+          "id": "sse.subscription.revalidation-denies-token",
+          "test": "SSE route rejects a pending bearer subscription when token revalidation fails",
+          "decision": "deny"
+        },
+        {
+          "id": "sse.subscription.stale-session",
+          "test": "SSE route rejects a stale session after account reactivation",
+          "decision": "deny"
+        },
+        {
+          "id": "sse.subscription.disconnect",
+          "test": "SSE route does not retain a client that disconnects during account revalidation",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -1192,8 +1544,16 @@
       ],
       "rationale": "Cookie-only admin and self-action guards are covered by admin API tests.",
       "cases": [
-        { "id": "admin.member.create-denied", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" },
-        { "id": "admin.shared-policy.gate", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" }
+        {
+          "id": "admin.member.create-denied",
+          "test": "Authorization matrix: non-admin cannot create administrator-managed users",
+          "decision": "deny"
+        },
+        {
+          "id": "admin.shared-policy.gate",
+          "test": "Authorization matrix: non-admin cannot create administrator-managed users",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -1205,13 +1565,41 @@
       ],
       "rationale": "Admin actions, account status changes, and admin-only operations are covered by admin API tests.",
       "cases": [
-        { "id": "admin.member.create-denied.route", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" },
-        { "id": "admin.account.password-reset-member-denied", "test": "Authorization matrix: non-admin cannot create administrator-managed users", "decision": "deny" },
-        { "id": "admin.system.backup-admin-only", "test": "Admin system API: update, backup, and explicit system authorization", "decision": "allow" },
-        { "id": "admin.system.backup-member-denied", "test": "Admin system API: update, backup, and explicit system authorization", "decision": "deny" },
-        { "id": "admin.sessions-revoke.closes-sse", "test": "SSE API closes a user stream after administrator session revocation", "decision": "deny" },
-        { "id": "admin.tokens-revoke.closes-sse", "test": "SSE API closes a bearer stream after administrator token revocation", "decision": "deny" },
-        { "id": "admin.password-reset.closes-sse", "test": "SSE API closes a user stream after administrator password reset", "decision": "deny" }
+        {
+          "id": "admin.member.create-denied.route",
+          "test": "Authorization matrix: non-admin cannot create administrator-managed users",
+          "decision": "deny"
+        },
+        {
+          "id": "admin.account.password-reset-member-denied",
+          "test": "Authorization matrix: non-admin cannot create administrator-managed users",
+          "decision": "deny"
+        },
+        {
+          "id": "admin.system.backup-admin-only",
+          "test": "Admin system API: update, backup, and explicit system authorization",
+          "decision": "allow"
+        },
+        {
+          "id": "admin.system.backup-member-denied",
+          "test": "Admin system API: update, backup, and explicit system authorization",
+          "decision": "deny"
+        },
+        {
+          "id": "admin.sessions-revoke.closes-sse",
+          "test": "SSE API closes a user stream after administrator session revocation",
+          "decision": "deny"
+        },
+        {
+          "id": "admin.tokens-revoke.closes-sse",
+          "test": "SSE API closes a bearer stream after administrator token revocation",
+          "decision": "deny"
+        },
+        {
+          "id": "admin.password-reset.closes-sse",
+          "test": "SSE API closes a user stream after administrator password reset",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -1224,9 +1612,26 @@
       ],
       "rationale": "MCP tool dispatch uses the shared authenticated API and is exercised in both transports.",
       "cases": [
-        { "id": "mcp.http.admin-private-data-isolated", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" },
-        { "id": "mcp.stdio.admin-private-data-isolated", "test": "MCP stdio matrix: administrator cannot read another user private project data", "decision": "deny" },
-        { "id": "mcp.stdio.detached-task-owner-project-redaction", "test": "MCP stdio matrix: detached task owner sees task without hidden project metadata", "decision": "deny" }
+        {
+          "id": "mcp.http.admin-private-data-isolated",
+          "test": "MCP HTTP matrix: administrator cannot read another user private project data",
+          "decision": "deny"
+        },
+        {
+          "id": "mcp.stdio.admin-private-data-isolated",
+          "test": "MCP stdio matrix: administrator cannot read another user private project data",
+          "decision": "deny"
+        },
+        {
+          "id": "mcp.stdio.detached-task-owner-project-redaction",
+          "test": "MCP stdio matrix: detached task owner sees task without hidden project metadata",
+          "decision": "deny"
+        },
+        {
+          "id": "mcp.page.hidden-link-preserved-on-unchanged-save",
+          "test": "MCP HTTP matrix: current page redaction keeps hidden links on unchanged save",
+          "decision": "allow"
+        }
       ]
     },
     {
@@ -1238,10 +1643,31 @@
       ],
       "rationale": "MCP project operations are exercised for membership and resource access.",
       "cases": [
-        { "id": "mcp.project.admin-private-read-denied", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" },
-        { "id": "mcp.project.stdio-admin-private-read-denied", "test": "MCP stdio matrix: administrator cannot read another user private project data", "decision": "deny" },
-        { "id": "mcp.project.editor-description-allowed", "test": "MCP stdio matrix: editor can update description but not owner project fields", "decision": "allow" },
-        { "id": "mcp.project.editor-mixed-owner-field-denied", "test": "MCP stdio matrix: editor can update description but not owner project fields", "decision": "deny" }
+        {
+          "id": "mcp.project.admin-private-read-denied",
+          "test": "MCP HTTP matrix: administrator cannot read another user private project data",
+          "decision": "deny"
+        },
+        {
+          "id": "mcp.project.stdio-admin-private-read-denied",
+          "test": "MCP stdio matrix: administrator cannot read another user private project data",
+          "decision": "deny"
+        },
+        {
+          "id": "mcp.project.editor-description-allowed",
+          "test": "MCP stdio matrix: editor can update description but not owner project fields",
+          "decision": "allow"
+        },
+        {
+          "id": "mcp.project.editor-mixed-owner-field-denied",
+          "test": "MCP stdio matrix: editor can update description but not owner project fields",
+          "decision": "deny"
+        },
+        {
+          "id": "mcp.page.hidden-link-redacted",
+          "test": "MCP HTTP matrix: current page redaction keeps hidden links on unchanged save",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -1266,7 +1692,11 @@
       ],
       "rationale": "Task-bound upload authorization and attachment access are covered through API; MIME and base64 branches are outside the authorization-only 100% metric.",
       "cases": [
-        { "id": "attachment.upload.task-scope", "test": "Projects sharing: owners, editors, viewers and explicit task owner transfer", "decision": "deny" },
+        {
+          "id": "attachment.upload.task-scope",
+          "test": "Projects sharing: owners, editors, viewers and explicit task owner transfer",
+          "decision": "deny"
+        },
         {
           "id": "attachment.route.project.admin-denied",
           "test": "Authorization matrix: administrators cannot read or upload project attachments without membership",
@@ -1296,10 +1726,26 @@
       ],
       "rationale": "Setup, login, logout, token, password and account-session boundaries are exercised through authentication, admin, and SSE APIs.",
       "cases": [
-        { "id": "auth.setup.first-admin-created", "test": "Auth matrix: concurrent first setup requests create exactly one administrator", "decision": "allow" },
-        { "id": "auth.setup.concurrent-only-one-admin", "test": "Auth matrix: concurrent first setup requests create exactly one administrator", "decision": "deny" },
-        { "id": "auth.password-change.closes-sse", "test": "SSE API closes the current user stream after password change", "decision": "deny" },
-        { "id": "auth.logout-all.closes-sse", "test": "SSE API closes the current user stream after logout-all", "decision": "deny" }
+        {
+          "id": "auth.setup.first-admin-created",
+          "test": "Auth matrix: concurrent first setup requests create exactly one administrator",
+          "decision": "allow"
+        },
+        {
+          "id": "auth.setup.concurrent-only-one-admin",
+          "test": "Auth matrix: concurrent first setup requests create exactly one administrator",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.password-change.closes-sse",
+          "test": "SSE API closes the current user stream after password change",
+          "decision": "deny"
+        },
+        {
+          "id": "auth.logout-all.closes-sse",
+          "test": "SSE API closes the current user stream after logout-all",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -1307,9 +1753,17 @@
       "tests": [
         "tests/pages-policy.unit.test.js",
         "tests/api.projects.test.js",
-        "tests/api.project-sharing.test.js"
+        "tests/api.project-sharing.test.js",
+        "tests/api.document-link-projection.test.js"
       ],
-      "rationale": "Page repository access wiring is exercised through project page CRUD and membership APIs."
+      "rationale": "Page repository access wiring is exercised through project page CRUD and membership APIs.",
+      "cases": [
+        {
+          "id": "pages.document.current-projection-wired",
+          "test": "Authorization matrix: current documents redact hidden links and preserve unchanged saves",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/services/sse-hub.js",
@@ -1357,8 +1811,16 @@
       ],
       "rationale": "Streamable HTTP MCP authentication, token revocation and user isolation are tested through the HTTP transport suite.",
       "cases": [
-        { "id": "mcp.http.admin-user-context-isolated", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" },
-        { "id": "mcp.http.denied-call-token-telemetry", "test": "MCP HTTP matrix: denied bearer calls update token telemetry without domain writes", "decision": "deny" }
+        {
+          "id": "mcp.http.admin-user-context-isolated",
+          "test": "MCP HTTP matrix: administrator cannot read another user private project data",
+          "decision": "deny"
+        },
+        {
+          "id": "mcp.http.denied-call-token-telemetry",
+          "test": "MCP HTTP matrix: denied bearer calls update token telemetry without domain writes",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -1587,7 +2049,11 @@
       ],
       "rationale": "Admin route composition requires the shared policy and cookie-only access is exercised through policy and admin API tests.",
       "cases": [
-        { "id": "admin.routes.policy-required", "test": "admin routes require the shared authorization policy", "decision": "deny" }
+        {
+          "id": "admin.routes.policy-required",
+          "test": "admin routes require the shared authorization policy",
+          "decision": "deny"
+        }
       ]
     },
     {
@@ -1598,7 +2064,11 @@
       ],
       "rationale": "The stdio MCP transport is exercised through authenticated tool and invalid-token API tests.",
       "cases": [
-        { "id": "mcp.stdio.admin-token-user-context", "test": "MCP stdio matrix: administrator cannot read another user private project data", "decision": "deny" }
+        {
+          "id": "mcp.stdio.admin-token-user-context",
+          "test": "MCP stdio matrix: administrator cannot read another user private project data",
+          "decision": "deny"
+        }
       ]
     },
     {

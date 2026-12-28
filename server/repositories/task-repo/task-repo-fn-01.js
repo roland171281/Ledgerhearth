@@ -72,6 +72,23 @@ function installTaskRepoFn01(__ctx) {
           note: s.note || '',
         });
       }
+
+      if (typeof __ctx.links?.resolveLinkTargetFor === 'function') {
+        for (const task of tasks) {
+          const projected = await __ctx.projectNote(
+            __ctx.db, userId, `task:${task.id}:note`, task.note
+          );
+          task.note = projected.note;
+          if (projected.preservationToken) task.notePreservationToken = projected.preservationToken;
+          for (const subtask of task.subtasks || []) {
+            const subProjected = await __ctx.projectNote(
+              __ctx.db, userId, `subtask:${subtask.id}:note`, subtask.note
+            );
+            subtask.note = subProjected.note;
+            if (subProjected.preservationToken) subtask.notePreservationToken = subProjected.preservationToken;
+          }
+        }
+      }
   
       for (const c of commentsR.rows) {
         const t = taskMap.get(c.task_id);
@@ -169,6 +186,7 @@ function installTaskRepoFn01(__ctx) {
             title: row.title,
             content: row.content,
             contentFormat: row.contentFormat,
+            preservationToken: row.preservationToken,
             revision: row.revision,
             position: row.position,
             updatedAt: row.updatedAt,

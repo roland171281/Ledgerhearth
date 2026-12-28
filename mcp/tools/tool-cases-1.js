@@ -75,7 +75,10 @@ async function handle_tool_cases_1(name, api, args, out) {
       }
       if (args.tags !== undefined) patch.tags = normTags(args.tags);
       if (args.priority !== undefined) patch.priority = Math.min(5, Math.max(1, Number(args.priority) || 5));
-      if (args.note !== undefined) patch.note = String(args.note);
+      if (args.note !== undefined) {
+        patch.note = String(args.note);
+        patch.notePreservationToken = cur.notePreservationToken;
+      }
       if (args.due !== undefined) patch.due = String(args.due);
       if (args.waiting_for !== undefined) patch.waitingFor = String(args.waiting_for);
       if (args.done !== undefined) {
@@ -98,10 +101,15 @@ async function handle_tool_cases_1(name, api, args, out) {
     }
 
     case 'set_subtask': {
+      const currentTask = await api('GET', `/api/tasks/${encodeURIComponent(args.id)}`);
+      const currentSubtask = (currentTask.subtasks || []).find((item) => item.id === args.subtask_id);
       const patch = {};
       if (args.done !== undefined) patch.done = !!args.done;
       if (args.title !== undefined) patch.title = String(args.title).trim();
-      if (args.note !== undefined) patch.note = String(args.note);
+      if (args.note !== undefined) {
+        patch.note = String(args.note);
+        patch.notePreservationToken = currentSubtask?.notePreservationToken;
+      }
       const s = await api('PATCH', `/api/subtasks/${encodeURIComponent(args.subtask_id)}`, patch);
       return out(`Unteraufgabe "${s.title}": ${s.done ? 'erledigt' : 'offen'}${args.title !== undefined || args.note !== undefined ? ' (aktualisiert)' : ''}.`);
     }

@@ -51,7 +51,9 @@ export function installTaskFn04(__ctx) {
       __ctx.buildEditor(c.querySelector('#editor-wrap'), () => s.note, (html) => {
         s.note = html;
         __ctx.queueMutation('sub-note:' + s.id, (opts) =>
-          __ctx.afterTaskCreated(t.id, () => __ctx.api.patchSubtask(s.id, { note: s.note }, opts))
+          __ctx.afterTaskCreated(t.id, () => __ctx.api.patchSubtask(s.id, {
+            note: s.note, notePreservationToken: s.notePreservationToken,
+          }, opts))
         );
       }, {
         getProjectId: () => t.projectId,
@@ -69,7 +71,9 @@ export function installTaskFn04(__ctx) {
     `;
     __ctx.buildEditor(c.querySelector('#editor-wrap'), () => t.note, (html) => {
       t.note = html;
-      __ctx.queueMutation('task-note:' + t.id, (opts) => __ctx.patchTaskRemote(t.id, { note: t.note }, opts));
+      __ctx.queueMutation('task-note:' + t.id, (opts) => __ctx.patchTaskRemote(t.id, {
+        note: t.note, notePreservationToken: t.notePreservationToken,
+      }, opts));
     }, {
       getProjectId: () => t.projectId,
       getTaskId: () => t.id,

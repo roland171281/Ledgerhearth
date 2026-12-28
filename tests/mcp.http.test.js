@@ -241,3 +241,31 @@ test('MCP HTTP matrix: denied bearer calls update token telemetry without domain
   const saved = await srv.db.query('SELECT description FROM projects WHERE id = $1', [project.data.id]);
   assert.equal(saved.rows[0].description, 'Original description');
 });
+
+test('MCP HTTP matrix: current page redaction keeps hidden links on unchanged save', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const owner = await setupUser(srv, 'page-link-owner');
+  const editor = await setupUser(srv, 'page-link-editor');
+  const sourceProject = await owner.client('POST', '/api/projects', { name: 'Source' });
+  const privateProject = await owner.client('POST', '/api/projects', { name: 'Private' });
+  await owner.client('POST', `/api/projects/${sourceProject.data.id}/members`, {
+    username: 'page-link-editor', role: 'editor',
+  });
+  const target = await owner.client('POST', `/api/projects/${privateProject.data.id}/pages`, { title: 'Secret' });
+  const source = await owner.client('POST', `/api/projects/${sourceProject.data.id}/pages`, {
+    title: 'Source page', content: `<a href="#page-${target.data.id}" data-page-id="${target.data.id}">label</a>`,
+  });
+
+  const read = await callTool(srv, editor.token, 'get_page', { id: source.data.id, format: 'json' });
+  const page = JSON.parse(read.content[0].text);
+  assert.match(page.content, /label/);
+  assert.doesNotMatch(JSON.stringify(page), new RegExp(target.data.id));
+  assert.equal(typeof page.preservationToken, 'string');
+  const saved = await callTool(srv, editor.token, 'update_page', {
+    id: source.data.id, expected_revision: page.revision, content: page.content,
+  });
+  assert.notEqual(saved.isError, true);
+  const persisted = await srv.db.query('SELECT content FROM project_pages WHERE id = $1', [source.data.id]);
+  assert.match(persisted.rows[0].content, new RegExp(target.data.id));
+});

@@ -143,7 +143,13 @@ function installTaskRepoFn02(__ctx) {
         if (patch.completedAt !== undefined) addSet('completed_at', patch.completedAt || null);
         if (patch.waitingFor !== undefined) addSet('waiting_for', String(patch.waitingFor));
         if (patch.due !== undefined) addSet('due', String(patch.due));
-        if (patch.note !== undefined) addSet('note', String(patch.note));
+        if (patch.note !== undefined) {
+          const submitted = String(patch.note);
+          const restored = __ctx.preservation?.restore(
+            userId, `task:${taskId}:note`, submitted, patch.notePreservationToken
+          );
+          addSet('note', typeof restored === 'string' ? restored : submitted);
+        }
         if (patch.priority !== undefined) addSet('priority', __ctx.clampPriority(patch.priority));
         if (patch.prevList !== undefined) addSet('prev_list', patch.prevList ? String(patch.prevList) : null);
         if (patch.projectId !== undefined) {

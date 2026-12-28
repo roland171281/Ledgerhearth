@@ -1,6 +1,7 @@
 'use strict';
 
 const http = require('http');
+const crypto = require('node:crypto');
 const { createStore } = require('./store');
 const { createAuthManager } = require('./auth');
 const { createSseHub } = require('./sse');
@@ -26,12 +27,13 @@ const { createSystemStatus } = require('./system-status');
 const { createUpgradeClient } = require('./upgrade-client');
 
 function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit, updateChecker, systemStatus, upgradeClient } = {}) {
-  const store = createStore(db);
+  const activeSessionSecret = sessionSecret || process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+  const store = createStore(db, { documentSecret: activeSessionSecret });
   // Safe by default: only trust proxy headers when explicitly enabled.
   const trustProxyEnabled = trustProxy === undefined
     ? process.env.TRUST_PROXY === 'true'
     : trustProxy === true || trustProxy === 'true';
-  const auth = createAuthManager(store, { sessionSecret, cookieSecure, trustProxy: trustProxyEnabled });
+  const auth = createAuthManager(store, { sessionSecret: activeSessionSecret, cookieSecure, trustProxy: trustProxyEnabled });
   const sse = createSseHub();
   const authRateLimiter = createRateLimiter(loginRateLimit || { windowMs: 60_000, max: 10 });
   const mcpRateLimiter = createRateLimiter({ windowMs: 60_000, max: 120 });

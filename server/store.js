@@ -12,6 +12,7 @@ const { createPagesRepo } = require('./repositories/pages-repo');
 const { createProjectAccess } = require('./services/project-access');
 const { createLinkService } = require('./services/link-service');
 const { createHistoryRepo } = require('./repositories/history-repo');
+const { createDocumentPreservation } = require('./services/document-preservation');
 const { createAttachmentRepo } = require('./repositories/attachment-repo');
 const { createAuditRepo } = require('./repositories/audit-repo');
 const { createSearchRepo } = require('./repositories/search-repo');
@@ -41,7 +42,8 @@ function composeStoreParts(parts) {
  * Store facade: composes repositories into the stable API used by HTTP routes,
  * MCP, scripts and tests. Repositories own SQL; services own pure domain logic.
  */
-function createStore(db) {
+function createStore(db, { documentSecret = process.env.SESSION_SECRET || 'local-document-preservation' } = {}) {
+  const documentPreservation = createDocumentPreservation(documentSecret);
   const projectAccess = createProjectAccess(db);
   const tags = createTagRepo(db);
   const users = createUserRepo(db);
@@ -57,6 +59,7 @@ function createStore(db) {
     access: projectAccess,
     notFoundMessage: 'Projekt nicht gefunden',
     links,
+    preservation: documentPreservation,
     onChange: async (tx, { userId, ownerId, actor, before, after }) => {
       await projectJournal.recordProjectHistoryTx(tx, {
         userId, projectId: ownerId, actor, action: 'update',
@@ -64,9 +67,13 @@ function createStore(db) {
       });
     },
   });
-  const tasks = createTaskRepo(db, { history, tags, projects, access: projectAccess, pages: projectPages, links });
+  const tasks = createTaskRepo(db, {
+    history, tags, projects, access: projectAccess, pages: projectPages, links, preservation: documentPreservation,
+  });
   const { lockTaskAccessTx, ...taskMethods } = tasks;
-  const subtasks = createSubtaskRepo(db, { history, policy: projectAccess, lockTaskAccessTx });
+  const subtasks = createSubtaskRepo(db, {
+    history, policy: projectAccess, lockTaskAccessTx, links, preservation: documentPreservation,
+  });
   const comments = createCommentRepo(db, { policy: projectAccess, lockTaskAccessTx });
   const diary = createDiaryRepo(db, { history, policy: projectAccess, lockTaskAccessTx });
   const attachments = createAttachmentRepo(db, { policy: projectAccess, lockTaskAccessTx });

@@ -100,11 +100,11 @@ function internalTargetsForTag(tag) {
  * @param {{resolveLinkTargetFor: Function}} links Link resolver bound to the current SQL query.
  * @returns {{redactSnapshotDocuments: Function}} Snapshot projection operation.
  */
-function createHistoryDocumentProjector(links) {
-  async function redactNote(q, userId, note) {
+function createHistoryDocumentProjector(links, preservation = null) {
+  async function projectNote(q, userId, resource, note) {
     const source = String(note || '');
     const spans = anchorTagSpans(source);
-    if (!spans.length) return source;
+    if (!spans.length) return { note: source, preservationToken: null };
     let output = '';
     let cursor = 0;
     for (const [start, end] of spans) {
@@ -123,7 +123,15 @@ function createHistoryDocumentProjector(links) {
       output += source.slice(cursor, start) + projected;
       cursor = end;
     }
-    return output + source.slice(cursor);
+    const projected = output + source.slice(cursor);
+    return {
+      note: projected,
+      preservationToken: resource ? preservation?.issue(userId, resource, source, projected) : null,
+    };
+  }
+
+  async function redactNote(q, userId, note) {
+    return (await projectNote(q, userId, null, note)).note;
   }
 
   async function redactSubtasks(q, userId, subtasks) {
@@ -140,7 +148,7 @@ function createHistoryDocumentProjector(links) {
     for (const side of ['old', 'new']) await redactSubtasks(q, userId, changes.subtasks?.[side]);
   }
 
-  return { redactSnapshotDocuments };
+  return { redactSnapshotDocuments, projectNote };
 }
 
 module.exports = { createHistoryDocumentProjector };

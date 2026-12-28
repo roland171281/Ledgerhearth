@@ -25,6 +25,16 @@ function installPagesRepoFn01(__ctx) {
         updatedAt: row.updated_at || null,
       };
     }
+
+    async function projectPage(q, userId, row) {
+      const page = __ctx.mapPage(row);
+      if (!__ctx.projectNote || typeof __ctx.links?.resolveLinkTargetFor !== 'function' || !userId) return page;
+      const projected = await __ctx.projectNote(q, userId, `project_page:${page.id}:content`, page.content);
+      page.content = projected.note;
+      if (projected.preservationToken) page.preservationToken = projected.preservationToken;
+      if (page.contentFormat === 'blocks') page.doc = __ctx.htmlToDoc(page.content);
+      return page;
+    }
   
   
   
@@ -64,12 +74,18 @@ function installPagesRepoFn01(__ctx) {
   
   
   
-    async function listRows(q, ownerId) {
+    async function findPageRows(q, ownerId) {
       const r = await q.query(
         `SELECT ${__ctx.columns()} FROM ${__ctx.t} WHERE ${__ctx.oc} = $1 ORDER BY position ASC, id ASC`,
         [ownerId]
       );
-      return r.rows.map(__ctx.mapPage);
+      return r.rows;
+    }
+
+    async function listRows(q, ownerId, userId = null) {
+      const rows = await __ctx.findPageRows(q, ownerId);
+      if (!userId) return rows.map(__ctx.mapPage);
+      return Promise.all(rows.map((row) => __ctx.projectPage(q, userId, row)));
     }
   
   
@@ -114,14 +130,14 @@ function installPagesRepoFn01(__ctx) {
       const row = await __ctx.findPage(__ctx.db, pageId);
       if (!row) throw __ctx.notFound();
       await __ctx.requireRead(__ctx.db, userId, row.owner_id);
-      return __ctx.mapPage(row);
+      return __ctx.projectPage(__ctx.db, userId, row);
     }
   
   
   
     async function listPages(userId, ownerId) {
       await __ctx.requireRead(__ctx.db, userId, ownerId);
-      return __ctx.listRows(__ctx.db, ownerId);
+      return __ctx.listRows(__ctx.db, ownerId, userId);
     }
   
   
@@ -176,7 +192,7 @@ function installPagesRepoFn01(__ctx) {
           await __ctx.links?.syncSource(tx, {
             sourceType: 'project_page', sourceId: id, userId, content, doc, contentFormat,
           });
-          const created = __ctx.mapPage(await __ctx.findPage(tx, id));
+          const created = await __ctx.projectPage(tx, userId, await __ctx.findPage(tx, id));
           if (__ctx.onChange) {
             await __ctx.onChange(tx, {
               userId, ownerId, actor, action: 'create',
@@ -193,7 +209,7 @@ function installPagesRepoFn01(__ctx) {
     }
 
   return {
-    mapPage, cleanTitle, cleanContent, notFound, forbidden, columns, findPage, listRows,
+    mapPage, projectPage, cleanTitle, cleanContent, notFound, forbidden, columns, findPage, findPageRows, listRows,
     metaRows, requireRead, requireWrite, lockAndRequireWrite, getPage, listPages, createPage,
   };
 }

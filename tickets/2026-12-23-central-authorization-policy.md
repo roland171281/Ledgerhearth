@@ -1,6 +1,6 @@
 # Central Authorization Policy and Enforced Resource Permissions
 
-Status: IN PROGRESS — the system/project/task policy-function matrix and local full coverage gate pass. History/trash typed-link redaction is implemented; current document projections, preservation tokens, and remaining revocation-race cells remain open. The PostgreSQL 17 CI job is required on `main` and passed for `edaeb78`. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
+Status: IN PROGRESS — the system/project/task policy-function matrix, current-document typed-link projections, and actor/resource-bound preservation tokens are implemented. The full local test suite and focused strict C8 for the new service pass; the aggregate strict coverage rerun, remaining revocation-race cells, and their PostgreSQL 17 execution remain open. The PostgreSQL 17 CI job is required on `main` and passed for `edaeb78`. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
 Related: [Workspace & Policy Foundation](2026-12-18-workspace-policy-foundation.md).
 
 ## Problem
@@ -57,7 +57,7 @@ These commits are completed work and must not be reopened without a new defect o
 
 ## Remaining work
 
-1. Add the remaining central-policy integration cells listed in [the matrix index](../docs/authorization-policy-matrix.md): authorized typed-link projection for current documents/MCP, actor/resource-bound preservation tokens for unchanged redacted document saves, and deterministic deactivation/revocation races across every protected mutation class. History/trash typed-link redaction, per-method unauthenticated route contracts, resource-specific denial assertions, resource-free SSE refresh, and non-revivable bearer tokens are now covered.
+1. Complete deterministic deactivation/revocation races across every protected mutation class, then execute the PostgreSQL 17 suite. Current-document/MCP typed-link projection and actor/resource-bound preservation for unchanged redacted saves are now covered. History/trash typed-link redaction, per-method unauthenticated route contracts, resource-specific denial assertions, resource-free SSE refresh, and non-revivable bearer tokens are also covered.
 2. Keep migration/backfill, legacy attachment-cache transition, and grandfathered lifecycle compatibility work in the linked lifecycle follow-up; they are outside the remaining central-policy matrix cells.
 
 ## Acceptance criteria
@@ -67,7 +67,7 @@ These commits are completed work and must not be reopened without a new defect o
 - [ ] Search, links, state, MCP and desktop-facing server paths return the same authorized projection as direct reads.
 - [ ] Protected writes combine resource resolution, authorization and mutation under the documented locking rules.
 - [x] UI capabilities come from server policy and do not determine authorization.
-- [ ] Every applicable central-policy actor × action × resource × state cell has a named, executed assertion at its designated layer, including denial response shape, persisted side effects, and non-disclosure checks. The policy-function matrix and local full gate pass; the integration cells listed above and PostgreSQL contention execution remain open.
+- [ ] Every applicable central-policy actor × action × resource × state cell has a named, executed assertion at its designated layer, including denial response shape, persisted side effects, and non-disclosure checks. The policy-function matrix and local full gate pass; remaining revocation-race cells and PostgreSQL contention execution remain open.
 - [x] Every authorization module in the reviewed strict coverage manifest has 100% statements, branches, functions, and lines; the manifest inventories the policy decision regions and maps them to named tests.
 - [x] The native C8 gate rejects an unvisited source and an uncovered branch; the focused and whole-application reports use the same fresh per-run data.
 - [ ] Required deterministic PostgreSQL race tests prove real lock contention and assert final persisted state in both operation orders where both are applicable.

@@ -15,6 +15,7 @@ const {
   clampPriority,
 } = require('../domain');
 const { parseJsonCol } = require('../services/history-service');
+const { createHistoryDocumentProjector } = require('./history-document-projection');
 
 /**
  * Creates task operations with explicit project assignment guards.
@@ -27,7 +28,7 @@ const { parseJsonCol } = require('../services/history-service');
  * @returns {object} Task repository methods.
  * @throws {TypeError} When project assignment guards or task access policy are missing.
  */
-function createTaskRepo(db, { history, tags, projects, access, pages = null, links = null } = {}) {
+function createTaskRepo(db, { history, tags, projects, access, pages = null, links = null, preservation = null } = {}) {
   if (typeof projects?.assertAssignable !== 'function' ||
       typeof projects?.assignableProjectId !== 'function') {
     throw new TypeError('Task repository requires project assignment guards.');
@@ -46,6 +47,8 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
     access,
     pages,
     links,
+    preservation,
+    projectNote: createHistoryDocumentProjector(links, preservation).projectNote,
     uid,
     LISTS,
     clampPriority,

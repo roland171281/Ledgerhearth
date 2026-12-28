@@ -81,6 +81,7 @@ FAST_TESTS=(
   tests/api.task-capabilities.test.js
   tests/api.task-owner-capabilities.test.js
   tests/api.task-restore-ownership.test.js
+  tests/api.document-link-projection.test.js
   tests/api.work-log-authorization.test.js
   tests/project-journal-authorization.unit.test.js
   tests/api.project-sharing.test.js
@@ -104,6 +105,7 @@ FAST_TESTS=(
   tests/repository-authorization.unit.test.js
   tests/project-repo-assignment.unit.test.js
   tests/history-repository-policy.unit.test.js
+  tests/document-preservation.unit.test.js
   tests/project-owner-remediation.unit.test.js
   tests/diary-authorization.unit.test.js
   tests/task-routes-worklog-policy.unit.test.js
@@ -187,6 +189,7 @@ UNIT_TESTS=(
   tests/project-repo-assignment.unit.test.js
   tests/task-assignment-policy.unit.test.js
   tests/history-repository-policy.unit.test.js
+  tests/document-preservation.unit.test.js
   tests/project-owner-remediation.unit.test.js
   tests/diary-authorization.unit.test.js
   tests/task-routes-worklog-policy.unit.test.js
@@ -231,6 +234,7 @@ API_TESTS=(
   tests/api.task-capabilities.test.js
   tests/api.task-owner-capabilities.test.js
   tests/api.task-restore-ownership.test.js
+  tests/api.document-link-projection.test.js
   tests/api.work-log-authorization.test.js
   tests/api.project-sharing.test.js
   tests/api.project-page-order-authorization.test.js

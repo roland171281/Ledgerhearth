@@ -42,6 +42,7 @@ async function handle_tool_cases_3(name, api, args, out) {
         `revision: ${page.revision ?? 1}`,
         `updatedAt: ${page.updatedAt || ''}`,
         `updatedBy: ${page.updatedBy || ''}`,
+        ...(page.preservationToken ? [`preservation_token: ${page.preservationToken}`] : []),
       ].join('\n');
       if (fmtMode === 'html') {
         return out(`${meta}\n\n${page.content || ''}`);
@@ -73,11 +74,14 @@ async function handle_tool_cases_3(name, api, args, out) {
         throw new Error('expected_revision fehlt: bitte aktuelle revision aus get_page senden (oder force=true)');
       }
       const body = {};
+      const current = (args.doc !== undefined || args.markdown !== undefined || args.content !== undefined)
+        ? await api('GET', `/api/project-pages/${encodeURIComponent(args.id)}`) : null;
       if (args.title !== undefined) body.title = String(args.title);
       if (args.markdown !== undefined) body.markdown = String(args.markdown);
       if (args.doc !== undefined) body.doc = args.doc;
       if (args.content !== undefined) body.content = String(args.content);
       if (args.format !== undefined) body.contentFormat = String(args.format);
+      if (current?.preservationToken) body.preservationToken = current.preservationToken;
       if (expected !== undefined) body.expectedRevision = Number(expected);
       const page = await api('PATCH', `/api/project-pages/${encodeURIComponent(args.id)}`, body);
       return out(`Aktualisiert: [${page.id}] ${page.title || '(ohne Titel)'} (format=${page.contentFormat || 'html'}, revision=${page.revision ?? 1})`);

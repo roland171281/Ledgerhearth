@@ -71,6 +71,28 @@ test('Authorization matrix: history and trash redact hidden typed-link targets',
     const bobId = (await f.srv.store.getUserByUsername('bob')).id;
     await f.srv.db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [f.projectId, bobId]);
 
+    const taskRead = await f.bob('GET', `/api/tasks/${f.taskId}`);
+    assert.equal(taskRead.status, 200);
+    assert.doesNotMatch(JSON.stringify(taskRead.data), new RegExp(page.data.id));
+    assert.equal(typeof taskRead.data.notePreservationToken, 'string');
+    const subtaskRead = taskRead.data.subtasks.find((item) => item.title === 'Linked subtask');
+    assert.ok(subtaskRead);
+    assert.doesNotMatch(JSON.stringify(subtaskRead), new RegExp(page.data.id));
+    assert.equal(typeof subtaskRead.notePreservationToken, 'string');
+    const subtaskSave = await f.bob('PATCH', `/api/subtasks/${subtaskRead.id}`, {
+      note: subtaskRead.note, notePreservationToken: subtaskRead.notePreservationToken,
+    });
+    assert.equal(subtaskSave.status, 200);
+    const preservedSubtask = await f.srv.db.query('SELECT note FROM subtasks WHERE id = $1', [subtaskRead.id]);
+    assert.match(preservedSubtask.rows[0].note, new RegExp(page.data.id));
+    const unchangedSave = await f.bob('PATCH', `/api/tasks/${f.taskId}`, {
+      note: taskRead.data.note,
+      notePreservationToken: taskRead.data.notePreservationToken,
+    });
+    assert.equal(unchangedSave.status, 200);
+    const preserved = await f.srv.db.query('SELECT note FROM tasks WHERE id = $1', [f.taskId]);
+    assert.match(preserved.rows[0].note, new RegExp(page.data.id));
+
     const history = await f.bob('GET', `/api/tasks/${f.taskId}/history`);
     assert.equal(history.status, 200);
     assert.match(history.data.history[0].snapshot.note, /visible label/);

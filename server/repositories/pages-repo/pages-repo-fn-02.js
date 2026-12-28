@@ -60,6 +60,17 @@ function installPagesRepoFn02(__ctx) {
           nextDoc = null;
           nextContent = __ctx.cleanContent(patch.content);
         }
+
+        if (docInput.provided || hasContent) {
+          const submitted = nextFormat === 'blocks' ? __ctx.docToHtml(nextDoc) : nextContent;
+          const restored = __ctx.preservation?.restore(
+            userId, `project_page:${pageId}:content`, submitted, patch.preservationToken
+          );
+          if (typeof restored === 'string' && restored !== submitted) {
+            if (nextFormat === 'blocks') nextDoc = __ctx.htmlToDoc(restored);
+            else nextContent = restored;
+          }
+        }
   
         if (nextFormat === 'blocks') {
           if (!nextDoc) {
@@ -187,7 +198,7 @@ function installPagesRepoFn02(__ctx) {
          ORDER BY ${__ctx.oc} ASC, position ASC, id ASC`,
         [userId, ids]
       );
-      return r.rows.map(__ctx.mapPage);
+      return Promise.all(r.rows.map((row) => __ctx.projectPage(q, userId, row)));
     }
 
   return { updatePage, deletePage, reorderPages, listPagesForOwnerIds };

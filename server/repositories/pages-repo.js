@@ -13,6 +13,7 @@ const {
   markdownToDoc,
   emptyDoc,
 } = require('../services/documents');
+const { createHistoryDocumentProjector } = require('./history-document-projection');
 
 /**
  * Generic owner-scoped page collection.
@@ -103,6 +104,7 @@ function createPagesRepo(db, {
   access,
   onChange = null,
   links = null,
+  preservation = null,
   notFoundMessage = 'Nicht gefunden',
 } = {}) {
   const __ctx = {
@@ -112,6 +114,8 @@ function createPagesRepo(db, {
     access,
     onChange,
     links,
+    preservation,
+    projectNote: createHistoryDocumentProjector(links, preservation).projectNote,
     notFoundMessage,
     assertIdent,
     parseStoredDoc,
