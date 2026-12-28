@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { startTestServer, createCookieClient } = require('./helpers/test-server');
+const { startTestServer, createCookieClient, createLoggedInClient } = require('./helpers/test-server');
 
 test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', async () => {
   // Attachments are stored as BLOBs in the DB and served isolated by user_id.
@@ -76,4 +76,29 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
   } finally {
     await srv.close();
   }
+});
+
+test('Authorization matrix: administrators cannot read or upload project attachments without membership', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const admin = createCookieClient(srv.baseUrl);
+  assert.equal((await admin('POST', '/api/auth/setup', { username: 'admin', password: 'secret' })).status, 201);
+  const owner = (await createLoggedInClient(srv, { username: 'owner', password: 'secret' })).client;
+  const project = (await owner('POST', '/api/projects', { name: 'Private attachment project' })).data;
+  const payload = Buffer.from('project-owned-image').toString('base64');
+  const uploaded = await owner('POST', '/api/attachments', {
+    mime: 'image/png', base64: payload, projectId: project.id,
+  });
+  assert.equal(uploaded.status, 201);
+  assert.equal((await owner('GET', uploaded.data.url)).status, 200);
+  const deniedRead = await admin('GET', uploaded.data.url);
+  assert.equal(deniedRead.status, 404);
+  assert.equal(deniedRead.data.code, 'NOT_FOUND');
+  const deniedUpload = await admin('POST', '/api/attachments', {
+    mime: 'image/png', base64: payload, projectId: project.id,
+  });
+  assert.equal(deniedUpload.status, 404);
+  assert.equal(deniedUpload.data.code, 'NOT_FOUND');
+  const rows = await srv.db.query('SELECT id FROM attachments WHERE project_id = $1', [project.id]);
+  assert.deepEqual(rows.rows.map((row) => row.id), [uploaded.data.id]);
 });

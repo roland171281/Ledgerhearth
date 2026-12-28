@@ -417,6 +417,16 @@
       "tests": ["tests/attachment-repository.unit.test.js", "tests/api.attachments.test.js", "tests/api.project-sharing.test.js", "tests/api.history.test.js", "tests/authorization-postgres.test.js"],
       "rationale": "Attachment storage scope, trash visibility, and purge behavior are exercised directly and through REST.",
       "cases": [
+        {
+          "id": "attachment.project.admin-read-denied",
+          "test": "Authorization matrix: administrators cannot read or upload project attachments without membership",
+          "decision": "deny"
+        },
+        {
+          "id": "attachment.project.owner-read-allowed",
+          "test": "Authorization matrix: administrators cannot read or upload project attachments without membership",
+          "decision": "allow"
+        },
         { "id": "attachment.task-bound-purge", "test": "Trash purge deletes the lifecycle only for its deleting actor", "decision": "deny" },
         { "id": "attachment.task-upload-denied", "test": "Projects sharing: owners, editors, viewers and explicit task owner transfer", "decision": "deny" },
         { "id": "attachment.purge-race", "test": "PostgreSQL serializes task and project authorization races", "decision": "deny" }
@@ -1117,7 +1127,17 @@
       ],
       "rationale": "Task-bound upload authorization and attachment access are covered through API; MIME and base64 branches are outside the authorization-only 100% metric.",
       "cases": [
-        { "id": "attachment.upload.task-scope", "test": "Projects sharing: owners, editors, viewers and explicit task owner transfer", "decision": "deny" }
+        { "id": "attachment.upload.task-scope", "test": "Projects sharing: owners, editors, viewers and explicit task owner transfer", "decision": "deny" },
+        {
+          "id": "attachment.route.project.admin-denied",
+          "test": "Authorization matrix: administrators cannot read or upload project attachments without membership",
+          "decision": "deny"
+        },
+        {
+          "id": "attachment.route.project.owner-allowed",
+          "test": "Authorization matrix: administrators cannot read or upload project attachments without membership",
+          "decision": "allow"
+        }
       ]
     },
     {
