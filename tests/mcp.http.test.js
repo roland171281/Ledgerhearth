@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, createLoggedInClient } = require('./helpers/test-server');
+const { startTestServer, createLoggedInClient, createCookieClient } = require('./helpers/test-server');
 
 async function setupUser(srv, username) {
   const { client, login } = await createLoggedInClient(srv, {
@@ -153,5 +153,51 @@ test('MCP HTTP matrix: forced password change blocks tool dispatch without domai
     assert.equal(Number(tasks.rows[0].count), 0);
   } finally {
     await srv.close();
+  }
+});
+
+test('MCP HTTP matrix: administrator cannot read another user private project data', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+
+  const admin = createCookieClient(srv.baseUrl);
+  assert.equal((await admin('POST', '/api/auth/setup', {
+    username: 'mcp-admin', password: 'secret',
+  })).status, 201);
+  const adminToken = await admin('POST', '/api/auth/tokens', { label: 'MCP admin' });
+  assert.equal(adminToken.status, 201);
+
+  const owner = await setupUser(srv, 'mcp-owner');
+  const project = await owner.client('POST', '/api/projects', { name: 'Private MCP project' });
+  assert.equal(project.status, 201);
+  const page = await owner.client('POST', `/api/projects/${project.data.id}/pages`, {
+    title: 'Private MCP page', markdown: 'Private page body',
+  });
+  assert.equal(page.status, 201);
+  const task = await owner.client('POST', '/api/tasks', {
+    title: 'Private MCP task', list: 'inbox', projectId: project.data.id,
+  });
+  assert.equal(task.status, 201);
+
+  const ownerProjects = await callTool(srv, owner.token, 'list_projects');
+  assert.match(ownerProjects.content[0].text, /Private MCP project/);
+  const ownerPage = await callTool(srv, owner.token, 'get_page', { id: page.data.id });
+  assert.match(ownerPage.content[0].text, /Private MCP page/);
+  const ownerTask = await callTool(srv, owner.token, 'get_task', { id: task.data.id });
+  assert.match(ownerTask.content[0].text, /Private MCP task/);
+
+  const hiddenProjects = await callTool(srv, adminToken.data.token, 'list_projects');
+  assert.doesNotMatch(hiddenProjects.content[0].text, /Private MCP project/);
+  const hiddenTasks = await callTool(srv, adminToken.data.token, 'list_tasks');
+  assert.doesNotMatch(hiddenTasks.content[0].text, /Private MCP task/);
+  for (const result of [
+    await callTool(srv, adminToken.data.token, 'get_project', { project_id: project.data.id }),
+    await callTool(srv, adminToken.data.token, 'list_pages', { project_id: project.data.id }),
+    await callTool(srv, adminToken.data.token, 'get_page', { id: page.data.id }),
+    await callTool(srv, adminToken.data.token, 'get_task', { id: task.data.id }),
+  ]) {
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /^Fehler: /);
+    assert.doesNotMatch(result.content[0].text, /Private MCP (project|page|task)/);
   }
 });

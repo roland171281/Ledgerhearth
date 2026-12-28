@@ -1139,15 +1139,22 @@
         "tests/mcp.test.js",
         "tests/mcp.http.test.js"
       ],
-      "rationale": "MCP tool dispatch uses the shared authenticated API and is exercised in both transports."
+      "rationale": "MCP tool dispatch uses the shared authenticated API and is exercised in both transports.",
+      "cases": [
+        { "id": "mcp.http.admin-private-data-isolated", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" }
+      ]
     },
     {
       "source": "mcp/tools/project-handlers.js",
       "tests": [
         "tests/mcp.projects.test.js",
-        "tests/mcp.test.js"
+        "tests/mcp.test.js",
+        "tests/mcp.http.test.js"
       ],
-      "rationale": "MCP project operations are exercised for membership and resource access."
+      "rationale": "MCP project operations are exercised for membership and resource access.",
+      "cases": [
+        { "id": "mcp.project.admin-private-read-denied", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" }
+      ]
     },
     {
       "source": "mcp/tools/search-handler.js",
@@ -1253,7 +1260,10 @@
       "tests": [
         "tests/mcp.http.test.js"
       ],
-      "rationale": "Streamable HTTP MCP authentication, token revocation and user isolation are tested through the HTTP transport suite."
+      "rationale": "Streamable HTTP MCP authentication, token revocation and user isolation are tested through the HTTP transport suite.",
+      "cases": [
+        { "id": "mcp.http.admin-user-context-isolated", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" }
+      ]
     },
     {
       "source": "server/auth/rate-limit.js",
