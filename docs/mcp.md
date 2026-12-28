@@ -64,6 +64,10 @@ Properties:
 - **stateless** POST endpoint; no MCP session ID is required
 - authentication uses the normal per-user API token; cookies are rejected
 - every request is scoped to the token's user
+- successful bearer authentication attempts a best-effort update of that
+  token's `lastUsedAt` telemetry, even when a later tool request is denied; a
+  telemetry write failure does not block authentication or change project/task
+  data
 - rate limit: 120 requests/minute per user
 - JSON-RPC responses are returned as JSON (`enableJsonResponse`)
 - `GET`/`DELETE /mcp` return `405`; use `POST` for all requests

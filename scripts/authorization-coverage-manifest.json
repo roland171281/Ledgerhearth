@@ -1265,7 +1265,8 @@
       ],
       "rationale": "Streamable HTTP MCP authentication, token revocation and user isolation are tested through the HTTP transport suite.",
       "cases": [
-        { "id": "mcp.http.admin-user-context-isolated", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" }
+        { "id": "mcp.http.admin-user-context-isolated", "test": "MCP HTTP matrix: administrator cannot read another user private project data", "decision": "deny" },
+        { "id": "mcp.http.denied-call-token-telemetry", "test": "MCP HTTP matrix: denied bearer calls update token telemetry without domain writes", "decision": "deny" }
       ]
     },
     {
@@ -1348,10 +1349,16 @@
       "source": "server/repositories/user-repo/user-repo-fn-02.js",
       "tests": [
         "tests/api.admin.test.js",
-        "tests/authorization-account-owner-postgres.test.js"
+        "tests/authorization-account-owner-postgres.test.js",
+        "tests/mcp.http.test.js"
       ],
       "rationale": "User status, token, and administrative persistence paths are exercised through admin APIs.",
       "cases": [
+        {
+          "id": "auth.token.denied-call-telemetry",
+          "test": "MCP HTTP matrix: denied bearer calls update token telemetry without domain writes",
+          "decision": "deny"
+        },
         {
           "id": "admin.soft-delete.last-active-project-owner-denied",
           "test": "admin account removal denies deactivating or deleting a last active project owner",

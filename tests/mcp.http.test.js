@@ -41,6 +41,15 @@ async function callTool(srv, token, name, args = {}) {
   return res.json.result;
 }
 
+async function waitForTokenUse(db, tokenId) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const result = await db.query('SELECT last_used_at FROM api_tokens WHERE id = $1', [tokenId]);
+    if (result.rows[0]?.last_used_at) return result.rows[0].last_used_at;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  return null;
+}
+
 test('MCP HTTP: handshake, tools, per-user isolation and comment editing', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
@@ -200,4 +209,35 @@ test('MCP HTTP matrix: administrator cannot read another user private project da
     assert.match(result.content[0].text, /^Fehler: /);
     assert.doesNotMatch(result.content[0].text, /Private MCP (project|page|task)/);
   }
+});
+
+test('MCP HTTP matrix: denied bearer calls update token telemetry without domain writes', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+
+  const admin = createCookieClient(srv.baseUrl);
+  assert.equal((await admin('POST', '/api/auth/setup', {
+    username: 'telemetry-admin', password: 'secret',
+  })).status, 201);
+  const token = await admin('POST', '/api/auth/tokens', { label: 'Denied MCP call' });
+  assert.equal(token.status, 201);
+
+  const { client: owner } = await createLoggedInClient(srv, {
+    username: 'telemetry-owner', password: 'secret', displayName: 'Owner',
+  });
+  const project = await owner('POST', '/api/projects', {
+    name: 'Private telemetry project', description: 'Original description',
+  });
+  assert.equal(project.status, 201);
+  const before = await srv.db.query('SELECT last_used_at FROM api_tokens WHERE id = $1', [token.data.id]);
+  assert.equal(before.rows[0].last_used_at, null);
+
+  const denied = await callTool(srv, token.data.token, 'update_project', {
+    project_id: project.data.id, description: 'Unauthorized description',
+  });
+  assert.equal(denied.isError, true);
+  assert.match(denied.content[0].text, /^Fehler: /);
+  assert.ok(await waitForTokenUse(srv.db, token.data.id));
+  const saved = await srv.db.query('SELECT description FROM projects WHERE id = $1', [project.data.id]);
+  assert.equal(saved.rows[0].description, 'Original description');
 });
