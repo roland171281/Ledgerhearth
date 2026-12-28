@@ -103,3 +103,21 @@ test('Authorization matrix: owned tasks hide unreadable project metadata as deta
   assert.equal(sharedTask.data.projectId, project.id);
   assert.equal((await bob('GET', `/api/search?q=orphanvisiblepolicy`)).data.results[0].projectName, 'Hidden project name');
 });
+
+test('Authorization matrix: administrator search excludes another member project pages', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const admin = createCookieClient(srv.baseUrl);
+  assert.equal((await admin('POST', '/api/auth/setup', { username: 'admin', password: 'secret' })).status, 201);
+  const member = (await createLoggedInClient(srv, { username: 'member', password: 'secret' })).client;
+  const project = (await member('POST', '/api/projects', { name: 'Search isolation project' })).data;
+  await member('POST', `/api/projects/${project.id}/pages`, {
+    title: 'Private page', content: '<p>admindisolationneedle</p>',
+  });
+  const visible = await member('GET', '/api/search?q=admindisolationneedle&types=project_page');
+  assert.equal(visible.data.results.length, 1);
+  const hidden = await admin('GET', '/api/search?q=admindisolationneedle&types=project_page');
+  assert.equal(hidden.status, 200);
+  assert.deepEqual(hidden.data.results, []);
+  assert.equal(hidden.data.counts.project_page, 0);
+});

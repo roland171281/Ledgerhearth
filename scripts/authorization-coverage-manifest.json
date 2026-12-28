@@ -790,6 +790,11 @@
           "id": "search.owned-task.projects-hidden",
           "test": "Authorization matrix: owned tasks hide unreadable project metadata as detached",
           "decision": "deny"
+        },
+        {
+          "id": "search.project-page.admin-hidden",
+          "test": "Authorization matrix: administrator search excludes another member project pages",
+          "decision": "deny"
         }
       ]
     },
@@ -1018,7 +1023,14 @@
       "tests": [
         "tests/api.search.test.js"
       ],
-      "rationale": "Search request authorization and input validation are tested through REST."
+      "rationale": "Search request authorization and input validation are tested through REST.",
+      "cases": [
+        {
+          "id": "search.route.admin-project-content-hidden",
+          "test": "Authorization matrix: administrator search excludes another member project pages",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "server/routes/admin/admin-routes-fn-01.js",
