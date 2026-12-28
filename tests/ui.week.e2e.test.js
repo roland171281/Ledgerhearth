@@ -246,6 +246,9 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     // Saturdays of the month, but the Sunday column stays hidden while no
     // Sunday in the month has activity. Cells are never stretched.
     await page.locator('.calendar-mode-toggle [data-calendar-mode="month"]').click();
+    if (monStr.slice(0, 7) !== satStr.slice(0, 7)) {
+      await page.locator('#w-next').click();
+    }
     await page.locator(`.month-cell[data-date="${satStr}"]`).waitFor();
     assert.match((await page.locator('.month-calendar').textContent()) || '', /Samstags-Einsatz/);
     assert.equal(await page.locator(`.month-cell[data-date="${satStr}"]`).count(), 1);
@@ -271,11 +274,22 @@ test('UI E2E: Week view shows tasks without hours, toggles comments, collapses d
     const friDate = new Date(satDate);
     friDate.setDate(friDate.getDate() - 1);
     const friStr = `${friDate.getFullYear()}-${String(friDate.getMonth() + 1).padStart(2, '0')}-${String(friDate.getDate()).padStart(2, '0')}`;
-    const friBox = await page.locator(`.month-cell[data-date="${friStr}"]`).boundingBox();
-    assert.ok(satBox.x > friBox.x, 'Saturday sits right of Friday in the same week row');
-    assert.ok(Math.abs(satBox.y - friBox.y) < 2, 'Saturday shares the Friday week row');
-    assert.ok(Math.abs(satBox.width - friBox.width) < 2,
-      'Saturday has the same column width as Friday (not stretched)');
+    const friCell = page.locator(`.month-cell[data-date="${friStr}"]`);
+    if (friDate.getMonth() === satDate.getMonth()) {
+      const friBox = await friCell.boundingBox();
+      assert.ok(satBox.x > friBox.x, 'Saturday sits right of Friday in the same week row');
+      assert.ok(Math.abs(satBox.y - friBox.y) < 2, 'Saturday shares the Friday week row');
+      assert.ok(Math.abs(satBox.width - friBox.width) < 2,
+        'Saturday has the same column width as Friday (not stretched)');
+    } else {
+      assert.equal(await friCell.count(), 0, 'previous-month Friday has no dated cell');
+      const outsideFriday = await page.locator(`.month-cell[data-date="${satStr}"]`)
+        .locator('xpath=..').locator('.month-cell.outside').last().boundingBox();
+      assert.ok(satBox.x > outsideFriday.x, 'Saturday sits right of the outside Friday placeholder');
+      assert.ok(Math.abs(satBox.y - outsideFriday.y) < 2, 'Saturday shares the Friday week row');
+      assert.ok(Math.abs(satBox.width - outsideFriday.width) < 2,
+        'Saturday has the same column width as the outside Friday placeholder');
+    }
 
     // Sunday-only month: an active Sunday shows all seven days — the
     // Saturday column stays as a placeholder so Sunday keeps column 7.
