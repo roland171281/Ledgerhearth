@@ -84,3 +84,36 @@ test('Shared task labels do not modify either member personal tag registry', asy
     await srv.close();
   }
 });
+
+test('Authorization matrix: administrators cannot read or change another user personal tags', async () => {
+  const srv = await startTestServer();
+  try {
+    const admin = createCookieClient(srv.baseUrl);
+    assert.equal((await admin('POST', '/api/auth/setup', {
+      username: 'tag-admin', password: 'secret',
+    })).status, 201);
+    const ownerUser = await srv.store.createUser({ username: 'tag-owner', password: 'secret' });
+    const owner = createCookieClient(srv.baseUrl);
+    assert.equal((await owner('POST', '/api/auth/login', {
+      username: 'tag-owner', password: 'secret',
+    })).status, 200);
+    assert.equal((await owner('POST', '/api/tags', { name: 'Private registry tag' })).status, 201);
+
+    const ownerState = await owner('GET', '/api/state');
+    const adminState = await admin('GET', '/api/state');
+    assert.deepEqual(ownerState.data.tags, ['Private registry tag']);
+    assert.deepEqual(adminState.data.tags, []);
+
+    for (const response of [
+      await admin('PATCH', '/api/tags/Private%20registry%20tag', { name: 'Changed by admin' }),
+      await admin('DELETE', '/api/tags/Private%20registry%20tag'),
+    ]) {
+      assert.equal(response.status, 404);
+      assert.equal(response.data.code, 'NOT_FOUND');
+    }
+    const saved = await srv.db.query('SELECT user_id, name FROM tags WHERE name = $1', ['Private registry tag']);
+    assert.deepEqual(saved.rows, [{ user_id: ownerUser.id, name: 'Private registry tag' }]);
+  } finally {
+    await srv.close();
+  }
+});

@@ -553,6 +553,7 @@
         "tests/api.task-capabilities.test.js",
         "tests/api.task-owner-capabilities.test.js",
         "tests/api.admin.test.js",
+        "tests/api.tags.test.js",
         "tests/authorization-postgres.test.js"
       ],
       "rationale": "Task read projections, shared-task access, and private historical diary projection are integration assertions in these suites.",
@@ -575,6 +576,11 @@
         {
           "id": "state.admin.worklog-and-extra-hidden",
           "test": "Authorization matrix: admin cannot read or mutate another user work logs and day extras",
+          "decision": "deny"
+        },
+        {
+          "id": "state.admin.personal-tags-hidden",
+          "test": "Authorization matrix: administrators cannot read or change another user personal tags",
           "decision": "deny"
         },
         {
@@ -801,6 +807,11 @@
         {
           "id": "tag.registry.does-not-rewrite-task-labels",
           "test": "Shared task labels do not modify either member personal tag registry",
+          "decision": "deny"
+        },
+        {
+          "id": "tag.admin.personal-registry-isolation",
+          "test": "Authorization matrix: administrators cannot read or change another user personal tags",
           "decision": "deny"
         }
       ]
@@ -1063,12 +1074,14 @@
         "tests/api.project-sharing.test.js",
         "tests/api.search.test.js",
         "tests/api.work-log-authorization.test.js",
-        "tests/api.admin.test.js"
+        "tests/api.admin.test.js",
+        "tests/api.tags.test.js"
       ],
       "rationale": "Authenticated state projection, revocation-safe SSE subscription, and multi-actor isolation are exercised at unit and API boundaries.",
       "cases": [
         { "id": "state.revoked-worklog-no-task-metadata", "test": "Authorization matrix: revoked project members retain diary hours without task navigation IDs", "decision": "deny" },
         { "id": "state.route.admin-private-diary-hidden", "test": "Authorization matrix: admin cannot read or mutate another user work logs and day extras", "decision": "deny" },
+        { "id": "state.route.admin-personal-tags-hidden", "test": "Authorization matrix: administrators cannot read or change another user personal tags", "decision": "deny" },
         { "id": "sse.subscription.race-revocation", "test": "SSE route rejects a pending bearer subscription after token revocation", "decision": "deny" },
         { "id": "sse.subscription.revalidation-denies-token", "test": "SSE route rejects a pending bearer subscription when token revalidation fails", "decision": "deny" },
         { "id": "sse.subscription.stale-session", "test": "SSE route rejects a stale session after account reactivation", "decision": "deny" },
@@ -1256,7 +1269,14 @@
       "tests": [
         "tests/api.tags.test.js"
       ],
-      "rationale": "Tag route authentication and user-scoped operations are exercised through tag API tests."
+      "rationale": "Tag route authentication and user-scoped operations are exercised through tag API tests.",
+      "cases": [
+        {
+          "id": "tag.route.admin-personal-registry-isolation",
+          "test": "Authorization matrix: administrators cannot read or change another user personal tags",
+          "decision": "deny"
+        }
+      ]
     },
     {
       "source": "mcp/http.js",
