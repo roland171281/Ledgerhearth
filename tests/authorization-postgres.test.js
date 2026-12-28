@@ -7,6 +7,7 @@ const { createDatabase } = require('../server/db');
 const { createStore } = require('../server/store');
 const {
   assertDayExtraRevocationOrder,
+  assertChildRevocationOrder,
   assertShareCandidateRevocationOrder,
   assertTaskHistoryRevocationOrder,
 } = require('./helpers/authorization-postgres-project-races');
@@ -137,23 +138,6 @@ async function assertProjectRevocationOrder(store, db, project, ownerId, workerI
   assert.equal(results[writeFirst ? 1 : 0].value, true);
   const logs = await db.query('SELECT user_id, hours FROM work_logs WHERE task_id = $1', [task.id]);
   assert.equal(logs.rows.length, writeFirst ? 1 : 0);
-}
-
-async function assertChildRevocationOrder(store, db, project, owner, worker, applicationName, kind, writeFirst) {
-  const task = await store.createTask(owner.id, { title: `${kind} revocation race`, projectId: project.id });
-  const write = kind === 'comment'
-    ? () => store.addComment(worker.id, task.id, { text: 'race comment' })
-    : () => store.addSubtask(worker.id, task.id, { title: 'race subtask' });
-  const remove = () => store.removeMember(owner.id, project.id, worker.id);
-  const operations = writeFirst ? [write, remove] : [remove, write];
-  const results = await queueUnderProjectLock(db, project.id, applicationName, operations);
-
-  assert.equal(results.every((result) => result.status === 'fulfilled'), true);
-  assert.equal(results[writeFirst ? 0 : 1].value !== null, writeFirst);
-  assert.equal(results[writeFirst ? 1 : 0].value, true);
-  const table = kind === 'comment' ? 'comments' : 'subtasks';
-  const rows = await db.query(`SELECT id FROM ${table} WHERE task_id = $1 AND user_id = $2`, [task.id, worker.id]);
-  assert.equal(rows.rows.length, writeFirst ? 1 : 0);
 }
 
 async function assertProjectCommentRevocationOrder(store, db, project, owner, worker, applicationName, writeFirst) {
@@ -360,17 +344,17 @@ test('PostgreSQL serializes task and project authorization races', {
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertProjectRevocationOrder(store, db, project, alice.id, bob.id, applicationName, true);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
-    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'comment', false);
+    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'comment', false, queueUnderProjectLock);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
-    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'comment', true);
+    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'comment', true, queueUnderProjectLock);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'viewer' });
     await assertProjectCommentRevocationOrder(store, db, project, alice, bob, applicationName, false);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'viewer' });
     await assertProjectCommentRevocationOrder(store, db, project, alice, bob, applicationName, true);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
-    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'subtask', false);
+    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'subtask', false, queueUnderProjectLock);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
-    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'subtask', true);
+    await assertChildRevocationOrder(store, db, project, alice, bob, applicationName, 'subtask', true, queueUnderProjectLock);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });
     await assertProjectEditorWriteRevocationOrder(store, db, project, alice, bob, applicationName, 'page', false);
     await store.addMember(alice.id, project.id, { username: bob.username, role: 'editor' });

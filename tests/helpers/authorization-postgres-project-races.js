@@ -108,8 +108,46 @@ async function assertTaskHistoryRevocationOrder({
 }
 
 const assert = require('node:assert/strict');
+
+/** Verify child create/update/delete writes serialize with membership removal in both orders. */
+async function assertChildRevocationOrder(store, db, project, owner, worker, applicationName, kind, writeFirst, queue) {
+  const task = await store.createTask(owner.id, { title: `${kind} revocation race`, projectId: project.id });
+  const table = kind === 'comment' ? 'comments' : 'subtasks';
+  const seed = () => kind === 'comment'
+    ? store.addComment(worker.id, task.id, { text: 'before update' })
+    : store.addSubtask(worker.id, task.id, { title: 'before update' });
+  const remove = () => store.removeMember(owner.id, project.id, worker.id);
+  const create = seed;
+  const created = await queue(db, project.id, applicationName, writeFirst ? [create, remove] : [remove, create]);
+  assert.equal(Boolean(created[writeFirst ? 0 : 1].value), writeFirst);
+  const initial = await db.query(`SELECT id FROM ${table} WHERE task_id = $1 AND user_id = $2`, [task.id, worker.id]);
+  assert.equal(initial.rows.length, writeFirst ? 1 : 0);
+
+  await store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
+  const child = await seed();
+  const update = kind === 'comment'
+    ? () => store.updateComment(worker.id, child.id, { text: 'after update' })
+    : () => store.updateSubtask(worker.id, child.id, { title: 'after update' });
+  const updated = await queue(db, project.id, applicationName, writeFirst ? [update, remove] : [remove, update]);
+  assert.equal(Boolean(updated[writeFirst ? 0 : 1].value), writeFirst);
+  const column = kind === 'comment' ? 'text' : 'title';
+  const updatedRows = await db.query(`SELECT ${column} FROM ${table} WHERE id = $1`, [child.id]);
+  assert.equal(updatedRows.rows[0]?.[column] || null, writeFirst ? 'after update' : 'before update');
+
+  await store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
+  const removable = await seed();
+  const deleteChild = kind === 'comment'
+    ? () => store.deleteComment(worker.id, removable.id)
+    : () => store.deleteSubtask(worker.id, removable.id);
+  const deleted = await queue(db, project.id, applicationName, writeFirst ? [deleteChild, remove] : [remove, deleteChild]);
+  assert.equal(Boolean(deleted[writeFirst ? 0 : 1].value), writeFirst);
+  const deletedRows = await db.query(`SELECT id FROM ${table} WHERE id = $1`, [removable.id]);
+  assert.equal(deletedRows.rows.length, writeFirst ? 0 : 1);
+}
+
 module.exports = {
   assertDayExtraRevocationOrder,
+  assertChildRevocationOrder,
   assertShareCandidateRevocationOrder,
   assertTaskHistoryRevocationOrder,
 };
