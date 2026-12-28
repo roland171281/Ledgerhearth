@@ -15,6 +15,16 @@ test('Authorization matrix: current task owner can restore an older shared revis
   } finally { await f.srv.close(); }
 });
 
+test('Authorization matrix: viewer task owner can restore a shared revision', async () => {
+  const f = await transferredTaskFixture('viewer');
+  try {
+    assert.equal((await f.alice('PATCH', `/api/tasks/${f.taskId}`, { title: 'Later shared change' })).status, 200);
+    const restored = await f.bob('POST', `/api/tasks/${f.taskId}/restore`, { historyId: f.historyId });
+    assert.equal(restored.status, 200, JSON.stringify(restored.data));
+    assert.equal(restored.data.title, 'Original shared title');
+  } finally { await f.srv.close(); }
+});
+
 test('Authorization matrix: former task owner cannot restore after ownership transfer', async () => {
   const f = await transferredTaskFixture();
   try {
@@ -33,14 +43,14 @@ test('Authorization matrix: former task owner cannot restore after ownership tra
   } finally { await f.srv.close(); }
 });
 
-async function transferredTaskFixture() {
+async function transferredTaskFixture(memberRole = 'editor') {
   const srv = await startTestServer();
   const alice = createCookieClient(srv.baseUrl);
   await alice('POST', '/api/auth/setup', { username: 'alice', password: 'secret' });
   const bobRecord = await srv.store.createUser({ username: 'bob', password: 'secret' });
   const project = (await alice('POST', '/api/projects', { name: 'Restore owners' })).data;
   assert.equal((await alice('POST', `/api/projects/${project.id}/members`, {
-    username: 'bob', role: 'editor',
+    username: 'bob', role: memberRole,
   })).status, 201);
   const task = (await alice('POST', '/api/tasks', {
     title: 'Original shared title', projectId: project.id,
