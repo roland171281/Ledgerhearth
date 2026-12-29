@@ -429,6 +429,11 @@
           "id": "task.note.hidden-link-preservation-token",
           "test": "Authorization matrix: history and trash redact hidden typed-link targets",
           "decision": "allow"
+        },
+        {
+          "id": "task.deactivation.create-delete-transfer-both-orders",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
         }
       ]
     },
@@ -488,6 +493,11 @@
           "id": "project.lifecycle.complete-requires-active-manager",
           "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first",
           "decision": "deny"
+        },
+        {
+          "id": "project.description.deactivation-both-orders",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
         }
       ]
     },
@@ -496,7 +506,8 @@
       "tests": [
         "tests/project-access.unit.test.js",
         "tests/api.tasks.test.js",
-        "tests/policy-dependency-validation.unit.test.js"
+        "tests/policy-dependency-validation.unit.test.js",
+        "tests/authorization-postgres.test.js"
       ],
       "rationale": "Task comment create, update and delete use distinct policy actions under the task lock, with authorship enforced by the repository.",
       "cases": [
@@ -514,6 +525,11 @@
           "id": "task-comment.repository.callable-policy-required",
           "test": "comment, subtask, and diary repositories reject incomplete policy functions",
           "decision": "deny"
+        },
+        {
+          "id": "task-comment.deactivation-crud-both-orders",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
         }
       ]
     },
@@ -523,7 +539,8 @@
         "tests/repository-authorization.unit.test.js",
         "tests/api.tasks.test.js",
         "tests/policy-dependency-validation.unit.test.js",
-        "tests/api.task-restore-ownership.test.js"
+        "tests/api.task-restore-ownership.test.js",
+        "tests/authorization-postgres.test.js"
       ],
       "rationale": "Subtask CRUD and reorder use distinct task-scoped policy actions under the parent lifecycle lock.",
       "cases": [
@@ -546,6 +563,11 @@
           "id": "subtask.note.hidden-link-preservation-token",
           "test": "Authorization matrix: history and trash redact hidden typed-link targets",
           "decision": "allow"
+        },
+        {
+          "id": "subtask.deactivation-crud-reorder-both-orders",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
         }
       ]
     },
@@ -584,6 +606,11 @@
           "id": "attachment.purge-race",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
+        },
+        {
+          "id": "attachment.deactivation.project-and-task-both-orders",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
         }
       ]
     },
@@ -594,7 +621,8 @@
         "tests/pages-task-authorization.unit.test.js",
         "tests/api.projects.test.js",
         "tests/api.project-page-read-policy.test.js",
-        "tests/api.document-link-projection.test.js"
+        "tests/api.document-link-projection.test.js",
+        "tests/authorization-postgres.test.js"
       ],
       "rationale": "Page access uses explicit shared read/write project actions; creation and update paths are covered in repository and project API tests.",
       "cases": [
@@ -617,6 +645,11 @@
           "id": "pages.document.hidden-target-redacted",
           "test": "Authorization matrix: current documents redact hidden links and preserve unchanged saves",
           "decision": "deny"
+        },
+        {
+          "id": "pages.deactivation.create-write-locked",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
         }
       ]
     },
@@ -627,7 +660,8 @@
         "tests/api.projects.test.js",
         "tests/api.project-sharing.test.js",
         "tests/api.project-page-order-authorization.test.js",
-        "tests/api.document-link-projection.test.js"
+        "tests/api.document-link-projection.test.js",
+        "tests/authorization-postgres.test.js"
       ],
       "rationale": "Page reorder authorization and atomic rejection of duplicate or foreign IDs are covered at repository and API layers.",
       "cases": [
@@ -650,6 +684,11 @@
           "id": "pages.document.preservation-token",
           "test": "Authorization matrix: current documents redact hidden links and preserve unchanged saves",
           "decision": "allow"
+        },
+        {
+          "id": "pages.deactivation.update-delete-reorder-both-orders",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
         }
       ]
     },
@@ -860,7 +899,8 @@
         "tests/api.history.test.js",
         "tests/api.task-restore-ownership.test.js",
         "tests/api.project-sharing.test.js",
-        "tests/ui.views.e2e.test.js"
+        "tests/ui.views.e2e.test.js",
+        "tests/authorization-postgres.test.js"
       ],
       "rationale": "Live and trash restore plus deleter-only permanent purge are asserted through the history API.",
       "cases": [
@@ -897,6 +937,11 @@
         {
           "id": "task.trash.purge-deleter-only",
           "test": "Trash purge deletes the lifecycle only for its deleting actor",
+          "decision": "deny"
+        },
+        {
+          "id": "task.restore.deactivation-and-transfer-both-orders",
+          "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
         }
       ]
@@ -977,7 +1022,8 @@
         "tests/api.project-sharing.test.js",
         "tests/api.project-comments.test.js",
         "tests/project-journal-authorization.unit.test.js",
-        "tests/ui.project-comments.e2e.test.js"
+        "tests/ui.project-comments.e2e.test.js",
+        "tests/authorization-postgres.test.js"
       ],
       "rationale": "Project comments and history are exercised with membership roles.",
       "cases": [
@@ -1034,6 +1080,11 @@
         {
           "id": "project-comment.ui-delete-failure-preserves-view",
           "test": "UI E2E: failed project comment deletion keeps the visible comment",
+          "decision": "deny"
+        },
+        {
+          "id": "project-comment.deactivation-crud-both-orders",
+          "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
         }
       ]
@@ -1115,6 +1166,11 @@
         },
         {
           "id": "day-extra.project-revocation-race",
+          "test": "PostgreSQL serializes task and project authorization races",
+          "decision": "deny"
+        },
+        {
+          "id": "diary.deactivation.worklog-and-association-both-orders",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
         }

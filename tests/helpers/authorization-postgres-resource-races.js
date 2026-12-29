@@ -2,6 +2,7 @@
 
 /** Additional PostgreSQL membership and account revocation assertions. */
 const assert = require('node:assert/strict');
+const deactivationRaces = require('./authorization-postgres-deactivation-races');
 
 async function captureTaskRows(db, taskId) {
   const queries = {
@@ -215,7 +216,7 @@ async function assertProjectWriteDemotionOrders({ store, db, project, owner, wor
 }
 
 /** Check task-owner writes against account deactivation in both orders. */
-async function assertTaskWriteDeactivationOrders({ store, db, project, owner, worker, applicationName, queue }) {
+async function assertTaskWriteDeactivationOrders({ store, db, project, owner, worker, applicationName, queue, queueTaskLifecycleLock }) {
   for (const writeFirst of [true, false]) {
     await store.addMember(owner.id, project.id, { username: worker.username, role: 'editor' });
     await store.updateMember(owner.id, project.id, worker.id, { role: 'owner' });
@@ -236,6 +237,9 @@ async function assertTaskWriteDeactivationOrders({ store, db, project, owner, wo
     await store.removeMember(owner.id, project.id, worker.id);
   }
   await assertPersonalTaskDeactivationOrders({ store, db, worker, applicationName });
+  await deactivationRaces.assertProtectedMutationDeactivationOrders({
+    store, db, project, owner, worker, applicationName, queueTaskLifecycleLock,
+  });
 }
 
 async function assertPersonalTaskDeactivationOrders({ store, db, worker, applicationName }) {

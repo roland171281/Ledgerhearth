@@ -35,8 +35,6 @@ test('pages repository authorizes reads and writes after locking with named proj
   await repo.createPage('editor', 'project', { title: 'Page' });
   assert.deepEqual(calls, [
     { userId: 'reader', action: 'project.pages.read', resource: { type: 'project', id: 'project' } },
-    { userId: 'editor', action: 'project.pages.read', resource: { type: 'project', id: 'project' } },
-    { userId: 'editor', action: 'project.pages.write', resource: { type: 'project', id: 'project' } },
     ['lock', 'project'],
     { userId: 'editor', action: 'project.pages.read', resource: { type: 'project', id: 'project' } },
     { userId: 'editor', action: 'project.pages.write', resource: { type: 'project', id: 'project' } },

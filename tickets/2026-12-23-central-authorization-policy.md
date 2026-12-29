@@ -1,6 +1,6 @@
 # Central Authorization Policy and Enforced Resource Permissions
 
-Status: IN PROGRESS — the system/project/task policy-function matrix, current-document typed-link projections, and actor/resource-bound preservation tokens are implemented. The full local test suite and focused strict C8 for the new service pass; the aggregate strict coverage rerun, remaining revocation-race cells, and their PostgreSQL 17 execution remain open. The PostgreSQL 17 CI job is required on `main` and passed for `edaeb78`. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
+Status: IN PROGRESS — the system/project/task policy-function matrix, current-document typed-link projections, actor/resource-bound preservation tokens, and the identified PostgreSQL deactivation/ownership-transfer races are implemented. Local PostgreSQL 17 authorization races pass; the aggregate strict coverage and CI run for this final slice are pending. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
 Related: [Workspace & Policy Foundation](2026-12-18-workspace-policy-foundation.md).
 
 ## Problem
@@ -57,7 +57,7 @@ These commits are completed work and must not be reopened without a new defect o
 
 ## Remaining work
 
-1. Complete deterministic deactivation/revocation races across every protected mutation class, then execute the PostgreSQL 17 suite. The suite now checks task creation, project-time association, and project description writes against membership removal or editor-role demotion; task deletion against account deactivation; and project- and task-bound attachment uploads against membership removal in both lock orders. Current-document/MCP typed-link projection and actor/resource-bound preservation for unchanged redacted saves are now covered. History/trash typed-link redaction, per-method unauthenticated route contracts, resource-specific denial assertions, resource-free SSE refresh, and non-revivable bearer tokens are also covered.
+1. Deterministic account-deactivation races now cover task create/update/delete/transfer/restore, work-log and task-comment/subtask CRUD and reorder, page CRUD/reorder, project-comment CRUD, project description, project/task attachment upload, and project-time association in both lock orders. Restore versus ownership transfer is also checked in both orders. The PostgreSQL suite asserts operation-specific results and persisted rows; the final strict coverage and CI run remain pending.
 2. Keep migration/backfill, legacy attachment-cache transition, and grandfathered lifecycle compatibility work in the linked lifecycle follow-up; they are outside the remaining central-policy matrix cells.
 
 ## Acceptance criteria

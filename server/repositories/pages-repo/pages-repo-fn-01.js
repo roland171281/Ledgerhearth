@@ -154,41 +154,35 @@ function installPagesRepoFn01(__ctx) {
   
   
     async function createPage(userId, ownerId, input = {}, actor = 'system') {
-      await __ctx.requireWrite(__ctx.db, userId, ownerId);
-      const title = __ctx.cleanTitle(input.title);
-      const formatInput = __ctx.validateFormat(input.contentFormat ?? input.content_format);
-      const docInput = __ctx.parseDocInput(input);
-      const hasContent = input.content !== undefined;
-  
-      let contentFormat = 'html';
-      let doc = null;
-      let content = '';
-  
-      if (docInput.provided) {
-        if (formatInput === 'html') {
-          throw __ctx.validationError('doc/markdown kann nicht mit contentFormat html kombiniert werden');
-        }
-        if (hasContent) {
-          throw __ctx.validationError('Bitte entweder content (HTML) oder doc/markdown senden');
-        }
-        contentFormat = 'blocks';
-        doc = docInput.doc;
-        content = __ctx.docToHtml(doc);
-      } else if (formatInput === 'blocks') {
-        if (hasContent) {
-          throw __ctx.validationError('content ist bei contentFormat blocks ungültig; bitte doc oder markdown senden');
-        }
-        contentFormat = 'blocks';
-        doc = __ctx.emptyDoc();
-        content = __ctx.docToHtml(doc);
-      } else {
-        content = __ctx.cleanContent(input.content);
-      }
-  
       const id = __ctx.uid('pg');
       try {
         return await __ctx.db.transaction(async (tx) => {
           await __ctx.lockAndRequireWrite(tx, userId, ownerId);
+          const title = __ctx.cleanTitle(input.title);
+          const formatInput = __ctx.validateFormat(input.contentFormat ?? input.content_format);
+          const docInput = __ctx.parseDocInput(input);
+          const hasContent = input.content !== undefined;
+          let contentFormat = 'html';
+          let doc = null;
+          let content = '';
+          if (docInput.provided) {
+            if (formatInput === 'html') {
+              throw __ctx.validationError('doc/markdown kann nicht mit contentFormat html kombiniert werden');
+            }
+            if (hasContent) {
+              throw __ctx.validationError('Bitte entweder content (HTML) oder doc/markdown senden');
+            }
+            contentFormat = 'blocks';
+            doc = docInput.doc;
+            content = __ctx.docToHtml(doc);
+          } else if (formatInput === 'blocks') {
+            if (hasContent) {
+              throw __ctx.validationError('content ist bei contentFormat blocks ungültig; bitte doc oder markdown senden');
+            }
+            contentFormat = 'blocks';
+            doc = __ctx.emptyDoc();
+            content = __ctx.docToHtml(doc);
+          } else content = __ctx.cleanContent(input.content);
           const before = __ctx.onChange ? await __ctx.metaRows(tx, ownerId) : null;
           const nextR = await tx.query(
             `SELECT COALESCE(MAX(position), -1) + 1 AS next FROM ${__ctx.t} WHERE ${__ctx.oc} = $1`,
