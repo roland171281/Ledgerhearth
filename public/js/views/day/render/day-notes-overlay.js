@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * renderDay nested init statements (render-init-04).
+ * Day-note state and the expandable notes overlay.
  */
 
-/** Runs extracted nested initialization statements. */
-export function runRenderInit04(__ctx, __lc) {
+/** Installs the notes overlay for the current day render. */
+export function installDayNotesOverlay(__ctx, __lc) {
   
       __ctx.bindCalendarModeToggle(__lc.main, { mode: 'day', date: __lc.dateStr, setView: __ctx.setView, render: __ctx.render });
   
