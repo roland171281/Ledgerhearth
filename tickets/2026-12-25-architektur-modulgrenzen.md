@@ -1,6 +1,6 @@
 # Architecture: Improve Module Names and Responsibilities
 
-Status: OPEN
+Status: DONE
 References: [Architecture](../docs/architecture.md), [AGENTS.md](../AGENTS.md),
 [previous refactoring ticket](2026-12-20-refactoring-monolithe.md).
 Review baseline: commit `41d3f8e`. This is a brief assessment, not a complete
@@ -279,12 +279,11 @@ architecture or security audit.
   remains owned by the separate code-documentation ticket.
 - Final verification: `tests/architecture.test.js` (7/7), the relevant project
   overlay E2E suite (4/4), the relevant rich-editor E2E suite (6/6), and
-  `npm run test:desktop` passed. `npm test` was attempted but stalled at
-  `tests/project-owner-remediation.unit.test.js` (suite 18/44) and was stopped;
-  that file passed when run alone under both Node and Electron. The complete
-  suite result therefore remains unverified and blocks closing this ticket.
-  Diagnose the full-run stall and obtain a successful complete `npm test` run
-  before changing the status to DONE.
+  `npm run test:desktop` passed. The first `npm test` attempt stalled at
+  `tests/project-owner-remediation.unit.test.js` (unit suite 18/44) and was
+  stopped; a subsequent complete run passed: 413 tests, 0 failures, 0 skips
+  across 109 files, including all 27 browser E2E files. The full run cleared
+  the earlier stall without code changes.
 - The third render step formerly named `render-init-03.js` now lives in
   `day-view-controls.js` / `installDayViewControls`, which owns task/project
   pickers and day navigation between activity rendering and notes-overlay setup.
