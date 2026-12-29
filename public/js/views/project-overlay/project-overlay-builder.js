@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Factory module createProjectOverlay: functions (overlay-fn-05).
+ * Builds the project overlay DOM and its per-overlay context.
  */
 
 import { installBuildFn01 } from './build/build-fn-01.js';
@@ -10,7 +10,7 @@ import { runBuildInit02 } from './build/build-init-02.js';
 import { runBuildInit03 } from './build/build-init-03.js';
 
 /** Installs extracted project overlay functions. */
-export function installOverlayFn05(__ctx) {
+export function installProjectOverlayBuilder(__ctx) {
   
   
     function build(project) {

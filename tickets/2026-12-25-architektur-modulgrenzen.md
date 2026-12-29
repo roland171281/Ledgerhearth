@@ -238,6 +238,9 @@ architecture or security audit.
 - The final project-overlay composition step formerly named `overlay-fn-06.js`
   now lives in `project-overlay-renderer.js` / `installProjectOverlayRenderer`,
   where `renderProjectOverlay` creates or removes the active overlay as before.
+- The adjacent DOM-build step formerly named `overlay-fn-05.js` now lives in
+  `project-overlay-builder.js` / `installProjectOverlayBuilder`; its nested
+  build initializers remain composed before the overlay renderer is installed.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned
