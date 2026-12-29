@@ -269,6 +269,22 @@ architecture or security audit.
   factory-level state owners/lifetimes, public boundaries, and ordered installer
   dependencies in the shared inventory. Their current named module structure
   needs no additional split in this slice.
+- The tracked generic-name exception list is empty; module-name guardrails,
+  selected-area maps, parser contract fixtures, and the reviewed behavior-
+  preserving structural slices are complete for this ticket's scope.
+- Follow-ups remain explicit: Rich Editor document/window listener disposal has
+  no owner/disposer yet and stays open for a separate lifecycle change; the
+  browser table-parser provenance review remains unresolved, with no provenance
+  or clearance claim and no parser-code change. Documentation/header/JSDoc debt
+  remains owned by the separate code-documentation ticket.
+- Final verification: `tests/architecture.test.js` (7/7), the relevant project
+  overlay E2E suite (4/4), the relevant rich-editor E2E suite (6/6), and
+  `npm run test:desktop` passed. `npm test` was attempted but stalled at
+  `tests/project-owner-remediation.unit.test.js` (suite 18/44) and was stopped;
+  that file passed when run alone under both Node and Electron. The complete
+  suite result therefore remains unverified and blocks closing this ticket.
+  Diagnose the full-run stall and obtain a successful complete `npm test` run
+  before changing the status to DONE.
 - The third render step formerly named `render-init-03.js` now lives in
   `day-view-controls.js` / `installDayViewControls`, which owns task/project
   pickers and day navigation between activity rendering and notes-overlay setup.
