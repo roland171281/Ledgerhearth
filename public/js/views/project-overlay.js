@@ -17,7 +17,8 @@ import { dueBadge } from '../components/due-badge.js';
 import { installOverlayFn01 } from './project-overlay/overlay-fn-01.js';
 import { installProjectOverlayTaskList } from './project-overlay/project-overlay-task-list.js';
 import { installProjectOverlayJournal } from './project-overlay/project-overlay-journal.js';
-import { installOverlayFn04 } from './project-overlay/overlay-fn-04.js';
+import { installProjectSharingDialog } from './project-overlay/project-sharing-dialog.js';
+import { installProjectOverlayViewSync } from './project-overlay/project-overlay-view-sync.js';
 import { installProjectOverlayBuilder } from './project-overlay/project-overlay-builder.js';
 import { installProjectOverlayRenderer } from './project-overlay/project-overlay-renderer.js';
 import { initializeProjectOverlayState } from './project-overlay/project-overlay-initial-state.js';
@@ -71,7 +72,7 @@ export function createProjectOverlay(deps) {
     buildTextDiffEl,
     dueBadge,
   };
-  for (const install of [installOverlayFn01, installProjectOverlayTaskList, installProjectOverlayJournal, installOverlayFn04, installProjectOverlayBuilder, installProjectOverlayRenderer]) Object.assign(__ctx, install(__ctx));
+  for (const install of [installOverlayFn01, installProjectOverlayTaskList, installProjectOverlayJournal, installProjectSharingDialog, installProjectOverlayViewSync, installProjectOverlayBuilder, installProjectOverlayRenderer]) Object.assign(__ctx, install(__ctx));
   initializeProjectOverlayState(__ctx);
 
 

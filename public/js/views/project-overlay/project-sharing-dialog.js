@@ -1,12 +1,9 @@
 'use strict';
 
 /**
- * Factory module createProjectOverlay: functions (overlay-fn-04).
+ * Installs the project member sharing dialog and its membership actions.
  */
-
-export function installOverlayFn04(__ctx) {
-  
-  
+export function installProjectSharingDialog(__ctx) {
     async function openShareDialog(project) {
       const id = project.id;
       const bd = document.createElement('div');
@@ -93,54 +90,5 @@ export function installOverlayFn04(__ctx) {
       };
       userSelect.focus();
     }
-  
-  
-  
-  
-    function descSummaryText(project, activePageId) {
-      const pages = project.pages || [];
-      if (pages.length) {
-        const active = pages.find((p) => p.id === activePageId) || pages[0];
-        return `${active?.title || __ctx.tr('Ohne Titel')} · ${__ctx.tr('{count} Seiten', { count: pages.length })}`;
-      }
-      return __ctx.plainText(project.description)
-        ? __ctx.plainText(project.description).slice(0, 150)
-        : __ctx.tr('Keine Beschreibung');
-    }
-  
-  
-  
-    function sync(project) {
-      const els = __ctx.dom.els;
-      const counts = __ctx.projectCounts(project.id);
-      const pct = counts.total ? Math.round((counts.done / counts.total) * 100) : 0;
-      if (document.activeElement !== els.title) els.title.value = project.name;
-      els.bar.style.width = `${pct}%`;
-      els.progress.setAttribute('aria-valuenow', String(pct));
-      els.metaText.textContent = __ctx.tr('{done} von {total} erledigt', { done: counts.done, total: counts.total });
-      els.taskCount.textContent = String(counts.total);
-      const commentTasks = __ctx.countProjectTaskComments(project);
-      els.taskCommentsCount.textContent = commentTasks ? String(commentTasks) : '';
-      els.taskCommentsToggle.classList.toggle('active', __ctx.showAllTaskComments);
-      els.taskCommentsToggle.classList.toggle('empty', commentTasks === 0);
-      els.taskCommentsToggle.setAttribute('aria-pressed', String(__ctx.showAllTaskComments));
-      els.tasksCard.classList.toggle('collapsed', __ctx.tasksCollapsed);
-      els.tasksHead.setAttribute('aria-expanded', String(!__ctx.tasksCollapsed));
-      if (els.membersHost) {
-        els.membersHost.innerHTML = __ctx.membersPanel(project);
-        els.bindMembersPanel?.();
-      }
-      __ctx.dom?.syncDescription?.(project);
-      __ctx.dom?.backlinks?.update?.();
-      els.descPreview.textContent = __ctx.descSummaryText(project, __ctx.dom?.getActivePageId?.());
-      els.descCard.classList.toggle('collapsed', __ctx.descCollapsed);
-      els.descToggle.setAttribute('aria-expanded', String(!__ctx.descCollapsed));
-      els.completeBtn.disabled = counts.open > 0 || project.status !== 'active';
-      els.reopenBtn.hidden = project.status === 'active';
-      els.archiveBtn.hidden = project.status === 'archived';
-      __ctx.renderTasksInto(els.tasksBox, project);
-      if (els.comments && !els.comments.contains(document.activeElement)) els.comments._renderComments?.();
-    }
-
-  return { openShareDialog, descSummaryText, sync };
+  return { openShareDialog };
 }
