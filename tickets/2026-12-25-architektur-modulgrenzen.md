@@ -206,6 +206,10 @@ architecture or security audit.
 - Work-log, diary, comment, and history cases formerly named `tool-cases-2.js`
   now live in `diary-history-tool-handlers.js`; the dispatcher keeps them after
   task handling and before project handling.
+- Project and project-page operations formerly named `tool-cases-3.js` now live
+  in `project-page-tool-handlers.js` / `handleProjectPageTool`; their dispatch
+  position after diary/history handling and before dedicated project mutations
+  is unchanged.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned
