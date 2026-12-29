@@ -225,6 +225,9 @@ architecture or security audit.
 - The second render step formerly named `render-init-02.js` now lives in
   `day-activity-sections.js` / `installDayActivitySections`; it still renders
   today's groups, worked-hour totals, and day extras before the picker step.
+- The first render step formerly named `render-init-01.js` now lives in
+  `day-view-layout.js` / `installDayViewLayout`, which creates the day's
+  sections and task-row helpers before the activity-section installer runs.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

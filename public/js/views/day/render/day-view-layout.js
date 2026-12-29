@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * renderDay nested init statements (render-init-01).
+ * Day-view layout, task rows, and primary task sections.
  */
 
-/** Runs extracted nested initialization statements. */
-export function runRenderInit01(__ctx, __lc) {
+/** Installs the day layout and task-row rendering helpers. */
+export function installDayViewLayout(__ctx, __lc) {
   
       __lc.isToday = __lc.dateStr === __ctx.todayStr();
   
