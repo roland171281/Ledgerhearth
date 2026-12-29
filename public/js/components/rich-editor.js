@@ -38,10 +38,10 @@ import { installMenuBubble } from './rich-editor/fn-menu-bubble.js';
 import { installInlineCode } from './rich-editor/fn-inline-code.js';
 import { runInit01 } from './rich-editor/init-01.js';
 import { runInit02 } from './rich-editor/init-02.js';
-import { runInit03 } from './rich-editor/init-03.js';
+import { runInit03Main as runInit03 } from './rich-editor/init-03-main.js';
 import { runInit04 } from './rich-editor/init-04.js';
 import { runInit05 } from './rich-editor/init-05.js';
-import { runInit06 } from './rich-editor/init-06.js';
+import { runInit06Main as runInit06 } from './rich-editor/init-06-main.js';
 import { runInit07 } from './rich-editor/init-07.js';
 
 /**

@@ -17,8 +17,17 @@ architecture or security audit.
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. The pilot and header/JSDoc guardrails are still pending.
 - Area-specific responsibility/import/state-owner maps, header guardrails, and
-  all structural pilots/refactors remain open. The header-marker scan is not a
+  structural pilots/refactors remain open. The header-marker scan is not a
   quality review of existing comments.
+- The first low-risk pilot removed the rich-editor's two forwarding
+  initializers: `init-03.js` → `init-03-main.js` and `init-06.js` →
+  `init-06-main.js`. Each wrapper had one importer (`rich-editor.js`) and owned
+  no state; the shared `__ctx` is created and owned by `rich-editor.js` for one
+  editor instance. The calls remain initialization steps 3 and 6, after all
+  installers register methods. The pilot removed only forwarding layers and
+  imports the existing implementations directly; it did not refactor the
+  context, implementation bodies, or initialization order. Architecture and
+  desktop smoke checks passed; the higher-risk editor context remains open.
 
 ## Coordination and Scope
 
