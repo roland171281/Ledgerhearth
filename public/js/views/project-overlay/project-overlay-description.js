@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * build nested functions (build-fn-01).
+ * Project overlay description and page behavior.
  */
 
-import { navigateInternal } from '../../../core/overlay-stack.js';
+import { navigateInternal } from '../../core/overlay-stack.js';
 
 /** Installs extracted nested functions. */
-export function installBuildFn01(__ctx, __lc) {
+export function installProjectOverlayDescription(__ctx, __lc) {
   
     
         function updateDescSizeClass() {

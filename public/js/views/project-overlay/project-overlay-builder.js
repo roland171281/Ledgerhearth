@@ -4,7 +4,7 @@
  * Builds the project overlay DOM and its per-overlay context.
  */
 
-import { installBuildFn01 } from './build/build-fn-01.js';
+import { installProjectOverlayDescription } from './project-overlay-description.js';
 import { runBuildInit01 } from './build/build-init-01.js';
 import { runBuildInit02 } from './build/build-init-02.js';
 import { runBuildInit03 } from './build/build-init-03.js';
@@ -15,7 +15,7 @@ export function installProjectOverlayBuilder(__ctx) {
   
     function build(project) {
   const __lc = { project };
-  Object.assign(__lc, installBuildFn01(__ctx, __lc));
+  Object.assign(__lc, installProjectOverlayDescription(__ctx, __lc));
   runBuildInit01(__ctx, __lc);
   runBuildInit02(__ctx, __lc);
   runBuildInit03(__ctx, __lc);
