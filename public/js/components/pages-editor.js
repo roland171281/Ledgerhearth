@@ -5,9 +5,9 @@
 import { buildEditor } from './rich-editor.js';
 import { iconSvg } from '../core/icons.js';
 import { tr } from '../core/format.js';
-import { installPagesFn01 } from './pages-editor/pages-fn-01.js';
-import { installPagesFn02 } from './pages-editor/pages-fn-02.js';
-import { runPagesInit01 } from './pages-editor/pages-init-01.js';
+import { installPageEditorSession } from './pages-editor/page-editor-session.js';
+import { installPageCollectionActions } from './pages-editor/page-collection-actions.js';
+import { mountPageEditor } from './pages-editor/page-editor-mount.js';
 
 /**
  * Reusable page tabs widget: a vertical page rail plus one rich-text editor.
@@ -44,6 +44,8 @@ export function createPagesEditor({
   onDelete = null,
   onLocalChange = null,
 } = {}) {
+  // One factory instance owns this context. The returned handle and installed
+  // listeners close over its page records, editor state, and mounted DOM.
   const __ctx = {
     host,
     pages,
@@ -61,8 +63,10 @@ export function createPagesEditor({
     iconSvg,
     buildEditor,
   };
-  for (const install of [installPagesFn01, installPagesFn02]) Object.assign(__ctx, install(__ctx));
-  runPagesInit01(__ctx);
+  for (const install of [installPageEditorSession, installPageCollectionActions]) {
+    Object.assign(__ctx, install(__ctx));
+  }
+  mountPageEditor(__ctx);
 
 
   return {

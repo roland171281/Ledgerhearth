@@ -79,9 +79,9 @@ Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless J
 | `public/js/components/modals.js` | `public` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `public/js/components/overlay-section-tabs.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/pages-editor.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `public/js/components/pages-editor/pages-fn-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `public/js/components/pages-editor/pages-fn-02.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `public/js/components/pages-editor/pages-init-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/pages-editor/page-collection-actions.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/pages-editor/page-editor-mount.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/pages-editor/page-editor-session.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor.js` | `public` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/code-keyboard.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-helpers.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -498,7 +498,7 @@ Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 61 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 58 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
@@ -516,9 +516,6 @@ These 61 tracked paths match the guardrail patterns in the current inventory. Th
 | `public/js/components/account/settings/settings-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/account/settings/settings-init-02.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/account/settings/settings-init-03.js` | Legacy exception; review responsibility and target name before changing this area |
-| `public/js/components/pages-editor/pages-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
-| `public/js/components/pages-editor/pages-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
-| `public/js/components/pages-editor/pages-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/rich-editor/init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/rich-editor/init-02.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/rich-editor/init-03-main.js` | Legacy exception; review responsibility and target name before changing this area |

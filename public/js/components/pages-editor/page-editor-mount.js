@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createPagesEditor: initialization statements (pages-init-01).
+ * Mount the page rail/editor DOM and connect its UI events to the session.
  */
 
-export function runPagesInit01(__ctx) {
+export function mountPageEditor(__ctx) {
   
     __ctx.SAVE_DELAY = 600;
   

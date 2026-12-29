@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createPagesEditor: functions (pages-fn-01).
+ * Page editor session: selection, conflict handling and serialized persistence.
  */
 
-export function installPagesFn01(__ctx) {
+export function installPageEditorSession(__ctx) {
   
   
     function current() {

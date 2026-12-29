@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createPagesEditor: functions (pages-fn-02).
+ * Page collection actions: replace, create and delete page records.
  */
 
-export function installPagesFn02(__ctx) {
+export function installPageCollectionActions(__ctx) {
   
   
     function setPages(next) {

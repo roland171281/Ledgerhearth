@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  69 existing tracked matches are listed as removable exceptions in the
+  58 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -36,6 +36,14 @@ architecture or security audit.
   provenance unresolved and recommends checking development/session records
   and seeking legal advice if doubt remains; this slice makes no provenance or
   clearance claim and does not change either parser implementation.
+- The pages editor's numbered fragments are now named by responsibility:
+  `page-editor-session.js` owns per-widget page selection, save queues and
+  revision-conflict handling; `page-collection-actions.js` owns set/create/
+  delete actions; `page-editor-mount.js` creates the rail/editor DOM and wires
+  its events. `pages-editor.js` is their only importer and owns one `__ctx` per
+  factory call. The returned handle and installed listeners retain that state;
+  the component has no explicit disposer. The three moved implementation
+  bodies are unchanged; only names, exports, imports and module headers changed.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
@@ -120,7 +128,6 @@ rough search found about 60 JavaScript and CSS files matching these patterns;
 this is not a complete inventory.
 
 - **Unclear module names:** Examples include
-  `public/js/components/pages-editor/pages-fn-01.js`,
   `public/js/views/task-overlay/task-fn-04.js`,
   `server/repositories/pages-repo/pages-repo-init-01.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
