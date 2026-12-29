@@ -12,7 +12,7 @@ import { askConfirm } from '../components/modals.js';
 import { startCommentEdit } from '../components/comment-edit.js';
 import { consumeSuppressClick, setSuppressNextClick } from '../components/drag-state.js';
 import { createFieldSelect } from '../components/field-select.js';
-import { installTaskFn01 } from './task-overlay/task-fn-01.js';
+import { installTaskOverlayLifecycle } from './task-overlay/task-overlay-lifecycle.js';
 import { installTaskOverlayBuilder } from './task-overlay/task-overlay-builder.js';
 import { installTaskSubtaskReordering } from './task-overlay/task-subtask-reordering.js';
 import { installTaskOverlaySync } from './task-overlay/task-overlay-sync.js';
@@ -73,7 +73,7 @@ export function createTaskOverlay(deps) {
     createFieldSelect,
   };
   const installers = [
-    installTaskFn01,
+    installTaskOverlayLifecycle,
     installTaskOverlayBuilder,
     installTaskSubtaskReordering,
     installTaskOverlaySync,

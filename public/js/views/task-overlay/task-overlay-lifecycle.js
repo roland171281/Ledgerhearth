@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createTaskOverlay: functions (task-fn-01).
+ * Task overlay opening, closing, rendering, and subtask draft lifecycle.
  */
 
-export function installTaskFn01(__ctx) {
+export function installTaskOverlayLifecycle(__ctx) {
   
   
   function openTask(id) {
