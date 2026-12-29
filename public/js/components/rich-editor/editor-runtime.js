@@ -40,7 +40,7 @@ import { installInlineCode } from './fn-inline-code.js';
 import { runInit01 } from './init-01.js';
 import { installEditorImageMovement } from './editor-image-movement.js';
 import { runInit03Main as runInit03 } from './init-03-main.js';
-import { runInit04 } from './init-04.js';
+import { installEditorCommandAndPopupState } from './editor-command-and-popup-state.js';
 import { runInit05 } from './init-05.js';
 import { runInit06Main as runInit06 } from './init-06-main.js';
 import { runInit07 } from './init-07.js';
@@ -76,7 +76,7 @@ function createEditorRuntime(wrap, getHtml, setHtml, {
   installMermaidClipboard(__ctx);
   installMermaidKeyboard(__ctx);
   installCodeKeyboard(__ctx);
-  runInit04(__ctx);
+  installEditorCommandAndPopupState(__ctx);
   runInit05(__ctx);
   runInit06(__ctx);
   runInit07(__ctx);

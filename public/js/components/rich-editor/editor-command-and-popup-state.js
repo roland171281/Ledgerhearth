@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Rich editor module: editor initialization statements
+ * Rich editor command, paste, and popup state
  */
 
-export function runInit04(__ctx) {
+export function installEditorCommandAndPopupState(__ctx) {
   
   
     __ctx.CMD = {

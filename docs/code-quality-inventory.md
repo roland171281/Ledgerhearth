@@ -2,7 +2,7 @@
 
 Status: Phase 1 baseline inventory; per-file factual and usefulness review is pending.
 
-Snapshot: reconciled from `git ls-files` at commit `2b13a09` plus the rich-editor image-movement module rename (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
+Snapshot: reconciled from `git ls-files` at commit `af13c59` plus the editor command/popup module rename (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
 
 ## Scope decisions
 
@@ -114,7 +114,7 @@ Counts: 487 tracked candidates; 478 maintained/in-scope files when commentless J
 | `public/js/components/rich-editor/init-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-image-movement.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/init-03-main.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `public/js/components/rich-editor/init-04.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/rich-editor/editor-command-and-popup-state.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/init-05.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/init-06-main.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/init-07.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -508,7 +508,7 @@ Counts: 487 tracked candidates; 478 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 31 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 30 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
@@ -521,7 +521,6 @@ These 31 tracked paths match the guardrail patterns in the current inventory. Th
 | `mcp/tools/tool-cases-3.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/rich-editor/init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/rich-editor/init-03-main.js` | Legacy exception; review responsibility and target name before changing this area |
-| `public/js/components/rich-editor/init-04.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/rich-editor/init-05.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/rich-editor/init-06-main.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/rich-editor/init-07.js` | Legacy exception; review responsibility and target name before changing this area |

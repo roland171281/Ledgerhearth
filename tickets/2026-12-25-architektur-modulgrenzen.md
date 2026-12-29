@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  31 existing tracked matches are listed as removable exceptions in the
+  30 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -160,6 +160,10 @@ architecture or security audit.
   `fn-core-history.js`, while table resize state and methods are split between
   that step and table feature installers. No module boundary or field ownership
   has been changed by this map.
+- The rich-editor step-4 initializer is now
+  `editor-command-and-popup-state.js`; it owns command/menu definitions,
+  paste and table popup state, and their handlers. The runtime keeps it
+  after the preceding initialization and feature installers.
 - The rich-editor image movement initializer is now
   `editor-image-movement.js`; it owns the drag ghost, candidate lifecycle,
   and image-layer repositioning observers. It remains at initialization
