@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Factory module createDayView: functions (day-fn-01).
+ * Composes the day-view renderer and its per-render context.
  */
 
 import { installRenderFn01 } from './render/render-fn-01.js';
@@ -11,7 +11,7 @@ import { runRenderInit03 } from './render/render-init-03.js';
 import { runRenderInit04 } from './render/render-init-04.js';
 
 /** Installs day view rendering functions. */
-export function installDayFn01(__ctx) {
+export function installDayViewRenderer(__ctx) {
    // Today: one toggle for all inline comment panels
   
   function renderDay(main, dateStr) {
