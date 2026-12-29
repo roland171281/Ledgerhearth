@@ -182,7 +182,7 @@ Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless J
 | `public/js/views/task-overlay/build/build-init-02.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/task-overlay/build/build-init-03.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/task-overlay/task-fn-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `public/js/views/task-overlay/task-fn-02.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/views/task-overlay/task-overlay-builder.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/task-overlay/task-fn-03.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/task-overlay/task-content-and-comments.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/task-overlay/task-history-view.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -498,7 +498,7 @@ Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 56 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 55 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
@@ -545,7 +545,6 @@ These 56 tracked paths match the guardrail patterns in the current inventory. Th
 | `public/js/views/task-overlay/build/build-init-02.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/task-overlay/build/build-init-03.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/task-overlay/task-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
-| `public/js/views/task-overlay/task-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/task-overlay/task-fn-03.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/task-overlay/task-fn-06.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/task-overlay/task-init-01.js` | Legacy exception; review responsibility and target name before changing this area |

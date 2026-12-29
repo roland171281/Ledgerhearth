@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Factory module createTaskOverlay: functions (task-fn-02).
+ * Compose the task overlay shell from its ordered build installers.
  */
 
 import { runBuildInit01 } from './build/build-init-01.js';
@@ -9,7 +9,7 @@ import { runBuildInit02 } from './build/build-init-02.js';
 import { runBuildInit03 } from './build/build-init-03.js';
 
 /** Installs extracted task overlay build functions. */
-export function installTaskFn02(__ctx) {
+export function installTaskOverlayBuilder(__ctx) {
   
   
   function buildOverlay(t) {
