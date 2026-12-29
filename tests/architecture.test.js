@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const { hasModuleHeader, exportedFunctionsWithoutJsDoc } = require('../scripts/source-documentation-checks');
+const { countJavaScriptLines, countCssLines } = require('../scripts/comment-aware-line-count');
 
 const { startTestServer } = require('./helpers/test-server');
 
@@ -33,9 +34,8 @@ function read(rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
 }
 
-function lineCount(text) {
-  const parts = text.split(/\r?\n/);
-  return text.endsWith('\n') ? parts.length - 1 : parts.length;
+function lineCount(rel, source) {
+  return rel.endsWith('.css') ? countCssLines(source) : countJavaScriptLines(source);
 }
 
 function hasGenericFragmentName(rel) {
@@ -151,7 +151,7 @@ function extractFrontendImports(rel) {
 }
 
 test('Architecture: Dateigrößen halten Ratchet und harte Grenzen ein', () => {
-  const actual = new Map(listSourceFiles().map((rel) => [rel, lineCount(read(rel))]));
+  const actual = new Map(listSourceFiles().map((rel) => [rel, lineCount(rel, read(rel))]));
   const failures = [];
 
   for (const [rel, expected] of Object.entries(baseline.maxLines)) {

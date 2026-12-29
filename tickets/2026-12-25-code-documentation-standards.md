@@ -59,6 +59,9 @@ notices and required interpreter/strict-mode directives.
   license/comment blocks, and named ESM `export function` / `export async
   function` declarations. Other ESM/CJS export forms remain explicitly pending
   manual review in the shared inventory; shape checks do not certify content.
+- The comment-aware size metric is integrated in the architecture ratchet and
+  documented in `AGENTS.md` and `docs/architecture.md`; the empty legacy size
+  baseline was re-evaluated with the new metric.
 
 ## Scope and Standards
 
