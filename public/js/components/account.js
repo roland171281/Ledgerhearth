@@ -11,7 +11,6 @@ import { FONT_SIZES } from '../core/font-size.js';
 import { installAccountBar } from './account/account-bar.js';
 import { installAccountAuthGates } from './account/account-auth-gates.js';
 import { installAccountModalControls } from './account/account-modal-controls.js';
-import { runAccountInit01 } from './account/account-init-01.js';
 
 /** Factory createAccountUI (decomposed into ./account). */
 export function createAccountUI({
@@ -44,7 +43,7 @@ export function createAccountUI({
     FONT_SIZES,
   };
   for (const install of [installAccountBar, installAccountAuthGates, installAccountModalControls]) Object.assign(__ctx, install(__ctx));
-  runAccountInit01(__ctx);
+  __ctx.adminUsers = createAdminUsersUI({ getUser: __ctx.getUser });
 
 
   return { renderAccountBar: __ctx.renderAccountBar, showAuthGate: __ctx.showAuthGate, showPasswordChangeGate: __ctx.showPasswordChangeGate, openAccountModal: __ctx.openAccountModal };
