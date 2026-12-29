@@ -10,7 +10,7 @@ mkdir -p "$STAGE/Ledgerhearth"
 
 # App files (Electron thin client)
 cd "$DIR"
-cp main.js mcp-server.js package.json README.md "$STAGE/Ledgerhearth/"
+cp main.js mcp-server.js package.json README.md LICENSE THIRD_PARTY_NOTICES.md "$STAGE/Ledgerhearth/"
 cp -r public desktop mcp "$STAGE/Ledgerhearth/"
 
 # Download Windows Electron (win32/x64)

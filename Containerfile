@@ -3,6 +3,7 @@ FROM docker.io/library/node:22-alpine
 WORKDIR /app
 
 COPY package.json package-lock.json ./
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY server ./server

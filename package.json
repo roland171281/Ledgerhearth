@@ -1,6 +1,7 @@
 {
   "name": "ledgerhearth",
   "version": "2.0.0",
+  "license": "MIT",
   "description": "Aufgaben, Projekte, Dokumente, Tagebuch und Zeiterfassung (Web, Electron & MCP)",
   "main": "desktop/main.js",
   "scripts": {

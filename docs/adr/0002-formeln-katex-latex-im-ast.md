@@ -50,8 +50,8 @@ markup, `<math>`, `<annotation>` and similar MathML are not ingested.
 
 ### 4. Client rendering and self-hosting
 
-KaTeX 0.19.1 is vendored under `public/vendor/katex/` (JS, CSS, fonts, MIT
-license; no CDN) and lazy-loaded on the first formula. Each
+KaTeX 0.19.1 is vendored under `public/vendor/katex/` (MIT-licensed JS and CSS,
+fonts with SIL OFL 1.1 notices; no CDN) and lazy-loaded on the first formula. Each
 `[data-math][data-tex]` node is hydrated client-side with
 `throwOnError: true`, `output: 'htmlAndMathml'`, `trust: false`,
 `strict: 'ignore'`, `maxExpand: 1000`, `maxSize: 500`. Invalid TeX stays

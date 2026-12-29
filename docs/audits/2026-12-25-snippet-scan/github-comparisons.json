@@ -1,0 +1,189 @@
+[
+  {
+    "repository": "kkelly-offical/kkcode",
+    "path": "src/theme/markdown.mjs",
+    "url": "https://github.com/kkelly-offical/kkcode/blob/2c5f839572c5bdc771165408a787d6406d41f7c4/src/theme/markdown.mjs",
+    "comparison": {
+      "longest_contiguous_lines": 3,
+      "project_start": 15,
+      "other_start": 161,
+      "other_line_count": 452
+    }
+  },
+  {
+    "repository": "metrist38/fefw-recomp",
+    "path": "site/app.js",
+    "url": "https://github.com/metrist38/fefw-recomp/blob/d1c7ce43277f1821ff129168fa95eb97cedb7ad1/site/app.js",
+    "comparison": {
+      "longest_contiguous_lines": 6,
+      "project_start": 44,
+      "other_start": 158,
+      "other_line_count": 729
+    }
+  },
+  {
+    "repository": "AI-WorkDeck/aiworkdeck",
+    "path": "office-addin/taskpane/lib/markdown.js",
+    "url": "https://github.com/AI-WorkDeck/aiworkdeck/blob/d904e288e98fc52c7294dc572459736f7f318490/office-addin/taskpane/lib/markdown.js",
+    "comparison": {
+      "longest_contiguous_lines": 2,
+      "project_start": 11,
+      "other_start": 26,
+      "other_line_count": 177
+    }
+  },
+  {
+    "repository": "JacobTheJacobs/vscode-antigravity",
+    "path": "media/agy/markdown.js",
+    "url": "https://github.com/JacobTheJacobs/vscode-antigravity/blob/7c876aafb6996b58e9a5bd15ab0a0cbb37031062/media/agy/markdown.js",
+    "comparison": {
+      "longest_contiguous_lines": 2,
+      "project_start": 47,
+      "other_start": 171,
+      "other_line_count": 397
+    }
+  },
+  {
+    "repository": "anitoanto/superlight-md",
+    "path": "src/blocks.js",
+    "url": "https://github.com/anitoanto/superlight-md/blob/fc0b189c368ecafab9fe32b87748830bbff87bbe/src/blocks.js",
+    "comparison": {
+      "longest_contiguous_lines": 3,
+      "project_start": 15,
+      "other_start": 381,
+      "other_line_count": 680
+    }
+  },
+  {
+    "repository": "deepkh/LocalDraftAI",
+    "path": "src/js/markdown.js",
+    "url": "https://github.com/deepkh/LocalDraftAI/blob/bac5c8ee0ec648e0475839e2af052108a0bfb773/src/js/markdown.js",
+    "comparison": {
+      "longest_contiguous_lines": 3,
+      "project_start": 15,
+      "other_start": 143,
+      "other_line_count": 1404
+    }
+  },
+  {
+    "repository": "nomoat/impo",
+    "path": "public/markdown.js",
+    "url": "https://github.com/nomoat/impo/blob/1e7422b0a7d52076b5c48377ede726d6bbec33d9/public/markdown.js",
+    "comparison": {
+      "longest_contiguous_lines": 5,
+      "project_start": 42,
+      "other_start": 336,
+      "other_line_count": 633
+    }
+  },
+  {
+    "repository": "GSA-TTS/mcp-server-form-demo",
+    "path": "src/web_app/static/app.js",
+    "url": "https://github.com/GSA-TTS/mcp-server-form-demo/blob/235bee9e8ccb8aec5818f684414cab26a1f9e6ff/src/web_app/static/app.js",
+    "comparison": {
+      "longest_contiguous_lines": 2,
+      "project_start": 47,
+      "other_start": 94,
+      "other_line_count": 631
+    }
+  },
+  {
+    "repository": "19h/fubix",
+    "path": "web/app.js",
+    "url": "https://github.com/19h/fubix/blob/bb0ca3f822d4448414ce9bfbec6bad774cfb4329/web/app.js",
+    "comparison": {
+      "longest_contiguous_lines": 2,
+      "project_start": 50,
+      "other_start": 547,
+      "other_line_count": 3044
+    }
+  },
+  {
+    "repository": "Nimm0ny/timeline",
+    "path": "ui/src/utils/markdownPreview.js",
+    "url": "https://github.com/Nimm0ny/timeline/blob/842fac5155ea840c86c60541e2a2e9a604a6c5a7/ui/src/utils/markdownPreview.js",
+    "comparison": {
+      "longest_contiguous_lines": 5,
+      "project_start": 42,
+      "other_start": 135,
+      "other_line_count": 395
+    }
+  },
+  {
+    "repository": "nomoat/tmax-toolkit",
+    "path": "tmux-mobile/public/markdown.js",
+    "url": "https://github.com/nomoat/tmax-toolkit/blob/7a0d655632af1ca59cf8e75205d361e3906cdf97/tmux-mobile/public/markdown.js",
+    "comparison": {
+      "longest_contiguous_lines": 5,
+      "project_start": 42,
+      "other_start": 336,
+      "other_line_count": 633
+    }
+  },
+  {
+    "repository": "eckucukoglu/markdown_noter",
+    "path": "src/markdown.js",
+    "url": "https://github.com/eckucukoglu/markdown_noter/blob/cf416051871c6b313a96debbbc519a08d8e552d7/src/markdown.js",
+    "comparison": {
+      "longest_contiguous_lines": 2,
+      "project_start": 1,
+      "other_start": 9,
+      "other_line_count": 1135
+    }
+  },
+  {
+    "repository": "mhbzhy-lost/yugang",
+    "path": "renderer-server/markdown-template.mjs",
+    "url": "https://github.com/mhbzhy-lost/yugang/blob/169d9aa7221dce3ad35d6490d59c794fbb1ca832/renderer-server/markdown-template.mjs",
+    "comparison": {
+      "longest_contiguous_lines": 1,
+      "project_start": 7,
+      "other_start": 306,
+      "other_line_count": 669
+    }
+  },
+  {
+    "repository": "lyu-xg/terrace",
+    "path": "static/app/markdown.js",
+    "url": "https://github.com/lyu-xg/terrace/blob/d7ff155da8317c28fcea2cb4c98bf8a61c6ec514/static/app/markdown.js",
+    "comparison": {
+      "longest_contiguous_lines": 3,
+      "project_start": 15,
+      "other_start": 273,
+      "other_line_count": 529
+    }
+  },
+  {
+    "repository": "Hawkynt/Hawkynt.github.io",
+    "path": "sz/Applications/Office/markdown-editor/markdown-parser.js",
+    "url": "https://github.com/Hawkynt/Hawkynt.github.io/blob/3b5ffcd647ab7cfb403d11f819848d8a9b3b4304/sz/Applications/Office/markdown-editor/markdown-parser.js",
+    "comparison": {
+      "longest_contiguous_lines": 2,
+      "project_start": 1,
+      "other_start": 2,
+      "other_line_count": 2029
+    }
+  },
+  {
+    "repository": "jaykk99/termux-code",
+    "path": "lib/big-task/parser.mjs",
+    "url": "https://github.com/jaykk99/termux-code/blob/dd17ed03a4dfc67d6fdfd100695f3d9b88eaf4fc/lib/big-task/parser.mjs",
+    "comparison": {
+      "longest_contiguous_lines": 1,
+      "project_start": 7,
+      "other_start": 48,
+      "other_line_count": 1971
+    }
+  },
+  {
+    "repository": "xX-its-amit-Xx/just_use_stackoverflow",
+    "path": "results/artifacts/markdown-s3__hybrid__haiku__t3__20261112T101114/src/vendor/commonmark/blocks.js",
+    "url": "https://github.com/xX-its-amit-Xx/just_use_stackoverflow/blob/f95c84cbbb245329e997edf01f3b6b8216536f5b/results/artifacts/markdown-s3__hybrid__haiku__t3__20261112T101114/src/vendor/commonmark/blocks.js",
+    "comparison": {
+      "longest_contiguous_lines": 3,
+      "project_start": 42,
+      "other_start": 283,
+      "other_line_count": 1158
+    }
+  }
+]

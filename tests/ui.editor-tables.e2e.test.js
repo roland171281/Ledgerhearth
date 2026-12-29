@@ -150,6 +150,36 @@ test('editor: table background swatch grid, theme awareness, clearing and persis
   });
 });
 
+test('editor: adding a column to a fixed-width table gives it usable width', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/tasks', { title: 'Spaltenbreite', list: 'inbox', note: '' });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    const editor = await openTask(page, 'Spaltenbreite');
+    await editor.click();
+    await page.locator('#editor-wrap .tb-btn[data-menu="insert"]').click();
+    await page.locator('#editor-wrap .editor-menu [data-cmd="table"]').click();
+    await page.locator('#editor-wrap .table-picker-cell[data-row="2"][data-col="3"]').click();
+    const table = editor.locator('table');
+    await table.locator('th').first().click();
+    await page.locator('#editor-wrap [data-table-action="col-add"]').click();
+    assert.equal(await table.locator('th').count(), 4);
+    const widths = await table.locator('th').evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
+    assert.ok(widths.every((width) => width >= 40), `Every column should be usable: ${widths}`);
+    await table.locator('th').nth(1).click();
+    await page.keyboard.type('Neue Spalte');
+    await closeTask(page);
+    const reopened = await openTask(page, 'Spaltenbreite');
+    assert.equal(await reopened.locator('table th').count(), 4);
+    assert.equal(await reopened.locator('table th').nth(1).innerText(), 'Neue Spalte');
+    const savedWidths = await reopened.locator('table th').evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
+    assert.ok(savedWidths.every((width) => width >= 40), `Saved columns should be usable: ${savedWidths}`);
+  });
+});
+
 test('editor: link shortcut, palette coexistence, link editing and bubble toggle', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
