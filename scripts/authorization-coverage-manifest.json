@@ -2,7 +2,7 @@
   "files": [
     "server/services/project-access.js",
     "server/services/document-preservation.js",
-    "server/repositories/task-repo/task-repo-fn-02.js",
+    "server/repositories/task-repo/task-mutations.js",
     "server/repositories/project-repo/project-repo-fn-01.js",
     "server/repositories/project-repo/project-repo-fn-02.js",
     "server/repositories/membership-lock.js",
@@ -336,7 +336,7 @@
       ]
     },
     {
-      "source": "server/repositories/task-repo/task-repo-fn-02.js",
+      "source": "server/repositories/task-repo/task-mutations.js",
       "tests": [
         "tests/pages-task-authorization.unit.test.js",
         "tests/api.tasks.test.js",

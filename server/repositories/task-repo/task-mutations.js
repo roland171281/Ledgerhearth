@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createTaskRepo: functions (task-repo-fn-02).
+ * Create, update, and delete task records and their related state.
  */
 
-function installTaskRepoFn02(__ctx) {
+function installTaskMutations(__ctx) {
   
   
     async function createTask(userId, input = {}, actor = 'system') {
@@ -254,4 +254,4 @@ function installTaskRepoFn02(__ctx) {
   return { createTask, getTaskById, updateTask, deleteTask };
 }
 
-module.exports = { installTaskRepoFn02 };
+module.exports = { installTaskMutations };

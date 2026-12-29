@@ -1,7 +1,7 @@
 'use strict';
 
 const { installTaskStateProjection } = require('./task-repo/task-state-projection.js');
-const { installTaskRepoFn02 } = require('./task-repo/task-repo-fn-02.js');
+const { installTaskMutations } = require('./task-repo/task-mutations.js');
 const { installTaskRepoFn03 } = require('./task-repo/task-repo-fn-03.js');
 const { runTaskRepoInit01 } = require('./task-repo/task-repo-init-01.js');
 
@@ -59,7 +59,7 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
     ERROR_CODES,
     parseJsonCol,
   };
-  for (const install of [installTaskStateProjection, installTaskRepoFn02, installTaskRepoFn03]) Object.assign(__ctx, install(__ctx));
+  for (const install of [installTaskStateProjection, installTaskMutations, installTaskRepoFn03]) Object.assign(__ctx, install(__ctx));
   runTaskRepoInit01(__ctx);
 
 

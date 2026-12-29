@@ -71,6 +71,12 @@ architecture or security audit.
   implementation body is unchanged. The separate create/update/delete module,
   restore/purge lifecycle module, and assignment adapters remain mapped as
   follow-up work rather than being renamed in this slice.
+- The task write module previously named `task-repo-fn-02.js` contains task
+  creation, lookup, update, and deletion operations. It is now
+  `task-mutations.js`, still installed by the `task-repo.js` composition root;
+  its implementation body and task assignment/authorization order are
+  unchanged. Restore, purge, and task lock operations remain in the separate
+  lifecycle module for a later slice.
 
 ## Coordination and Scope
 
@@ -101,7 +107,7 @@ this is not a complete inventory.
 - **Unclear module names:** Examples include
   `public/js/components/pages-editor/pages-fn-01.js`,
   `public/js/views/task-overlay/task-fn-04.js`,
-  `server/repositories/task-repo/task-repo-fn-02.js`, and
+  `server/repositories/task-repo/task-repo-fn-03.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.
 - **Forwarders without an evident responsibility:**
