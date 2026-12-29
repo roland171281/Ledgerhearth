@@ -196,6 +196,10 @@ architecture or security audit.
   in `project-page-tool-definitions.js`; the registry preserves their position
   after task/diary definitions and the legacy generic-name exception is
   removed.
+- Project transitions, journal/comment, membership, sharing, and page-order
+  definitions formerly grouped in `definitions-c.js` now live in
+  `project-workflow-tool-definitions.js`; their registry position is preserved
+  and the generic-name exception is removed.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

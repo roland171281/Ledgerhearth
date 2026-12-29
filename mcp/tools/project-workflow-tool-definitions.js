@@ -1,10 +1,10 @@
 'use strict';
 
-/** MCP tool definitions (definitions-c). */
+/** MCP project workflow and collaboration tool definitions. */
 
 const { LISTS } = require('../client');
 
-const TOOLS_C = [
+const PROJECT_WORKFLOW_TOOL_DEFINITIONS = [
   {
     name: 'reopen_project',
     description: 'Reopen a completed/archived project (owner only).',
@@ -144,4 +144,4 @@ const TOOLS_C = [
   },
 ];
 
-module.exports = { TOOLS_C };
+module.exports = { PROJECT_WORKFLOW_TOOL_DEFINITIONS };
