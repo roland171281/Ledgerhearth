@@ -6,6 +6,7 @@
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createCookieClient } = require('./helpers/test-server');
 const {
   assert, startTestServer, withPage, setupAlice, login, openProject, closeProject,
   longDescription, measureProject,
@@ -134,6 +135,11 @@ test('UI E2E: image-only legacy project descriptions load for non-owner members'
   await srv.db.transaction((tx) => migrate(tx));
   assert.equal((await alice('GET', `/api/attachments/${attachmentId}`)).status, 404);
 
+  const viewerClient = createCookieClient(srv.baseUrl);
+  assert.equal((await viewerClient('POST', '/api/auth/login', { username: 'roland', password: 'geheim' })).status, 200);
+  const viewerProjects = (await viewerClient('GET', '/api/projects')).data.projects;
+  assert.equal(viewerProjects.find((item) => item.id === project.id)?.capabilities?.updateDescription, false);
+
   await withPage(t, async (page) => {
     await login(page, srv.baseUrl);
     await openProject(page, project.name);
@@ -159,10 +165,15 @@ test('UI E2E: image-only legacy project descriptions load for non-owner members'
     await login(page, srv.baseUrl, { username: 'roland', password: 'geheim' });
     await openProject(page, project.name);
     assert.equal(await page.locator('[data-el="descCard"]').evaluate((card) => card.classList.contains('collapsed')), false);
+    assert.equal(await page.locator('[data-testid="project-description"] .editor').getAttribute('contenteditable'), 'false');
     await page.waitForFunction(() => {
       const img = document.querySelector('[data-testid="project-description"] .editor img');
       return !!img && img.complete && img.naturalWidth > 0;
     });
+    await page.locator('[data-testid="project-description"] .editor img').click();
+    assert.equal(await page.locator('.img-handle').count(), 0);
+    await page.locator('[data-testid="project-description"] .editor img').dblclick();
+    assert.equal(await page.locator('.alt-pop').count(), 0);
   });
 });
 

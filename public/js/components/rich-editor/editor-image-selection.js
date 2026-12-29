@@ -52,6 +52,10 @@ export function initializeEditorImageSelection(__ctx) {
 
 
     __ctx.selectImg = (img) => {
+      if (__ctx.readOnly) {
+        __ctx.hideImgHandle();
+        return;
+      }
       if (getComputedStyle(__ctx.wrap).position === 'static') __ctx.wrap.style.position = 'relative';
       __ctx.imgCur = img;
       if (!__ctx.imgHandle) {
@@ -65,6 +69,7 @@ export function initializeEditorImageSelection(__ctx) {
         __ctx.imgHandle.className = 'img-handle';
         __ctx.imgHandle.title = __ctx.tr('Ziehen zum Ändern der Bildgröße');
         __ctx.imgHandle.addEventListener('mousedown', (e) => {
+          if (__ctx.readOnly) return;
           e.preventDefault();
           e.stopPropagation();
           if (!__ctx.imgCur || !__ctx.imgCur.isConnected) return;

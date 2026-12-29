@@ -118,6 +118,7 @@ export function installEditorImageMovement(__ctx) {
   
   
     __ctx.ed.addEventListener('dblclick', (e) => {
+      if (__ctx.readOnly) return;
       const m = e.target.closest && e.target.closest(__ctx.MATH_SELECTOR);
       if (m && __ctx.ed.contains(m)) {
         e.preventDefault();
@@ -137,7 +138,7 @@ export function installEditorImageMovement(__ctx) {
   
   
     __ctx.ed.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
+      if (__ctx.readOnly || e.button !== 0) return;
       const img = e.target.closest && e.target.closest('img');
       if (!img || !__ctx.ed.contains(img)) return;
       // Disable native image drag entirely. It re-inserts clones (often after a
