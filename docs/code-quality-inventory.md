@@ -300,7 +300,7 @@ Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless J
 | `server/repositories/pages-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `server/repositories/pages-repo/pages-repo-fn-01.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/pages-repo/pages-repo-fn-02.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `server/repositories/pages-repo/pages-repo-init-01.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `server/repositories/pages-repo/pages-repo-setup.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/project-journal-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `server/repositories/project-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `server/repositories/project-repo/project-repo-fn-01.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -499,7 +499,7 @@ Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 48 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 47 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
@@ -544,7 +544,6 @@ These 48 tracked paths match the guardrail patterns in the current inventory. Th
 | `public/js/views/project-overlay/overlay-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/pages-repo/pages-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/pages-repo/pages-repo-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
-| `server/repositories/pages-repo/pages-repo-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/project-repo/project-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/project-repo/project-repo-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/user-repo/user-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |

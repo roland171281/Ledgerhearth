@@ -2067,7 +2067,7 @@
       ]
     },
     {
-      "source": "server/repositories/pages-repo/pages-repo-init-01.js",
+      "source": "server/repositories/pages-repo/pages-repo-setup.js",
       "tests": [
         "tests/api.projects.test.js",
         "tests/api.project-sharing.test.js",

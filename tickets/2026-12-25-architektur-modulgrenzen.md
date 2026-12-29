@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  48 existing tracked matches are listed as removable exceptions in the
+  47 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -99,6 +99,10 @@ architecture or security audit.
   completion/wait controls, tags, auxiliary panels, and the final `overlayDom`
   record after the earlier root/field setup. The builder keeps the third call
   position and the implementation body is unchanged.
+- The pages repository setup module is now `pages-repo-setup.js` and exports
+  `configurePagesRepoContext`. It validates trusted identifiers and the
+  required shared authorization methods before repository methods are exposed;
+  `pages-repo.js` remains its only caller at the same setup point.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
@@ -184,7 +188,7 @@ this is not a complete inventory.
 
 - **Unclear module names:** Examples include
   `public/js/components/account/account-fn-01.js`,
-  `server/repositories/pages-repo/pages-repo-init-01.js`, and
+  `server/repositories/pages-repo/pages-repo-fn-01.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.
 - **Forwarders without an evident responsibility:**

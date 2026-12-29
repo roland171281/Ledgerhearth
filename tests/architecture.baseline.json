@@ -188,7 +188,6 @@
     "public/js/views/project-overlay/overlay-init-01.js",
     "server/repositories/pages-repo/pages-repo-fn-01.js",
     "server/repositories/pages-repo/pages-repo-fn-02.js",
-    "server/repositories/pages-repo/pages-repo-init-01.js",
     "server/repositories/project-repo/project-repo-fn-01.js",
     "server/repositories/project-repo/project-repo-fn-02.js",
     "server/repositories/user-repo/user-repo-fn-01.js",

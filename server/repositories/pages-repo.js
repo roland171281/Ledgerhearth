@@ -2,7 +2,7 @@
 
 const { installPagesRepoFn01 } = require('./pages-repo/pages-repo-fn-01.js');
 const { installPagesRepoFn02 } = require('./pages-repo/pages-repo-fn-02.js');
-const { runPagesRepoInit01 } = require('./pages-repo/pages-repo-init-01.js');
+const { configurePagesRepoContext } = require('./pages-repo/pages-repo-setup.js');
 
 const { ERROR_CODES, HttpError } = require('../errors');
 const { uid } = require('../domain');
@@ -131,7 +131,7 @@ function createPagesRepo(db, {
     htmlToDoc,
   };
   for (const install of [installPagesRepoFn01, installPagesRepoFn02]) Object.assign(__ctx, install(__ctx));
-  runPagesRepoInit01(__ctx);
+  configurePagesRepoContext(__ctx);
 
 
   return {

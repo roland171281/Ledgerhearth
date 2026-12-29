@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createPagesRepo: initialization statements (pages-repo-init-01).
+ * Validate and normalize the page repository's trusted configuration.
  */
 
-function runPagesRepoInit01(__ctx) {
+function configurePagesRepoContext(__ctx) {
   
     __ctx.t = __ctx.assertIdent(__ctx.table);
   
@@ -19,4 +19,4 @@ function runPagesRepoInit01(__ctx) {
   
 }
 
-module.exports = { runPagesRepoInit01 };
+module.exports = { configurePagesRepoContext };
