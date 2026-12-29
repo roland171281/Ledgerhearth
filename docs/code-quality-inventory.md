@@ -6,13 +6,13 @@ Snapshot: reconciled from `git ls-files` through the current architecture slices
 
 ## Scope decisions
 
-- The 439 tracked JavaScript/CSS files in the current architecture checker scope, 22 SQL files, 13 shell files, and 4 YAML files are maintained source/config candidates and in scope for the appropriate documentation review. SQL, shell, and YAML do not gain file-size caps from this inventory.
+- The 440 tracked JavaScript/CSS files in the current architecture checker scope, 22 SQL files, 13 shell files, and 4 YAML files are maintained source/config candidates and in scope for the appropriate documentation review. SQL, shell, and YAML do not gain file-size caps from this inventory.
 - `.github/workflows/ci.yml` and all tracked `test-env/*.sh` files are explicitly included: they are maintained CI/test-environment configuration or scripts and support comments.
 - The five other tracked JSON files (`.c8-authorization.json`, `.c8rc.json`, `package.json`, `scripts/authorization-coverage-manifest.json`, and `tests/architecture.baseline.json`) are maintained but JSON does not support comments; their relevant contracts need adjacent documentation review, not file headers or new size caps.
 - Exclude four `public/vendor/` files as vendored assets, two `public/locales/` files as data dictionaries, two `docs/audits/*/*.json` files as audit sample data, and `package-lock.json` as generated dependency metadata. Vendor exclusion does not permit removing or rewriting upstream license/copyright notices; preserve them, and keep `LICENSE` and `THIRD_PARTY_NOTICES.md` in packaged distributions as `build-win.sh` does. Keep the linked audit report and package manifest as the adjacent human-readable sources where applicable.
 - Header-marker status below is a mechanical first-line scan after a shebang and, for JavaScript, `use strict`. It does not certify that a header is factual or useful. The automated JSDoc shape check currently covers named ESM `export function` and `export async function` declarations; other export forms remain explicitly pending manual per-file review. Excluded locale and vendor files are not part of that review.
 
-Counts: 492 tracked candidates; 483 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 439 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
+Counts: 493 tracked candidates; 484 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 440 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
 
 ## Tracked candidates
 
@@ -85,7 +85,9 @@ Counts: 492 tracked candidates; 483 maintained/in-scope files when commentless J
 | `public/js/components/pages-editor/page-editor-session.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor.js` | `public` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/code-keyboard.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/rich-editor/editor-image-selection.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-helpers.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/rich-editor/editor-surface.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-runtime.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/fn-apply-block.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/fn-blocks.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -111,7 +113,6 @@ Counts: 492 tracked candidates; 483 maintained/in-scope files when commentless J
 | `public/js/components/rich-editor/fn-tables-structure.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/fn-tables-ui.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/fn-text-color.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `public/js/components/rich-editor/init-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-image-movement.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-selection-history.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-table-resizing.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -513,11 +514,7 @@ Counts: 492 tracked candidates; 483 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-This tracked path matches the guardrail pattern in the current inventory. It is grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
-
-| Path | Status |
-| --- | --- |
-| `public/js/components/rich-editor/init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+No tracked path currently matches the guardrail patterns; `tests/architecture.baseline.json` records an empty exception list.
 
 ## Per-area architecture detail
 

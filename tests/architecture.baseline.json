@@ -146,7 +146,5 @@
     "tests/upgrade-helper.unit.test.js",
     "tests/upgrade.unit.test.js"
   ],
-  "genericNameExceptions": [
-    "public/js/components/rich-editor/init-01.js"
-  ]
+  "genericNameExceptions": []
 }

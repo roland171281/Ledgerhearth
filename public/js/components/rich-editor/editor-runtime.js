@@ -37,7 +37,8 @@ import { installMathClipboard } from './fn-math-clipboard.js';
 import { installImages } from './fn-images.js';
 import { installMenuBubble } from './fn-menu-bubble.js';
 import { installInlineCode } from './fn-inline-code.js';
-import { runInit01 } from './init-01.js';
+import { initializeEditorSurface } from './editor-surface.js';
+import { initializeEditorImageSelection } from './editor-image-selection.js';
 import { installEditorImageMovement } from './editor-image-movement.js';
 import { installEditorSelectionAndHistory } from './editor-selection-history.js';
 import { installEditorTableResizing } from './editor-table-resizing.js';
@@ -71,7 +72,8 @@ function createEditorRuntime(wrap, getHtml, setHtml, {
     get() { return screenshot.isShotBusy() ? true : null; },
   });
   for (const install of [installCoreHistory, installFormatting, installTextColor, installInlineFormat, installHighlight, installPasteBar, installTablesSelect, installTablesStructure, installTablesUi, installCodeBar, installTablesActions, installBlocks, installLists, installApplyBlock, installLinks, installInternalLinks, installLinkDialog, installMathCore, installMathBar, installMathTyping, installMathClipboard, installImages, installMenuBubble, installInlineCode]) Object.assign(__ctx, install(__ctx));
-  runInit01(__ctx);
+  initializeEditorSurface(__ctx);
+  initializeEditorImageSelection(__ctx);
   installEditorImageMovement(__ctx);
   installEditorSelectionAndHistory(__ctx);
   Object.assign(__ctx, installEditorTableResizing(__ctx));

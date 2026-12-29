@@ -1,17 +1,14 @@
 'use strict';
 
-/**
- * Rich editor module: editor initialization statements
- */
+/** Creates the editor DOM, refs, and initial content state. */
+export function initializeEditorSurface(__ctx) {
 
-export function runInit01(__ctx) {
-  
     __ctx.wrap.classList.add('rich-editor-root');
-  
-  
+
+
     __ctx.chevron = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  
-  
+
+
     __ctx.wrap.innerHTML = `
       <div class="toolbar editor-toolbar" role="toolbar" aria-label="${__ctx.tr('Formatierung')}">
         <button type="button" class="tb-btn" data-menu="text" title="${__ctx.tr('Text & Überschriften')}" aria-haspopup="menu" aria-expanded="false"><span class="tb-label">${__ctx.tr('Text')}</span>${__ctx.chevron}</button>
@@ -88,47 +85,47 @@ export function runInit01(__ctx) {
       </div>
       <input type="file" accept="image/*" style="display:none" />
     `;
-  
-  
+
+
     __ctx.ed = __ctx.wrap.querySelector('.editor');
-  
-  
+
+
     __ctx.toolbarEl = __ctx.wrap.querySelector('.toolbar');
-  
-  
+
+
     __ctx.menuEl = __ctx.wrap.querySelector('.editor-menu');
 
 
     __ctx.initTextColor();
     __ctx.initHighlight();
-  
-  
+
+
     __ctx.bubbleEl = __ctx.wrap.querySelector('.editor-bubble');
-  
-  
+
+
     __ctx.pasteBarEl = __ctx.wrap.querySelector('.paste-bar');
-  
-  
+
+
     __ctx.tableBarEl = __ctx.wrap.querySelector('.table-bar');
-  
-  
+
+
     __ctx.codeBarEl = __ctx.wrap.querySelector('.code-bar');
-  
-  
+
+
     __ctx.codeLangMenuEl = __ctx.wrap.querySelector('.code-lang-menu');
-  
-  
+
+
     __ctx.tablePickerEl = __ctx.wrap.querySelector('.table-picker');
-  
-  
+
+
     __ctx.ensurePositioned = () => {
       if (getComputedStyle(__ctx.wrap).position === 'static') __ctx.wrap.style.position = 'relative';
     };
-  
-  
+
+
     __ctx.EMPTY_HTML = '<p><br></p>';
-  
-  
+
+
     __ctx.canonicalHtml = () => {
       const clone = __ctx.ed.cloneNode(true);
       __ctx.canonicalizeMath(clone);
@@ -140,26 +137,26 @@ export function runInit01(__ctx) {
       });
       return clone.innerHTML;
     };
-  
-  
+
+
     __ctx.currentHtml = () => {
       const html = __ctx.canonicalHtml();
       return /^(?:<p><br\s*\/?>|<p><\/p>|<br\s*\/?>)$/i.test(html.trim()) ? '' : html;
     };
-  
-  
+
+
     __ctx.ed.innerHTML = __ctx.getHtml() || __ctx.EMPTY_HTML;
-  
-  
+
+
     __ctx.hydrateMath(__ctx.ed);
-  
-  
+
+
     __ctx.applyAllTableSizing();
-  
-  
+
+
     try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch {}
-  
-  
+
+
     // Keep a width attribute as a fallback for browsers that drop inline styles
     // when an image is moved inside the contenteditable.
     __ctx.applyWidthFallback = () => {
@@ -168,96 +165,17 @@ export function runInit01(__ctx) {
         if (/^\d+px$/.test(w)) img.setAttribute('width', String(parseInt(w, 10)));
       }
     };
-  
-  
+
+
     __ctx.applyWidthFallback();
     __ctx.highlightCodeBlocks(__ctx.ed);
     __ctx.renderMermaidBlocks(__ctx.ed);
-  
-  
+
+
     if (__ctx.readOnly) {
       __ctx.ed.contentEditable = 'false';
       if (__ctx.toolbarEl) __ctx.toolbarEl.hidden = true;
       const file = __ctx.wrap.querySelector('input[type=file]');
       if (file) file.hidden = true;
     }
-  
-  
-  
-    // Image size: click an image -> selection frame + handle in the bottom right, drag dynamically;
-    // Frame/handle are floating overlays (they do not pollute the note HTML); width (px) stays in the HTML.
-    // Pixel width keeps the image stable when the editor changes width (notes maximize/minimize).
-    __ctx.imgHandle = null;
-  __ctx.imgFrame = null;
-  __ctx.imgCur = null;
-  __ctx.imgDrag = null;
-  __ctx.imgLayer = null;
-  
-  
-    __ctx.moveCandidate = null;
-  __ctx.moveGhost = null;
-  
-   // custom image move (no native image drag)
-    __ctx.clipboardImage = null;
-  
-   // width/dimensions of the image copied with Ctrl+C/X
-    __ctx.hideImgHandle = () => {
-      if (__ctx.imgLayer) { __ctx.imgLayer.remove(); __ctx.imgLayer = null; }
-      __ctx.imgHandle = null;
-      __ctx.imgFrame = null;
-      __ctx.imgCur = null;
-    };
-  
-  
-    __ctx.positionImgHandle = () => {
-      if (!__ctx.imgHandle || !__ctx.imgLayer || !__ctx.imgCur || !__ctx.imgCur.isConnected) return;
-      // The layer covers only the visible editor viewport. Clipping the frame and
-      // handle here keeps them inside the input area even for oversized images.
-      const er = __ctx.ed.getBoundingClientRect(), wr = __ctx.wrap.getBoundingClientRect();
-      __ctx.imgLayer.style.left = (er.left - wr.left) + 'px';
-      __ctx.imgLayer.style.top = (er.top - wr.top) + 'px';
-      __ctx.imgLayer.style.width = er.width + 'px';
-      __ctx.imgLayer.style.height = er.height + 'px';
-      const lr = __ctx.imgLayer.getBoundingClientRect(), ir = __ctx.imgCur.getBoundingClientRect();
-      // Keep the handle fully inside the visible editor area (the layer clips
-      // the frame, but the handle must stay reachable).
-      const hs = 14;
-      const hx = Math.max(0, Math.min(er.width - hs, ir.right - lr.left - hs - 2));
-      const hy = Math.max(0, Math.min(er.height - hs, ir.bottom - lr.top - hs - 2));
-      __ctx.imgHandle.style.left = hx + 'px';
-      __ctx.imgHandle.style.top = hy + 'px';
-      __ctx.imgFrame.style.left = (ir.left - lr.left - 3) + 'px';
-      __ctx.imgFrame.style.top = (ir.top - lr.top - 3) + 'px';
-      __ctx.imgFrame.style.width = (ir.width + 4) + 'px';
-      __ctx.imgFrame.style.height = (ir.height + 4) + 'px';
-    };
-  
-  
-    __ctx.selectImg = (img) => {
-      if (getComputedStyle(__ctx.wrap).position === 'static') __ctx.wrap.style.position = 'relative';
-      __ctx.imgCur = img;
-      if (!__ctx.imgHandle) {
-        __ctx.imgLayer = document.createElement('div');
-        __ctx.imgLayer.className = 'img-frame-layer';
-        __ctx.wrap.appendChild(__ctx.imgLayer);
-        __ctx.imgFrame = document.createElement('div');
-        __ctx.imgFrame.className = 'img-frame';
-        __ctx.imgLayer.appendChild(__ctx.imgFrame);
-        __ctx.imgHandle = document.createElement('div');
-        __ctx.imgHandle.className = 'img-handle';
-        __ctx.imgHandle.title = __ctx.tr('Ziehen zum Ändern der Bildgröße');
-        __ctx.imgHandle.addEventListener('mousedown', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (!__ctx.imgCur || !__ctx.imgCur.isConnected) return;
-          __ctx.ensureHistoryBase();
-          const ir = __ctx.imgCur.getBoundingClientRect();
-          __ctx.imgDrag = { startX: e.clientX, startW: ir.width, maxW: __ctx.ed.getBoundingClientRect().width };
-          document.body.style.cursor = 'nwse-resize';
-        });
-        __ctx.imgLayer.appendChild(__ctx.imgHandle);
-      }
-      __ctx.positionImgHandle();
-    };
-  
 }

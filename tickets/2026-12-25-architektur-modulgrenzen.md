@@ -13,9 +13,10 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  1 existing tracked match is listed as a removable exception in the
-  inventory and `tests/architecture.baseline.json`; domain numbers remain
-  allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
+  no existing tracked matches remain in the removable-exception list;
+  the name guardrail now checks every in-scope file directly.
+  Domain numbers remain allowed. Header/JSDoc guardrails are implemented and
+  covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
   refactors remain open. The header-marker scan is not a quality review of
   existing comments.
@@ -253,6 +254,11 @@ architecture or security audit.
   `project-task-comments.js` owns task-comment counts and inline panels. The
   factory composes these before consumers; the last project-overlay generic
   name exception is removed.
+- The rich editor's initial setup formerly grouped in `init-01.js` now separates
+  editor DOM/content initialization into `editor-surface.js` and image
+  selection/resize overlay setup into `editor-image-selection.js`. Runtime
+  invokes them in the original sequence before image movement and selection
+  history installers; the final generic-name exception is removed.
 - The third render step formerly named `render-init-03.js` now lives in
   `day-view-controls.js` / `installDayViewControls`, which owns task/project
   pickers and day navigation between activity rendering and notes-overlay setup.
