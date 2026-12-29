@@ -12,9 +12,13 @@ architecture or security audit.
   [`docs/code-quality-inventory.md`](../docs/code-quality-inventory.md) from
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
-- Area-specific responsibility/import/state-owner maps, the naming guardrail,
-  and all structural pilots/refactors remain open. The header-marker scan is
-  not a quality review of existing comments.
+- The architecture test now rejects new generic sequential fragment names. Its
+  69 existing tracked matches are listed as removable exceptions in the
+  inventory and `tests/architecture.baseline.json`; domain numbers remain
+  allowed. The pilot and header/JSDoc guardrails are still pending.
+- Area-specific responsibility/import/state-owner maps, header guardrails, and
+  all structural pilots/refactors remain open. The header-marker scan is not a
+  quality review of existing comments.
 
 ## Coordination and Scope
 

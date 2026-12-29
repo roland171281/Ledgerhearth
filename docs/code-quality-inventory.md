@@ -488,6 +488,82 @@ Counts: 469 tracked candidates; 460 maintained/in-scope files when commentless J
 | `tests/upgrade.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `tests/user-account-policy.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 
+## Existing generic-name exceptions
+
+These 69 tracked paths match the guardrail patterns as of the Phase 1 snapshot. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+
+| Path | Status |
+| --- | --- |
+| `mcp/tools/definitions-a.js` | Legacy exception; review responsibility and target name before changing this area |
+| `mcp/tools/definitions-b.js` | Legacy exception; review responsibility and target name before changing this area |
+| `mcp/tools/definitions-c.js` | Legacy exception; review responsibility and target name before changing this area |
+| `mcp/tools/definitions-d.js` | Legacy exception; review responsibility and target name before changing this area |
+| `mcp/tools/tool-cases-1.js` | Legacy exception; review responsibility and target name before changing this area |
+| `mcp/tools/tool-cases-2.js` | Legacy exception; review responsibility and target name before changing this area |
+| `mcp/tools/tool-cases-3.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/account/account-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/account/account-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/account/account-fn-03.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/account/account-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/account/settings/settings-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/account/settings/settings-init-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/account/settings/settings-init-03.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/pages-editor/pages-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/pages-editor/pages-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/pages-editor/pages-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/rich-editor/init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/rich-editor/init-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/rich-editor/init-03-main.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/rich-editor/init-03.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/rich-editor/init-04.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/rich-editor/init-05.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/rich-editor/init-06-main.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/rich-editor/init-06.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/components/rich-editor/init-07.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/day/day-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/day/day-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/day/render/render-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/day/render/render-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/day/render/render-init-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/day/render/render-init-03.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/day/render/render-init-04.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/build/build-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/build/build-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/build/build-init-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/build/build-init-03.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/overlay-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/overlay-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/overlay-fn-03.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/overlay-fn-04.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/overlay-fn-05.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/overlay-fn-06.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/project-overlay/overlay-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/task-overlay/build/build-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/task-overlay/build/build-init-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/task-overlay/build/build-init-03.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/task-overlay/task-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/task-overlay/task-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/task-overlay/task-fn-03.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/task-overlay/task-fn-04.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/task-overlay/task-fn-05.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/task-overlay/task-fn-06.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/js/views/task-overlay/task-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `public/styles/tokens/themes-a.css` | Legacy exception; review responsibility and target name before changing this area |
+| `public/styles/tokens/themes-b.css` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/pages-repo/pages-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/pages-repo/pages-repo-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/pages-repo/pages-repo-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/project-repo/project-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/project-repo/project-repo-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/task-repo/task-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/task-repo/task-repo-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/task-repo/task-repo-fn-03.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/task-repo/task-repo-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/user-repo/user-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/repositories/user-repo/user-repo-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/routes/admin/admin-routes-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
+| `server/routes/admin/admin-routes-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
+
 ## Per-area architecture detail
 
 The base table above intentionally does not claim a whole-application architecture audit. For each area selected by the module-boundaries ticket, add a focused subsection recording its responsibility, current importers/public contract, shared-state owner and lifetime, initialization dependencies, target names/boundaries, and remaining exceptions. Mark that subsection complete only after the relevant review and checks.

@@ -1,14 +1,11 @@
 'use strict';
 
 /**
- * Architektur-Guardrails (ohne neue Dependencies):
- * - Dateigrößen-Ratchet: Legacy-Monolithen dürfen nur schrumpfen, neue Dateien
- *   halten die harten Grenzen je Dateityp ein.
- * - ESM-Importgraph: azyklisch, alle Frontend-Module erreichbar und statisch
- *   als JavaScript ausgeliefert.
- * - CSS-Layer: jede Regel liegt in ihrem @layer, kein Layer wird nach dem
- *   Schließen wieder geöffnet; bekannte Altlasten stehen in der Baseline.
- * - Neue Dateien brauchen Modulkopf und JSDoc vor exportierten Funktionen.
+ * Architecture guardrails without additional dependencies:
+ * - File-size ratchet and hard limits by source type.
+ * - No new generic sequential fragment names outside reviewed exceptions.
+ * - Acyclic, reachable frontend imports and correct static module delivery.
+ * - CSS layer boundaries and header/JSDoc checks for new source files.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,6 +35,13 @@ function read(rel) {
 function lineCount(text) {
   const parts = text.split(/\r?\n/);
   return text.endsWith('\n') ? parts.length - 1 : parts.length;
+}
+
+function hasGenericFragmentName(rel) {
+  const name = path.posix.basename(rel);
+  return /(?:^|-)(?:fn|init)-\d+(?:-main)?\.(?:js|css)$/.test(name)
+    || /(?:^|-)(?:part|themes|definitions)-[a-z]\.(?:js|css)$/.test(name)
+    || /(?:^|-)(?:utils|tool-cases)-\d+\.(?:js|css)$/.test(name);
 }
 
 function listSourceFiles(dir = '') {
@@ -200,6 +204,21 @@ test('Architecture: Dateigrößen halten Ratchet und harte Grenzen ein', () => {
     }
   }
   assert.deepEqual(failures, [], failures.join('\n'));
+});
+
+test('Architecture: generische Fragmentnamen bleiben auf Bestandsausnahmen beschränkt', () => {
+  const actual = listSourceFiles().filter(hasGenericFragmentName).sort();
+  const allowed = [...baseline.genericNameExceptions].sort();
+  assert.deepEqual(actual, allowed, 'Neue generische Fragmentnamen oder veraltete Ausnahmen gefunden.');
+});
+
+test('Architecture: Namensschutz erlaubt fachliche Nummern und erkennt generische Fragmente', () => {
+  for (const name of ['fn-07.js', 'panel-init-08.js', 'part-b.js', 'utils-2.js', 'themes-c.css', 'definitions-e.js', 'tool-cases-4.js']) {
+    assert.equal(hasGenericFragmentName(name), true, `${name} muss als generisch erkannt werden`);
+  }
+  for (const name of ['migration-024.js', 'protocol-v2.js', 'project-page-order.js']) {
+    assert.equal(hasGenericFragmentName(name), false, `${name} darf nicht als generisch gelten`);
+  }
 });
 
 test('Architecture: neue Dateien haben Modulkopf und JSDoc für Exporte', () => {
