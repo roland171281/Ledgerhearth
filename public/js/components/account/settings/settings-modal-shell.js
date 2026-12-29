@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * openSettingsModal nested init statements (settings-init-01).
+ * Account settings modal shell and initial DOM references.
  */
 
-/** Runs extracted nested initialization statements. */
-export function runSettingsInit01(__ctx, __lc) {
+/** Creates the settings modal shell and its initial tab and close references. */
+export function initializeSettingsModalShell(__ctx, __lc) {
   
       document.querySelector('.account-backdrop')?.remove();
   
