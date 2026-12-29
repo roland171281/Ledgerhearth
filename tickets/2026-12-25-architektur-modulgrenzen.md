@@ -6,6 +6,16 @@ References: [Architecture](../docs/architecture.md), [AGENTS.md](../AGENTS.md),
 Review baseline: commit `41d3f8e`. This is a brief assessment, not a complete
 architecture or security audit.
 
+## Progress (2026-12-29)
+
+- The shared tracked-source inventory is created at
+  [`docs/code-quality-inventory.md`](../docs/code-quality-inventory.md) from
+  `git ls-files`. It records the base scope/status schema, explicit exclusions,
+  and the current first-line header-marker baseline.
+- Area-specific responsibility/import/state-owner maps, the naming guardrail,
+  and all structural pilots/refactors remain open. The header-marker scan is
+  not a quality review of existing comments.
+
 ## Coordination and Scope
 
 This ticket is the architecture track of the code-quality work. The related

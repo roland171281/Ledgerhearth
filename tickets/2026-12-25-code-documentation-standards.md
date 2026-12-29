@@ -31,6 +31,18 @@ Generated/vendor content, locale/data dictionaries, and commentless formats
 need an explicit exclusion or adjacent-documentation entry. Preserve license
 notices and required interpreter/strict-mode directives.
 
+## Progress (2026-12-29)
+
+- Phase 1's shared inventory exists at
+  [`docs/code-quality-inventory.md`](../docs/code-quality-inventory.md): 469
+  tracked candidates, 460 maintained/in-scope entries including five
+  commentless JSON configurations for adjacent-document review, and nine
+  explicit vendor/locale/audit-data/lockfile exclusions. The 416 JavaScript/CSS
+  files in the current architecture checker scope are identified.
+- Header-marker presence is only a mechanical baseline. Factual/usefulness and
+  JSDoc/API review remain pending; inventory creation does not claim their
+  completion.
+
 ## Scope and Standards
 
 - Inventory maintained JavaScript, CSS, SQL, shell, and relevant configuration
