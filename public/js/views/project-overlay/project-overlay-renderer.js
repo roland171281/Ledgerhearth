@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createProjectOverlay: functions (overlay-fn-06).
+ * Creates and removes the visible project overlay for the active project.
  */
 
-export function installOverlayFn06(__ctx) {
+export function installProjectOverlayRenderer(__ctx) {
   
   
     function renderProjectOverlay() {

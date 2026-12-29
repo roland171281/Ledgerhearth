@@ -19,7 +19,7 @@ import { installOverlayFn02 } from './project-overlay/overlay-fn-02.js';
 import { installOverlayFn03 } from './project-overlay/overlay-fn-03.js';
 import { installOverlayFn04 } from './project-overlay/overlay-fn-04.js';
 import { installOverlayFn05 } from './project-overlay/overlay-fn-05.js';
-import { installOverlayFn06 } from './project-overlay/overlay-fn-06.js';
+import { installProjectOverlayRenderer } from './project-overlay/project-overlay-renderer.js';
 import { initializeProjectOverlayState } from './project-overlay/project-overlay-initial-state.js';
 import { registerOverlayFactory } from '../core/overlay-stack.js';
 
@@ -71,7 +71,7 @@ export function createProjectOverlay(deps) {
     buildTextDiffEl,
     dueBadge,
   };
-  for (const install of [installOverlayFn01, installOverlayFn02, installOverlayFn03, installOverlayFn04, installOverlayFn05, installOverlayFn06]) Object.assign(__ctx, install(__ctx));
+  for (const install of [installOverlayFn01, installOverlayFn02, installOverlayFn03, installOverlayFn04, installOverlayFn05, installProjectOverlayRenderer]) Object.assign(__ctx, install(__ctx));
   initializeProjectOverlayState(__ctx);
 
 
