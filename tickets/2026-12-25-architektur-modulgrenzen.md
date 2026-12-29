@@ -245,6 +245,9 @@ architecture or security audit.
   `overlay-fn-02.js` now live in `project-overlay-task-list.js` /
   `installProjectOverlayTaskList`, immediately after the shared overlay state
   and comment helpers.
+- Project comments and history formerly named `overlay-fn-03.js` now live in
+  `project-overlay-journal.js` / `installProjectOverlayJournal`, immediately
+  after task-list behavior in the composed overlay context.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

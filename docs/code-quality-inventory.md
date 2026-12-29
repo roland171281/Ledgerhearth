@@ -2,7 +2,7 @@
 
 Status: Phase 1 baseline inventory; per-file factual and usefulness review is pending.
 
-Snapshot: reconciled from `git ls-files` at commit `3d42ab6` plus the project-overlay task-list rename (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
+Snapshot: reconciled from `git ls-files` at commit `7f78882` plus the project-overlay journal rename (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
 
 ## Scope decisions
 
@@ -172,7 +172,7 @@ Counts: 488 tracked candidates; 479 maintained/in-scope files when commentless J
 | `public/js/views/project-overlay/build/build-init-03.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/project-overlay/overlay-fn-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/project-overlay/project-overlay-task-list.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `public/js/views/project-overlay/overlay-fn-03.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/views/project-overlay/project-overlay-journal.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/project-overlay/overlay-fn-04.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/project-overlay/project-overlay-builder.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/project-overlay/project-overlay-renderer.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -509,7 +509,7 @@ Counts: 488 tracked candidates; 479 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 8 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 7 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
@@ -519,7 +519,6 @@ These 8 tracked paths match the guardrail patterns in the current inventory. The
 | `public/js/views/project-overlay/build/build-init-02.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/project-overlay/build/build-init-03.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/project-overlay/overlay-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
-| `public/js/views/project-overlay/overlay-fn-03.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/project-overlay/overlay-fn-04.js` | Legacy exception; review responsibility and target name before changing this area |
 
 ## Per-area architecture detail

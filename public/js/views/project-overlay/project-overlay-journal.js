@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createProjectOverlay: functions (overlay-fn-03).
+ * Project comment and history panel rendering for the overlay.
  */
 
-export function installOverlayFn03(__ctx) {
+export function installProjectOverlayJournal(__ctx) {
   
   
     function buildProjectComments(c, projectId) {
