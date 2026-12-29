@@ -34,10 +34,10 @@ notices and required interpreter/strict-mode directives.
 ## Progress (2026-12-29)
 
 - Phase 1's shared inventory exists at
-  [`docs/code-quality-inventory.md`](../docs/code-quality-inventory.md): 471
-  tracked candidates, 462 maintained/in-scope entries including five
+  [`docs/code-quality-inventory.md`](../docs/code-quality-inventory.md): 493
+  tracked candidates, 484 maintained/in-scope entries including five
   commentless JSON configurations for adjacent-document review, and nine
-  explicit vendor/locale/audit-data/lockfile exclusions. The 418 JavaScript/CSS
+  explicit vendor/locale/audit-data/lockfile exclusions. The 440 JavaScript/CSS
   files in the current architecture checker scope are identified.
 - Header-marker presence is only a mechanical baseline. Factual/usefulness and
   JSDoc/API review remain pending; inventory creation does not claim their

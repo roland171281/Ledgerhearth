@@ -520,6 +520,44 @@ No tracked path currently matches the guardrail patterns; `tests/architecture.ba
 
 The base table above intentionally does not claim a whole-application architecture audit. For each area selected by the module-boundaries ticket, add a focused subsection recording its responsibility, current importers/public contract, shared-state owner and lifetime, initialization dependencies, target names/boundaries, and remaining exceptions. Mark that subsection complete only after the relevant review and checks.
 
+### Project overlay
+
+- `project-view.js` re-exports `createProjectOverlay`; `main.js` is its caller.
+  `project-overlay.js` owns composition and the public overlay API, and registers
+  the base project overlay with `overlay-stack.js`.
+- `createProjectOverlay` creates one `__ctx` per factory instance. The root
+  composition owns that object and its shared state, and the returned API and
+  installer closures retain it. `project-overlay-initial-state.js` initializes
+  `openId`, the current DOM handle, description save queue/timer, collapsed
+  flags, task-comment visibility, owner colors, and project-history labels.
+- `project-overlay-builder.js` creates one `__lc` per rendered project overlay.
+  It owns the root and element references, description editor, page editor,
+  task picker state and backlinks. The published `dom` handle exposes page
+  flushing/switching, description sync, active-page lookup, and backlinks; the
+  renderer removes the DOM root and clears `__ctx.dom` when the overlay closes.
+  The factory context remains alive for the lifetime of the factory instance.
+- The named installers divide session/description persistence, member panel
+  rendering, task comments, task-list behavior, project journal, sharing dialog,
+  display synchronization, description/page editor behavior, shell controls,
+  overlay actions, task picker, auxiliary panels, and rendering. Their order in
+  `project-overlay.js` and `project-overlay-builder.js` supplies methods before
+  their consumers use them. The generic-name exception list is empty.
+
+### Rich editor
+
+- `rich-editor.js` owns the public `buildEditor` handle and imports the runtime.
+  The five current host importers are `pages-editor.js`, `project-view.js`,
+  `project-overlay.js`, `day-view.js`, and `task-overlay.js`.
+- `editor-runtime.js` creates one `__ctx` per editor instance, merges feature
+  installers, and owns initialization order. `editor-surface.js` creates the
+  DOM, refs, canonical HTML helpers, and initial content; then
+  `editor-image-selection.js` installs image-selection/resize state, before
+  image movement and selection/history installers. Later popup, toolbar,
+  keyboard, and input modules keep their documented runtime order.
+- The returned editor handle and installed callbacks retain `__ctx`. The
+  project has no editor disposer; persistent document/window listeners and
+  context lifetime beyond removed editor DOM remain an explicit follow-up.
+
 ## Inventory maintenance
 
 - Add a tracked candidate when it enters a maintained source root; classify generated/vendor/data/commentless formats explicitly rather than silently omitting them.
