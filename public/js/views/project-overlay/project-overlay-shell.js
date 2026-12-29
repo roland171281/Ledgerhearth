@@ -27,14 +27,14 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
                 </div>
               </div>
               <div class="project-members-host" data-el="membersHost">${__ctx.membersPanel(__lc.project)}</div>
-              <button type="button" class="btn project-complete-btn" data-testid="project-complete">${__ctx.iconSvg('check', 'button-icon')} ${__ctx.tr('Abschließen')}</button>
+              <button type="button" class="btn project-complete-btn" data-testid="project-complete"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.iconSvg('check', 'button-icon')} ${__ctx.tr('Abschließen')}</button>
               <button type="button" class="btn" data-testid="project-reopen" hidden>${__ctx.tr('Wieder öffnen')}</button>
               <details class="project-more">
                 <summary title="${__ctx.tr('Mehr')}" aria-label="${__ctx.tr('Mehr')}">⋯</summary>
                 <div class="project-more-menu">
-                  ${__lc.project.capabilities?.manage ? `<button type="button" class="project-share-btn" data-testid="project-share">${__ctx.tr('Teilen')}</button>` : ''}
-                  <button type="button" class="project-archive-btn" data-testid="project-archive">${__ctx.tr('Archivieren')}</button>
-                  <button type="button" class="danger-btn" data-testid="project-delete">${__ctx.tr('Löschen')}</button>
+                  <button type="button" class="project-share-btn" data-testid="project-share"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Teilen')}</button>
+                  <button type="button" class="project-archive-btn" data-testid="project-archive"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Archivieren')}</button>
+                  <button type="button" class="danger-btn" data-testid="project-delete"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Löschen')}</button>
                 </div>
               </details>
               <button type="button" class="back-btn" data-testid="project-close" title="${__ctx.tr('Schließen (Esc)')}">✕ ${__ctx.tr('Schließen')}</button>
@@ -102,7 +102,10 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
           title: __lc.q('[data-testid="project-title"]'),
           completeBtn: __lc.q('[data-testid="project-complete"]'),
           reopenBtn: __lc.q('[data-testid="project-reopen"]'),
+          moreMenu: __lc.q('.project-more'),
+          shareBtn: __lc.q('[data-testid="project-share"]'),
           archiveBtn: __lc.q('[data-testid="project-archive"]'),
+          deleteBtn: __lc.q('[data-testid="project-delete"]'),
           progress: __lc.q('[data-el="progress"]'),
           bar: __lc.q('[data-el="bar"]'),
           metaText: __lc.q('[data-el="metaText"]'),

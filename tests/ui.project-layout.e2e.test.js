@@ -177,6 +177,44 @@ test('UI E2E: image-only legacy project descriptions load for non-owner members'
   });
 });
 
+test('UI E2E: owner-only project actions disappear after ownership handoff', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const project = (await alice('POST', '/api/projects', { name: 'Owner Übergabe' })).data;
+  await srv.store.createUser({ username: 'roland', password: 'geheim' });
+  const memberId = (await srv.store.getUserByUsername('roland')).id;
+  const ownerId = (await srv.store.getUserByUsername('alice')).id;
+  assert.equal((await alice('POST', `/api/projects/${project.id}/members`, {
+    username: 'roland', role: 'viewer',
+  })).status, 201);
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await openProject(page, project.name);
+    await page.locator('.project-more summary').click();
+    for (const action of ['project-complete', 'project-share', 'project-archive', 'project-delete']) {
+      assert.equal(await page.locator(`[data-testid="${action}"]`).isVisible(), true);
+    }
+
+    assert.equal((await alice('PATCH', `/api/projects/${project.id}/members/${memberId}`, { role: 'owner' })).status, 200);
+    assert.equal((await alice('PATCH', `/api/projects/${project.id}/members/${ownerId}`, { role: 'viewer' })).status, 200);
+    await page.waitForFunction(() => document.querySelector('.project-more')?.hidden);
+    await page.waitForFunction(() => [
+      'project-complete', 'project-reopen', 'project-share', 'project-archive', 'project-delete',
+    ].every((name) => document.querySelector(`[data-testid="${name}"]`)?.hidden));
+  });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl, { username: 'roland', password: 'geheim' });
+    await openProject(page, project.name);
+    await page.locator('.project-more summary').click();
+    for (const action of ['project-complete', 'project-share', 'project-archive', 'project-delete']) {
+      assert.equal(await page.locator(`[data-testid="${action}"]`).isVisible(), true);
+    }
+  });
+});
+
 test('UI E2E: Project layout — short/empty description, auto-collapse on blur, single vs many tasks', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

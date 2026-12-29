@@ -10,21 +10,27 @@ export function initializeProjectOverlayActions(__ctx, __lc) {
 
         // Guarded transitions (server re-checks; 409 refreshes the hint/counts)
         __lc.els.completeBtn.onclick = () => {
+          if (!__ctx.projectById(__ctx.openId)?.capabilities?.manage) return;
           __ctx.api.completeProject(__ctx.openId).then(__ctx.refresh).catch((e) => { console.error('[completeProject]', e); __ctx.refresh(); });
         };
 
 
         __lc.els.reopenBtn.addEventListener('click', () => {
+          if (!__ctx.projectById(__ctx.openId)?.capabilities?.manage) return;
           __ctx.api.reopenProject(__ctx.openId).then(__ctx.refresh).catch((e) => console.error('[reopenProject]', e));
         });
 
 
         __lc.els.archiveBtn.addEventListener('click', () => {
+          if (!__ctx.projectById(__ctx.openId)?.capabilities?.manage) return;
           __ctx.api.archiveProject(__ctx.openId).then(__ctx.refresh).catch((e) => console.error('[archiveProject]', e));
         });
 
 
-        __lc.q('[data-testid="project-share"]')?.addEventListener('click', () => __ctx.openShareDialog(__ctx.projectById(__ctx.openId)));
+        __lc.els.shareBtn?.addEventListener('click', () => {
+          const project = __ctx.projectById(__ctx.openId);
+          if (project?.capabilities?.manage) __ctx.openShareDialog(project);
+        });
 
 
         __lc.els.bindMembersPanel = () => {
@@ -46,7 +52,7 @@ export function initializeProjectOverlayActions(__ctx, __lc) {
 
         __lc.q('[data-testid="project-delete"]').onclick = () => {
           const p = __ctx.projectById(__ctx.openId);
-          if (!p) return;
+          if (!p?.capabilities?.manage) return;
           const counts = __ctx.projectCounts(p.id);
           __ctx.askConfirm(
             __ctx.tr('Projekt „{name}“ wirklich löschen? {count} Aufgabe(n) werden vom Projekt abgelöst.', { name: p.name, count: counts.total }),

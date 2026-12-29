@@ -42,9 +42,14 @@ export function installProjectOverlayViewSync(__ctx) {
       els.descPreview.textContent = __ctx.descSummaryText(project, __ctx.dom?.getActivePageId?.());
       els.descCard.classList.toggle('collapsed', __ctx.descCollapsed);
       els.descToggle.setAttribute('aria-expanded', String(!__ctx.descCollapsed));
+      const canManage = !!project.capabilities?.manage;
+      els.moreMenu.hidden = !canManage;
+      els.completeBtn.hidden = !canManage;
       els.completeBtn.disabled = counts.open > 0 || project.status !== 'active';
-      els.reopenBtn.hidden = project.status === 'active';
-      els.archiveBtn.hidden = project.status === 'archived';
+      els.reopenBtn.hidden = !canManage || project.status === 'active';
+      els.shareBtn.hidden = !canManage;
+      els.archiveBtn.hidden = !canManage || project.status === 'archived';
+      els.deleteBtn.hidden = !canManage;
       __ctx.renderTasksInto(els.tasksBox, project);
       if (els.comments && !els.comments.contains(document.activeElement)) els.comments._renderComments?.();
     }
