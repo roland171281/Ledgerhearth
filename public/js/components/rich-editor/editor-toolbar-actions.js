@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Rich editor module: editor initialization statements
+ * Rich editor table and code toolbar actions
  */
 
-export function runInit05(__ctx) {
+export function installEditorToolbarActions(__ctx) {
   
     __ctx.tableBarEl.addEventListener('click', (e) => {
       const bgBtn = e.target.closest('button[data-table-bg]');

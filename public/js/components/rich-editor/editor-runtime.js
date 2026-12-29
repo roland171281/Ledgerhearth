@@ -41,7 +41,7 @@ import { runInit01 } from './init-01.js';
 import { installEditorImageMovement } from './editor-image-movement.js';
 import { runInit03Main as runInit03 } from './init-03-main.js';
 import { installEditorCommandAndPopupState } from './editor-command-and-popup-state.js';
-import { runInit05 } from './init-05.js';
+import { installEditorToolbarActions } from './editor-toolbar-actions.js';
 import { runInit06Main as runInit06 } from './init-06-main.js';
 import { runInit07 } from './init-07.js';
 
@@ -77,7 +77,7 @@ function createEditorRuntime(wrap, getHtml, setHtml, {
   installMermaidKeyboard(__ctx);
   installCodeKeyboard(__ctx);
   installEditorCommandAndPopupState(__ctx);
-  runInit05(__ctx);
+  installEditorToolbarActions(__ctx);
   runInit06(__ctx);
   runInit07(__ctx);
   return __ctx;
