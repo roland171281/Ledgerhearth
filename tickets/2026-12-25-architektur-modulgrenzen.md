@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  39 existing tracked matches are listed as removable exceptions in the
+  38 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -160,6 +160,10 @@ architecture or security audit.
   `fn-core-history.js`, while table resize state and methods are split between
   that step and table feature installers. No module boundary or field ownership
   has been changed by this map.
+- The account UI now has named `account-bar.js` and `account-auth-gates.js`
+  modules for account-bar rendering and setup/sign-in/password-change gates.
+  The public factory continues to compose both through the same per-instance
+  context; the extracted function bodies and call order are unchanged.
 - The low-coupling theme-token map is explicit: `main.css` is the only importer
   of `themes-a.css` and `themes-b.css`. The first file contains independent
   `warm`, `nord`, `ozean`, and `wald` selectors; the second contains
@@ -224,7 +228,7 @@ rough search found about 60 JavaScript and CSS files matching these patterns;
 this is not a complete inventory.
 
 - **Unclear module names:** Examples include
-  `public/js/components/account/account-fn-01.js`,
+  `public/js/components/account/account-fn-02.js`,
   `server/repositories/user-repo/user-account-administration.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.
