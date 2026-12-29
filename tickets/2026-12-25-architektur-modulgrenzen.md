@@ -17,10 +17,11 @@ architecture or security audit.
   the name guardrail now checks every in-scope file directly.
   Domain numbers remain allowed. Header/JSDoc guardrails are implemented and
   covered by focused tests.
-- The shared inventory now includes focused Project Overlay and Rich Editor
-  responsibility/import/state-lifetime maps. Task-repository state ownership
-  and any remaining high-risk boundaries still need a scoped map/review. The
-  header-marker scan is not a quality review of existing comments.
+- The shared inventory now includes focused Project Overlay, Task Overlay,
+  Task Repository, and Rich Editor responsibility/import/state-lifetime maps.
+  The remaining explicit follow-up is the Rich Editor's persistent listener and
+  disposer lifecycle. The header-marker scan is not a quality review of
+  existing comments.
 - The first low-risk pilot removed the rich-editor's two forwarding
   initializers: `init-03.js` → `init-03-main.js` and `init-06.js` →
   `init-06-main.js`. Each wrapper had one importer (`rich-editor.js`) and owned
@@ -264,6 +265,10 @@ architecture or security audit.
   factory-level `__ctx`, per-build `__lc`, public DOM handle and installer
   dependencies. It also records the Rich Editor public handle/runtime context
   and the remaining listener/disposer lifecycle follow-up.
+- The Task Overlay and Task Repository context maps now record their roots,
+  factory-level state owners/lifetimes, public boundaries, and ordered installer
+  dependencies in the shared inventory. Their current named module structure
+  needs no additional split in this slice.
 - The third render step formerly named `render-init-03.js` now lives in
   `day-view-controls.js` / `installDayViewControls`, which owns task/project
   pickers and day navigation between activity rendering and notes-overlay setup.

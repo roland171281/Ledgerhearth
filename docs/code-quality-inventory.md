@@ -558,6 +558,42 @@ The base table above intentionally does not claim a whole-application architectu
   project has no editor disposer; persistent document/window listeners and
   context lifetime beyond removed editor DOM remain an explicit follow-up.
 
+### Task overlay
+
+- `main.js` is the current caller of `createTaskOverlay` in
+  `task-overlay.js`. The root owns the public overlay API, installer order, and
+  registration of the base task overlay with `overlay-stack.js`.
+- The factory creates one `__ctx` and `initializeTaskOverlayState` owns the
+  overlay selection and current DOM handle. Installer closures retain that
+  context for the factory lifetime. `task-overlay-builder.js` creates one
+  `__lc` per build; it owns the root/element refs and exposes the DOM callbacks
+  consumed by the renderer. The renderer removes the root and clears the DOM
+  handle when the overlay closes.
+- The named modules own lifecycle, shell/fields, subtask reordering, incremental
+  sync, task content/comments, history view, and trash modal behavior. The root
+  installs them in that dependency order before initializing state. No generic
+  sequential fragment exceptions remain in this area.
+
+### Task repository
+
+- `server/store.js` is the only production constructor caller of `createTaskRepo`
+  in `server/repositories/task-repo.js`; unit tests also instantiate it directly
+  for isolated repository checks. The factory owns one `__ctx` for the
+  store's lifetime and exposes task state, mutations, revision restore/purge,
+  and `lockTaskAccessTx`; `store.js` passes the lock method to subtask, comment,
+  diary, and attachment repositories.
+- Context inputs are grouped by responsibility: database and history/tag/page/
+  link/preservation collaborators; project assignment guards and shared access
+  predicates/locks; domain constants and normalizers; history projection and
+  error helpers. The factory owns the two project-guard adapters and the
+  `projectNote` projection callback.
+- `installTaskStateProjection` runs first and publishes `getState`;
+  `installTaskMutations` then publishes task reads/writes and uses the projection
+  helper; `installTaskLifecycle` runs last and publishes restore/purge plus the
+  access-lock method. The context is shared across these installers and is not
+  exported. The public method object is the boundary; no task-repository
+  numbered fragments remain.
+
 ## Inventory maintenance
 
 - Add a tracked candidate when it enters a maintained source root; classify generated/vendor/data/commentless formats explicitly rather than silently omitting them.
