@@ -76,6 +76,17 @@ architecture or security audit.
   initializes the overlay state and history field labels once per factory
   instance. The composition root remains its only caller, with the same call
   position after feature installation.
+- The remaining task-overlay builder sequence is mapped before renaming or
+  extracting it. `task-overlay-builder.js` creates one local `__lc = { t }`
+  per overlay build and calls the three build modules in order. The first
+  creates the root/title/list markup and list selector, then records due-field
+  elements. The second installs due, priority, project, and owner field
+  behavior. The third wires completion/wait controls, tags and the comments,
+  history, and backlinks panels, then publishes `overlayDom`. The later steps
+  depend on the root and field references established earlier. Callbacks saved
+  in `overlayDom` close over `__lc`, so that local state lives as long as the
+  built overlay. A future boundary should follow these responsibilities and
+  preserve their dependency order rather than preserve three numbered chunks.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
