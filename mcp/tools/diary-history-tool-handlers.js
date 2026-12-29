@@ -1,13 +1,13 @@
 'use strict';
 
-/** MCP tool handler cases (tool-cases-2). */
+/** MCP diary, work-log, comment, and history tool handlers. */
 
 const { LISTS, LIST_NAMES, todayStr, localDateStr, normTags, api: defaultApi } = require('../client');
 const { normalizeDoc, htmlToDoc, docToHtml, markdownToDoc, docToMarkdown } = require('../../server/services/documents');
 
 const { taskLine, selectToday } = require('./helpers');
 
-async function handle_tool_cases_2(name, api, args, out) {
+async function handleDiaryHistoryTool(name, api, args, out) {
   switch (name) {
     case 'add_comment': {
       const text = String(args.text || '').trim();
@@ -124,4 +124,4 @@ async function handle_tool_cases_2(name, api, args, out) {
   }
 }
 
-module.exports = { handle_tool_cases_2 };
+module.exports = { handleDiaryHistoryTool };
