@@ -228,6 +228,9 @@ architecture or security audit.
 - The first render step formerly named `render-init-01.js` now lives in
   `day-view-layout.js` / `installDayViewLayout`, which creates the day's
   sections and task-row helpers before the activity-section installer runs.
+- The third render step formerly named `render-init-03.js` now lives in
+  `day-view-controls.js` / `installDayViewControls`, which owns task/project
+  pickers and day navigation between activity rendering and notes-overlay setup.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

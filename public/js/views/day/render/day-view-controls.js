@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * renderDay nested init statements (render-init-03).
+ * Day-view task/project pickers and date navigation controls.
  */
 
-/** Runs extracted nested initialization statements. */
-export function runRenderInit03(__ctx, __lc) {
+/** Installs day-view picker and navigation controls for one render. */
+export function installDayViewControls(__ctx, __lc) {
   
     
       // Project time: add a project as a diary extra, then edit title/hours inline.
