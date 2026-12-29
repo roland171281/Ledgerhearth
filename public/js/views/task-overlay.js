@@ -16,7 +16,7 @@ import { installTaskFn01 } from './task-overlay/task-fn-01.js';
 import { installTaskFn02 } from './task-overlay/task-fn-02.js';
 import { installTaskFn03 } from './task-overlay/task-fn-03.js';
 import { installTaskContentAndComments } from './task-overlay/task-content-and-comments.js';
-import { installTaskFn05 } from './task-overlay/task-fn-05.js';
+import { installTaskHistoryView } from './task-overlay/task-history-view.js';
 import { installTaskFn06 } from './task-overlay/task-fn-06.js';
 import { runTaskInit01 } from './task-overlay/task-init-01.js';
 import { registerOverlayFactory } from '../core/overlay-stack.js';
@@ -76,7 +76,7 @@ export function createTaskOverlay(deps) {
     installTaskFn02,
     installTaskFn03,
     installTaskContentAndComments,
-    installTaskFn05,
+    installTaskHistoryView,
     installTaskFn06,
   ];
   for (const install of installers) Object.assign(__ctx, install(__ctx));

@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  57 existing tracked matches are listed as removable exceptions in the
+  56 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -48,6 +48,10 @@ architecture or security audit.
   Its functions render main-task/subtask content, comments, and field values;
   the task-overlay composition root is its only importer. The module's
   implementation body is unchanged; only the filename, installer export,
+  import, and module header changed.
+- The task overlay's history renderer and revision-preview functions are now
+  in `task-history-view.js`; `task-overlay.js` remains its only importer. The
+  implementation body is unchanged; only its filename, installer export,
   import, and module header changed.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
@@ -133,7 +137,7 @@ rough search found about 60 JavaScript and CSS files matching these patterns;
 this is not a complete inventory.
 
 - **Unclear module names:** Examples include
-  `public/js/views/task-overlay/task-fn-05.js`,
+  `public/js/views/task-overlay/task-fn-06.js`,
   `server/repositories/pages-repo/pages-repo-init-01.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.

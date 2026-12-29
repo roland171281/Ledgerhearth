@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createTaskOverlay: functions (task-fn-05).
+ * Task history rendering and revision previews.
  */
 
-export function installTaskFn05(__ctx) {
+export function installTaskHistoryView(__ctx) {
   
   
   function buildHistory(c, t) {
