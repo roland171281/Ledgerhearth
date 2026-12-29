@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createPagesRepo: functions (pages-repo-fn-02).
+ * Update, delete, and reorder page operations.
  */
 
-function installPagesRepoFn02(__ctx) {
+function installPageMutations(__ctx) {
   
   
     async function updatePage(userId, pageId, patch = {}, actor = 'system') {
@@ -181,27 +181,7 @@ function installPagesRepoFn02(__ctx) {
   
   
   
-    /**
-     * Bulk list pages with membership checked in the same SQL snapshot.
-     * @param {object} q Query-capable database handle.
-     * @param {string} userId Current actor.
-     * @param {string[]} ownerIds Candidate project IDs from state assembly.
-     * @returns {Promise<object[]>} Current-member pages for those projects.
-     */
-    async function listPagesForOwnerIds(q, userId, ownerIds) {
-      const ids = (ownerIds || []).map(String);
-      if (!userId || !ids.length) return [];
-      const r = await q.query(
-        `SELECT ${__ctx.columns()} FROM ${__ctx.t} pp
-         WHERE ${__ctx.oc} = ANY($2::text[])
-           AND ${__ctx.access.projectMembershipPredicate('pp', __ctx.oc)}
-         ORDER BY ${__ctx.oc} ASC, position ASC, id ASC`,
-        [userId, ids]
-      );
-      return Promise.all(r.rows.map((row) => __ctx.projectPage(q, userId, row)));
-    }
-
-  return { updatePage, deletePage, reorderPages, listPagesForOwnerIds };
+  return { updatePage, deletePage, reorderPages };
 }
 
-module.exports = { installPagesRepoFn02 };
+module.exports = { installPageMutations };

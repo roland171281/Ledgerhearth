@@ -17,7 +17,7 @@ const REVIEWED_AUTHORIZATION_SOURCES = Object.freeze([
   'server/repositories/project-repo/project-repo-fn-01.js', 'server/repositories/comment-repo.js',
   'server/services/document-preservation.js',
   'server/repositories/subtask-repo.js', 'server/repositories/attachment-repo.js',
-  'server/repositories/pages-repo/pages-repo-fn-01.js', 'server/repositories/pages-repo/pages-repo-fn-02.js',
+  'server/repositories/pages-repo/pages-repo-read-and-create.js', 'server/repositories/pages-repo/pages-repo-mutations.js',
   'server/repositories/history-repo.js', 'server/repositories/history-document-projection.js',
   'server/repositories/project-journal-repo.js',
   'server/repositories/diary-repo.js', 'server/repositories/tag-repo.js',

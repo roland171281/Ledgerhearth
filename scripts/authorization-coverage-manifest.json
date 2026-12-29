@@ -9,8 +9,8 @@
     "server/repositories/comment-repo.js",
     "server/repositories/subtask-repo.js",
     "server/repositories/attachment-repo.js",
-    "server/repositories/pages-repo/pages-repo-fn-01.js",
-    "server/repositories/pages-repo/pages-repo-fn-02.js",
+    "server/repositories/pages-repo/pages-repo-read-and-create.js",
+    "server/repositories/pages-repo/pages-repo-mutations.js",
     "server/auth/middleware.js",
     "scripts/project-owner-remediation.js"
   ],
@@ -615,7 +615,7 @@
       ]
     },
     {
-      "source": "server/repositories/pages-repo/pages-repo-fn-01.js",
+      "source": "server/repositories/pages-repo/pages-repo-read-and-create.js",
       "tests": [
         "tests/pages-policy.unit.test.js",
         "tests/pages-task-authorization.unit.test.js",
@@ -654,7 +654,7 @@
       ]
     },
     {
-      "source": "server/repositories/pages-repo/pages-repo-fn-02.js",
+      "source": "server/repositories/pages-repo/pages-repo-mutations.js",
       "tests": [
         "tests/pages-task-authorization.unit.test.js",
         "tests/api.projects.test.js",

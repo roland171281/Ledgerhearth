@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createPagesRepo: functions (pages-repo-fn-01).
+ * Page row projection, access/query helpers, and read/create operations.
  */
 
-function installPagesRepoFn01(__ctx) {
+function installPageReadsAndCreate(__ctx) {
   
   
     function mapPage(row) {
@@ -213,10 +213,30 @@ function installPagesRepoFn01(__ctx) {
       }
     }
 
+    /**
+     * Bulk list pages with membership checked in the same SQL snapshot.
+     * @param {object} q Query-capable database handle.
+     * @param {string} userId Current actor.
+     * @param {string[]} ownerIds Candidate project IDs from state assembly.
+     * @returns {Promise<object[]>} Current-member pages for those projects.
+     */
+    async function listPagesForOwnerIds(q, userId, ownerIds) {
+      const ids = (ownerIds || []).map(String);
+      if (!userId || !ids.length) return [];
+      const r = await q.query(
+        `SELECT ${__ctx.columns()} FROM ${__ctx.t} pp
+         WHERE ${__ctx.oc} = ANY($2::text[])
+           AND ${__ctx.access.projectMembershipPredicate('pp', __ctx.oc)}
+         ORDER BY ${__ctx.oc} ASC, position ASC, id ASC`,
+        [userId, ids]
+      );
+      return Promise.all(r.rows.map((row) => __ctx.projectPage(q, userId, row)));
+    }
+
   return {
     mapPage, projectPage, cleanTitle, cleanContent, notFound, forbidden, columns, findPage, findPageRows, listRows,
-    metaRows, requireRead, requireWrite, lockAndRequireWrite, getPage, listPages, createPage,
+    metaRows, requireRead, requireWrite, lockAndRequireWrite, getPage, listPages, createPage, listPagesForOwnerIds,
   };
 }
 
-module.exports = { installPagesRepoFn01 };
+module.exports = { installPageReadsAndCreate };

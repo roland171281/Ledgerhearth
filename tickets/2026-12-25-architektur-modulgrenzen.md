@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  47 existing tracked matches are listed as removable exceptions in the
+  45 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -103,6 +103,13 @@ architecture or security audit.
   `configurePagesRepoContext`. It validates trusted identifiers and the
   required shared authorization methods before repository methods are exposed;
   `pages-repo.js` remains its only caller at the same setup point.
+- The pages repository's two operation modules now name their responsibilities:
+  `pages-repo-read-and-create.js` owns row projection, shared lookup/access
+  helpers, reads, and creation; `pages-repo-mutations.js` owns update, delete,
+  and reorder. The bulk current-member owner query moved into the read/create
+  module because it projects visible rows. Both installers receive the single
+  `__ctx` built by `pages-repo.js`; the mutation installer depends on its query,
+  projection, locking, and access helpers. Installer order is unchanged.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
@@ -188,7 +195,7 @@ this is not a complete inventory.
 
 - **Unclear module names:** Examples include
   `public/js/components/account/account-fn-01.js`,
-  `server/repositories/pages-repo/pages-repo-fn-01.js`, and
+  `server/repositories/project-repo/project-repo-fn-01.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.
 - **Forwarders without an evident responsibility:**
