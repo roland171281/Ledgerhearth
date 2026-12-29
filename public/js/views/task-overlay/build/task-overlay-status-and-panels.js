@@ -1,14 +1,19 @@
 'use strict';
 
 /**
- * buildOverlay nested init statements (build-init-03).
+ * Install completion/wait controls, tags, and auxiliary task overlay panels.
  */
 
 import { createBacklinksPanel } from '../../../components/backlinks-panel.js';
 import { installOverlaySectionTabs } from '../../../components/overlay-section-tabs.js';
 
-/** Runs extracted nested initialization statements. */
-export function runBuildInit03(__ctx, __lc) {
+/**
+ * Install completion, wait, tag, and panel controls on a task overlay.
+ * @param {object} __ctx Per-overlay factory context and shared services.
+ * @param {object} __lc State for the overlay currently being built.
+ * @returns {void}
+ */
+export function installTaskOverlayStatusAndPanels(__ctx, __lc) {
   
       __lc.wheelStep(__lc.due, (dir) => {
         // Empty = nothing set: the first wheel movement defaults to today,

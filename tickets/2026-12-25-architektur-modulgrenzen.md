@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  49 existing tracked matches are listed as removable exceptions in the
+  48 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -95,6 +95,10 @@ architecture or security audit.
   due, priority, project, and owner controls after the shell/list references
   are available. The builder keeps the same second call position and the
   implementation body is unchanged.
+- The third build step is now `task-overlay-status-and-panels.js`; it wires
+  completion/wait controls, tags, auxiliary panels, and the final `overlayDom`
+  record after the earlier root/field setup. The builder keeps the third call
+  position and the implementation body is unchanged.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
