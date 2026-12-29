@@ -15,7 +15,7 @@ import { startCommentEdit } from '../components/comment-edit.js';
 import { buildTextDiffEl } from '../core/history-diff.js';
 import { dueBadge } from '../components/due-badge.js';
 import { installOverlayFn01 } from './project-overlay/overlay-fn-01.js';
-import { installOverlayFn02 } from './project-overlay/overlay-fn-02.js';
+import { installProjectOverlayTaskList } from './project-overlay/project-overlay-task-list.js';
 import { installOverlayFn03 } from './project-overlay/overlay-fn-03.js';
 import { installOverlayFn04 } from './project-overlay/overlay-fn-04.js';
 import { installProjectOverlayBuilder } from './project-overlay/project-overlay-builder.js';
@@ -71,7 +71,7 @@ export function createProjectOverlay(deps) {
     buildTextDiffEl,
     dueBadge,
   };
-  for (const install of [installOverlayFn01, installOverlayFn02, installOverlayFn03, installOverlayFn04, installProjectOverlayBuilder, installProjectOverlayRenderer]) Object.assign(__ctx, install(__ctx));
+  for (const install of [installOverlayFn01, installProjectOverlayTaskList, installOverlayFn03, installOverlayFn04, installProjectOverlayBuilder, installProjectOverlayRenderer]) Object.assign(__ctx, install(__ctx));
   initializeProjectOverlayState(__ctx);
 
 

@@ -241,6 +241,10 @@ architecture or security audit.
 - The adjacent DOM-build step formerly named `overlay-fn-05.js` now lives in
   `project-overlay-builder.js` / `installProjectOverlayBuilder`; its nested
   build initializers remain composed before the overlay renderer is installed.
+- Project task rows, owner menus, and grouped task rendering formerly named
+  `overlay-fn-02.js` now live in `project-overlay-task-list.js` /
+  `installProjectOverlayTaskList`, immediately after the shared overlay state
+  and comment helpers.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

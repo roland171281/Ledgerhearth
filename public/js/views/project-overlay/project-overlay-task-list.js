@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createProjectOverlay: functions (overlay-fn-02).
+ * Project-task rows, ownership menus, and grouped task rendering.
  */
 
-export function installOverlayFn02(__ctx) {
+export function installProjectOverlayTaskList(__ctx) {
   
   
     function openOwnerMenu(trigger, task, canTransfer) {
