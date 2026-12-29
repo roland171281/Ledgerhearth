@@ -171,12 +171,22 @@ test('MCP stdio: initialize, tools/list, priority sort (P1 before P5), CRUD, wor
   await mcp.callTool('update_task', { id: taskId, title: 'Kritisch P1 umbenannt' });
   const histText = (await mcp.callTool('get_task_history', { id: taskId })).content[0].text;
   assert.match(histText, /alice \(mcp\)/);
+  const historyId = histText.match(/\[historyId:([^\]]+)\]/)?.[1];
+  assert.ok(historyId);
+  assert.equal((await mcp.callTool('restore_task', { id: taskId })).isError, true);
+  assert.equal((await mcp.callTool('restore_task', { id: taskId, historyId, rev: 1 })).isError, true);
 
   await mcp.callTool('delete_task', { id: taskId });
   const afterDel = await mcp.callTool('get_task', { id: taskId });
   assert.equal(afterDel.isError, true);
 
-  const restored = await mcp.callTool('restore_task', { id: taskId });
+  const trashResponse = await fetch(`${srv.baseUrl}/api/trash`, {
+    headers: { Authorization: `Bearer ${tokRes.data.token}` },
+  });
+  const trash = await trashResponse.json();
+  const deleteHistoryId = trash.deleted.find((entry) => entry.taskId === taskId)?.historyId;
+  assert.ok(deleteHistoryId);
+  const restored = await mcp.callTool('restore_task', { id: taskId, historyId: deleteHistoryId });
   assert.match(restored.content[0].text, /Wiederhergestellt:/);
   assert.match(restored.content[0].text, /Kritisch P1 umbenannt/);
 });

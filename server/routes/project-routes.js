@@ -22,7 +22,7 @@ function createProjectRoutes({ store }) {
   });
 
   async function handle({ req, res, method, pathname, userId, actor, notify }) {
-    // Optional project description pages (owner writes, members read).
+    // Optional project description pages (owners/editors write, members read).
     if (await pageRoutes.handle({ req, res, method, pathname, userId, actor, notify })) return true;
 
     if (method === 'GET' && pathname === '/api/projects') {
@@ -121,6 +121,10 @@ function createProjectRoutes({ store }) {
         return true;
       }
       const history = await store.getProjectHistory(userId, projectId);
+      if (!history) {
+        sendError(res, 404, ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
+        return true;
+      }
       sendJson(res, 200, { history });
       return true;
     }

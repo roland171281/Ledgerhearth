@@ -97,6 +97,27 @@ test('UI E2E: Project pages are read-only for viewers', async (t) => {
   });
 });
 
+test('UI E2E: Editors can create project pages and edit the description', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await srv.store.createUser({ username: 'bob', password: 'geheim', displayName: 'Bob' });
+  const project = (await alice('POST', '/api/projects', { name: 'Editor pages', description: '<p>Start</p>' })).data;
+  await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'editor' });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl, { username: 'bob', password: 'geheim' });
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Editor pages' }).click();
+    await page.locator('[data-testid="project-description"]').waitFor();
+    assert.equal(await page.locator('[data-testid="project-description"] .editor').getAttribute('contenteditable'), 'true');
+    await page.locator('[data-testid="project-page-add"]').click();
+    await page.locator('[data-testid="page-tab"]').waitFor();
+    assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'true');
+    assert.equal((await alice('GET', `/api/projects/${project.id}/pages`)).data.pages.length, 1);
+  });
+});
+
 test('UI E2E: Project page revision conflict can be reloaded or overwritten explicitly', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

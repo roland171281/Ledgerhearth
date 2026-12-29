@@ -30,6 +30,7 @@ export function installPagesFn01(__ctx) {
       if (res.revision !== undefined) page.revision = res.revision;
       if (res.updatedAt !== undefined) page.updatedAt = res.updatedAt;
       if (res.updatedBy !== undefined) page.updatedBy = res.updatedBy;
+      if (res.preservationToken !== undefined) page.preservationToken = res.preservationToken;
     }
   
   
@@ -55,6 +56,7 @@ export function installPagesFn01(__ctx) {
         if (__ctx.conflicts.has(id)) return null;
         const p = __ctx.list.find((x) => x.id === id);
         const payload = { ...patch };
+        if (p?.preservationToken) payload.preservationToken = p.preservationToken;
         if (p && p.revision !== undefined && p.revision !== null) payload.expectedRevision = p.revision;
         try {
           const res = await __ctx.onSave(id, payload);
@@ -126,7 +128,9 @@ export function installPagesFn01(__ctx) {
       __ctx.conflicts.delete(id);
       __ctx.updateConflictBanner();
       try {
-        const res = await __ctx.onSave(id, { title: p.title, content: p.content });
+        const res = await __ctx.onSave(id, {
+          title: p.title, content: p.content, preservationToken: p.preservationToken,
+        });
         __ctx.applySavedMeta(p, res);
         __ctx.updateConflictBanner();
         __ctx.emitLocal();

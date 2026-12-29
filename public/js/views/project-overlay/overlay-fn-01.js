@@ -31,7 +31,7 @@ export function installOverlayFn01(__ctx) {
     function membersPanel(project) {
       const members = project.members || [];
       if (!members.length) return '';
-      const owner = project.role === 'owner';
+      const owner = project.capabilities?.manage;
       const chips = members.map((m) => {
         const role = m.role === 'owner' ? __ctx.tr('Owner') : m.role === 'editor' ? __ctx.tr('Editor') : __ctx.tr('Viewer');
         return `<span class="project-member-chip" data-role="${m.role}" title="${m.displayName || m.username} (${role})">${__ctx.iconSvg('user-round', 'project-member-icon')}<span>${m.displayName || m.username}</span></span>`;

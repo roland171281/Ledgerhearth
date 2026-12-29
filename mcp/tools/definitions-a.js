@@ -228,12 +228,13 @@ const TOOLS_A = [
   },
   {
     name: 'restore_task',
-    description: 'Restore a task to an earlier revision (also works for deleted tasks).',
+    description: 'Restore one selected revision by historyId or caller-scoped legacy rev. Deleted tasks require the current trash record selector.',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string' },
-        rev: { type: 'number', description: 'Revisionsnummer (ohne Angabe: letzte Revision)' },
+        historyId: { type: 'string', description: 'Stabile ID aus get_task_history (bevorzugt)' },
+        rev: { type: 'number', description: 'Legacy, actor-scoped revision number' },
       },
       required: ['id'],
     },

@@ -4,6 +4,9 @@
  * Factory module createTaskOverlay: functions (task-fn-06).
  */
 
+import { askConfirm } from '../../components/modals.js';
+
+/** @param {object} __ctx @returns {object} Trash modal and task-overlay operations. */
 export function installTaskFn06(__ctx) {
   
   
@@ -46,18 +49,43 @@ export function installTaskFn06(__ctx) {
         const btn = document.createElement('button');
         btn.className = 'acc-btn';
         btn.textContent = __ctx.tr('Wiederherstellen');
+        btn.disabled = item.restoreEligible === false;
+        if (btn.disabled) btn.title = __ctx.tr('Wiederherstellung nicht verfügbar: ältere Einträge haben keine geprüfte Eigentümerzuordnung');
         btn.onclick = async () => {
-          await __ctx.api.restoreTask(item.taskId, item.rev);
+          await __ctx.api.restoreTask(item.taskId, item.historyId);
           await __ctx.loadAllData();
           close();
           __ctx.render();
         };
         row.append(info, btn);
+        if (item.purgeEligible) row.append(createPurgeButton(item, row, listEl));
         listEl.appendChild(row);
       }
     } catch (err) {
       listEl.textContent = __ctx.i18n.errorMessage(err);
     }
+  }
+
+  function createPurgeButton(item, row, listEl) {
+    const btn = document.createElement('button');
+    btn.className = 'acc-btn';
+    btn.textContent = __ctx.tr('Endgültig löschen');
+    btn.onclick = () => askConfirm(
+      __ctx.tr('Aufgabe und alle zugehörigen Arbeitszeiten und Anhänge endgültig löschen?'),
+      async () => {
+        try {
+          await __ctx.api.purgeTask(item.taskId);
+          row.remove();
+          if (!listEl.children.length) listEl.innerHTML = `<div class="c-empty">${__ctx.tr('Papierkorb ist leer')}</div>`;
+          await __ctx.loadAllData();
+          __ctx.render();
+        } catch (err) {
+          listEl.textContent = __ctx.i18n.errorMessage(err);
+        }
+      },
+      __ctx.tr('Endgültig löschen')
+    );
+    return btn;
   }
   
   

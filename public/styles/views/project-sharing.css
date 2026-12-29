@@ -3,10 +3,9 @@
 /* Viewer read-only guards (server still enforces every write). */
 .project-read-only .project-add-row,
 .project-read-only .project-existing-picker,
-.project-read-only #project-comments-input,
-.project-read-only #project-comments-add,
 .project-read-only .mc-input-row { display: none; }
 .project-read-only .project-mini-task .check { opacity: .55; cursor: not-allowed; }
+.project-comment-error { flex-basis: 100%; color: var(--danger); }
 .task-read-only .fields,
 .task-read-only #detail-title,
 .task-read-only .overlay-content,

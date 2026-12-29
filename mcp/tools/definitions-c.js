@@ -34,7 +34,7 @@ const TOOLS_C = [
   },
   {
     name: 'add_project_comment',
-    description: 'Add a comment to a project journal (owner/editor).',
+    description: 'Add a project comment (any current project member, including viewers).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -46,7 +46,7 @@ const TOOLS_C = [
   },
   {
     name: 'update_project_comment',
-    description: 'Edit a project comment (only own comments).',
+    description: 'Edit your own project comment (requires current owner/editor access).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -58,7 +58,7 @@ const TOOLS_C = [
   },
   {
     name: 'delete_project_comment',
-    description: 'Delete a project comment (only own comments).',
+    description: 'Delete your own project comment (requires current owner/editor access).',
     inputSchema: {
       type: 'object',
       properties: { comment_id: { type: 'string' } },
@@ -123,7 +123,7 @@ const TOOLS_C = [
   },
   {
     name: 'delete_page',
-    description: 'Delete a project page (owner only).',
+    description: 'Delete a project page (owner or editor).',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'Seiten-ID (pg_...)' } },
@@ -132,7 +132,7 @@ const TOOLS_C = [
   },
   {
     name: 'reorder_pages',
-    description: 'Reorder project pages by page IDs in the desired order (owner only).',
+    description: 'Reorder project pages by page IDs in the desired order (owner or editor).',
     inputSchema: {
       type: 'object',
       properties: {

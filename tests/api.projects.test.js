@@ -108,8 +108,8 @@ test('Projects API: CRUD, assignment guard, completion guard and isolation', asy
     assert.equal(archived.status, 200);
     assert.equal(archived.data.status, 'archived');
     const assignArchived = await alice('PATCH', `/api/tasks/${t1.data.id}`, { projectId: pid });
-    assert.equal(assignArchived.status, 409);
-    assert.equal(assignArchived.data.code, 'PROJECT_NOT_ACTIVE');
+    assert.equal(assignArchived.status, 200);
+    assert.equal(assignArchived.data.projectId, pid);
 
     // Clearing works anytime ("Kein Projekt" is always allowed).
     const cleared = await alice('PATCH', `/api/tasks/${t1.data.id}`, { projectId: null });
@@ -171,7 +171,7 @@ test('Projects API: CRUD, assignment guard, completion guard and isolation', asy
   }
 });
 
-test('Projects: snapshot/restore keeps projectId, legacy snapshots restore without one', async () => {
+test('Projects: trash restore retains projectId and live restore ignores snapshot projectId', async () => {
   const srv = await startTestServer();
   try {
     const alice = createCookieClient(srv.baseUrl);
@@ -187,14 +187,16 @@ test('Projects: snapshot/restore keeps projectId, legacy snapshots restore witho
     const rev = hist.data.history[0];
     assert.equal(rev.snapshot.projectId, project.id);
 
-    // Delete + restore from that revision: projectId survives the round-trip.
+    // Trash restore uses its current delete record and preserves projectId.
     await alice('DELETE', `/api/tasks/${task.id}`);
-    const restored = await alice('POST', `/api/tasks/${task.id}/restore`, { rev: rev.rev });
+    const trash = await alice('GET', '/api/trash');
+    const deletion = trash.data.deleted.find((entry) => entry.taskId === task.id);
+    assert.ok(deletion?.historyId);
+    const restored = await alice('POST', `/api/tasks/${task.id}/restore`, { historyId: deletion.historyId });
     assert.equal(restored.status, 200);
     assert.equal(restored.data.projectId, project.id);
 
-    // Legacy snapshot without projectId (pre-009 history): strip the key
-    // from the stored snapshot JSON, then restore — must yield NULL, not fail.
+    // Legacy snapshot without projectId cannot change a live task association.
     const userId = (await srv.store.getUserByUsername('alice')).id;
     const legacyTask = await srv.store.createTask(userId, { title: 'Alt', projectId: project.id });
     await srv.store.updateTask(userId, legacyTask.id, { title: 'Alt bearbeitet' });
@@ -205,7 +207,7 @@ test('Projects: snapshot/restore keeps projectId, legacy snapshots restore witho
     );
     await srv.store.restoreTaskRevision(userId, legacyTask.id, hist2[0].rev);
     const after = await srv.store.getTaskById(userId, legacyTask.id);
-    assert.equal(after.projectId, null);
+    assert.equal(after.projectId, project.id);
   } finally {
     await srv.close();
   }
@@ -252,6 +254,10 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pf
       '017_project_document_format',
       '018_typed_links',
       '019_search_documents',
+      '020_task_history_order',
+      '021_task_attachment_lifecycle',
+      '022_attachment_url_rotation',
+      '023_task_scoped_labels',
     ]);
 
     // Old-style writes (no project_id) still work; the column defaults to NULL.

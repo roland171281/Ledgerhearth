@@ -64,21 +64,56 @@ fi
 FAST_TESTS=(
   tests/architecture.test.js
   tests/api.admin.test.js
+  tests/admin-policy.unit.test.js
+  tests/project-access-matrix.unit.test.js
   tests/api.attachments.test.js
   tests/api.auth.test.js
+  tests/api.setup-race.test.js
   tests/api.history.test.js
   tests/api.links.test.js
   tests/api.search.test.js
   tests/api.misc.test.js
   tests/api.projects.test.js
+  tests/api.project-comments.test.js
+  tests/api.day-extras.authorization.test.js
+  tests/api.task-assignment.test.js
+  tests/task-assignment-policy.unit.test.js
+  tests/api.task-capabilities.test.js
+  tests/api.task-owner-capabilities.test.js
+  tests/api.task-restore-ownership.test.js
+  tests/api.document-link-projection.test.js
+  tests/api.work-log-authorization.test.js
+  tests/project-journal-authorization.unit.test.js
   tests/api.project-sharing.test.js
+  tests/api.project-page-order-authorization.test.js
+  tests/api.project-page-read-policy.test.js
+  tests/api.project-lifecycle-authorization.test.js
+  tests/api.project-management-authorization.test.js
   tests/sse.api.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
   tests/api.tasks.test.js
   tests/api.version.test.js
+  tests/auth-boundary.unit.test.js
+  tests/user-account-policy.unit.test.js
+  tests/attachment-repository.unit.test.js
   tests/server-startup.test.js
   tests/auth.unit.test.js
+  tests/authorization-coverage.unit.test.js
+  tests/project-access.unit.test.js
+  tests/task-owner-policy.unit.test.js
+  tests/repository-authorization.unit.test.js
+  tests/project-repo-assignment.unit.test.js
+  tests/history-repository-policy.unit.test.js
+  tests/document-preservation.unit.test.js
+  tests/project-owner-remediation.unit.test.js
+  tests/diary-authorization.unit.test.js
+  tests/task-routes-worklog-policy.unit.test.js
+  tests/project-lifecycle-authorization.unit.test.js
+  tests/link-service-policy.unit.test.js
+  tests/pages-policy.unit.test.js
+  tests/policy-dependency-validation.unit.test.js
+  tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
   tests/api.document-format.test.js
@@ -93,6 +128,7 @@ FAST_TESTS=(
   tests/mcp.test.js
   tests/mcp.search.test.js
   tests/mcp.projects.test.js
+  tests/mcp.authorization-matrix.test.js
   tests/mcp.http.test.js
   tests/migration.test.js
   tests/settings.unit.test.js
@@ -118,6 +154,7 @@ E2E_TESTS=(
   tests/ui.interactions.e2e.test.js
   tests/ui.heute-projects.e2e.test.js
   tests/ui.projects.e2e.test.js
+  tests/ui.project-comments.e2e.test.js
   tests/ui.pages.e2e.test.js
   tests/ui.editor.e2e.test.js
   tests/ui.editor-formatting.e2e.test.js
@@ -139,7 +176,29 @@ E2E_TESTS=(
 )
 
 UNIT_TESTS=(
+  tests/attachment-repository.unit.test.js
+  tests/auth-boundary.unit.test.js
+  tests/user-account-policy.unit.test.js
   tests/auth.unit.test.js
+  tests/authorization-coverage.unit.test.js
+  tests/project-access.unit.test.js
+  tests/project-access-matrix.unit.test.js
+  tests/task-owner-policy.unit.test.js
+  tests/admin-policy.unit.test.js
+  tests/project-journal-authorization.unit.test.js
+  tests/repository-authorization.unit.test.js
+  tests/project-repo-assignment.unit.test.js
+  tests/task-assignment-policy.unit.test.js
+  tests/history-repository-policy.unit.test.js
+  tests/document-preservation.unit.test.js
+  tests/project-owner-remediation.unit.test.js
+  tests/diary-authorization.unit.test.js
+  tests/task-routes-worklog-policy.unit.test.js
+  tests/project-lifecycle-authorization.unit.test.js
+  tests/link-service-policy.unit.test.js
+  tests/pages-policy.unit.test.js
+  tests/policy-dependency-validation.unit.test.js
+  tests/pages-task-authorization.unit.test.js
   tests/browser-coverage.unit.test.js
   tests/config-env.unit.test.js
   tests/documents.unit.test.js
@@ -165,12 +224,25 @@ API_TESTS=(
   tests/api.admin.test.js
   tests/api.attachments.test.js
   tests/api.auth.test.js
+  tests/api.setup-race.test.js
   tests/api.history.test.js
   tests/api.links.test.js
   tests/api.search.test.js
   tests/api.misc.test.js
   tests/api.projects.test.js
+  tests/api.project-comments.test.js
+  tests/api.day-extras.authorization.test.js
+  tests/api.task-assignment.test.js
+  tests/api.task-capabilities.test.js
+  tests/api.task-owner-capabilities.test.js
+  tests/api.task-restore-ownership.test.js
+  tests/api.document-link-projection.test.js
+  tests/api.work-log-authorization.test.js
   tests/api.project-sharing.test.js
+  tests/api.project-page-order-authorization.test.js
+  tests/api.project-page-read-policy.test.js
+  tests/api.project-lifecycle-authorization.test.js
+  tests/api.project-management-authorization.test.js
   tests/sse.api.test.js
   tests/api.tags.test.js
   tests/api.system.test.js
@@ -182,6 +254,7 @@ API_TESTS=(
   tests/mcp.test.js
   tests/mcp.search.test.js
   tests/mcp.projects.test.js
+  tests/mcp.authorization-matrix.test.js
   tests/mcp.http.test.js
   tests/migration.test.js
 )

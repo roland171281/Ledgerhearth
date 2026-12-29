@@ -10,9 +10,11 @@ function installPagesRepoFn02(__ctx) {
     async function updatePage(userId, pageId, patch = {}, actor = 'system') {
       const expectedRevision = __ctx.pickExpectedRevision(patch);
       return __ctx.db.transaction(async (tx) => {
+        const observed = await __ctx.findPage(tx, pageId);
+        if (!observed) throw __ctx.notFound();
+        await __ctx.lockAndRequireWrite(tx, userId, observed.owner_id);
         const curRow = await __ctx.findPage(tx, pageId);
-        if (!curRow) throw __ctx.notFound();
-        await __ctx.requireWrite(tx, userId, curRow.owner_id);
+        if (!curRow || curRow.owner_id !== observed.owner_id) throw __ctx.notFound();
         const cur = __ctx.mapPage(curRow);
   
         if (expectedRevision !== null && expectedRevision !== cur.revision) {
@@ -57,6 +59,17 @@ function installPagesRepoFn02(__ctx) {
           nextFormat = 'html';
           nextDoc = null;
           nextContent = __ctx.cleanContent(patch.content);
+        }
+
+        if (docInput.provided || hasContent) {
+          const submitted = nextFormat === 'blocks' ? __ctx.docToHtml(nextDoc) : nextContent;
+          const restored = __ctx.preservation?.restore(
+            userId, `project_page:${pageId}:content`, submitted, patch.preservationToken
+          );
+          if (typeof restored === 'string' && restored !== submitted) {
+            if (nextFormat === 'blocks') nextDoc = __ctx.htmlToDoc(restored);
+            else nextContent = restored;
+          }
         }
   
         if (nextFormat === 'blocks') {
@@ -109,11 +122,13 @@ function installPagesRepoFn02(__ctx) {
   
     async function deletePage(userId, pageId, actor = 'system') {
       return __ctx.db.transaction(async (tx) => {
+        const observed = await __ctx.findPage(tx, pageId);
+        if (!observed) return false;
+        await __ctx.lockAndRequireWrite(tx, userId, observed.owner_id);
         const cur = await __ctx.findPage(tx, pageId);
-        if (!cur) return false;
-        await __ctx.requireWrite(tx, userId, cur.owner_id);
+        if (!cur || cur.owner_id !== observed.owner_id) return false;
         const before = __ctx.onChange ? await __ctx.metaRows(tx, cur.owner_id) : null;
-        const r = await tx.query(`DELETE FROM ${__ctx.t} WHERE id = $1`, [pageId]);
+        const r = await tx.query(`DELETE FROM ${__ctx.t} WHERE id = $1 AND ${__ctx.oc} = $2`, [pageId, cur.owner_id]);
         if (r.rowCount === 0) return false;
         await __ctx.links?.cleanupObject(tx, 'project_page', pageId);
         if (__ctx.onChange) {
@@ -132,18 +147,22 @@ function installPagesRepoFn02(__ctx) {
       if (!Array.isArray(ids)) {
         throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'ids muss eine Liste sein');
       }
-      await __ctx.requireWrite(__ctx.db, userId, ownerId);
       return __ctx.db.transaction(async (tx) => {
+        await __ctx.lockAndRequireWrite(tx, userId, ownerId);
         const before = __ctx.onChange ? await __ctx.metaRows(tx, ownerId) : null;
         const rows = await __ctx.listRows(tx, ownerId);
         const known = new Set(rows.map((p) => p.id));
-        const ordered = [];
         const seen = new Set();
-        for (const raw of ids) {
+        const ordered = ids.map((raw) => {
           const id = String(raw);
-          if (known.has(id) && !seen.has(id)) { ordered.push(id); seen.add(id); }
-        }
-        for (const p of rows) if (!seen.has(p.id)) ordered.push(p.id);
+          if (!known.has(id) || seen.has(id)) {
+            throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR,
+              'Seitenreihenfolge enthält doppelte oder fremde IDs');
+          }
+          seen.add(id);
+          return id;
+        });
+        for (const page of rows) if (!seen.has(page.id)) ordered.push(page.id);
         for (let i = 0; i < ordered.length; i++) {
           await tx.query(
             `UPDATE ${__ctx.t} SET position = $1, updated_at = NOW(), updated_by = $2 WHERE id = $3 AND ${__ctx.oc} = $4`,
@@ -162,15 +181,24 @@ function installPagesRepoFn02(__ctx) {
   
   
   
-    /** Bulk list for state assembly: pages of several owners the user can read. */
-    async function listPagesForOwnerIds(q, ownerIds) {
+    /**
+     * Bulk list pages with membership checked in the same SQL snapshot.
+     * @param {object} q Query-capable database handle.
+     * @param {string} userId Current actor.
+     * @param {string[]} ownerIds Candidate project IDs from state assembly.
+     * @returns {Promise<object[]>} Current-member pages for those projects.
+     */
+    async function listPagesForOwnerIds(q, userId, ownerIds) {
       const ids = (ownerIds || []).map(String);
-      if (!ids.length) return [];
+      if (!userId || !ids.length) return [];
       const r = await q.query(
-        `SELECT ${__ctx.columns()} FROM ${__ctx.t} WHERE ${__ctx.oc} = ANY($1::text[]) ORDER BY ${__ctx.oc} ASC, position ASC, id ASC`,
-        [ids]
+        `SELECT ${__ctx.columns()} FROM ${__ctx.t} pp
+         WHERE ${__ctx.oc} = ANY($2::text[])
+           AND ${__ctx.access.projectMembershipPredicate('pp', __ctx.oc)}
+         ORDER BY ${__ctx.oc} ASC, position ASC, id ASC`,
+        [userId, ids]
       );
-      return r.rows.map(__ctx.mapPage);
+      return Promise.all(r.rows.map((row) => __ctx.projectPage(q, userId, row)));
     }
 
   return { updatePage, deletePage, reorderPages, listPagesForOwnerIds };

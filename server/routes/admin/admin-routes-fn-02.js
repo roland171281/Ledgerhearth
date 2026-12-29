@@ -9,7 +9,7 @@ function installAdminRoutesFn02(__ctx) {
   
     async function handle({ req, res, method, pathname, url, session, userId }) {
       if (!pathname.startsWith('/api/admin/')) return false;
-      __ctx.assertAdmin(session);
+      await __ctx.assertAdmin(session, userId);
   
       if (method === 'GET' && pathname === '/api/admin/users') {
         const includeDeleted = url && url.searchParams.get('includeDeleted') === '1';
@@ -70,6 +70,7 @@ function installAdminRoutesFn02(__ctx) {
         }
         if (wantsActive) {
           user = await __ctx.store.setUserActive(targetId, !!body.isActive);
+          if (!body.isActive) __ctx.sse.closeUser(targetId);
           await __ctx.audit({
             actorUserId: userId,
             targetUserId: targetId,
@@ -82,10 +83,12 @@ function installAdminRoutesFn02(__ctx) {
       }
   
       if (method === 'POST' && (m = pathname.match(/^\/api\/admin\/users\/([^/]+)\/password-reset$/))) {
+        await __ctx.assertSystemAction(session, userId, 'system.account.recover');
         const targetId = __ctx.decodeParam(m[1]);
         __ctx.assertNotSelf(targetId, userId, 'Das eigene Passwort bitte über das Konto ändern');
         const body = await __ctx.readJsonBody(req);
         const user = await __ctx.store.resetUserPassword(targetId, body.password);
+        __ctx.sse.closeUser(targetId);
         await __ctx.audit({
           actorUserId: userId,
           targetUserId: targetId,
@@ -100,6 +103,7 @@ function installAdminRoutesFn02(__ctx) {
         const targetId = __ctx.decodeParam(m[1]);
         __ctx.assertNotSelf(targetId, userId, 'Die eigene Session bitte über das Konto abmelden');
         await __ctx.store.revokeUserSessions(targetId);
+        __ctx.sse.closeUser(targetId);
         await __ctx.audit({
           actorUserId: userId,
           targetUserId: targetId,
@@ -120,6 +124,7 @@ function installAdminRoutesFn02(__ctx) {
       if (method === 'POST' && (m = pathname.match(/^\/api\/admin\/users\/([^/]+)\/tokens\/revoke$/))) {
         const targetId = __ctx.decodeParam(m[1]);
         const count = await __ctx.store.revokeUserTokens(targetId);
+        __ctx.sse.closeUser(targetId);
         await __ctx.audit({
           actorUserId: userId,
           targetUserId: targetId,
@@ -134,6 +139,7 @@ function installAdminRoutesFn02(__ctx) {
         const targetId = __ctx.decodeParam(m[1]);
         __ctx.assertNotSelf(targetId, userId, 'Du kannst dich nicht selbst löschen');
         await __ctx.store.softDeleteUser(targetId);
+        __ctx.sse.closeUser(targetId);
         await __ctx.audit({
           actorUserId: userId,
           targetUserId: targetId,
@@ -166,6 +172,7 @@ function installAdminRoutesFn02(__ctx) {
       }
   
       if (method === 'PATCH' && pathname === '/api/admin/system/settings') {
+        await __ctx.assertSystemAction(session, userId, 'system.backup.configure');
         const body = await __ctx.readJsonBody(req);
         let backupDir;
         try {
@@ -183,6 +190,7 @@ function installAdminRoutesFn02(__ctx) {
       }
   
       if (method === 'POST' && pathname === '/api/admin/system/backup') {
+        await __ctx.assertSystemAction(session, userId, 'system.backup.start');
         if (__ctx.enforceUpgradeRateLimit) __ctx.enforceUpgradeRateLimit(req);
         const body = await __ctx.readJsonBody(req);
         const version = __ctx.db ? await __ctx.getVersionInfo(__ctx.db) : null;
@@ -207,6 +215,7 @@ function installAdminRoutesFn02(__ctx) {
       }
   
       if (method === 'GET' && pathname === '/api/admin/system/backup') {
+        await __ctx.assertSystemAction(session, userId, 'system.backup.read');
         if (!__ctx.upgradeClient || !__ctx.upgradeClient.enabled) {
           __ctx.sendJson(res, 200, { enabled: false, job: null });
           return true;

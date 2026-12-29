@@ -24,7 +24,9 @@ function installLinkServiceQueries(__ctx) {
         [objectId]
       );
       row = result.rows[0];
-      allowed = !!row && await __ctx.access.canReadTask(q, userId, objectId);
+      allowed = !!row && await __ctx.access.authorize(q, {
+        userId, action: 'task.read', resource: { type: 'task', id: objectId },
+      });
     } else if (objectType === 'project') {
       const result = await q.query(
         `SELECT id, name AS title, id AS project_id, name AS project_name,
@@ -33,7 +35,9 @@ function installLinkServiceQueries(__ctx) {
         [objectId]
       );
       row = result.rows[0];
-      allowed = !!row && await __ctx.access.canReadProject(q, userId, objectId);
+      allowed = !!row && await __ctx.access.authorize(q, {
+        userId, action: 'project.read', resource: { type: 'project', id: objectId },
+      });
     } else {
       const result = await q.query(
         `SELECT pp.id, pp.title, pp.project_id, p.name AS project_name, pp.content,
@@ -42,9 +46,17 @@ function installLinkServiceQueries(__ctx) {
         [objectId]
       );
       row = result.rows[0];
-      allowed = !!row && await __ctx.access.canReadProject(q, userId, row.project_id);
+      allowed = !!row && await __ctx.access.authorize(q, {
+        userId, action: 'project.read', resource: { type: 'project', id: row.project_id },
+      });
     }
     if (!row || !allowed) return null;
+    if (objectType === 'task' && row.project_id &&
+        !(await __ctx.access.authorize(q, {
+          userId, action: 'project.read', resource: { type: 'project', id: row.project_id },
+        }))) {
+      row = { ...row, project_id: null, project_name: '' };
+    }
 
     const input = {
       content: row.content || '',
@@ -82,6 +94,11 @@ function installLinkServiceQueries(__ctx) {
     return publicObject(object);
   }
 
+  async function resolveLinkTargetFor(q, userId, type, id) {
+    const object = await readableObject(q, userId, type, id, false);
+    return publicObject(object);
+  }
+
   async function listTargets(userId, { q = '', types = null, limit = 20 } = {}) {
     const query = String(q || '').trim().slice(0, 200);
     const selected = types && types.length ? types.map(__ctx.assertObjectType) : [...__ctx.OBJECT_TYPES];
@@ -90,24 +107,28 @@ function installLinkServiceQueries(__ctx) {
 
     if (selected.includes('task')) {
       const result = await __ctx.db.query(
-        `SELECT t.id, t.title, t.project_id, p.name AS project_name
+        `SELECT t.id, t.title,
+                CASE WHEN ${__ctx.access.projectMembershipPredicate('t', 'project_id')}
+                  THEN t.project_id ELSE NULL END AS visible_project_id,
+                CASE WHEN ${__ctx.access.projectMembershipPredicate('t', 'project_id')}
+                  THEN p.name ELSE '' END AS project_name
          FROM tasks t
          LEFT JOIN projects p ON p.id = t.project_id
-         WHERE (COALESCE(t.owner_id, t.user_id) = $1
-                OR t.project_id IN (SELECT project_id FROM project_members WHERE user_id = $1))
+         WHERE ${__ctx.access.taskVisibilityPredicate('t')}
            AND ($2 = '' OR t.title ILIKE '%' || $2 || '%')
          ORDER BY t.title ASC, t.id ASC LIMIT 50`,
         [userId, query]
       );
       for (const row of result.rows) {
-        targets.push({ type: 'task', id: row.id, title: row.title || '', projectId: row.project_id || null, projectName: row.project_name || '' });
+        targets.push({ type: 'task', id: row.id, title: row.title || '', projectId: row.visible_project_id || null, projectName: row.project_name || '' });
       }
     }
     if (selected.includes('project')) {
       const result = await __ctx.db.query(
         `SELECT p.id, p.name AS title, p.id AS project_id, p.name AS project_name
-         FROM projects p JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $1
-         WHERE $2 = '' OR p.name ILIKE '%' || $2 || '%'
+         FROM projects p
+         WHERE ${__ctx.access.projectMembershipPredicate('p')}
+           AND ($2 = '' OR p.name ILIKE '%' || $2 || '%')
          ORDER BY p.name ASC, p.id ASC LIMIT 50`,
         [userId, query]
       );
@@ -120,8 +141,8 @@ function installLinkServiceQueries(__ctx) {
         `SELECT pp.id, pp.title, pp.project_id, p.name AS project_name
          FROM project_pages pp
          JOIN projects p ON p.id = pp.project_id
-         JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $1
-         WHERE $2 = '' OR pp.title ILIKE '%' || $2 || '%' OR p.name ILIKE '%' || $2 || '%'
+         WHERE ${__ctx.access.projectMembershipPredicate('pp', 'project_id')}
+           AND ($2 = '' OR pp.title ILIKE '%' || $2 || '%' OR p.name ILIKE '%' || $2 || '%')
          ORDER BY pp.title ASC, pp.id ASC LIMIT 50`,
         [userId, query]
       );
@@ -184,7 +205,7 @@ function installLinkServiceQueries(__ctx) {
     return links;
   }
 
-  return { objectExists, readableObject, publicObject, resolveLinkTarget, listTargets, listForward, listBacklinks };
+  return { objectExists, readableObject, publicObject, resolveLinkTarget, resolveLinkTargetFor, listTargets, listForward, listBacklinks };
 }
 
 module.exports = { installLinkServiceQueries };

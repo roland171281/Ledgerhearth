@@ -92,8 +92,9 @@ Projects with pages show a page rail beside the active document. Select a page
 to switch documents; use the **+** button to create another page. To create
 the first page, use **Seite** (Page) in the project-description toolbar. Once
 pages exist, the description is hidden while the page editor is active. Project
-owners can create, edit and delete pages. Page reordering is available through
-the API.
+owners and editors can create, edit and delete pages. Page reordering is
+available through the API. Editors may change only the project description in
+project metadata; names, colors, icons and sort order remain owner-only.
 
 Project owners can share a project with other users as owners, editors or
 viewers. Membership gives access to project content according to the assigned

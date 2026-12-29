@@ -1,6 +1,7 @@
 'use strict';
 
 const http = require('http');
+const crypto = require('node:crypto');
 const { createStore } = require('./store');
 const { createAuthManager } = require('./auth');
 const { createSseHub } = require('./sse');
@@ -26,12 +27,13 @@ const { createSystemStatus } = require('./system-status');
 const { createUpgradeClient } = require('./upgrade-client');
 
 function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit, updateChecker, systemStatus, upgradeClient } = {}) {
-  const store = createStore(db);
+  const activeSessionSecret = sessionSecret || process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+  const store = createStore(db, { documentSecret: activeSessionSecret });
   // Safe by default: only trust proxy headers when explicitly enabled.
   const trustProxyEnabled = trustProxy === undefined
     ? process.env.TRUST_PROXY === 'true'
     : trustProxy === true || trustProxy === 'true';
-  const auth = createAuthManager(store, { sessionSecret, cookieSecure, trustProxy: trustProxyEnabled });
+  const auth = createAuthManager(store, { sessionSecret: activeSessionSecret, cookieSecure, trustProxy: trustProxyEnabled });
   const sse = createSseHub();
   const authRateLimiter = createRateLimiter(loginRateLimit || { windowMs: 60_000, max: 10 });
   const mcpRateLimiter = createRateLimiter({ windowMs: 60_000, max: 120 });
@@ -55,20 +57,21 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
     }
   }
 
-  function notifyChange(req, userId, reason = 'update') {
+  function notifyChange(req) {
     const clientId = String(req.headers['x-client-id'] || '');
-    // MVP shared projects: all connected clients may need a state refetch.
-    // Clients only load their own authorized state; no payload data is leaked.
-    sse.broadcastAll('data-changed', { reason, ts: Date.now() }, clientId);
+    // Global refresh signals contain no resource or mutation details.
+    sse.broadcastAll('data-changed', { ts: Date.now() }, clientId);
   }
 
-  const authRoutes = createAuthRoutes({ store, auth, enforceAuthRateLimit });
+  const authRoutes = createAuthRoutes({ store, auth, sse, enforceAuthRateLimit });
   const activeUpdateChecker = updateChecker || createUpdateChecker();
   const activeSystemStatus = systemStatus || createSystemStatus();
   const activeUpgradeClient = upgradeClient || createUpgradeClient();
   const adminRoutes = createAdminRoutes({
     store,
+    policy: store,
     db,
+    sse,
     updateChecker: activeUpdateChecker,
     systemStatus: activeSystemStatus,
     upgradeClient: activeUpgradeClient,
@@ -78,7 +81,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
       }
     },
   });
-  const stateRoutes = createStateRoutes({ store, sse });
+  const stateRoutes = createStateRoutes({ store, sse, auth });
   const taskRoutes = createTaskRoutes({ store });
   const historyRoutes = createHistoryRoutes({ store });
   const diaryRoutes = createDiaryRoutes({ store });
@@ -132,6 +135,9 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
         if (!session || session.authType !== 'token') {
           return sendError(res, 401, ERROR_CODES.AUTH_REQUIRED, 'MCP erfordert ein Bearer-Token');
         }
+        if (session.user.must_change_password) {
+          return sendError(res, 403, ERROR_CODES.PASSWORD_CHANGE_REQUIRED, 'Bitte zuerst das Passwort ändern');
+        }
         if (!mcpRateLimiter.check(session.user.id)) {
           return sendError(res, 429, ERROR_CODES.RATE_LIMITED, 'Zu viele MCP-Anfragen. Bitte später erneut versuchen.');
         }
@@ -151,7 +157,7 @@ function createApp({ db, sessionSecret, cookieSecure, trustProxy, loginRateLimit
       ctx.session = session;
       ctx.userId = session.user.id;
       ctx.actor = `${session.user.username} (${session.authType === 'token' ? 'mcp' : 'web'})`;
-      ctx.notify = (reason) => notifyChange(req, session.user.id, reason);
+      ctx.notify = () => notifyChange(req);
 
       // A temporary password must be changed before the rest of the API is usable.
       if (session.user.must_change_password) {

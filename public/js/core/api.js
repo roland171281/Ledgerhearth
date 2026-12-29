@@ -136,6 +136,7 @@ export const api = (() => {
     patchExtra: (id, patch, opts) => request('PATCH', `/api/extras/${encodeURIComponent(id)}`, patch, opts),
     deleteExtra: (id) => request('DELETE', `/api/extras/${encodeURIComponent(id)}`),
 
+    createTag: (name) => request('POST', '/api/tags', { name }),
     renameTag: (oldName, newName) => request('PATCH', `/api/tags/${encodeURIComponent(oldName)}`, { name: newName }),
     deleteTag: (name) => request('DELETE', `/api/tags/${encodeURIComponent(name)}`),
 
@@ -176,8 +177,10 @@ export const api = (() => {
     },
 
     getTaskHistory: (taskId) => request('GET', `/api/tasks/${encodeURIComponent(taskId)}/history`),
-    restoreTask: (taskId, rev) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/restore`, { rev }),
+    restoreTask: (taskId, selector) => request('POST', `/api/tasks/${encodeURIComponent(taskId)}/restore`,
+      typeof selector === 'string' ? { historyId: selector } : { rev: selector }),
     listTrash: () => request('GET', '/api/trash'),
+    purgeTask: (taskId) => request('DELETE', `/api/trash/${encodeURIComponent(taskId)}`),
 
     saveImage: async (mime, base64, filename, projectId = null, taskId = null) => {
       const res = await request('POST', '/api/attachments', { mime, base64, filename, projectId, taskId });

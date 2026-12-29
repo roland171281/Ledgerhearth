@@ -8,8 +8,19 @@ const PROJECT_COALESCE_MS = 45 * 1000;
 const COALESCE_FIELDS = new Set(['name', 'color', 'icon', 'description', 'sortOrder']);
 const PROJECT_SCALAR_KEYS = ['name', 'color', 'icon', 'description', 'status', 'sortOrder', 'completedAt', 'archivedAt'];
 
-/** Project comments and a lightweight project change history. */
-function createProjectJournalRepo(db) {
+/**
+ * Project comments and a lightweight project change history.
+ * @param {object} db Transaction-capable database client.
+ * @param {{policy: object}} dependencies Shared project authorization policy.
+ * @returns {object} Project journal and comment methods.
+ * @throws {TypeError} When the shared policy or its required methods are missing.
+ */
+function createProjectJournalRepo(db, { policy } = {}) {
+  if (typeof policy?.authorize !== 'function' || typeof policy.lockProjectTx !== 'function' ||
+      typeof policy.projectMembershipPredicate !== 'function') {
+    throw new TypeError('createProjectJournalRepo requires the project authorization policy');
+  }
+
   function projectSnapshot(project) {
     if (!project) return null;
     const snap = {
@@ -102,72 +113,123 @@ function createProjectJournalRepo(db) {
   }
 
   async function getProjectHistory(userId, projectId) {
-    const r = await db.query(
-      `SELECT id, project_id, rev, changed_at, actor, action, changes
-       FROM project_history
-       WHERE project_id = $1
-       ORDER BY rev DESC`,
-      [projectId]
-    );
-    return r.rows.map((row) => ({
-      id: row.id,
-      projectId: row.project_id,
-      rev: Number(row.rev),
-      changedAt: row.changed_at,
-      actor: row.actor,
-      action: row.action,
-      changes: parseJsonCol(row.changes),
-    }));
+    return db.transaction(async (tx) => {
+      await policy.lockProjectTx(tx, projectId);
+      if (!(await policy.authorize(tx, {
+        userId, action: 'project.read', resource: { type: 'project', id: projectId },
+      }))) return null;
+      const r = await tx.query(
+        `SELECT id, project_id, rev, changed_at, actor, action, changes
+         FROM project_history
+         WHERE project_id = $1
+         ORDER BY rev DESC`,
+        [projectId]
+      );
+      return r.rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        rev: Number(row.rev),
+        changedAt: row.changed_at,
+        actor: row.actor,
+        action: row.action,
+        changes: parseJsonCol(row.changes),
+      }));
+    });
   }
 
   async function listProjectComments(userId) {
     const r = await db.query(
-      'SELECT id, project_id, text, created_at FROM project_comments WHERE user_id = $1 ORDER BY created_at ASC, id ASC',
+      `SELECT pc.id, pc.project_id, pc.user_id, pc.text, pc.created_at FROM project_comments pc
+       WHERE ${policy.projectMembershipPredicate('pc', 'project_id')}
+       ORDER BY pc.created_at ASC, pc.id ASC`,
       [userId]
     );
+    const editableProjects = new Map();
+    for (const projectId of new Set(r.rows.filter((row) => row.user_id === userId).map((row) => row.project_id))) {
+      editableProjects.set(projectId, await policy.authorize(db, {
+        userId, action: 'project.comment.update', resource: { type: 'project', id: projectId },
+      }));
+    }
     return r.rows.map((row) => ({
       id: row.id,
       projectId: row.project_id,
       text: row.text,
       createdAt: row.created_at,
+      canEdit: row.user_id === userId && editableProjects.get(row.project_id) === true,
     }));
   }
 
   async function addProjectComment(userId, projectId, input = {}) {
     const text = String(input.text || '').trim();
     if (!text) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Leerer Kommentar');
-    const p = await db.query(
-      `SELECT pm.role FROM projects p JOIN project_members pm
-       ON pm.project_id = p.id AND pm.user_id = $2 WHERE p.id = $1`,
-      [projectId, userId]
+    return db.transaction(async (tx) => {
+      await policy.lockProjectTx(tx, projectId);
+      const allowed = await policy.authorize(tx, {
+        userId, action: 'project.comment.create', resource: { type: 'project', id: projectId },
+      });
+      if (!allowed) return null;
+      const id = uid('pc');
+      const createdAt = new Date().toISOString();
+      await tx.query(
+        'INSERT INTO project_comments (id, project_id, user_id, text, created_at) VALUES ($1, $2, $3, $4, $5)',
+        [id, projectId, userId, text, createdAt]
+      );
+      return { id, projectId, text, createdAt };
+    });
+  }
+
+  async function lockOwnedProjectComment(tx, userId, commentId, action) {
+    const candidate = await tx.query(
+      'SELECT project_id FROM project_comments WHERE id = $1', [commentId]
     );
-    if (!p.rows.length || !['owner', 'editor'].includes(p.rows[0].role)) return null;
-    const id = input.id ? String(input.id) : uid('pc');
-    const createdAt = input.createdAt || new Date().toISOString();
-    await db.query(
-      'INSERT INTO project_comments (id, project_id, user_id, text, created_at) VALUES ($1, $2, $3, $4, $5)',
-      [id, projectId, userId, text, createdAt]
+    const projectId = candidate.rows[0]?.project_id;
+    if (!projectId) return null;
+    await policy.lockProjectTx(tx, projectId);
+    const current = await tx.query(
+      'SELECT project_id, user_id FROM project_comments WHERE id = $1 FOR UPDATE', [commentId]
     );
-    return { id, projectId, text, createdAt };
+    if (!current.rows[0] || current.rows[0].project_id !== projectId) return null;
+    const readable = await policy.authorize(tx, {
+      userId, action: 'project.read', resource: { type: 'project', id: projectId },
+    });
+    if (!readable) return null;
+    if (current.rows[0].user_id !== userId) {
+      throw new HttpError(403, ERROR_CODES.FORBIDDEN, 'Kommentar darf nicht bearbeitet werden');
+    }
+    const allowed = await policy.authorize(tx, {
+      userId, action, resource: { type: 'project', id: projectId },
+    });
+    if (!allowed) throw new HttpError(403, ERROR_CODES.FORBIDDEN, 'Kommentar darf nicht bearbeitet werden');
+    return projectId;
   }
 
   async function updateProjectComment(userId, commentId, input = {}) {
     const text = String(input.text || '').trim();
     if (!text) throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Leerer Kommentar');
-    const r = await db.query(
-      `UPDATE project_comments SET text = $1
-       WHERE id = $2 AND user_id = $3
-       RETURNING id, project_id, text, created_at`,
-      [text, commentId, userId]
-    );
-    if (!r.rows.length) return null;
-    const row = r.rows[0];
-    return { id: row.id, projectId: row.project_id, text: row.text, createdAt: row.created_at };
+    return db.transaction(async (tx) => {
+      const projectId = await lockOwnedProjectComment(tx, userId, commentId, 'project.comment.update');
+      if (!projectId) return null;
+      const r = await tx.query(
+        `UPDATE project_comments SET text = $1
+         WHERE id = $2 AND user_id = $3 AND project_id = $4
+         RETURNING id, project_id, text, created_at`,
+        [text, commentId, userId, projectId]
+      );
+      const row = r.rows[0];
+      return row ? { id: row.id, projectId: row.project_id, text: row.text, createdAt: row.created_at } : null;
+    });
   }
 
   async function deleteProjectComment(userId, commentId) {
-    const r = await db.query('DELETE FROM project_comments WHERE id = $1 AND user_id = $2', [commentId, userId]);
-    return r.rowCount > 0;
+    return db.transaction(async (tx) => {
+      const projectId = await lockOwnedProjectComment(tx, userId, commentId, 'project.comment.delete');
+      if (!projectId) return false;
+      const r = await tx.query(
+        'DELETE FROM project_comments WHERE id = $1 AND user_id = $2 AND project_id = $3',
+        [commentId, userId, projectId]
+      );
+      return r.rowCount > 0;
+    });
   }
 
   return {

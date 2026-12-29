@@ -4,8 +4,9 @@
  * Factory module createProjectRepo: functions (project-repo-fn-01).
  */
 
+const { lockMembershipUsers, requireActiveActor } = require('../membership-lock');
+
 function installProjectRepoFn01(__ctx) {
-  
     async function findActiveByName(q, userId, name, excludeId = null) {
       const r = await q.query(
         `SELECT id FROM projects
@@ -21,6 +22,16 @@ function installProjectRepoFn01(__ctx) {
     async function roleInTx(tx, userId, projectId) {
       return __ctx.access.roleFor(tx, userId, projectId);
     }
+
+    async function assertCanManageProjectTx(tx, userId, projectId, message) {
+      const resource = { type: 'project', id: projectId };
+      if (!(await __ctx.access.authorize(tx, { userId, action: 'project.read', resource }))) {
+        throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
+      }
+      if (!(await __ctx.access.authorize(tx, { userId, action: 'project.manage', resource }))) {
+        throw __ctx.forbidden(message);
+      }
+    }
   
   
   
@@ -30,7 +41,10 @@ function installProjectRepoFn01(__ctx) {
         [userId, projectId]
       );
       const project = __ctx.mapProjectRow(r.rows[0]);
-      if (project) project.members = await __ctx.access.membersFor(tx, projectId);
+      if (project) {
+        project.capabilities = __ctx.access.projectCapabilities(project.role);
+        project.members = await __ctx.access.membersFor(tx, projectId);
+      }
       return project;
     }
   
@@ -39,14 +53,16 @@ function installProjectRepoFn01(__ctx) {
     async function assertAssignable(q, userId, projectId) {
       if (projectId === undefined || projectId === null || projectId === '') return null;
       const pid = String(projectId);
-      const r = await q.query(
-        `SELECT p.status, pm.role FROM projects p
-         JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $2
-         WHERE p.id = $1 FOR UPDATE`,
-        [pid, userId]
-      );
+      await __ctx.access.lockProjectTx(q, pid);
+      const resource = { type: 'project', id: pid };
+      if (!(await __ctx.access.authorize(q, { userId, action: 'project.read', resource }))) {
+        throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
+      }
+      if (!(await __ctx.access.authorize(q, { userId, action: 'project.editTasks', resource }))) {
+        throw __ctx.forbidden('Keine Berechtigung, Aufgaben zuzuordnen');
+      }
+      const r = await q.query('SELECT status FROM projects WHERE id = $1', [pid]);
       if (!r.rows[0]) throw new __ctx.HttpError(404, __ctx.ERROR_CODES.NOT_FOUND, 'Projekt nicht gefunden');
-      if (r.rows[0].role === 'viewer') throw __ctx.forbidden('Viewer dürfen keine Aufgaben zuordnen');
       if (r.rows[0].status !== 'active') {
         throw new __ctx.HttpError(409, __ctx.ERROR_CODES.PROJECT_NOT_ACTIVE, 'Aufgaben können nur aktiven Projekten zugeordnet werden');
       }
@@ -54,9 +70,27 @@ function installProjectRepoFn01(__ctx) {
     }
   
   
+    /**
+     * Keeps a restored task detached when its former project cannot accept it.
+     * @param {object} q Query-capable database handle or transaction.
+     * @param {string} userId Current restoring actor.
+     * @param {string|null} projectId Snapshot project ID.
+     * @returns {Promise<string|null>} Active assignable project ID, or null when it must be detached.
+     * @throws {Error} Unexpected database or policy errors.
+     */
     async function assignableProjectId(q, userId, projectId) {
       if (!projectId) return null;
-      try { return await __ctx.assertAssignable(q, userId, projectId); } catch { return null; }
+      try {
+        return await __ctx.assertAssignable(q, userId, projectId);
+      } catch (error) {
+        const detachCodes = [
+          __ctx.ERROR_CODES.NOT_FOUND,
+          __ctx.ERROR_CODES.PROJECT_FORBIDDEN,
+          __ctx.ERROR_CODES.PROJECT_NOT_ACTIVE,
+        ];
+        if (detachCodes.includes(error?.code)) return null;
+        throw error;
+      }
     }
   
   
@@ -68,7 +102,10 @@ function installProjectRepoFn01(__ctx) {
         [userId]
       );
       const rows = r.rows.map(__ctx.mapProjectRow);
-      for (const project of rows) project.members = await __ctx.access.membersFor(__ctx.db, project.id);
+      for (const project of rows) {
+        project.capabilities = __ctx.access.projectCapabilities(project.role);
+        project.members = await __ctx.access.membersFor(__ctx.db, project.id);
+      }
       return rows;
     }
   
@@ -80,7 +117,10 @@ function installProjectRepoFn01(__ctx) {
         [userId, projectId]
       );
       const project = __ctx.mapProjectRow(r.rows[0]);
-      if (project) project.members = await __ctx.access.membersFor(__ctx.db, projectId);
+      if (project) {
+        project.capabilities = __ctx.access.projectCapabilities(project.role);
+        project.members = await __ctx.access.membersFor(__ctx.db, projectId);
+      }
       return project;
     }
   
@@ -95,6 +135,8 @@ function installProjectRepoFn01(__ctx) {
       const id = __ctx.uid('p');
       try {
         return await __ctx.db.transaction(async (tx) => {
+          await lockMembershipUsers(tx, [userId]);
+          await requireActiveActor(tx, userId);
           if (await __ctx.findActiveByName(tx, userId, name)) throw __ctx.nameTakenError();
           await tx.query(
             `INSERT INTO projects (id, user_id, name, color, icon, description, status, sort_order)
@@ -128,8 +170,18 @@ function installProjectRepoFn01(__ctx) {
     async function updateProject(userId, projectId, patch = {}, actor = 'system') {
       try {
         return await __ctx.db.transaction(async (tx) => {
-          const role = await __ctx.roleInTx(tx, userId, projectId);
-          if (role !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Projektdaten ändern');
+          await __ctx.access.lockProjectTx(tx, projectId);
+          const resource = { type: 'project', id: projectId };
+          if (!(await __ctx.access.authorize(tx, { userId, action: 'project.read', resource }))) return null;
+          const allowedFields = new Set(['name', 'color', 'icon', 'description', 'sortOrder']);
+          if (Object.keys(patch).some((field) => !allowedFields.has(field))) {
+            throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Unbekanntes Projektfeld');
+          }
+          const ownerFields = ['name', 'color', 'icon', 'sortOrder'];
+          const changesOwnerField = ownerFields.some((field) => patch[field] !== undefined);
+          const action = changesOwnerField ? 'project.manage' : 'project.description.update';
+          const canUpdate = await __ctx.access.authorize(tx, { userId, action, resource });
+          if (!canUpdate) throw __ctx.forbidden('Editors may update only the project description');
           const curR = await tx.query('SELECT * FROM projects WHERE id = $1', [projectId]);
           const cur = curR.rows[0];
           if (!cur) return null;
@@ -178,9 +230,11 @@ function installProjectRepoFn01(__ctx) {
   
     async function completeProject(userId, projectId, actor = 'system') {
       return __ctx.db.transaction(async (tx) => {
-        const role = await __ctx.roleInTx(tx, userId, projectId);
-        if (role !== 'owner') throw __ctx.forbidden('Nur Owner dürfen Projekte abschließen');
-        const r = await tx.query('SELECT * FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
+        await lockMembershipUsers(tx, [userId]);
+        await requireActiveActor(tx, userId);
+        await __ctx.access.lockProjectTx(tx, projectId);
+        await __ctx.assertCanManageProjectTx(tx, userId, projectId, 'Nur Owner dürfen Projekte abschließen');
+        const r = await tx.query('SELECT * FROM projects WHERE id = $1', [projectId]);
         const cur = r.rows[0];
         if (!cur) return null;
         if (cur.status !== 'active') return { invalidState: true, status: cur.status };
@@ -207,7 +261,7 @@ function installProjectRepoFn01(__ctx) {
       });
     }
 
-  return { findActiveByName, roleInTx, getProjectInTx, assertAssignable, assignableProjectId, listProjects, getProject, createProject, updateProject, completeProject };
+  return { findActiveByName, roleInTx, assertCanManageProjectTx, getProjectInTx, assertAssignable, assignableProjectId, listProjects, getProject, createProject, updateProject, completeProject };
 }
 
 module.exports = { installProjectRepoFn01 };

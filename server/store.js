@@ -12,6 +12,7 @@ const { createPagesRepo } = require('./repositories/pages-repo');
 const { createProjectAccess } = require('./services/project-access');
 const { createLinkService } = require('./services/link-service');
 const { createHistoryRepo } = require('./repositories/history-repo');
+const { createDocumentPreservation } = require('./services/document-preservation');
 const { createAttachmentRepo } = require('./repositories/attachment-repo');
 const { createAuditRepo } = require('./repositories/audit-repo');
 const { createSearchRepo } = require('./repositories/search-repo');
@@ -41,26 +42,24 @@ function composeStoreParts(parts) {
  * Store facade: composes repositories into the stable API used by HTTP routes,
  * MCP, scripts and tests. Repositories own SQL; services own pure domain logic.
  */
-function createStore(db) {
-  const tags = createTagRepo(db);
-  const history = createHistoryRepo(db);
-  const users = createUserRepo(db);
-  const projectJournal = createProjectJournalRepo(db);
+function createStore(db, { documentSecret = process.env.SESSION_SECRET || 'local-document-preservation' } = {}) {
+  const documentPreservation = createDocumentPreservation(documentSecret);
   const projectAccess = createProjectAccess(db);
+  const tags = createTagRepo(db);
+  const users = createUserRepo(db);
+  const projectJournal = createProjectJournalRepo(db, { policy: projectAccess });
   const links = createLinkService(db, { access: projectAccess });
+  const history = createHistoryRepo(db, { access: projectAccess, links });
   const projects = createProjectRepo(db, { journal: projectJournal, access: projectAccess, links });
-  // Optional project description pages: owner writes, members read, untouched
+  // Optional project description pages: owners/editors write, members read, untouched
   // projects keep using projects.description.
   const projectPages = createPagesRepo(db, {
     table: 'project_pages',
     ownerColumn: 'project_id',
+    access: projectAccess,
     notFoundMessage: 'Projekt nicht gefunden',
     links,
-    resolveAccess: async (q, userId, projectId) => {
-      const role = await projectAccess.roleFor(q, userId, projectId);
-      if (!role) return null;
-      return { read: true, write: role === 'owner' };
-    },
+    preservation: documentPreservation,
     onChange: async (tx, { userId, ownerId, actor, before, after }) => {
       await projectJournal.recordProjectHistoryTx(tx, {
         userId, projectId: ownerId, actor, action: 'update',
@@ -68,17 +67,22 @@ function createStore(db) {
       });
     },
   });
-  const tasks = createTaskRepo(db, { history, tags, projects, access: projectAccess, pages: projectPages, links });
-  const subtasks = createSubtaskRepo(db, { history, access: projectAccess });
-  const comments = createCommentRepo(db, { access: projectAccess });
-  const diary = createDiaryRepo(db, { history });
-  const attachments = createAttachmentRepo(db);
+  const tasks = createTaskRepo(db, {
+    history, tags, projects, access: projectAccess, pages: projectPages, links, preservation: documentPreservation,
+  });
+  const { lockTaskAccessTx, ...taskMethods } = tasks;
+  const subtasks = createSubtaskRepo(db, {
+    history, policy: projectAccess, lockTaskAccessTx, links, preservation: documentPreservation,
+  });
+  const comments = createCommentRepo(db, { policy: projectAccess, lockTaskAccessTx });
+  const diary = createDiaryRepo(db, { history, policy: projectAccess, lockTaskAccessTx });
+  const attachments = createAttachmentRepo(db, { policy: projectAccess, lockTaskAccessTx });
   const audit = createAuditRepo(db);
-  const search = createSearchRepo(db);
+  const search = createSearchRepo(db, { access: projectAccess });
 
   return composeStoreParts([
     users,
-    tasks,
+    taskMethods,
     subtasks,
     comments,
     diary,

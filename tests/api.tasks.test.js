@@ -132,6 +132,17 @@ test('Tasks: Subtasks, Kommentare, Worklogs und Tagesnotizen/Extras inkl. Isolat
     const afterReorder = await alice('GET', `/api/tasks/${taskId}`);
     assert.deepEqual(afterReorder.data.subtasks.map((s) => s.id), [s2.data.id, s1.data.id]);
 
+    const unchangedSubtask = await alice('PATCH', `/api/subtasks/${s1.data.id}`, {});
+    assert.equal(unchangedSubtask.status, 200);
+    assert.deepEqual(unchangedSubtask.data, {
+      id: s1.data.id, title: 'A', done: true, note: 'erledigt',
+    });
+    assert.equal((await alice('PATCH', `/api/subtasks/missing`, { title: 'No row' })).status, 404);
+    assert.equal((await alice('DELETE', '/api/subtasks/missing')).status, 404);
+    const emptyReorder = await alice('PUT', `/api/tasks/${taskId}/subtasks/reorder`, { ids: [] });
+    assert.equal(emptyReorder.status, 200);
+    assert.deepEqual((await alice('GET', `/api/tasks/${taskId}`)).data.subtasks.map((subtask) => subtask.id), [s2.data.id, s1.data.id]);
+
     // Subtask ownership: Bob cannot change/delete Alice's subtask.
     assert.equal((await bob('PATCH', `/api/subtasks/${s1.data.id}`, { done: false })).status, 404);
     assert.equal((await bob('DELETE', `/api/subtasks/${s1.data.id}`)).status, 404);

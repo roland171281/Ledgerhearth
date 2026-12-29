@@ -5,7 +5,7 @@ import { iconSvg } from '../core/icons.js';
 import { tr, $ } from '../core/format.js';
 import { askConfirm } from '../components/modals.js';
 
-export function createTagsView({ getData, getFilterTags, setFilterTags, render, openTask, allTagCounts, LISTS, loadAllData }) {
+export function createTagsView({ getData, render, openTask, allTagCounts, LISTS, loadAllData }) {
 let tagsSearch = '';
 const tagsOpen = new Set();
 
@@ -45,22 +45,34 @@ function renderTags(main) {
 
   const tasksWithTag = (tag) => getData().tasks.filter((t) => (t.tags || []).some((g) => g.toLowerCase() === tag.toLowerCase()));
 
-  for (const { tag, count } of tags) {
+  for (const { tag, count, registered } of tags) {
     const row = document.createElement('div');
     row.className = 'tag-admin-row' + (tagsOpen.has(tag.toLowerCase()) ? ' open' : '');
     row.innerHTML = `
       <span class="t"></span>
       <span class="meta">${count} ${count === 1 ? 'Task' : 'Tasks'}</span>
       <button class="adm-project" title="${tr('Als Projekt übernehmen (Tag bleibt erhalten)')}">${iconSvg('folder-plus', 'icon-accent button-icon')}</button>
-      <button class="adm-rename" title="${tr('Umbenennen (Name eines vorhandenen Tags = zusammenführen)')}">${iconSvg('pencil-line', 'icon-accent button-icon')}</button>
-      <button class="adm-del" title="${tr('Tag von allen Aufgaben entfernen')}">${iconSvg('trash-2', 'icon-danger button-icon')}</button>
+      ${registered
+        ? `<button class="adm-rename" title="${tr('Persönlichen Registry-Eintrag umbenennen')}">${iconSvg('pencil-line', 'icon-accent button-icon')}</button>
+           <button class="adm-del" title="${tr('Persönlichen Registry-Eintrag entfernen')}">${iconSvg('trash-2', 'icon-danger button-icon')}</button>`
+        : `<button class="adm-register" title="${tr('In persönliche Tag-Registry aufnehmen')}">${iconSvg('tag', 'icon-accent button-icon')}</button>`}
     `;
     row.querySelector('.t').textContent = '#' + tag;
     row.onclick = () => {
       tagsOpen.has(tag.toLowerCase()) ? tagsOpen.delete(tag.toLowerCase()) : tagsOpen.add(tag.toLowerCase());
       render();
     };
-    row.querySelector('.adm-rename').onclick = (e) => { e.stopPropagation(); startTagRename(row, tag); };
+    row.querySelector('.adm-rename')?.addEventListener('click', (e) => { e.stopPropagation(); startTagRename(row, tag); });
+    row.querySelector('.adm-register')?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        await api.createTag(tag);
+        if (loadAllData) await loadAllData();
+      } catch (err) {
+        console.error('[createTag]', err);
+      }
+      render();
+    });
     row.querySelector('.adm-project').onclick = (e) => {
       e.stopPropagation();
       const tagged = tasksWithTag(tag);
@@ -85,24 +97,20 @@ function renderTags(main) {
         render();
       }, tr('Projekt zuordnen'));
     };
-    row.querySelector('.adm-del').onclick = (e) => {
+    row.querySelector('.adm-del')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      const removeMsg = count > 0
-        ? tr('Tag "{tag}" von {count} Aufgabe(n) entfernen?', { tag, count })
-        : tr('Tag "{tag}" entfernen?', { tag });
-      askConfirm(removeMsg, () => {
-        for (const t of getData().tasks) {
-          t.tags = (t.tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
-          if (!t.tags.length) delete t.tags;
+      const removeMsg = tr('Persönlichen Registry-Eintrag "{tag}" entfernen? Die Labels auf Aufgaben bleiben erhalten.', { tag });
+      askConfirm(removeMsg, async () => {
+        try {
+          await api.deleteTag(tag);
+          if (loadAllData) await loadAllData();
+        } catch (e) {
+          console.error('[deleteTag]', e);
         }
-        // Registry: remove the tag permanently
-        getData().tags = (getData().tags || []).filter((g) => g.toLowerCase() !== tag.toLowerCase());
-        setFilterTags(getFilterTags().filter((g) => g.toLowerCase() !== tag.toLowerCase()));
         tagsOpen.clear();
-        api.deleteTag(tag).catch((e) => console.error('[deleteTag]', e));
         render();
       }, tr('Entfernen'));
-    };
+    });
     list.appendChild(row);
 
     if (tagsOpen.has(tag.toLowerCase())) {
@@ -133,28 +141,19 @@ function startTagRename(row, tag) {
     done = true;
     const nn = input.value.trim();
     if (!nn || nn.toLowerCase() === tag.toLowerCase()) { render(); return; }
-    const doRename = () => {
-      // Rename in the registry too (merging = dedupe)
-      const seenReg = new Set();
-      getData().tags = (getData().tags || [])
-        .map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g))
-        .filter((g) => { const k = g.toLowerCase(); if (seenReg.has(k)) return false; seenReg.add(k); return true; });
-      // Rename; target already exists (case-insensitive) = merge
-      for (const t of getData().tasks) {
-        if (!(t.tags || []).some((g) => g.toLowerCase() === tag.toLowerCase())) continue;
-        const seen = new Set();
-        t.tags = (t.tags || [])
-          .map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g))
-          .filter((g) => { const k = g.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+    const doRename = async () => {
+      try {
+        await api.renameTag(tag, nn);
+        if (loadAllData) await loadAllData();
+      } catch (e) {
+        console.error('[renameTag]', e);
       }
-      setFilterTags(getFilterTags().map((g) => (g.toLowerCase() === tag.toLowerCase() ? nn : g)));
       tagsOpen.clear();
-      api.renameTag(tag, nn).catch((e) => console.error('[renameTag]', e));
       render();
     };
-    const clash = allTagCounts().find((x) => x.tag.toLowerCase() === nn.toLowerCase() && x.tag.toLowerCase() !== tag.toLowerCase());
+    const clash = (getData().tags || []).find((x) => x.toLowerCase() === nn.toLowerCase() && x.toLowerCase() !== tag.toLowerCase());
     if (clash) {
-      askConfirm(tr('"{tag}" existiert bereits — die Aufgaben werden zusammengeführt?', { tag: clash.tag }), doRename, tr('Zusammenführen'));
+      askConfirm(tr('"{tag}" existiert bereits — die persönlichen Registry-Einträge werden zusammengeführt?', { tag: clash }), doRename, tr('Zusammenführen'));
     } else {
       doRename();
     }

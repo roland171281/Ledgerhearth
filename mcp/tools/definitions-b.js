@@ -35,7 +35,7 @@ const TOOLS_B = [
   },
   {
     name: 'create_page',
-    description: 'Create a project page. Send markdown (including $...$ inline and $$...$$ display LaTeX; invalid TeX is stored as source; GFM pipe tables with optional ": caption" lines become table blocks), doc (Block-AST) or legacy HTML content. The server normalizes blocks and derives HTML.',
+    description: 'Create a project page (owner or editor). Send markdown (including $...$ inline and $$...$$ display LaTeX; invalid TeX is stored as source; GFM pipe tables with optional ": caption" lines become table blocks), doc (Block-AST) or legacy HTML content. The server normalizes blocks and derives HTML.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -51,7 +51,7 @@ const TOOLS_B = [
   },
   {
     name: 'update_page',
-    description: 'Update a project page with optimistic concurrency. Pass expected_revision from get_page; force=true skips the revision check. Markdown accepts $...$ inline and $$...$$ display LaTeX, GFM pipe tables and HTML tables; invalid TeX stays stored as source.',
+    description: 'Update a project page (owner or editor) with optimistic concurrency. Pass expected_revision from get_page; force=true skips the revision check. Markdown accepts $...$ inline and $$...$$ display LaTeX, GFM pipe tables and HTML tables; invalid TeX stays stored as source.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -69,7 +69,7 @@ const TOOLS_B = [
   },
   {
     name: 'append_to_page',
-    description: 'Append Markdown (including formulas and tables)/HTML/blocks to an existing page without replacing its content. Uses the fetched revision for optimistic concurrency.',
+    description: 'Append Markdown (including formulas and tables)/HTML/blocks to an existing page (owner or editor) without replacing its content. Uses the fetched revision for optimistic concurrency.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -121,7 +121,7 @@ const TOOLS_B = [
   },
   {
     name: 'update_project',
-    description: 'Update project metadata (owner only): name, description (HTML), color, icon.',
+    description: 'Update project metadata. Owners may change name, description (HTML), color and icon; editors may change only the description.',
     inputSchema: {
       type: 'object',
       properties: {

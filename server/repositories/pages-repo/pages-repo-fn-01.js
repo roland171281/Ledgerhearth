@@ -25,6 +25,27 @@ function installPagesRepoFn01(__ctx) {
         updatedAt: row.updated_at || null,
       };
     }
+
+    async function projectPage(q, userId, row) {
+      const page = __ctx.mapPage(row);
+      if (!__ctx.projectNote || typeof __ctx.links?.resolveLinkTargetFor !== 'function' || !userId) return page;
+      const originalContent = page.content;
+      const projected = await __ctx.projectNote(q, userId, `project_page:${page.id}:content`, page.content);
+      page.content = projected.note;
+      if (projected.preservationToken) page.preservationToken = projected.preservationToken;
+      if (page.contentFormat === 'blocks') {
+        page.doc = __ctx.htmlToDoc(page.content);
+        if (projected.preservationToken && typeof __ctx.preservation?.issue === 'function') {
+          page.preservationToken = __ctx.preservation.issue(
+            userId,
+            `project_page:${page.id}:content`,
+            originalContent,
+            __ctx.docToHtml(page.doc)
+          );
+        }
+      }
+      return page;
+    }
   
   
   
@@ -64,12 +85,18 @@ function installPagesRepoFn01(__ctx) {
   
   
   
-    async function listRows(q, ownerId) {
+    async function findPageRows(q, ownerId) {
       const r = await q.query(
         `SELECT ${__ctx.columns()} FROM ${__ctx.t} WHERE ${__ctx.oc} = $1 ORDER BY position ASC, id ASC`,
         [ownerId]
       );
-      return r.rows.map(__ctx.mapPage);
+      return r.rows;
+    }
+
+    async function listRows(q, ownerId, userId = null) {
+      const rows = await __ctx.findPageRows(q, ownerId);
+      if (!userId) return rows.map(__ctx.mapPage);
+      return Promise.all(rows.map((row) => __ctx.projectPage(q, userId, row)));
     }
   
   
@@ -85,17 +112,27 @@ function installPagesRepoFn01(__ctx) {
   
   
     async function requireRead(q, userId, ownerId) {
-      const access = await __ctx.resolveAccess(q, userId, ownerId);
-      if (!access || !access.read) throw __ctx.notFound();
-      return access;
+      const allowed = await __ctx.access.authorize(q, {
+        userId, action: 'project.pages.read', resource: { type: 'project', id: ownerId },
+      });
+      if (!allowed) throw __ctx.notFound();
+      return true;
     }
   
   
     async function requireWrite(q, userId, ownerId) {
-      const access = await __ctx.resolveAccess(q, userId, ownerId);
-      if (!access || !access.read) throw __ctx.notFound();
-      if (!access.write) throw __ctx.forbidden();
-      return access;
+      await __ctx.requireRead(q, userId, ownerId);
+      const allowed = await __ctx.access.authorize(q, {
+        userId, action: 'project.pages.write', resource: { type: 'project', id: ownerId },
+      });
+      if (!allowed) throw __ctx.forbidden();
+      return true;
+    }
+
+
+    async function lockAndRequireWrite(tx, userId, ownerId) {
+      await __ctx.access.lockProjectTx(tx, ownerId);
+      return __ctx.requireWrite(tx, userId, ownerId);
     }
   
   
@@ -104,53 +141,48 @@ function installPagesRepoFn01(__ctx) {
       const row = await __ctx.findPage(__ctx.db, pageId);
       if (!row) throw __ctx.notFound();
       await __ctx.requireRead(__ctx.db, userId, row.owner_id);
-      return __ctx.mapPage(row);
+      return __ctx.projectPage(__ctx.db, userId, row);
     }
   
   
   
     async function listPages(userId, ownerId) {
       await __ctx.requireRead(__ctx.db, userId, ownerId);
-      return __ctx.listRows(__ctx.db, ownerId);
+      return __ctx.listRows(__ctx.db, ownerId, userId);
     }
   
   
   
     async function createPage(userId, ownerId, input = {}, actor = 'system') {
-      await __ctx.requireWrite(__ctx.db, userId, ownerId);
-      const title = __ctx.cleanTitle(input.title);
-      const formatInput = __ctx.validateFormat(input.contentFormat ?? input.content_format);
-      const docInput = __ctx.parseDocInput(input);
-      const hasContent = input.content !== undefined;
-  
-      let contentFormat = 'html';
-      let doc = null;
-      let content = '';
-  
-      if (docInput.provided) {
-        if (formatInput === 'html') {
-          throw __ctx.validationError('doc/markdown kann nicht mit contentFormat html kombiniert werden');
-        }
-        if (hasContent) {
-          throw __ctx.validationError('Bitte entweder content (HTML) oder doc/markdown senden');
-        }
-        contentFormat = 'blocks';
-        doc = docInput.doc;
-        content = __ctx.docToHtml(doc);
-      } else if (formatInput === 'blocks') {
-        if (hasContent) {
-          throw __ctx.validationError('content ist bei contentFormat blocks ungültig; bitte doc oder markdown senden');
-        }
-        contentFormat = 'blocks';
-        doc = __ctx.emptyDoc();
-        content = __ctx.docToHtml(doc);
-      } else {
-        content = __ctx.cleanContent(input.content);
-      }
-  
       const id = __ctx.uid('pg');
       try {
         return await __ctx.db.transaction(async (tx) => {
+          await __ctx.lockAndRequireWrite(tx, userId, ownerId);
+          const title = __ctx.cleanTitle(input.title);
+          const formatInput = __ctx.validateFormat(input.contentFormat ?? input.content_format);
+          const docInput = __ctx.parseDocInput(input);
+          const hasContent = input.content !== undefined;
+          let contentFormat = 'html';
+          let doc = null;
+          let content = '';
+          if (docInput.provided) {
+            if (formatInput === 'html') {
+              throw __ctx.validationError('doc/markdown kann nicht mit contentFormat html kombiniert werden');
+            }
+            if (hasContent) {
+              throw __ctx.validationError('Bitte entweder content (HTML) oder doc/markdown senden');
+            }
+            contentFormat = 'blocks';
+            doc = docInput.doc;
+            content = __ctx.docToHtml(doc);
+          } else if (formatInput === 'blocks') {
+            if (hasContent) {
+              throw __ctx.validationError('content ist bei contentFormat blocks ungültig; bitte doc oder markdown senden');
+            }
+            contentFormat = 'blocks';
+            doc = __ctx.emptyDoc();
+            content = __ctx.docToHtml(doc);
+          } else content = __ctx.cleanContent(input.content);
           const before = __ctx.onChange ? await __ctx.metaRows(tx, ownerId) : null;
           const nextR = await tx.query(
             `SELECT COALESCE(MAX(position), -1) + 1 AS next FROM ${__ctx.t} WHERE ${__ctx.oc} = $1`,
@@ -165,7 +197,7 @@ function installPagesRepoFn01(__ctx) {
           await __ctx.links?.syncSource(tx, {
             sourceType: 'project_page', sourceId: id, userId, content, doc, contentFormat,
           });
-          const created = __ctx.mapPage(await __ctx.findPage(tx, id));
+          const created = await __ctx.projectPage(tx, userId, await __ctx.findPage(tx, id));
           if (__ctx.onChange) {
             await __ctx.onChange(tx, {
               userId, ownerId, actor, action: 'create',
@@ -181,7 +213,10 @@ function installPagesRepoFn01(__ctx) {
       }
     }
 
-  return { mapPage, cleanTitle, cleanContent, notFound, forbidden, columns, findPage, listRows, metaRows, requireRead, requireWrite, getPage, listPages, createPage };
+  return {
+    mapPage, projectPage, cleanTitle, cleanContent, notFound, forbidden, columns, findPage, findPageRows, listRows,
+    metaRows, requireRead, requireWrite, lockAndRequireWrite, getPage, listPages, createPage,
+  };
 }
 
 module.exports = { installPagesRepoFn01 };

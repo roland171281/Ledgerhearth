@@ -71,7 +71,19 @@ function nameTakenError() {
   return new HttpError(409, ERROR_CODES.PROJECT_NAME_TAKEN, 'Ein aktives Projekt mit diesem Namen existiert bereits');
 }
 
-function createProjectRepo(db, { journal = null, access, links = null }) {
+/**
+ * Creates project repository methods backed by the shared project policy.
+ * @param {object} db Query and transaction capable database handle.
+ * @param {{journal?: object|null, access: object, links?: object|null}} dependencies Repository collaborators.
+ * @returns {object} Project, lifecycle, and membership repository methods.
+ * @throws {TypeError} When required shared authorization policy methods are missing.
+ */
+function createProjectRepo(db, { journal = null, access, links = null } = {}) {
+  if (typeof access?.authorize !== 'function' || typeof access?.projectCapabilities !== 'function' ||
+      typeof access?.roleFor !== 'function' || typeof access?.membersFor !== 'function' ||
+      typeof access?.lockProjectTx !== 'function') {
+    throw new TypeError('Project repository requires the complete shared authorization policy.');
+  }
   const __ctx = {
     db,
     journal,

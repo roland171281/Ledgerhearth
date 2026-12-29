@@ -93,7 +93,7 @@ export function installTaskFn03(__ctx) {
     __ctx.overlayDom.projectSelect && __ctx.overlayDom.projectSelect.update();
     if (__ctx.overlayDom.ownerField) {
       const p = (__ctx.getData().projects || []).find((x) => x.id === t.projectId);
-      const show = !!p && (p.members || []).length > 1;
+      const show = !!t.capabilities?.transfer && !!p && (p.members || []).length > 1;
       __ctx.overlayDom.ownerField.hidden = !show;
       if (show) __ctx.overlayDom.ownerSelect && __ctx.overlayDom.ownerSelect.update();
     }

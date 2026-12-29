@@ -6,8 +6,17 @@
 
 function installAdminRoutesFn01(__ctx) {
   
-    function assertAdmin(session) {
-      if (!session || session.authType !== 'cookie' || session.user.role !== 'admin') {
+    async function assertAdmin(session, userId) {
+      return assertSystemAction(session, userId, 'system.admin.access');
+    }
+
+    async function assertSystemAction(session, userId, action) {
+      const allowed = await __ctx.policy.authorize(null, {
+        userId, action,
+        resource: { type: 'system', id: 'admin' },
+        authType: session?.authType, actorRole: session?.user?.role,
+      });
+      if (!allowed) {
         throw new __ctx.HttpError(403, __ctx.ERROR_CODES.FORBIDDEN, 'Administratorrechte erforderlich');
       }
     }
@@ -65,7 +74,7 @@ function installAdminRoutesFn01(__ctx) {
       }
     }
 
-  return { assertAdmin, assertNotSelf, audit, assertBackupRequest, assertUpgradeRequest };
+  return { assertAdmin, assertSystemAction, assertNotSelf, audit, assertBackupRequest, assertUpgradeRequest };
 }
 
 module.exports = { installAdminRoutesFn01 };

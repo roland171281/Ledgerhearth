@@ -24,6 +24,17 @@ function installTaskRepoFn02(__ctx) {
       const tagList = __ctx.normTags(input.tags);
   
       await __ctx.db.transaction(async (tx) => {
+        if (input.id) {
+          await __ctx.lockTaskLifecycleTx(tx, id);
+          const retired = await tx.query(
+            "SELECT id FROM task_history WHERE task_id = $1 AND action = 'delete' LIMIT 1",
+            [id]
+          );
+          if (retired.rows[0]) {
+            throw new __ctx.HttpError(409, __ctx.ERROR_CODES.TASK_ID_RESERVED,
+              'Task ID belongs to a retained task lifecycle');
+          }
+        }
         // Only active, owned projects may receive a task (no-op without projectId;
         // legacy clients that never send projectId keep working unchanged).
         const projectId = await __ctx.assertAssignable(tx, userId, input.projectId);
@@ -34,15 +45,7 @@ function installTaskRepoFn02(__ctx) {
         );
         await __ctx.links?.syncSource(tx, { sourceType: 'task', sourceId: id, userId, content: note });
   
-        for (const raw of tagList) {
-          const canon = await __ctx.tags.ensureTag(tx, userId, raw);
-          if (canon) {
-            await tx.query(
-              'INSERT INTO task_tags (user_id, task_id, tag_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-              [userId, id, canon]
-            );
-          }
-        }
+        await __ctx.tags.replaceTaskLabels(tx, id, tagList);
   
         if (Array.isArray(input.subtasks)) {
           for (let i = 0; i < input.subtasks.length; i++) {
@@ -92,15 +95,37 @@ function installTaskRepoFn02(__ctx) {
       const state = await __ctx.getState(userId);
       return state.tasks.find((t) => t.id === taskId) || null;
     }
+
+    async function assertActiveProjectOwner(q, projectId, ownerId) {
+      const result = await q.query(
+        `SELECT 1
+         FROM projects p
+         JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $2
+         JOIN users u ON u.id = pm.user_id
+         WHERE p.id = $1 AND p.status = 'active'
+           AND u.is_active = TRUE AND u.deleted_at IS NULL`,
+        [projectId, ownerId]
+      );
+      if (!result.rows[0]) {
+        throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR,
+          'Task owner must be an active member of an active destination project');
+      }
+    }
   
   
   
     async function updateTask(userId, taskId, patch = {}, actor = 'system') {
       let transferredOwner = null;
+      let changedProjectAssociation = false;
       return __ctx.db.transaction(async (tx) => {
-        if (!(await __ctx.access.canEditTask(tx, userId, taskId))) return null;
+        await __ctx.lockTaskAccessTx(tx, taskId, patch.projectId);
+        if (!(await __ctx.access.authorize(tx, {
+          userId, action: 'task.edit', resource: { type: 'task', id: taskId },
+        }))) return null;
         const oldSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
         if (!oldSnap) return null;
+        const task = await __ctx.access.taskRow(tx, taskId);
+        const currentOwnerId = task.owner_id || task.user_id;
   
         const sets = ['updated_at = NOW()'];
         const vals = [];
@@ -118,28 +143,58 @@ function installTaskRepoFn02(__ctx) {
         if (patch.completedAt !== undefined) addSet('completed_at', patch.completedAt || null);
         if (patch.waitingFor !== undefined) addSet('waiting_for', String(patch.waitingFor));
         if (patch.due !== undefined) addSet('due', String(patch.due));
-        if (patch.note !== undefined) addSet('note', String(patch.note));
+        if (patch.note !== undefined) {
+          const submitted = String(patch.note);
+          const restored = __ctx.preservation?.restore(
+            userId, `task:${taskId}:note`, submitted, patch.notePreservationToken
+          );
+          addSet('note', typeof restored === 'string' ? restored : submitted);
+        }
         if (patch.priority !== undefined) addSet('priority', __ctx.clampPriority(patch.priority));
         if (patch.prevList !== undefined) addSet('prev_list', patch.prevList ? String(patch.prevList) : null);
         if (patch.projectId !== undefined) {
-          // null clears the assignment; a value must be an active editable project.
-          addSet('project_id', await __ctx.assertAssignable(tx, userId, patch.projectId));
+          const requestedProjectId = patch.projectId ? String(patch.projectId) : null;
+          if (requestedProjectId !== (task.project_id || null)) {
+            changedProjectAssociation = true;
+            const action = requestedProjectId ? 'task.move' : 'task.detach';
+            const allowed = await __ctx.access.authorize(tx, {
+              userId, action, resource: { type: 'task', id: taskId },
+            });
+            if (!allowed) {
+              if (!requestedProjectId) {
+                throw new __ctx.HttpError(403, __ctx.ERROR_CODES.FORBIDDEN,
+                  'Only the task owner may detach a project task');
+              }
+              return null;
+            }
+            // Validate only a changed association; unchanged legacy projects remain editable.
+            const projectId = await __ctx.assertAssignable(tx, userId, requestedProjectId);
+            addSet('project_id', projectId);
+          }
         }
         if (patch.ownerId !== undefined) {
-          if (!(await __ctx.access.canTransferTask(tx, userId, taskId))) {
+          const nextOwner = patch.ownerId ? String(patch.ownerId) : null;
+          const action = nextOwner ? 'task.transfer' : 'task.owner.clear';
+          if (!(await __ctx.access.authorize(tx, {
+            userId, action, resource: { type: 'task', id: taskId },
+          }))) {
             throw new __ctx.HttpError(403, __ctx.ERROR_CODES.PROJECT_FORBIDDEN, 'Keine Berechtigung zum Übertragen dieser Aufgabe');
           }
-          const task = await __ctx.access.taskRow(tx, taskId);
-          const nextOwner = patch.ownerId ? String(patch.ownerId) : null;
-          if (task.project_id) {
-            if (!nextOwner) throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Projektaufgaben brauchen einen Owner');
-            const role = await __ctx.access.roleFor(tx, nextOwner, task.project_id);
-            if (role !== 'owner' && role !== 'editor') {
-              throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR, 'Neuer Owner muss Owner oder Editor im Projekt sein');
-            }
+          const finalProjectId = patch.projectId !== undefined
+            ? (patch.projectId ? String(patch.projectId) : null) : task.project_id;
+          const finalOwnerId = nextOwner || task.user_id;
+          if (!finalProjectId && finalOwnerId !== currentOwnerId) {
+            throw new __ctx.HttpError(400, __ctx.ERROR_CODES.VALIDATION_ERROR,
+              'Detached tasks cannot be transferred to another owner');
           }
+          if (finalProjectId) await assertActiveProjectOwner(tx, finalProjectId, finalOwnerId);
           addSet('owner_id', nextOwner);
           if (nextOwner) transferredOwner = nextOwner;
+        }
+
+        if (changedProjectAssociation && patch.ownerId === undefined) {
+          const finalProjectId = patch.projectId ? String(patch.projectId) : null;
+          if (finalProjectId) await assertActiveProjectOwner(tx, finalProjectId, currentOwnerId);
         }
   
         if (sets.length > 1) {
@@ -151,18 +206,7 @@ function installTaskRepoFn02(__ctx) {
         }
   
         if (patch.tags !== undefined) {
-          const task = await __ctx.access.taskRow(tx, taskId);
-          const dataOwner = task.owner_id || task.user_id;
-          await tx.query('DELETE FROM task_tags WHERE user_id = $1 AND task_id = $2', [dataOwner, taskId]);
-          for (const raw of __ctx.normTags(patch.tags)) {
-            const canon = await __ctx.tags.ensureTag(tx, dataOwner, raw);
-            if (canon) {
-              await tx.query(
-                'INSERT INTO task_tags (user_id, task_id, tag_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
-                [dataOwner, taskId, canon]
-              );
-            }
-          }
+          await __ctx.tags.replaceTaskLabels(tx, taskId, __ctx.normTags(patch.tags));
         }
   
         if (patch.note !== undefined) {
@@ -176,9 +220,13 @@ function installTaskRepoFn02(__ctx) {
         await __ctx.history.recordHistoryTx(tx, { userId, taskId, actor, action: 'update', oldSnap, newSnap });
   
         return transferredOwner ? { id: taskId, ownerId: transferredOwner, ok: true } : taskId;
-      }).then((result) => {
+      }).then(async (result) => {
         if (!result) return null;
-        if (typeof result === 'string') return __ctx.getTaskById(userId, result);
+        if (typeof result === 'string') {
+          const task = await __ctx.getTaskById(userId, result);
+          if (!task && changedProjectAssociation) return { id: taskId, ok: true };
+          return task;
+        }
         return result;
       });
     }
@@ -187,7 +235,10 @@ function installTaskRepoFn02(__ctx) {
   
     async function deleteTask(userId, taskId, actor = 'system') {
       return __ctx.db.transaction(async (tx) => {
-        if (!(await __ctx.access.canDeleteTask(tx, userId, taskId))) return false;
+        await __ctx.lockTaskAccessTx(tx, taskId);
+        if (!(await __ctx.access.authorize(tx, {
+          userId, action: 'task.delete', resource: { type: 'task', id: taskId },
+        }))) return false;
         const oldSnap = await __ctx.history.buildTaskSnapshotTx(tx, userId, taskId);
         if (!oldSnap) return false;
         const r = await tx.query('DELETE FROM tasks WHERE id = $1', [taskId]);

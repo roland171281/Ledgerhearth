@@ -13,6 +13,7 @@ const {
   markdownToDoc,
   emptyDoc,
 } = require('../services/documents');
+const { createHistoryDocumentProjector } = require('./history-document-projection');
 
 /**
  * Generic owner-scoped page collection.
@@ -26,7 +27,7 @@ const {
  * rejected with 409 `REVISION_CONFLICT` (including the current revision).
  *
  * - `table` / `ownerColumn` are trusted identifiers supplied at construction.
- * - `resolveAccess(q, userId, ownerId)` returns `{ read, write }` or null.
+ * - `access` supplies project-page actions, membership predicates, and project locking.
  * - `onChange(q, { userId, ownerId, actor, before, after })` optionally records
  *   the page metadata change (id + title) in a transaction.
  */
@@ -90,21 +91,31 @@ function parseDocInput(input) {
   return { provided: false, doc: null };
 }
 
+/**
+ * Creates a page repository with centralized read and write authorization.
+ * @param {object} db Query-capable database handle.
+ * @param {{table: string, ownerColumn: string, access: {authorize: Function, lockProjectTx: Function, projectMembershipPredicate: Function}}} options Repository configuration.
+ * @returns {object} Authorized page repository methods.
+ * @throws {TypeError} When shared project authorization or locking is incomplete.
+ */
 function createPagesRepo(db, {
   table,
   ownerColumn,
-  resolveAccess,
+  access,
   onChange = null,
   links = null,
+  preservation = null,
   notFoundMessage = 'Nicht gefunden',
 } = {}) {
   const __ctx = {
     db,
     table,
     ownerColumn,
-    resolveAccess,
+    access,
     onChange,
     links,
+    preservation,
+    projectNote: createHistoryDocumentProjector(links, preservation).projectNote,
     notFoundMessage,
     assertIdent,
     parseStoredDoc,

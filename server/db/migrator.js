@@ -12,7 +12,7 @@ const LEGACY_MARKERS = {
 
 function listMigrationFiles() {
   return fs.readdirSync(MIGRATIONS_DIR)
-    .filter((f) => /^\d+_.*\.sql$/i.test(f))
+    .filter((f) => /^\d+_.*\.(?:sql|js)$/i.test(f))
     .sort();
 }
 
@@ -32,11 +32,11 @@ function latestSchemaVersion() {
 /** Latest migration id shipped with this app, e.g. "008_app_meta". */
 function latestSchemaVersionId() {
   const files = listMigrationFiles();
-  return files.length ? files[files.length - 1].replace(/\.sql$/i, '') : null;
+  return files.length ? files[files.length - 1].replace(/\.(?:sql|js)$/i, '') : null;
 }
 
 /**
- * Applies numbered SQL migrations in `server/db/migrations/*.sql` idempotently,
+ * Applies numbered SQL and JavaScript migrations in `server/db/migrations/` idempotently,
  * recording applied IDs in `schema_migrations`.
  *
  * Each migration and its marker insert run inside one transaction, so a
@@ -66,7 +66,7 @@ async function runMigrations({ transaction, query }) {
   }
 
   for (const file of files) {
-    const id = file.replace(/\.sql$/i, '');
+    const id = file.replace(/\.(?:sql|js)$/i, '');
     if (applied.has(id)) continue;
 
     const legacy = LEGACY_MARKERS[id];
@@ -76,9 +76,14 @@ async function runMigrations({ transaction, query }) {
       continue;
     }
 
-    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8');
+    const migrationPath = path.join(MIGRATIONS_DIR, file);
     await transaction(async (tx) => {
-      await tx.exec(sql);
+      if (/\.js$/i.test(file)) {
+        const migrate = require(migrationPath);
+        await migrate(tx);
+      } else {
+        await tx.exec(fs.readFileSync(migrationPath, 'utf8'));
+      }
       await tx.query('INSERT INTO schema_migrations (id) VALUES ($1) ON CONFLICT DO NOTHING', [id]);
     });
     applied.add(id);

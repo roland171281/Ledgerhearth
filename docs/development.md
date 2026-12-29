@@ -65,6 +65,8 @@ Route order matters: public auth routes run before authentication; all other
 ## Backend: add a migration
 
 Migrations live in `server/db/migrations/` and are applied in filename order.
+They may be SQL files or JavaScript modules when a data migration needs to
+transform stored content with application code.
 
 ```text
 006_my_change.sql
@@ -77,6 +79,27 @@ Requirements:
 - Update the expected migration list/count in
   `tests/db.migrator.test.js`.
 - Test a fresh database and a restart/upgrade path.
+
+## Repair projects without an active owner
+
+Before enabling the active-owner safeguard on an existing installation, take a
+database backup and run `npm run remediate-project-owners -- --check` with the
+production PostgreSQL `DATABASE_URL`. The check is read-only and exits with
+status 1 while any project lacks an active owner. A database operator must
+choose an active user and explicitly assign that user for each listed project:
+
+```sh
+npm run remediate-project-owners -- --assign <projectId> <userId> \
+  --operator "operator name" --change-reference "release ticket"
+```
+
+The command takes the same user advisory lock used by account and membership
+changes, locks the project, confirms there is still no active owner, assigns
+the selected active user, and writes a `project.owner.remediation` audit entry
+in one transaction. It requires `DATABASE_URL`; it cannot fall back to PGlite
+or grant an application administrator new runtime data access. Run `--check`
+again after the assignments and retain the audit entries with the deployment
+record.
 
 ## Testing
 
@@ -106,21 +129,65 @@ can hang in some environments. Use `--verbose` for full TAP output.
 
 `npm run test:coverage` runs the complete test runner and desktop smoke test,
 then writes combined V8 coverage reports to `coverage/` (text summary, HTML,
-and LCOV). CI uploads these reports as a private seven-day artifact; coverage
-percentages do not fail the build. C8 collects server, MCP, desktop, script,
-and frontend modules; desktop smoke runs inside the same C8 process, and the
-shared Playwright helper adds Chromium coverage for first-party `public/js/`
-modules. Playwright notes that coverage can still
+and LCOV). CI uploads these reports as a seven-day artifact, with access
+controlled by the repository's visibility and permissions. C8 collects
+server, MCP, desktop, script, and frontend modules; desktop smoke runs inside
+the same C8 process, and the shared Playwright helper adds Chromium coverage
+for first-party `public/js/` modules. Playwright notes that coverage can still
 reset during navigation even when reset is disabled, so browser figures may
 undercount scripts across full page navigations. Vendor code and tests are
-excluded, and `all` includes unvisited application modules in the report.
-Open `coverage/index.html` for file-level details. The first run is a baseline:
-no percentage threshold is enforced until the team has reviewed the measured
-scope and current coverage.
+excluded, and `all` includes unvisited application modules in the report. The
+coverage command requires Node.js 22 or newer on `PATH`; set `NODE_BIN` to an
+explicit Node executable when it is installed elsewhere.
+Open `coverage/index.html` for the whole-application report and
+`coverage/authorization/index.html` for the focused report. The `files` list
+in `scripts/authorization-coverage-manifest.json` is the strict metric scope:
+each listed file must reach 100% statements, branches, functions, and lines.
+This is full-file coverage of auth-relevant modules, so ordinary business
+branches in a listed module count too. Mixed files stay outside that metric
+list when non-authorization branches would make its scope misleading.
+`semanticChecks` is a reviewed map from other auth-relevant source files to
+test suites and rationale. Entries may also list named allow/deny cases; the
+checker matches each case to a quoted `test(...)` declaration in the mapped
+test files, but does not parse JavaScript to prove a declaration is active (a
+declaration inside a block comment can match), inspect assertions, or prove
+that every authorization decision has a case or 100% coverage. It verifies
+the map against the reviewed source inventory, file existence, and suite
+entries that the full runner actually executes. The test `semantic authorization
+inventory includes every reviewed decision source and its suites` protects
+the inventory from accidental removal.
+
+Keep the C8 `include` list equal to the manifest `files` list. Exclusions are
+forbidden in the focused config, and its extension and output paths are checked
+explicitly. The checker rejects missing, duplicate, or unexecuted manifest
+records and requires full line execution in LCOV before the native C8 threshold
+check runs. The focused run reads the same `coverage/tmp` data as the full run
+and writes HTML and LCOV into `coverage/authorization/`. Unit tests exercise
+the real C8 report threshold with an unvisited file, an uncovered branch, and a
+fully covered control case. The whole-application aggregate remains
+informational and has no percentage threshold. A separate PostgreSQL 17 CI
+service runs three authorization PostgreSQL suites, including first-admin setup
+serialization against other user creation, task deletion and work-log writes,
+project-member revocation including task creation, editor-role demotion, project-time association, and
+project- and task-bound attachment uploads, opposing project moves, and last-owner
+invariants under real lock contention.
+Its coverage data is collected into the shared `coverage/tmp` directory used
+by both reports; it adds no files to the twelve-file focused include list. The
+operator-only owner remediation module is part of that strict metric list.
+Local runs skip the PostgreSQL suite when `AUTHORIZATION_DATABASE_URL` is
+unset; CI fails with a clear assertion if the variable is missing. Set it to a
+PostgreSQL 17 database to run it locally.
+The authorization matrix index records the exhaustive system/project/task
+policy-action tests and route-level allow/deny evidence in
+[Central Authorization Policy Matrix](authorization-policy-matrix.md). The
+local full gate passed on 2026-12-28. PostgreSQL 17 contention execution and
+the GitHub required-status-check setting remain external completion gates;
+lifecycle persistence and compatibility work stays in the linked follow-up
+ticket.
 
 Remote MCP is covered by `tests/mcp.http.test.js` (Streamable HTTP handshake,
-tools, per-user isolation, revoked tokens). Local stdio MCP remains covered by
-`tests/mcp.test.js`.
+tools, per-user isolation, revoked tokens). Local stdio MCP is covered by
+`tests/mcp.test.js` and `tests/mcp.projects.test.js` (per-user isolation).
 
 ### Regression coverage
 

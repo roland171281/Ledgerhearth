@@ -15,21 +15,17 @@ export function createAppData(__ctx) {
   }
   
   /* ----- Tag management ----- */
-  // Tag registry: known tags persist even when no task uses them anymore
-  function registerTags(tags) {
-    for (const g of tags || []) {
-      if (!g) continue;
-      if (!__ctx.data.tags.some((x) => x.toLowerCase() === g.toLowerCase())) __ctx.data.tags.push(g);
-    }
-  }
-  
   function allTagCounts() {
     const map = new Map();
-    for (const g of __ctx.data.tags || []) map.set(g, 0);
+    for (const tag of __ctx.data.tags || []) map.set(tag.toLowerCase(), { tag, count: 0, registered: true });
     for (const t of __ctx.data.tasks) {
-      for (const g of t.tags || []) map.set(g, (map.get(g) || 0) + 1);
+      for (const tag of t.tags || []) {
+        const key = tag.toLowerCase();
+        const current = map.get(key) || { tag, count: 0, registered: false };
+        map.set(key, { ...current, count: current.count + 1 });
+      }
     }
-    return [...map.entries()].map(([tag, count]) => ({ tag, count }))
+    return [...map.values()]
       .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   }
   
@@ -51,7 +47,6 @@ export function createAppData(__ctx) {
     if (!__ctx.data.days) __ctx.data.days = {};
     if (!__ctx.data.tags) __ctx.data.tags = [];
     if (!__ctx.data.projects) __ctx.data.projects = []; // older server without projects
-    for (const t of __ctx.data.tasks) registerTags(t.tags);
     for (const t of __ctx.data.tasks) {
       if (t.working) {
         t.prevList = t.list === 'working' ? (t.prevList || 'backlog') : t.list;
@@ -65,5 +60,5 @@ export function createAppData(__ctx) {
     }
   }
 
-  return { matchesSearch, registerTags, allTagCounts, loadVersionLine, loadAllData };
+  return { matchesSearch, allTagCounts, loadVersionLine, loadAllData };
 }

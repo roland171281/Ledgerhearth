@@ -13,7 +13,7 @@ export function runBuildInit01(__ctx, __lc) {
       __lc.root.id = 'overlay-root';
   
   
-      __lc.root.className = 'overlay-backdrop' + (__lc.t.accessRole === 'viewer' ? ' task-read-only' : '');
+      __lc.root.className = 'overlay-backdrop' + (__lc.t.capabilities?.edit ? '' : ' task-read-only');
   
   
       __lc.root.innerHTML = `
@@ -100,6 +100,7 @@ export function runBuildInit01(__ctx, __lc) {
           __ctx.render();
         }, __ctx.tr('Löschen'));
       };
+      __lc.root.querySelector('#ov-del').hidden = !__lc.t.capabilities?.delete;
   
   
     

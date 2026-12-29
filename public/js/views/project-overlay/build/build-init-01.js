@@ -13,7 +13,7 @@ export function runBuildInit01(__ctx, __lc) {
         __lc.root.id = 'project-overlay-root';
   
   
-        __lc.root.className = 'overlay-backdrop project-backdrop' + (__lc.project.role === 'viewer' ? ' project-read-only' : '');
+        __lc.root.className = 'overlay-backdrop project-backdrop' + (__lc.project.capabilities?.editTasks ? '' : ' project-read-only');
   
   
         __lc.root.innerHTML = `
@@ -32,7 +32,7 @@ export function runBuildInit01(__ctx, __lc) {
               <details class="project-more">
                 <summary title="${__ctx.tr('Mehr')}" aria-label="${__ctx.tr('Mehr')}">⋯</summary>
                 <div class="project-more-menu">
-                  ${__lc.project.role === 'owner' ? `<button type="button" class="project-share-btn" data-testid="project-share">${__ctx.tr('Teilen')}</button>` : ''}
+                  ${__lc.project.capabilities?.manage ? `<button type="button" class="project-share-btn" data-testid="project-share">${__ctx.tr('Teilen')}</button>` : ''}
                   <button type="button" class="project-archive-btn" data-testid="project-archive">${__ctx.tr('Archivieren')}</button>
                   <button type="button" class="danger-btn" data-testid="project-delete">${__ctx.tr('Löschen')}</button>
                 </div>

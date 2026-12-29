@@ -5,6 +5,79 @@ const assert = require('node:assert/strict');
 
 const { startTestServer, createCookieClient } = require('./helpers/test-server');
 
+test('Auth matrix: unauthenticated REST denial has stable shape and no task side effect', async () => {
+  const srv = await startTestServer();
+  try {
+    const response = await fetch(srv.baseUrl + '/api/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Denied task' }),
+    });
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).code, 'AUTH_REQUIRED');
+    const tasks = await srv.db.query('SELECT COUNT(*)::int AS count FROM tasks');
+    assert.equal(Number(tasks.rows[0].count), 0);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('Auth matrix: protected REST methods require authentication before lookup', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const requests = [
+    ['GET', '/api/state'], ['GET', '/api/events'],
+    ['GET', '/api/projects'], ['POST', '/api/projects'], ['GET', '/api/projects/missing'],
+    ['PATCH', '/api/projects/missing'], ['DELETE', '/api/projects/missing'],
+    ['POST', '/api/projects/missing/complete'], ['POST', '/api/projects/missing/reopen'],
+    ['POST', '/api/projects/missing/archive'], ['GET', '/api/projects/missing/history'],
+    ['POST', '/api/projects/missing/comments'], ['PATCH', '/api/project-comments/missing'],
+    ['DELETE', '/api/project-comments/missing'], ['GET', '/api/projects/missing/members'],
+    ['GET', '/api/projects/missing/share-candidates'], ['POST', '/api/projects/missing/members'],
+    ['PATCH', '/api/projects/missing/members/member'], ['DELETE', '/api/projects/missing/members/member'],
+    ['GET', '/api/projects/missing/pages'], ['POST', '/api/projects/missing/pages'],
+    ['PATCH', '/api/projects/missing/pages/order'], ['GET', '/api/project-pages/missing'],
+    ['PATCH', '/api/project-pages/missing'], ['DELETE', '/api/project-pages/missing'],
+    ['POST', '/api/tasks'], ['GET', '/api/tasks/missing'], ['PATCH', '/api/tasks/missing'],
+    ['DELETE', '/api/tasks/missing'], ['POST', '/api/tasks/missing/subtasks'],
+    ['PUT', '/api/tasks/missing/subtasks/reorder'], ['PATCH', '/api/subtasks/missing'],
+    ['DELETE', '/api/subtasks/missing'], ['POST', '/api/tasks/missing/comments'],
+    ['PATCH', '/api/comments/missing'], ['DELETE', '/api/comments/missing'],
+    ['PUT', '/api/tasks/missing/work/2026-12-28'], ['DELETE', '/api/tasks/missing/work/2026-12-28'],
+    ['GET', '/api/tasks/missing/history'], ['POST', '/api/tasks/missing/restore'],
+    ['GET', '/api/trash'], ['DELETE', '/api/trash/missing'],
+    ['PUT', '/api/days/2026-12-28/notes'], ['POST', '/api/days/2026-12-28/extras'],
+    ['PATCH', '/api/extras/missing'], ['DELETE', '/api/extras/missing'],
+    ['POST', '/api/attachments'], ['GET', '/api/attachments/missing'],
+    ['GET', '/api/search?q=private'], ['GET', '/api/link-targets?types=task'],
+    ['GET', '/api/link-targets/resolve?type=task&id=missing'],
+    ['GET', '/api/links/backlinks?toType=task&toId=missing'], ['GET', '/api/links?fromType=task&fromId=missing'],
+    ['POST', '/api/tags'], ['PATCH', '/api/tags/missing'], ['DELETE', '/api/tags/missing'],
+    ['GET', '/api/admin/users'], ['POST', '/api/admin/users'], ['PATCH', '/api/admin/users/missing'],
+    ['POST', '/api/admin/users/missing/password-reset'], ['POST', '/api/admin/users/missing/sessions/revoke'],
+    ['GET', '/api/admin/users/missing/tokens'], ['POST', '/api/admin/users/missing/tokens/revoke'],
+    ['DELETE', '/api/admin/users/missing'], ['GET', '/api/admin/audit'], ['GET', '/api/admin/system'],
+    ['PATCH', '/api/admin/system/settings'], ['POST', '/api/admin/system/backup'],
+    ['GET', '/api/admin/system/backup'], ['POST', '/api/admin/system/upgrade'],
+    ['GET', '/api/admin/system/upgrade'], ['POST', '/api/admin/system/update-check'],
+    ['POST', '/api/auth/password'], ['POST', '/api/auth/logout-all'],
+    ['PATCH', '/api/auth/preferences'], ['GET', '/api/auth/tokens'], ['POST', '/api/auth/tokens'],
+    ['DELETE', '/api/auth/tokens/missing'],
+  ];
+  for (const [method, path] of requests) {
+    const body = ['POST', 'PATCH', 'PUT'].includes(method) ? '{}' : undefined;
+    const response = await fetch(srv.baseUrl + path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body,
+    });
+    assert.equal(response.status, 401, `${method} ${path}`);
+    assert.equal((await response.json()).code, 'AUTH_REQUIRED', `${method} ${path}`);
+  }
+  assert.equal((await fetch(srv.baseUrl + '/healthz')).status, 200);
+  assert.equal((await fetch(srv.baseUrl + '/api/version')).status, 200);
+});
+
 test('Auth: initial setup, session, login, logout, password change, error cases', async () => {
   // This test covers the full auth lifecycle because almost all protected
   // features depend on session/auth working correctly and securely.

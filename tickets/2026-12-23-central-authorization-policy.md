@@ -1,103 +1,76 @@
-# Central Authorization Policy and Consistent Resource Permissions
+# Central Authorization Policy and Enforced Resource Permissions
 
-Status: DRAFT (2026-12-23) — audit findings captured; policy decisions and implementation phases need review.
+Status: DONE — the system/project/task policy-function matrix, current-document typed-link projections, actor/resource-bound preservation tokens, and the identified PostgreSQL deactivation/ownership-transfer races are implemented. The PostgreSQL 17 authorization races and aggregate strict coverage pass locally and in CI run `52483579956`. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
 Related: [Workspace & Policy Foundation](2026-12-18-workspace-policy-foundation.md).
 
 ## Problem
 
-Authorization is split across `server/services/project-access.js`, route handlers, repositories, SQL predicates, and frontend role checks. Similar operations can consequently apply different rules to the same resource.
-
-The concrete image-upload failure exposed this mismatch. The task `Klaus will FEMFAT BETA` is owned by Roland and belongs to project `test`, where Roland is a viewer. The task policy resolves Roland as the task owner, so task-note editing is allowed. The attachment route originally checked only the project role and rejected the image upload. A targeted fix now passes `taskId` and permits upload to an editable task in that project, but the wider policy audit found that this exception is not yet a unified authorization model.
-
-Audit report: `/tmp/hosting-auth-audit-task_780ed762590f.md` (read-only audit by Terra, 2026-12-23).
+Authorization decisions are still split across policy services, routes, repositories, SQL predicates, and frontend role checks. This makes the same actor/resource/action combination vulnerable to inconsistent behavior and makes policy changes expensive to review.
 
 ## Goal
 
-Establish one server-side authorization policy as the source of truth for resource access. Routes, stores, repositories, search, links, and MCP-facing APIs must use the same policy decisions for the same actor, action, and resource.
+Keep one mandatory server-side policy as the source of truth for access decisions. Every protected operation should use a named action and resource, apply the same disclosure/error contract, and evaluate authorization atomically with protected mutations where practical. The UI may display server-provided capabilities; it is never a security boundary.
 
-Keep authorization decisions close to the data operation: resource lookup, permission evaluation, and mutation should happen atomically where practical. The frontend may receive capabilities for presentation, but never acts as a security boundary.
+## Scope
 
-## Audit Findings
+- Define and maintain the actor/action/resource contract in the shared policy service.
+- Require policy dependencies at repository construction; remove permissive access fallbacks.
+- Route protected REST, store, repository, search, link, state, MCP and desktop-facing server operations through the same decisions or approved shared SQL predicates.
+- Preserve the accepted distinction between task-owner rights and project-wide rights.
+- Use the documented 401/403/404/400 behavior consistently, including no domain side effects on denial.
+- Serialize revocation-sensitive writes using the documented lock order and prove relevant PostgreSQL contention cases.
+- Return policy-derived capabilities to clients and remove conflicting frontend role inference.
+- Keep named tests and focused coverage mapped to the policy decisions they exercise.
 
-1. **Task restore can expose or alter personal work logs.** Restore selects history snapshots by task and revision, although revisions are actor-local and may collide. It can restore another actor's `workDays`/`workHours`, disclose them, and assign those values to the restoring user. A task owner who is a project viewer can also have the project association cleared during restore.
-2. **Task owner and project changes do not validate the final state together.** Owner eligibility can be checked against the old project rather than the destination. Moving an assigned task can leave its owner outside the destination project; detached tasks may allow an arbitrary existing user as owner.
-3. **Comment update/delete can outlive access.** Existing comment authors may still edit or delete comments after demotion or removal because those operations check authorship without consistently checking current access to the parent task or project.
-4. **Attachment scope is ambiguous and inconsistent.** The current task upload exception is conditional on project-viewer role and a matching editable task. It does not persist `taskId`, so the resulting attachment is project-wide. Project editors can submit an invalid or mismatched task ID. Upload and download behavior also differs for task owners without current project membership, and authorization is checked separately from insertion.
-5. **UI and backend capabilities differ.** Some UI controls disable actions the backend allows, or offer recipients the backend rejects. Project descriptions/pages and task notes also use different role rules; this must be explicit and consistent with policy.
-6. **Checks are duplicated or only enforced at routes.** Examples include state/search/link SQL predicates, project repository role checks, page access resolution, comment and attachment repositories, and history/work-log store methods that assume the route already authorized the request. Optional access dependencies in subtask/comment repositories can also produce unsafe fallback behavior if instantiated incorrectly.
-7. **History visibility needs a defined policy.** Current readers may see revisions from before they gained access. Search/backlinks use current access checks, but can include project metadata with an owned task whose project is no longer readable. Project member role changes/removals also have non-atomic last-owner checks.
+Detailed storage, migration, history, attachment-cache and trash-lifecycle requirements remain in the decision reference and are tracked separately in [Authorization lifecycle and compatibility follow-ups](2026-12-27-authorization-lifecycle-compatibility.md).
 
-## Proposed Policy Model
+## Implemented slices
 
-Add a mandatory injected policy service, building on `project-access.js` rather than maintaining parallel role logic. Define permissions in terms of actor, action, and resource, for example:
+These commits are completed work and must not be reopened without a new defect or policy decision:
 
-```js
-authorize(tx, {
-  userId,
-  action: 'task.edit',
-  resource: { type: 'task', id: taskId },
-});
-```
+- `b7e1766`: project capabilities derived from shared policy; resource-free SSE refresh events and revocation closure were subsequently hardened.
+- `13a5eaa`, `43b240d`: project lifecycle and member-management policy checks, locks, and API/PostgreSQL coverage.
+- `9773350`, `75dae19`, `54e6811`: task owner/project invariants and membership-race handling.
+- `3a1e0d3`, `b7c7e73`: active project-owner safeguard and audited operator remediation.
+- `70db231`, `79ac23f`, `f8fc56e`: actor-scoped work-log policy actions and tests.
+- `bbb36ca`, `744b09f`: project deletion preserves personal day extras; live restore ownership and no-side-effect checks.
+- `272fbb2`: first-admin setup and automatic CLI admin-role selection serialize with user creation.
+- Task comment create, update and delete now use distinct policy actions while preserving task-owner/editor access, author-only mutation, and parent-lock checks.
+- Task editor read-only presentation now uses task capabilities computed from the shared policy, including the distinction between project-owner rights and actual task ownership.
+- Task and project comment reads now have explicit policy actions and capability fields, alongside their separate create/update/delete decisions.
+- Subtask create, update, delete and reorder now use distinct task-scoped policy actions while preserving the task write role matrix and parent-lock checks.
+- Task assignment now names move, detach, transfer and owner-clear policy actions separately; returned task capabilities and overlay controls follow the corresponding server decisions.
+- Work-log route preflight now uses the server-derived `worklog` capability; task role labels stay internal to capability calculation.
+- Admin route access now delegates its cookie-and-admin-role decision to the shared policy as `system.admin.access`.
+- Project page reads now use an explicit membership policy action and a `readPages` capability, including state projection.
+- Project page repositories now require the shared policy and lock service directly for `project.pages.read` and `project.pages.write` decisions.
+- Task history reads now enforce `task.history.read` at the repository boundary as well as through the REST route, under lifecycle and project locks shared with membership revocation.
+- Live task-history restore now uses the owner-only `task.history.restore` action; its returned capability gates restore controls in the task overlay.
+- Project-bound task creation and assignment now lock the destination before checking `project.read` and `project.editTasks` through the shared policy.
+- Owner-only project fields now check `project.manage` through the shared policy after confirming `project.read` under the project lock.
+- Project member management and share-candidate lookup now check `project.manage` through the shared policy after `project.read`.
+- Task update and deletion now dispatch the named `task.edit` and `task.delete` actions directly from the repository after lifecycle locking.
+- Link target resolution now requires the shared policy and explicitly authorizes task reads and project/page reads before returning target metadata.
+- Comment, subtask and diary repositories reject truthy but non-callable authorization or lock dependencies at construction.
+- The project repository now rejects incomplete shared-policy injection before exposing its protected methods.
+- System, project, and task policy actions now share an executable actor-role matrix; MCP and REST route-family boundary cases are registered in the strict inventory.
 
-The policy should resolve the resource and parent scope, return a stable capability set or throw a standard 403/404 `HttpError`, and support shared SQL predicates for bulk read paths. Resource-specific policy includes project, task, subtask, page, comment, history, work log, attachment, search, and link access.
+## Remaining work
 
-Keep the distinction between project permissions and task-owner permissions explicit. A project viewer who owns a task may edit that task if policy says so; that permission must not implicitly grant arbitrary project-wide writes. Attachments need a deliberate scope: personal, task-bound, project-wide, or page-bound, with download and revocation rules matching the chosen scope.
+1. Completed: deterministic PostgreSQL account-deactivation races cover task create/update/delete/transfer/restore, work-log and task-comment/subtask CRUD and reorder, page CRUD/reorder, project-comment CRUD, project description, project/task attachment upload, and project-time association in both lock orders. Restore versus ownership transfer is also checked in both orders. The suite asserts operation-specific results and persisted rows.
+2. Migration/backfill, legacy attachment-cache transition, and grandfathered lifecycle compatibility remain in the linked lifecycle follow-up; they are outside this ticket's central-policy matrix scope.
 
-## Decisions to Make
+## Acceptance criteria
 
-1. Should an attachment inserted in a task note be task-scoped, or visible to all project members? How should access change if the task owner or project membership changes?
-2. Can an owner who is a project viewer restore task revisions? If yes, must restore preserve the current project association and only restore that actor's personal work-log fields?
-3. Should task history show all prior revisions to every current reader, or should visibility follow access at the time of each revision?
-4. Which task owner/project transfer combinations are valid? Define the final-state rule for detached tasks, project moves, and owner transfers together.
-5. Which permissions should project editors have for project descriptions/pages and project-wide attachments? Align UI and API behavior.
-
-## Implementation Phases
-
-### Phase 1 — Policy Inventory and Contract
-
-- Enumerate every protected operation and current route/store/repository check.
-- Define the actor/action/resource matrix and the decisions above.
-- Define policy return types, error behavior, and shared SQL predicates.
-- Make access dependencies mandatory; remove permissive optional fallbacks.
-
-### Phase 2 — Central Policy Enforcement
-
-- Route store and service entry points through the policy service, not only HTTP handlers.
-- Put parent lookup, permission evaluation, and mutation in one transaction where feasible.
-- Replace duplicated checks in task/project/page/comment/history/attachment/work-log repositories.
-- Make search and link visibility use the same central predicate as direct reads.
-- Return capabilities to the frontend and remove conflicting role inference there.
-
-### Phase 3 — Data and History Safety
-
-- Enforce project/owner invariants against the final task state.
-- Bind attachments to the selected scope and enforce matching read, upload, download, and revocation rules.
-- Resolve history snapshot identity and protect actor-private work-log data on list and restore.
-- Make last-owner membership updates atomic.
-
-### Phase 4 — Regression Coverage and Migration Cleanup
-
-- Add cross-path parity tests for REST, store entry points, state, search, links, and MCP.
-- Remove obsolete role checks and document remaining intentional differences.
-
-## Tests
-
-- Project owner/editor/viewer and task-owner combinations for task note, subtask, assignment, delete, restore, and every image insertion route (file picker, paste/drop, screenshot).
-- Attachment tests for missing, invalid, cross-project, mismatched, and omitted `taskId`; verify upload and download after role changes, task transfer, and project removal.
-- Comment author after demotion/removal, and non-author editor/viewer behavior.
-- Restore tests with multiple actors and overlapping revision numbers; verify private work logs remain private and the project association is preserved.
-- Task move + owner transfer tests covering destination membership, detached tasks, and rejected final states.
-- Cross-path parity tests for API/store/state/search/backlinks/MCP and page authorization.
-- Concurrent membership changes cannot remove/demote all project owners.
-- UI capability tests match backend policy without relying on client-side controls for security.
-
-## Acceptance Criteria
-
-- [ ] One mandatory server-side policy defines access for each actor/action/resource combination.
-- [ ] Routes, stores, repositories, search, links, and MCP-facing operations use the same policy contract.
-- [ ] Resource lookup, authorization, and mutation cannot be split into a time-of-check/time-of-use gap for protected writes.
-- [ ] Task-specific permissions do not accidentally grant project-wide permissions.
-- [ ] History and work-log visibility/restore rules are explicit and covered by tests.
-- [ ] Ownership/project changes validate the final resource state.
-- [ ] UI capabilities reflect server policy; removing or bypassing UI controls cannot bypass authorization.
-- [ ] All audit findings are resolved or documented as accepted policy decisions with regression coverage.
+- [x] One mandatory server-side policy defines the applicable actor/action/resource decisions.
+- [x] Protected routes and store/repository entry points cannot bypass or silently omit that policy.
+- [x] Search, links, state, MCP and desktop-facing server paths return the same authorized projection as direct reads.
+- [x] Protected writes combine resource resolution, authorization and mutation under the documented locking rules.
+- [x] UI capabilities come from server policy and do not determine authorization.
+- [x] Every applicable central-policy actor × action × resource × state cell has a named, executed assertion at its designated layer, including denial response shape, persisted side effects, and non-disclosure checks. The policy-function matrix, revocation-race cells, and PostgreSQL contention assertions are covered by the named suites.
+- [x] Every authorization module in the reviewed strict coverage manifest has 100% statements, branches, functions, and lines; the manifest inventories the policy decision regions and maps them to named tests.
+- [x] The native C8 gate rejects an unvisited source and an uncovered branch; the focused and whole-application reports use the same fresh per-run data.
+- [x] Required deterministic PostgreSQL race tests prove real lock contention and assert final persisted state in both operation orders where both are applicable.
+- [x] PostgreSQL 17 authorization tests are a required CI merge check, fail if the configured database is absent or not PostgreSQL 17+, and do not silently fall back to PGlite. GitHub branch protection requires `Tests (Node 22 + Chrome)` on `main`; the job uses the PostgreSQL 17 service and sets `AUTHORIZATION_DATABASE_URL`. CI run `52483579956` passed on the completed race slice.
+- [x] Every original audit finding is resolved or explicitly documented as an accepted policy decision with regression coverage; no applicable case is skipped or excluded without review. Lifecycle compatibility follow-up is tracked in its linked ticket.
+- [x] Any intentional compatibility exception is documented and tested.

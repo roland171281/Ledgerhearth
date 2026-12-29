@@ -11,7 +11,17 @@ const { installLinkServiceQueries } = require('./link-service/link-service-queri
 
 const OBJECT_TYPES = new Set(['task', 'project', 'project_page']);
 
-function createLinkService(db, { access }) {
+/**
+ * Creates the link index service with centralized object-read authorization.
+ * @param {object} db Query-capable database handle.
+ * @param {{access: {authorize: Function}}} dependencies Shared authorization policy.
+ * @returns {object} Link index and authorized target query methods.
+ * @throws {TypeError} When the shared authorization policy is missing.
+ */
+function createLinkService(db, { access } = {}) {
+  if (typeof access?.authorize !== 'function') {
+    throw new TypeError('Link service requires the shared authorization policy.');
+  }
   const __ctx = {
     db,
     access,
@@ -33,6 +43,7 @@ function createLinkService(db, { access }) {
     backfillLinks: __ctx.backfillLinks,
     listTargets: __ctx.listTargets,
     resolveLinkTarget: __ctx.resolveLinkTarget,
+    resolveLinkTargetFor: __ctx.resolveLinkTargetFor,
     listForward: __ctx.listForward,
     listBacklinks: __ctx.listBacklinks,
   };

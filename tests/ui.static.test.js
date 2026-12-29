@@ -87,7 +87,7 @@ test('UI contract: core/api.js exposes the API surface used by the frontend', ()
     'setWork', 'deleteWork',
     'setDayNotes', 'addExtra', 'patchExtra', 'deleteExtra',
     'renameTag', 'deleteTag',
-    'getTaskHistory', 'restoreTask', 'listTrash',
+    'getTaskHistory', 'restoreTask', 'listTrash', 'purgeTask',
     'saveImage', 'readClipboardImage',
     'connectEvents', 'disconnectEvents', 'onDataChanged',
   ];

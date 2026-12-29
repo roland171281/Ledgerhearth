@@ -51,13 +51,15 @@ export function installTaskFn04(__ctx) {
       __ctx.buildEditor(c.querySelector('#editor-wrap'), () => s.note, (html) => {
         s.note = html;
         __ctx.queueMutation('sub-note:' + s.id, (opts) =>
-          __ctx.afterTaskCreated(t.id, () => __ctx.api.patchSubtask(s.id, { note: s.note }, opts))
+          __ctx.afterTaskCreated(t.id, () => __ctx.api.patchSubtask(s.id, {
+            note: s.note, notePreservationToken: s.notePreservationToken,
+          }, opts))
         );
       }, {
         getProjectId: () => t.projectId,
         getTaskId: () => t.id,
         onInternalLink: navigateInternal,
-        readOnly: t.accessRole === 'viewer',
+        readOnly: !t.capabilities?.edit,
       });
       return;
     }
@@ -69,13 +71,15 @@ export function installTaskFn04(__ctx) {
     `;
     __ctx.buildEditor(c.querySelector('#editor-wrap'), () => t.note, (html) => {
       t.note = html;
-      __ctx.queueMutation('task-note:' + t.id, (opts) => __ctx.patchTaskRemote(t.id, { note: t.note }, opts));
+      __ctx.queueMutation('task-note:' + t.id, (opts) => __ctx.patchTaskRemote(t.id, {
+        note: t.note, notePreservationToken: t.notePreservationToken,
+      }, opts));
     }, {
       getProjectId: () => t.projectId,
       getTaskId: () => t.id,
       getLinkContext: () => ({ sourceType: 'task', sourceId: t.id, projectId: t.projectId, data: __ctx.getData() }),
       onInternalLink: navigateInternal,
-      readOnly: t.accessRole === 'viewer',
+      readOnly: !t.capabilities?.edit,
     });
     // "created on" on the right in the editor toolbar next to the image buttons
     c.querySelector('#editor-wrap .toolbar')?.insertAdjacentHTML('beforeend',
@@ -96,6 +100,7 @@ export function installTaskFn04(__ctx) {
         </div>
       </div>
     `;
+    c.querySelector('.c-input-row').style.display = t.capabilities?.createComment ? '' : 'none';
     const renderComments = () => {
       const list = c.querySelector('#c-list');
       if (!list) return;
@@ -116,25 +121,28 @@ export function installTaskFn04(__ctx) {
         const stamp = document.createElement('span');
         stamp.className = 'stamp';
         stamp.textContent = __ctx.fmtTime(co.createdAt);
-        const edit = document.createElement('button');
-        edit.className = 'comment-edit-btn';
-        edit.title = __ctx.tr('Kommentar bearbeiten');
-        edit.innerHTML = __ctx.iconSvg('pencil-line', 'button-icon');
-        edit.onmousedown = (e) => e.preventDefault();
-        edit.onclick = (e) => {
-          e.preventDefault();
-          __ctx.startCommentEdit({ item, comment: co, textEl: txt, rerender: renderComments });
-        };
-        const del = document.createElement('button');
-        del.className = 'mini-x';
-        del.title = __ctx.tr('Kommentar löschen');
-        del.textContent = '✕';
-        del.onclick = () => {
-          t.comments = (t.comments || []).filter((x) => x.id !== co.id);
-          __ctx.api.deleteComment(co.id).catch((e) => console.error('[deleteComment]', e));
-          renderComments();
-        };
-        item.append(txt, stamp, edit, del);
+        item.append(txt, stamp);
+        if (co.canEdit) {
+          const edit = document.createElement('button');
+          edit.className = 'comment-edit-btn';
+          edit.title = __ctx.tr('Kommentar bearbeiten');
+          edit.innerHTML = __ctx.iconSvg('pencil-line', 'button-icon');
+          edit.onmousedown = (e) => e.preventDefault();
+          edit.onclick = (e) => {
+            e.preventDefault();
+            __ctx.startCommentEdit({ item, comment: co, textEl: txt, rerender: renderComments });
+          };
+          const del = document.createElement('button');
+          del.className = 'mini-x';
+          del.title = __ctx.tr('Kommentar löschen');
+          del.textContent = '✕';
+          del.onclick = () => {
+            t.comments = (t.comments || []).filter((x) => x.id !== co.id);
+            __ctx.api.deleteComment(co.id).catch((e) => console.error('[deleteComment]', e));
+            renderComments();
+          };
+          item.append(edit, del);
+        }
         list.appendChild(item);
       }
     };

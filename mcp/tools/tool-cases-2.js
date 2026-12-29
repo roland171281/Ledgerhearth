@@ -102,13 +102,21 @@ async function handle_tool_cases_2(name, api, args, out) {
       if (!history.length) return out('Keine Historie vorhanden.');
       const lines = history.map((h) => {
         const fields = Object.keys(h.changes || {}).join(', ');
-        return `#${h.rev}  ${h.changedAt.slice(0, 16)}  [${h.actor}]  ${h.action} (${fields})`;
+        return `#${h.displayRev ?? h.rev} [historyId:${h.id}]  ${h.changedAt.slice(0, 16)}  [${h.actor}]  ${h.action} (${fields})`;
       });
       return out(lines.join('\n'));
     }
 
     case 'restore_task': {
-      const t = await api('POST', `/api/tasks/${encodeURIComponent(args.id)}/restore`, { rev: args.rev });
+      const hasHistoryId = Object.hasOwn(args, 'historyId');
+      const hasRev = Object.hasOwn(args, 'rev');
+      if (hasHistoryId === hasRev) throw new Error('Exactly one of historyId or rev is required.');
+      if ((hasHistoryId && (typeof args.historyId !== 'string' || !args.historyId.trim())) ||
+          (hasRev && (!Number.isInteger(args.rev) || args.rev < 1))) {
+        throw new Error('The selected historyId or rev is invalid.');
+      }
+      const selector = hasHistoryId ? { historyId: args.historyId } : { rev: args.rev };
+      const t = await api('POST', `/api/tasks/${encodeURIComponent(args.id)}/restore`, selector);
       return out('Wiederhergestellt: ' + taskLine(t));
     }
     default:

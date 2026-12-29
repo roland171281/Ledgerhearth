@@ -148,6 +148,31 @@ test('UI E2E: Task history preview/restore and trash recovery work end-to-end', 
   });
 });
 
+test('UI E2E: deleting actor can permanently purge a trash task', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const task = await alice('POST', '/api/tasks', { title: 'Purge from trash' });
+  assert.equal((await alice('DELETE', `/api/tasks/${task.data.id}`)).status, 200);
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    await page.locator('[data-nav="done"]').click();
+    await page.locator('#open-trash-btn').click();
+    const row = page.locator('.trash-backdrop .tok-row');
+    await row.waitFor();
+    const purge = row.locator('button', { hasText: 'Endgültig löschen' });
+    await purge.click();
+    assert.equal((await page.locator('.confirm-dialog-backdrop .msg').textContent()).trim(),
+      'Aufgabe und alle zugehörigen Arbeitszeiten und Anhänge endgültig löschen?');
+    await page.locator('.confirm-dialog-backdrop .c-no').click();
+    await purge.click();
+    await page.locator('.confirm-dialog-backdrop .c-yes').click();
+    await page.locator('.trash-backdrop .c-empty').waitFor();
+    assert.equal((await alice('POST', `/api/tasks/${task.data.id}/restore`, { historyId: 'stale' })).status, 404);
+  });
+});
+
 test('UI E2E: Account modal creates API token and SSE syncs external changes live', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
