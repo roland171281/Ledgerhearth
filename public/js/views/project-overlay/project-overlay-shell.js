@@ -129,7 +129,7 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
         __lc.els.title.value = __lc.project.name;
   
   
-        __ctx.descCollapsed = !__ctx.plainText(__lc.project.description) && !(__lc.project.pages || []).length;
+        __ctx.descCollapsed = !__lc.hasDescriptionContent(__lc.project.description) && !(__lc.project.pages || []).length;
   
   
     

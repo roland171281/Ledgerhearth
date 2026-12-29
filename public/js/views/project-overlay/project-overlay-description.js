@@ -8,6 +8,13 @@ import { navigateInternal } from '../../core/overlay-stack.js';
 
 /** Installs extracted nested functions. */
 export function installProjectOverlayDescription(__ctx, __lc) {
+        function hasDescriptionContent(html) {
+          if (__ctx.plainText(html || '').trim()) return true;
+          const template = document.createElement('template');
+          template.innerHTML = String(html || '');
+          return !!template.content.querySelector('img');
+        }
+
   
     
         function updateDescSizeClass() {
@@ -89,7 +96,7 @@ export function installProjectOverlayDescription(__ctx, __lc) {
             editor.element.addEventListener('blur', () => {
               const p = __ctx.projectById(__ctx.openId);
               if (!p || __lc.descMode !== 'single' || __lc.els.descCard.classList.contains('maximized')) return;
-              if (!__ctx.plainText(p.description || '') && !(p.pages || []).length) {
+              if (!__lc.hasDescriptionContent(p.description) && !(p.pages || []).length) {
                 __ctx.descCollapsed = true;
                 __lc.els.descCard.classList.add('collapsed');
                 __lc.els.descCard.classList.remove('is-long');
@@ -169,5 +176,5 @@ export function installProjectOverlayDescription(__ctx, __lc) {
           __lc.updateDescSizeClass();
         }
 
-  return { updateDescSizeClass, onDescAddPageClick, mountDescription };
+  return { hasDescriptionContent, updateDescSizeClass, onDescAddPageClick, mountDescription };
 }

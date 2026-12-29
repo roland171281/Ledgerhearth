@@ -4,6 +4,8 @@
  * project layout browser E2E (part 1/2).
  */
 const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const {
   assert, startTestServer, withPage, setupAlice, login, openProject, closeProject,
   longDescription, measureProject,
@@ -106,6 +108,61 @@ test('UI E2E: Project layout — long description and tasks split height 50/50, 
     assert.equal(expandedAgain.tasks.collapsed, false);
     assert.equal(expandedAgain.tasks.bodyDisplay, 'flex');
     assert.ok(Math.abs(expandedAgain.tasks.rect.h - normalH) <= 2);
+  });
+});
+
+test('UI E2E: image-only legacy project descriptions load for non-owner members', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const project = (await alice('POST', '/api/projects', { name: 'Bildbeschreibung' })).data;
+  await srv.store.createUser({ username: 'roland', password: 'geheim' });
+  assert.equal((await alice('POST', `/api/projects/${project.id}/members`, {
+    username: 'roland', role: 'viewer',
+  })).status, 201);
+  const owner = await srv.store.getUserByUsername('alice');
+  const attachmentId = 'legacy-project-description-image';
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  await srv.db.query(
+    'INSERT INTO attachments (id, user_id, filename, mime, data, created_at) VALUES ($1, $2, $3, $4, $5, NOW())',
+    [attachmentId, owner.id, 'project.png', 'image/png', png]
+  );
+  await srv.db.query('UPDATE projects SET description = $1 WHERE id = $2', [
+    `<p><img src="/api/attachments/${attachmentId}"></p>`, project.id,
+  ]);
+  const migrate = require('../server/db/migrations/024_project_description_attachments');
+  await srv.db.transaction((tx) => migrate(tx));
+  assert.equal((await alice('GET', `/api/attachments/${attachmentId}`)).status, 404);
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await openProject(page, project.name);
+    const image = page.locator('[data-testid="project-description"] .editor img');
+    await page.waitForFunction(() => {
+      const card = document.querySelector('[data-el="descCard"]');
+      const img = document.querySelector('[data-testid="project-description"] .editor img');
+      return !!img && img.complete && img.naturalWidth > 0 && !card?.classList.contains('collapsed');
+    });
+    await page.locator('[data-testid="project-description"] .editor').evaluate((editor) => editor.blur());
+    await page.waitForTimeout(700);
+    assert.equal(await page.locator('[data-el="descCard"]').evaluate((card) => card.classList.contains('collapsed')), false);
+    await page.locator('[data-testid="project-close"]').click();
+    await openProject(page, project.name);
+    assert.equal(await page.locator('[data-el="descCard"]').evaluate((card) => card.classList.contains('collapsed')), false);
+    await page.waitForFunction(() => {
+      const img = document.querySelector('[data-testid="project-description"] .editor img');
+      return !!img && img.complete && img.naturalWidth > 0;
+    });
+  });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl, { username: 'roland', password: 'geheim' });
+    await openProject(page, project.name);
+    assert.equal(await page.locator('[data-el="descCard"]').evaluate((card) => card.classList.contains('collapsed')), false);
+    await page.waitForFunction(() => {
+      const img = document.querySelector('[data-testid="project-description"] .editor img');
+      return !!img && img.complete && img.naturalWidth > 0;
+    });
   });
 });
 

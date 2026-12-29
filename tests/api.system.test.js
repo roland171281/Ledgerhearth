@@ -46,7 +46,7 @@ test('Admin system API: update, backup, and explicit system authorization', asyn
     const status = await alice('GET', '/api/admin/system');
     assert.equal(status.status, 200);
     assert.equal(status.data.version.appVersion, pkg.version);
-    assert.equal(status.data.version.schemaVersion, '023');
+    assert.equal(status.data.version.schemaVersion, '024');
     assert.equal(status.data.update, null);
     assert.match(status.data.upgradeCommands.podman, /--mode podman/);
     assert.equal(status.data.lastBackup, null);

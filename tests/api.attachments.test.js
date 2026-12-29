@@ -102,3 +102,38 @@ test('Authorization matrix: administrators cannot read or upload project attachm
   const rows = await srv.db.query('SELECT id FROM attachments WHERE project_id = $1', [project.id]);
   assert.deepEqual(rows.rows.map((row) => row.id), [uploaded.data.id]);
 });
+
+test('Legacy attachment migration keeps entity-encoded references in a private task unclassified', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = createCookieClient(srv.baseUrl);
+  assert.equal((await alice('POST', '/api/auth/setup', { username: 'alice', password: 'secret' })).status, 201);
+  const bob = (await createLoggedInClient(srv, { username: 'bob', password: 'secret' })).client;
+  const project = (await alice('POST', '/api/projects', { name: 'Shared legacy image' })).data;
+  assert.equal((await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'viewer' })).status, 201);
+  const attachmentIds = ['legacy_entity_project_image1', 'legacy_entity_project_image2'];
+  const urls = attachmentIds.map((id) => `/api/attachments/${id}`);
+  const ownerId = (await srv.store.getUserByUsername('alice')).id;
+  for (const [index, attachmentId] of attachmentIds.entries()) {
+    await srv.db.query(
+      'INSERT INTO attachments (id, user_id, filename, mime, data, created_at) VALUES ($1, $2, $3, $4, $5, NOW())',
+      [attachmentId, ownerId, `legacy-${index}.png`, 'image/png', Buffer.from('image')]
+    );
+  }
+  await alice('PATCH', `/api/projects/${project.id}`, {
+    description: urls.map((url) => `<img src="${url}">`).join(' '),
+  });
+  const privateTask = await bob('POST', '/api/tasks', {
+    title: 'Private image reference', list: 'inbox',
+    note: '<img src="&sol;api/attachments/legacy_entity_project_image&#49;"> <img src="/a&Tab;pi/attachments/legacy_entity_project_image&#50;">',
+  });
+  assert.equal(privateTask.status, 201);
+
+  const migrate = require('../server/db/migrations/024_project_description_attachments');
+  await srv.db.transaction((tx) => migrate(tx));
+  const stored = await srv.db.query('SELECT scope_type, project_id FROM attachments ORDER BY id');
+  assert.deepEqual(stored.rows.map(({ scope_type, project_id }) => ({ scope_type, project_id })), [
+    { scope_type: 'legacy', project_id: null }, { scope_type: 'legacy', project_id: null },
+  ]);
+  for (const url of urls) assert.equal((await bob('GET', url)).status, 404);
+});
