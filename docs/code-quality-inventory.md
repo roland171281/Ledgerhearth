@@ -2,7 +2,7 @@
 
 Status: Phase 1 baseline inventory; per-file factual and usefulness review is pending.
 
-Snapshot: reconciled from `git ls-files` at commit `f4115e3` plus the project-page handler rename (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
+Snapshot: reconciled from `git ls-files` at commit `f4115e3` plus the project-page handler and day-view initial-state renames (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
 
 ## Scope decisions
 
@@ -156,7 +156,7 @@ Counts: 488 tracked candidates; 479 maintained/in-scope files when commentless J
 | `public/js/main.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/day-view.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/day/day-fn-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `public/js/views/day/day-init-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/views/day/day-view-initial-state.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/day/helpers.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/day/render/render-fn-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/views/day/render/render-init-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -509,13 +509,12 @@ Counts: 488 tracked candidates; 479 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 19 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 18 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
 | `public/js/components/rich-editor/init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/day/day-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
-| `public/js/views/day/day-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/day/render/render-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/day/render/render-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/day/render/render-init-02.js` | Legacy exception; review responsibility and target name before changing this area |

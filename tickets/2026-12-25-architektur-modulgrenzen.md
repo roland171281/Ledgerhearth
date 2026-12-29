@@ -210,6 +210,9 @@ architecture or security audit.
   in `project-page-tool-handlers.js` / `handleProjectPageTool`; their dispatch
   position after diary/history handling and before dedicated project mutations
   is unchanged.
+- The three state defaults formerly in `day-init-01.js` now live in
+  `day-view-initial-state.js` as `initializeDayViewState`; `day-view.js` calls
+  it at the same point after composing the rendering functions.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

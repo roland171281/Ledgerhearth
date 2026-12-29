@@ -13,7 +13,7 @@ import { dueBadge } from '../components/due-badge.js';
 import { selectToday } from '../core/today.js';
 import { calendarModeToggleHtml, bindCalendarModeToggle } from '../components/calendar-mode.js';
 import { installDayFn01 } from './day/day-fn-01.js';
-import { runDayInit01 } from './day/day-init-01.js';
+import { initializeDayViewState } from './day/day-view-initial-state.js';
 import { byPriority } from './day/helpers.js';
 
 /** Factory createDayView (decomposed into ./day). */
@@ -62,7 +62,7 @@ export function createDayView({
     buildEditor,
   };
   for (const install of [installDayFn01]) Object.assign(__ctx, install(__ctx));
-  runDayInit01(__ctx);
+  initializeDayViewState(__ctx);
 
 
 

@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createDayView: initialization statements (day-init-01).
+ * Initial state for the day-view factory context.
  */
 
-export function runDayInit01(__ctx) {
+export function initializeDayViewState(__ctx) {
   
     __ctx.pickerOutsideHandler = null;
   
