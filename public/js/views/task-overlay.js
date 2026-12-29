@@ -15,7 +15,7 @@ import { createFieldSelect } from '../components/field-select.js';
 import { installTaskFn01 } from './task-overlay/task-fn-01.js';
 import { installTaskFn02 } from './task-overlay/task-fn-02.js';
 import { installTaskFn03 } from './task-overlay/task-fn-03.js';
-import { installTaskFn04 } from './task-overlay/task-fn-04.js';
+import { installTaskContentAndComments } from './task-overlay/task-content-and-comments.js';
 import { installTaskFn05 } from './task-overlay/task-fn-05.js';
 import { installTaskFn06 } from './task-overlay/task-fn-06.js';
 import { runTaskInit01 } from './task-overlay/task-init-01.js';
@@ -71,7 +71,15 @@ export function createTaskOverlay(deps) {
     setSuppressNextClick,
     createFieldSelect,
   };
-  for (const install of [installTaskFn01, installTaskFn02, installTaskFn03, installTaskFn04, installTaskFn05, installTaskFn06]) Object.assign(__ctx, install(__ctx));
+  const installers = [
+    installTaskFn01,
+    installTaskFn02,
+    installTaskFn03,
+    installTaskContentAndComments,
+    installTaskFn05,
+    installTaskFn06,
+  ];
+  for (const install of installers) Object.assign(__ctx, install(__ctx));
   runTaskInit01(__ctx);
 
 

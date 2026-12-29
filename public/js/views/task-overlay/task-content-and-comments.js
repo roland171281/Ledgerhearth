@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Factory module createTaskOverlay: functions (task-fn-04).
+ * Task overlay content, comments, and field-value rendering.
  */
 
 import { navigateInternal } from '../../core/overlay-stack.js';
 
 /** Installs task content, editor and comment actions. */
-export function installTaskFn04(__ctx) {
+export function installTaskContentAndComments(__ctx) {
   
   
   // Content on the right (scrollable): main description or subtask.
