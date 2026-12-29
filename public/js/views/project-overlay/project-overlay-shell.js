@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * build nested init statements (build-init-01).
+ * Creates the project overlay shell and its primary controls.
  */
 
 /** Runs extracted nested initialization statements. */
-export function runBuildInit01(__ctx, __lc) {
+export function initializeProjectOverlayShell(__ctx, __lc) {
   
         __lc.root = document.createElement('div');
   

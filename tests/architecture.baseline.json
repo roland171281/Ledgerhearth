@@ -148,7 +148,6 @@
   ],
   "genericNameExceptions": [
     "public/js/components/rich-editor/init-01.js",
-    "public/js/views/project-overlay/build/build-init-01.js",
     "public/js/views/project-overlay/build/build-init-02.js",
     "public/js/views/project-overlay/build/build-init-03.js",
     "public/js/views/project-overlay/overlay-fn-01.js"

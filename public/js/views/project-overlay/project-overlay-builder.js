@@ -5,7 +5,7 @@
  */
 
 import { installProjectOverlayDescription } from './project-overlay-description.js';
-import { runBuildInit01 } from './build/build-init-01.js';
+import { initializeProjectOverlayShell } from './project-overlay-shell.js';
 import { runBuildInit02 } from './build/build-init-02.js';
 import { runBuildInit03 } from './build/build-init-03.js';
 
@@ -16,7 +16,7 @@ export function installProjectOverlayBuilder(__ctx) {
     function build(project) {
   const __lc = { project };
   Object.assign(__lc, installProjectOverlayDescription(__ctx, __lc));
-  runBuildInit01(__ctx, __lc);
+  initializeProjectOverlayShell(__ctx, __lc);
   runBuildInit02(__ctx, __lc);
   runBuildInit03(__ctx, __lc);
 
