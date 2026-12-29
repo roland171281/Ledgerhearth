@@ -2,7 +2,7 @@
 
 Status: Phase 1 baseline inventory; per-file factual and usefulness review is pending.
 
-Snapshot: generated from `git ls-files` at commit `e94345b` (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
+Snapshot: generated from `git ls-files` at commit `9e71cd2` and updated for the two files introduced by the parser prototype on 2026-12-29. This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
 
 ## Scope decisions
 
@@ -12,7 +12,7 @@ Snapshot: generated from `git ls-files` at commit `e94345b` (2026-12-29). This i
 - Exclude four `public/vendor/` files as vendored assets, two `public/locales/` files as data dictionaries, two `docs/audits/*/*.json` files as audit sample data, and `package-lock.json` as generated dependency metadata. Vendor exclusion does not permit removing or rewriting upstream license/copyright notices; preserve them, and keep `LICENSE` and `THIRD_PARTY_NOTICES.md` in packaged distributions as `build-win.sh` does. Keep the linked audit report and package manifest as the adjacent human-readable sources where applicable.
 - Header-marker status below is a mechanical first-line scan after a shebang and, for JavaScript, `use strict`. It does not certify that a header is factual or useful. Every in-scope JavaScript file still needs an exported-function/JSDoc review; excluded locale and vendor files are not part of that review.
 
-Counts: 469 tracked candidates; 460 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 416 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
+Counts: 471 tracked candidates; 462 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 418 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
 
 ## Tracked candidates
 
@@ -229,6 +229,7 @@ Counts: 469 tracked candidates; 460 maintained/in-scope files when commentless J
 | `scripts/authorization-coverage.js` | `scripts` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `scripts/backfill-links.js` | `scripts` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `scripts/check-coverage.js` | `scripts` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `scripts/comment-aware-line-count.js` | `scripts` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `scripts/create-user.js` | `scripts` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `scripts/install-upgrade-helper.sh` | `scripts` | Shell | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
 | `scripts/migrate-json-to-pg.js` | `scripts` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
@@ -401,6 +402,7 @@ Counts: 469 tracked candidates; 460 maintained/in-scope files when commentless J
 | `tests/authorization-postgres.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/authorization-setup-postgres.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/browser-coverage.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `tests/comment-aware-line-count.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/config-env.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/db.migrator.test.js` | `tests` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `tests/desktop.smoke.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |

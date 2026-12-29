@@ -28,7 +28,9 @@
     "@electric-sql/pglite": "^0.6.1",
     "c8": "^11.0.0",
     "electron": "^33.0.0",
-    "playwright-core": "^1.65.2"
+    "espree": "11.2.0",
+    "playwright-core": "^1.65.2",
+    "postcss": "8.5.35"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

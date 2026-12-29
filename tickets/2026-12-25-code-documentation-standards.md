@@ -34,14 +34,23 @@ notices and required interpreter/strict-mode directives.
 ## Progress (2026-12-29)
 
 - Phase 1's shared inventory exists at
-  [`docs/code-quality-inventory.md`](../docs/code-quality-inventory.md): 469
-  tracked candidates, 460 maintained/in-scope entries including five
+  [`docs/code-quality-inventory.md`](../docs/code-quality-inventory.md): 471
+  tracked candidates, 462 maintained/in-scope entries including five
   commentless JSON configurations for adjacent-document review, and nine
-  explicit vendor/locale/audit-data/lockfile exclusions. The 416 JavaScript/CSS
+  explicit vendor/locale/audit-data/lockfile exclusions. The 418 JavaScript/CSS
   files in the current architecture checker scope are identified.
 - Header-marker presence is only a mechanical baseline. Factual/usefulness and
   JSDoc/API review remain pending; inventory creation does not claim their
   completion.
+- A separate line-count prototype uses pinned development-only Espree and
+  PostCSS parsers with focused fixtures; production limits and the architecture
+  baseline still use the existing metric until that prototype is reviewed and
+  integrated in its own change.
+- The prototype adds two development-only parser dependencies: Espree 11.2.0
+  (BSD-2-Clause, Node `>=22.13` for the Node 22 line) and PostCSS 8.5.35 (MIT).
+  This adds two packages to dependency maintenance and install time, but no
+  production runtime dependency; neither parser was already installed, and
+  parsing is needed to distinguish comments from strings and other source text.
 
 ## Scope and Standards
 
