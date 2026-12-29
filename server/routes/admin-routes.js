@@ -1,6 +1,6 @@
 'use strict';
 
-const { installAdminRoutesFn01 } = require('./admin/admin-routes-fn-01.js');
+const { installAdminRouteGuards } = require('./admin/admin-route-guards.js');
 const { installAdminUserRoutes } = require('./admin/admin-user-routes.js');
 const { installAdminSystemRoutes } = require('./admin/admin-system-routes.js');
 const { installAdminRouteDispatcher } = require('./admin/admin-route-dispatcher.js');
@@ -44,7 +44,7 @@ function createAdminRoutes({ store, policy, db, sse, updateChecker, systemStatus
     getBackupDir,
     setBackupDir,
   };
-  for (const install of [installAdminRoutesFn01, installAdminUserRoutes, installAdminSystemRoutes, installAdminRouteDispatcher]) {
+  for (const install of [installAdminRouteGuards, installAdminUserRoutes, installAdminSystemRoutes, installAdminRouteDispatcher]) {
     Object.assign(__ctx, install(__ctx));
   }
 

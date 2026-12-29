@@ -1624,7 +1624,7 @@
       ]
     },
     {
-      "source": "server/routes/admin/admin-routes-fn-01.js",
+      "source": "server/routes/admin/admin-route-guards.js",
       "tests": [
         "tests/api.admin.test.js"
       ],

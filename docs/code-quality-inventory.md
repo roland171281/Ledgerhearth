@@ -2,7 +2,7 @@
 
 Status: Phase 1 baseline inventory; per-file factual and usefulness review is pending.
 
-Snapshot: reconciled from `git ls-files` at commit `53bf030` plus the admin user, system, and dispatcher modules introduced by this slice (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
+Snapshot: reconciled from `git ls-files` at commit `13f0276` plus the admin route guard module introduced by this slice (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
 
 ## Scope decisions
 
@@ -324,7 +324,7 @@ Counts: 484 tracked candidates; 475 maintained/in-scope files when commentless J
 | `server/router.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `server/routes/admin-routes.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `server/routes/admin/admin-route-dispatcher.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `server/routes/admin/admin-routes-fn-01.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `server/routes/admin/admin-route-guards.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/routes/admin/admin-system-routes.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/routes/admin/admin-user-routes.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/routes/attachment-routes.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
@@ -507,7 +507,7 @@ Counts: 484 tracked candidates; 475 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 40 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 39 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
@@ -550,7 +550,6 @@ These 40 tracked paths match the guardrail patterns in the current inventory. Th
 | `public/js/views/project-overlay/overlay-fn-05.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/project-overlay/overlay-fn-06.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/project-overlay/overlay-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
-| `server/routes/admin/admin-routes-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
 
 ## Per-area architecture detail
 

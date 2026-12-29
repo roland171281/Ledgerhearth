@@ -35,7 +35,7 @@ const REVIEWED_AUTHORIZATION_SOURCES = Object.freeze([
   'server/routes/admin-routes.js',
   'server/routes/pages-routes.js', 'server/routes/history-routes.js', 'server/routes/diary-routes.js',
   'server/routes/link-routes.js', 'server/routes/search-routes.js', 'server/routes/tag-routes.js',
-  'server/routes/state-routes.js', 'server/routes/admin/admin-routes-fn-01.js',
+  'server/routes/state-routes.js', 'server/routes/admin/admin-route-guards.js',
   'server/routes/admin/admin-route-dispatcher.js',
   'server/routes/admin/admin-user-routes.js', 'server/routes/admin/admin-system-routes.js',
   'mcp/http.js', 'mcp/tools/handlers.js',

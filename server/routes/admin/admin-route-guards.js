@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createAdminRoutes: functions (admin-routes-fn-01).
+ * Admin authorization, audit, and request-validation guards.
  */
 
-function installAdminRoutesFn01(__ctx) {
+function installAdminRouteGuards(__ctx) {
   
     async function assertAdmin(session, userId) {
       return assertSystemAction(session, userId, 'system.admin.access');
@@ -77,4 +77,4 @@ function installAdminRoutesFn01(__ctx) {
   return { assertAdmin, assertSystemAction, assertNotSelf, audit, assertBackupRequest, assertUpgradeRequest };
 }
 
-module.exports = { installAdminRoutesFn01 };
+module.exports = { installAdminRouteGuards };
