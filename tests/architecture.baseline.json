@@ -157,7 +157,6 @@
     "public/js/views/project-overlay/overlay-fn-03.js",
     "public/js/views/project-overlay/overlay-fn-04.js",
     "public/js/views/project-overlay/overlay-fn-05.js",
-    "public/js/views/project-overlay/overlay-fn-06.js",
-    "public/js/views/project-overlay/overlay-init-01.js"
+    "public/js/views/project-overlay/overlay-fn-06.js"
   ]
 }

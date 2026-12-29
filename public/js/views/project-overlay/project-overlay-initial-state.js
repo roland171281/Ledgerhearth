@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createProjectOverlay: initialization statements (overlay-init-01).
+ * Initial state and history labels for the project overlay.
  */
 
-export function runOverlayInit01(__ctx) {
+export function initializeProjectOverlayState(__ctx) {
   
     __ctx.openId = null;
   
