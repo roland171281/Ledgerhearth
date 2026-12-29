@@ -15,19 +15,40 @@ architecture or security audit.
 - The architecture test now rejects new generic sequential fragment names. Its
   69 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
-  allowed. The pilot and header/JSDoc guardrails are still pending.
-- Area-specific responsibility/import/state-owner maps, header guardrails, and
-  structural pilots/refactors remain open. The header-marker scan is not a
-  quality review of existing comments.
+  allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
+- Area-specific responsibility/import/state-owner maps and structural
+  refactors remain open. The header-marker scan is not a quality review of
+  existing comments.
 - The first low-risk pilot removed the rich-editor's two forwarding
   initializers: `init-03.js` → `init-03-main.js` and `init-06.js` →
   `init-06-main.js`. Each wrapper had one importer (`rich-editor.js`) and owned
   no state; the shared `__ctx` is created and owned by `rich-editor.js` for one
-  editor instance. The calls remain initialization steps 3 and 6, after all
-  installers register methods. The pilot removed only forwarding layers and
+  editor instance. The calls remain initialization steps 3 and 6 at their
+  original positions relative to surrounding installers. The pilot removed
+  only forwarding layers and
   imports the existing implementations directly; it did not refactor the
   context, implementation bodies, or initialization order. Architecture and
   desktop smoke checks passed; the higher-risk editor context remains open.
+- The selected rich-editor context map is now explicit: `rich-editor.js`
+  exports `buildEditor` to `pages-editor.js`, `project-view.js`,
+  `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
+  `__ctx` object per editor instance and returns methods that close over it;
+  event listeners retain it. Persistent document/window listeners are installed
+  by `init-02.js`, `init-03-main.js`, `init-07.js`, `fn-highlight.js`, and
+  `fn-text-color.js`; there is no editor disposer to remove them. The context
+  can therefore outlive its editor DOM, which remains an explicit lifecycle
+  issue for follow-up. Core feature installers are merged before initialization;
+  Mermaid clipboard/keyboard and code-keyboard installers run after step 3 and
+  before step 4. The ordered initialization responsibilities are: step 1,
+  editor DOM/refs/serialization/image state; step 2, image movement; step 3,
+  selection/history state and table-resize behavior; then the Mermaid/code
+  keyboard installers; step 4, menu/command/popup state; step 5, table toolbar
+  actions; step 6, table/list/code/menu keyboard handling; step 7, input,
+  beforeinput and clipboard-image handling. Current shared-state overlap is
+  recorded for follow-up: step 3 initializes history fields used by
+  `fn-core-history.js`, while table resize state and methods are split between
+  that step and table feature installers. No module boundary or field ownership
+  has been changed by this map.
 
 ## Coordination and Scope
 
