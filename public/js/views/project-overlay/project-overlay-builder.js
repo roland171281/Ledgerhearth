@@ -6,8 +6,9 @@
 
 import { installProjectOverlayDescription } from './project-overlay-description.js';
 import { initializeProjectOverlayShell } from './project-overlay-shell.js';
-import { runBuildInit02 } from './build/build-init-02.js';
-import { runBuildInit03 } from './build/build-init-03.js';
+import { initializeProjectOverlayActions } from './project-overlay-actions.js';
+import { initializeProjectOverlayTaskPicker } from './project-overlay-task-picker.js';
+import { initializeProjectOverlayPanels } from './project-overlay-panels.js';
 
 /** Installs extracted project overlay functions. */
 export function installProjectOverlayBuilder(__ctx) {
@@ -17,8 +18,9 @@ export function installProjectOverlayBuilder(__ctx) {
   const __lc = { project };
   Object.assign(__lc, installProjectOverlayDescription(__ctx, __lc));
   initializeProjectOverlayShell(__ctx, __lc);
-  runBuildInit02(__ctx, __lc);
-  runBuildInit03(__ctx, __lc);
+  initializeProjectOverlayActions(__ctx, __lc);
+  initializeProjectOverlayTaskPicker(__ctx, __lc);
+  initializeProjectOverlayPanels(__ctx, __lc);
 
   
       return {

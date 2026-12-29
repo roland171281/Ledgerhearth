@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  4 existing tracked matches are listed as removable exceptions in the
+  2 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -242,6 +242,11 @@ architecture or security audit.
   controls formerly initialized in `build-init-01.js` now live in
   `project-overlay-shell.js`. The builder invokes it before the member and task
   picker event installers; its generic-name exception is removed.
+- The project overlay's existing-task picker formerly crossed `build-init-02.js`
+  and `build-init-03.js`; its task grouping and viewport controls now live in
+  `project-overlay-task-picker.js`. The remaining initialization is named
+  `project-overlay-actions.js` and `project-overlay-panels.js`, installed in
+  their prior order. Both generic-name exceptions are removed.
 - The third render step formerly named `render-init-03.js` now lives in
   `day-view-controls.js` / `installDayViewControls`, which owns task/project
   pickers and day navigation between activity rendering and notes-overlay setup.

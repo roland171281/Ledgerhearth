@@ -1,15 +1,87 @@
 'use strict';
 
 /**
- * build nested init statements (build-init-03).
+ * Installs the existing-task picker and its viewport-aware controls.
  */
+export function initializeProjectOverlayTaskPicker(__ctx, __lc) {
+        // Add an existing task to this project (HEUTE-style search picker).
+        __lc.existingPicker = __lc.q('[data-el="existingPicker"]');
 
-import { createBacklinksPanel } from '../../../components/backlinks-panel.js';
-import { installOverlaySectionTabs } from '../../../components/overlay-section-tabs.js';
 
-/** Runs extracted nested initialization statements. */
-export function runBuildInit03(__ctx, __lc) {
-  
+        __lc.existingToggle = __lc.q('[data-el="existingToggle"]');
+
+
+        __lc.existingPanel = __lc.q('[data-el="existingPanel"]');
+
+
+        __lc.existingSearch = __lc.q('[data-el="existingSearch"]');
+
+
+        __lc.existingGroups = __lc.q('[data-el="existingGroups"]');
+
+
+        __lc.pickerGroupOrder = ['working', 'inbox', 'backlog', 'waiting', 'done'];
+
+
+        __lc.renderExistingGroups = (query) => {
+          const ql = String(query || '').trim().toLowerCase();
+          __lc.existingGroups.innerHTML = '';
+          for (const gid of __lc.pickerGroupOrder) {
+            const meta = __ctx.LISTS.find((l) => l.id === gid);
+            if (!meta) continue;
+            const tasks = __ctx.getData().tasks
+              .filter((t) => !t._draft && t.list === gid && !t.projectId)
+              .filter((t) => !ql || (t.title || '').toLowerCase().includes(ql) || (t.tags || []).some((x) => x.toLowerCase().includes(ql)))
+              .sort((a, b) => (Number(a.priority) || 5) - (Number(b.priority) || 5));
+            if (!tasks.length) continue;
+            const group = document.createElement('div');
+            const open = ql ? true : gid === 'working';
+            group.className = 'add-group' + (open ? ' open' : '');
+            const head = document.createElement('div');
+            head.className = 'add-group-head';
+            head.innerHTML = `<span class="caret-mini">${open ? '▾' : '▸'}</span><span>${__ctx.iconSvg(meta.icon, `icon-${meta.color} button-icon`)} ${meta.name}</span><span class="kcount">${tasks.length}</span>`;
+            const list = document.createElement('div');
+            list.className = 'add-group-list';
+            list.style.display = open ? '' : 'none';
+            for (const t of tasks) {
+              const item = document.createElement('div');
+              item.className = 'add-item';
+              item.innerHTML = `<span class="t"></span><span class="prio">P${Number(t.priority) || 5}</span>`;
+              item.querySelector('.t').textContent = t.title || __ctx.tr('(ohne Titel)');
+              item.onclick = () => {
+                t.projectId = __ctx.openId;
+                __ctx.patchTaskRemote(t.id, { projectId: __ctx.openId });
+                __lc.hideExistingPanel();
+                __lc.existingSearch.value = '';
+                __ctx.render();
+              };
+              list.appendChild(item);
+            }
+            head.onclick = () => {
+              const isOpen = group.classList.toggle('open');
+              list.style.display = isOpen ? '' : 'none';
+              head.querySelector('.caret-mini').textContent = isOpen ? '▾' : '▸';
+              __lc.positionExistingPanel();
+            };
+            group.append(head, list);
+            __lc.existingGroups.appendChild(group);
+          }
+          if (!__lc.existingGroups.children.length) {
+            __lc.existingGroups.innerHTML = `<div class="add-empty">${__ctx.tr('Keine Treffer')}</div>`;
+          }
+        };
+
+
+        __lc.pickerListeners = null;
+
+
+        __lc.detachPickerListeners = () => {
+          if (__lc.pickerListeners) {
+            __lc.pickerListeners.abort();
+            __lc.pickerListeners = null;
+          }
+        };
+
         __lc.positionExistingPanel = () => {
           if (__lc.existingPanel.style.display === 'none') return;
           const rect = __lc.existingToggle.getBoundingClientRect();
@@ -49,14 +121,14 @@ export function runBuildInit03(__ctx, __lc) {
           }
           __lc.existingPanel.dataset.openAbove = openAbove ? '1' : '0';
         };
-  
-  
+
+
         __lc.hideExistingPanel = () => {
           __lc.existingPanel.style.display = 'none';
           __lc.detachPickerListeners();
         };
-  
-  
+
+
         __lc.showExistingPanel = () => {
           __lc.existingPanel.style.display = '';
           __lc.existingSearch.value = '';
@@ -85,35 +157,16 @@ export function runBuildInit03(__ctx, __lc) {
             }
           }, { capture: true, signal: ac.signal });
         };
-  
-  
+
+
         __lc.existingToggle.onclick = () => {
           if (__lc.existingPanel.style.display === 'none') __lc.showExistingPanel();
           else __lc.hideExistingPanel();
         };
-  
-  
+
+
         __lc.existingSearch.oninput = () => {
           __lc.renderExistingGroups(__lc.existingSearch.value);
           __lc.positionExistingPanel();
         };
-  
-  
-    
-        __ctx.buildProjectComments(__lc.els.comments, __lc.project.id);
-  
-  
-        __ctx.buildProjectHistory(__lc.els.history, __lc.project.id);
-
-        __lc.backlinks = createBacklinksPanel({
-          host: __lc.els.backlinks,
-          getTarget: () => {
-            const pageId = __lc.pagesEditor?.getActiveId?.();
-            return pageId
-              ? { type: 'project_page', id: pageId }
-              : { type: 'project', id: __lc.project.id };
-          },
-        });
-        installOverlaySectionTabs(__lc.root.querySelector('.overlay-sections'));
-  
 }
