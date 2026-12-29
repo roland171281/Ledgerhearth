@@ -43,14 +43,18 @@ notices and required interpreter/strict-mode directives.
   JSDoc/API review remain pending; inventory creation does not claim their
   completion.
 - A separate line-count prototype uses pinned development-only Espree and
-  PostCSS parsers with focused fixtures; production limits and the architecture
-  baseline still use the existing metric until that prototype is reviewed and
-  integrated in its own change.
-- The prototype adds two development-only parser dependencies: Espree 11.2.0
-  (BSD-2-Clause, Node `>=22.13` for the Node 22 line) and PostCSS 8.5.35 (MIT).
-  This adds two packages to dependency maintenance and install time, but no
-  production runtime dependency; neither parser was already installed, and
-  parsing is needed to distinguish comments from strings and other source text.
+  PostCSS parsers with focused fixtures. Terra and Research_OpenCode reviewed
+  the prototype; a CSS comment-range boundary issue was fixed with an adjacent
+  code regression fixture. Production limits and the architecture baseline
+  still use the existing metric pending a separate integration change.
+- The prototype adds two development-only parser dependencies: Espree 10.4.0
+  (BSD-2-Clause, Node `^18.18.0 || ^20.9.0 || >=21.1.0`) and PostCSS 8.5.35
+  (MIT). This adds two packages to dependency maintenance and install time, but
+  no production runtime dependency. Neither parser was already installed, and
+  a regex or hand-written scanner cannot reliably distinguish comment markers
+  from strings, template literals, regex literals, and CSS values without
+  recreating language lexers; the focused parser prototype establishes that
+  existing tooling was insufficient for the required semantics.
 
 ## Scope and Standards
 

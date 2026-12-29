@@ -36,6 +36,10 @@ test('CSS string values stay code while block-comment-only lines are excluded', 
   assert.equal(countCssLines(source), 4);
 });
 
+test('CSS comment ranges do not hide adjacent code', () => {
+  assert.equal(countCssLines('a{color:red;\n/* c */}\n'), 2);
+});
+
 test('Invalid input and invalid source fail clearly', () => {
   assert.throws(() => countJavaScriptLines(null), TypeError);
   assert.throws(() => countJavaScriptLines('const value = ;'), SyntaxError);

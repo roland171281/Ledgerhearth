@@ -22,7 +22,7 @@ function parseJavaScriptComments(source) {
 function parseCssComments(source) {
   const ranges = [];
   postcss.parse(source).walkComments((comment) => {
-    ranges.push([comment.source.start.offset, comment.source.end.offset + 1]);
+    ranges.push([comment.source.start.offset, comment.source.end.offset]);
   });
   return ranges;
 }
