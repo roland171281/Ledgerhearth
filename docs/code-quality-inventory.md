@@ -2,7 +2,7 @@
 
 Status: Phase 1 baseline inventory; per-file factual and usefulness review is pending.
 
-Snapshot: reconciled from `git ls-files` at commit `299e17c` (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
+Snapshot: reconciled from `git ls-files` at commit `299e17c` plus the project-page definition rename (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
 
 ## Scope decisions
 
@@ -37,7 +37,7 @@ Counts: 488 tracked candidates; 479 maintained/in-scope files when commentless J
 | `mcp/server.js` | `mcp` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `mcp/tools.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `mcp/tools/task-diary-tool-definitions.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `mcp/tools/definitions-b.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `mcp/tools/project-page-tool-definitions.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `mcp/tools/definitions-c.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `mcp/tools/search-tool-definition.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `mcp/tools/handlers.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -509,11 +509,10 @@ Counts: 488 tracked candidates; 479 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 24 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 23 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
-| `mcp/tools/definitions-b.js` | Legacy exception; review responsibility and target name before changing this area |
 | `mcp/tools/definitions-c.js` | Legacy exception; review responsibility and target name before changing this area |
 | `mcp/tools/tool-cases-1.js` | Legacy exception; review responsibility and target name before changing this area |
 | `mcp/tools/tool-cases-2.js` | Legacy exception; review responsibility and target name before changing this area |

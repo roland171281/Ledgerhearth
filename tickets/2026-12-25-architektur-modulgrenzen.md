@@ -192,6 +192,10 @@ architecture or security audit.
   `definitions-a.js` now live in `task-diary-tool-definitions.js`; the registry
   keeps the same array in the same position and the generic-name exception is
   removed.
+- Project and project-page definitions formerly in `definitions-b.js` now live
+  in `project-page-tool-definitions.js`; the registry preserves their position
+  after task/diary definitions and the legacy generic-name exception is
+  removed.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

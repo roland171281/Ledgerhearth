@@ -1,10 +1,10 @@
 'use strict';
 
-/** MCP tool definitions (definitions-b). */
+/** MCP project and project-page tool definitions. */
 
 const { LISTS } = require('../client');
 
-const TOOLS_B = [
+const PROJECT_PAGE_TOOL_DEFINITIONS = [
   {
     name: 'list_projects',
     description: 'List projects the token user can access (id, name, role, status, task counts).',
@@ -154,4 +154,4 @@ const TOOLS_B = [
   },
 ];
 
-module.exports = { TOOLS_B };
+module.exports = { PROJECT_PAGE_TOOL_DEFINITIONS };
