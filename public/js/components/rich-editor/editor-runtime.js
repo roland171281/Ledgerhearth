@@ -43,7 +43,7 @@ import { runInit03Main as runInit03 } from './init-03-main.js';
 import { installEditorCommandAndPopupState } from './editor-command-and-popup-state.js';
 import { installEditorToolbarActions } from './editor-toolbar-actions.js';
 import { installEditorKeyboardInteractions } from './editor-keyboard-interactions.js';
-import { runInit07 } from './init-07.js';
+import { installEditorInputHandlers } from './editor-input-handlers.js';
 
 /**
  * Compose and initialize one editor instance's shared runtime context.
@@ -79,7 +79,7 @@ function createEditorRuntime(wrap, getHtml, setHtml, {
   installEditorCommandAndPopupState(__ctx);
   installEditorToolbarActions(__ctx);
   installEditorKeyboardInteractions(__ctx);
-  runInit07(__ctx);
+  installEditorInputHandlers(__ctx);
   return __ctx;
 }
 

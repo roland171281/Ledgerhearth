@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Rich editor module: editor initialization statements
+ * Rich editor input, clipboard, and paste handling
  */
 
-export function runInit07(__ctx) {
+export function installEditorInputHandlers(__ctx) {
   
   
     __ctx.ed.addEventListener('beforeinput', (e) => {
