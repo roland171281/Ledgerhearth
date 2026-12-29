@@ -1,9 +1,9 @@
 # Central Authorization Policy Matrix
 
-Status: IN PROGRESS. The policy-function system/project/task action × role
+Status: DONE. The policy-function system/project/task action × role
 matrix, current-document typed-link projections, preservation tokens, and the
-identified PostgreSQL revocation-race cells are implemented. The final strict
-coverage and CI run remain pending. This page maps
+identified PostgreSQL revocation-race cells are implemented. Aggregate strict
+coverage and CI run `52483579956` passed. This page maps
 accepted decisions to named regression suites and separates central-policy
 evidence from lifecycle work.
 
@@ -31,10 +31,10 @@ decision-to-test mapping for review.
 | 13. Disabled users and owner safety | Active/inactive/deleted user, project owner/member, admin; login, tokens/sessions, ownership eligibility, deactivation and SSE | [`tests/auth-boundary.unit.test.js`](../tests/auth-boundary.unit.test.js), [`tests/api.admin.test.js`](../tests/api.admin.test.js), [`tests/sse.api.test.js`](../tests/sse.api.test.js), [`tests/authorization-account-owner-postgres.test.js`](../tests/authorization-account-owner-postgres.test.js), [`tests/authorization-postgres.test.js`](../tests/authorization-postgres.test.js), `auth.bearer.inactive-deleted`, `auth.deactivation.token-does-not-revive`, `project.owner.*`, `sse.*` | Old bearer tokens are deleted atomically on deactivation and remain denied after reactivation; cookie sessions are invalidated by the session-version increment. PostgreSQL verifies task create/restore/delete/transfer, work-log, comment/subtask, page, project-comment, description, attachment, and project-time writes against deactivation, including full no-mutation state when deactivation wins. Restore versus ownership transfer is tested in both orders. |
 | 14. Trash and remaining resources | Deleter, current task owner, other task reader, former member; task trash, project history, page order, state/SSE, desktop, MCP | [`tests/api.history.test.js`](../tests/api.history.test.js), [`tests/api.task-restore-ownership.test.js`](../tests/api.task-restore-ownership.test.js), [`tests/api.project-page-order-authorization.test.js`](../tests/api.project-page-order-authorization.test.js), [`tests/sse.api.test.js`](../tests/sse.api.test.js), [`tests/mcp.projects.test.js`](../tests/mcp.projects.test.js), `task.trash.*`, `project-history.*`, `pages.order.*`, `sse.*`, `mcp.stdio.*` | Trash actor boundaries and purge, page-order atomicity, project history, SSE revocation, and both MCP transports are tested. Desktop IPC has no project/task data methods; data access uses the same REST policy through the loaded web client. |
 
-## Completion gates still open
+## Completion evidence
 
 - `tests/project-access-matrix.unit.test.js` iterates the action lists enforced by `project-access.js` and checks system, project-role, and task-owner policy-function cells. It does not replace repository/route/state integration cells or lifecycle-state assertions. Its expectation helpers throw if a project/task action lacks an explicit matrix category.
 - Deterministic account-deactivation races now cover the remaining protected mutation classes. The PostgreSQL test checks both operation orders and exact persisted state for task create/restore/delete/transfer, work-log, task-comment and subtask CRUD/reorder, project-page CRUD/reorder, project-comment CRUD, project description, project/task attachment upload, and project-time association. Restore versus ownership transfer is separately checked in both orders. The project-page create authorization and mutation now run under the same project transaction/lock.
-- The targeted PostgreSQL 17 authorization suite passed locally on 2026-12-29 with `AUTHORIZATION_DATABASE_URL` set. The full PostgreSQL wrapper, aggregate strict coverage, and CI for this final slice are still pending. Static manifest validation alone does not establish that assertions reached every decision.
+- The targeted PostgreSQL 17 authorization suite and full PostgreSQL wrapper passed locally on 2026-12-29 with `AUTHORIZATION_DATABASE_URL` set. CI run `52483579956` passed the aggregate strict coverage, application tests, PostgreSQL races, and desktop smoke jobs for the completed slice. Static manifest validation alone does not establish that assertions reached every decision.
 - GitHub branch protection requires the strict `Tests (Node 22 + Chrome)` check on `main`; this job runs the authorization suites against its PostgreSQL 17 service with `AUTHORIZATION_DATABASE_URL` set. Run `52290447647` for `edaeb78` passed on 2026-12-28, including the production-PostgreSQL contention suite.
 - Lifecycle migration/backfill, ambiguous legacy attachment rows, retired immutable attachment-cache behavior, pre-migration deleted work logs, and grandfathered detached assignments stay assigned to the lifecycle follow-up.

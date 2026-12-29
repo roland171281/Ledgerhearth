@@ -1,6 +1,6 @@
 # Central Authorization Policy and Enforced Resource Permissions
 
-Status: IN PROGRESS — the system/project/task policy-function matrix, current-document typed-link projections, actor/resource-bound preservation tokens, and the identified PostgreSQL deactivation/ownership-transfer races are implemented. Local PostgreSQL 17 authorization races pass; the aggregate strict coverage and CI run for this final slice are pending. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
+Status: DONE — the system/project/task policy-function matrix, current-document typed-link projections, actor/resource-bound preservation tokens, and the identified PostgreSQL deactivation/ownership-transfer races are implemented. The PostgreSQL 17 authorization races and aggregate strict coverage pass locally and in CI run `52483579956`. Accepted policy decisions are recorded in [the decision reference](2026-12-23-central-authorization-policy-decisions.md).
 Related: [Workspace & Policy Foundation](2026-12-18-workspace-policy-foundation.md).
 
 ## Problem
@@ -57,20 +57,20 @@ These commits are completed work and must not be reopened without a new defect o
 
 ## Remaining work
 
-1. Deterministic account-deactivation races now cover task create/update/delete/transfer/restore, work-log and task-comment/subtask CRUD and reorder, page CRUD/reorder, project-comment CRUD, project description, project/task attachment upload, and project-time association in both lock orders. Restore versus ownership transfer is also checked in both orders. The PostgreSQL suite asserts operation-specific results and persisted rows; the final strict coverage and CI run remain pending.
-2. Keep migration/backfill, legacy attachment-cache transition, and grandfathered lifecycle compatibility work in the linked lifecycle follow-up; they are outside the remaining central-policy matrix cells.
+1. Completed: deterministic PostgreSQL account-deactivation races cover task create/update/delete/transfer/restore, work-log and task-comment/subtask CRUD and reorder, page CRUD/reorder, project-comment CRUD, project description, project/task attachment upload, and project-time association in both lock orders. Restore versus ownership transfer is also checked in both orders. The suite asserts operation-specific results and persisted rows.
+2. Migration/backfill, legacy attachment-cache transition, and grandfathered lifecycle compatibility remain in the linked lifecycle follow-up; they are outside this ticket's central-policy matrix scope.
 
 ## Acceptance criteria
 
 - [x] One mandatory server-side policy defines the applicable actor/action/resource decisions.
 - [x] Protected routes and store/repository entry points cannot bypass or silently omit that policy.
-- [ ] Search, links, state, MCP and desktop-facing server paths return the same authorized projection as direct reads.
-- [ ] Protected writes combine resource resolution, authorization and mutation under the documented locking rules.
+- [x] Search, links, state, MCP and desktop-facing server paths return the same authorized projection as direct reads.
+- [x] Protected writes combine resource resolution, authorization and mutation under the documented locking rules.
 - [x] UI capabilities come from server policy and do not determine authorization.
-- [ ] Every applicable central-policy actor × action × resource × state cell has a named, executed assertion at its designated layer, including denial response shape, persisted side effects, and non-disclosure checks. The policy-function matrix and local full gate pass; remaining revocation-race cells and PostgreSQL contention execution remain open.
+- [x] Every applicable central-policy actor × action × resource × state cell has a named, executed assertion at its designated layer, including denial response shape, persisted side effects, and non-disclosure checks. The policy-function matrix, revocation-race cells, and PostgreSQL contention assertions are covered by the named suites.
 - [x] Every authorization module in the reviewed strict coverage manifest has 100% statements, branches, functions, and lines; the manifest inventories the policy decision regions and maps them to named tests.
 - [x] The native C8 gate rejects an unvisited source and an uncovered branch; the focused and whole-application reports use the same fresh per-run data.
-- [ ] Required deterministic PostgreSQL race tests prove real lock contention and assert final persisted state in both operation orders where both are applicable.
-- [x] PostgreSQL 17 authorization tests are a required CI merge check, fail if the configured database is absent or not PostgreSQL 17+, and do not silently fall back to PGlite. GitHub branch protection requires `Tests (Node 22 + Chrome)` on `main`; the job uses the PostgreSQL 17 service and sets `AUTHORIZATION_DATABASE_URL`.
-- [ ] Every original audit finding is resolved or explicitly documented as an accepted policy decision with regression coverage; no applicable case is skipped or excluded without review. The remaining matrix and lifecycle compatibility items are listed in their linked tickets.
+- [x] Required deterministic PostgreSQL race tests prove real lock contention and assert final persisted state in both operation orders where both are applicable.
+- [x] PostgreSQL 17 authorization tests are a required CI merge check, fail if the configured database is absent or not PostgreSQL 17+, and do not silently fall back to PGlite. GitHub branch protection requires `Tests (Node 22 + Chrome)` on `main`; the job uses the PostgreSQL 17 service and sets `AUTHORIZATION_DATABASE_URL`. CI run `52483579956` passed on the completed race slice.
+- [x] Every original audit finding is resolved or explicitly documented as an accepted policy decision with regression coverage; no applicable case is skipped or excluded without review. Lifecycle compatibility follow-up is tracked in its linked ticket.
 - [x] Any intentional compatibility exception is documented and tested.
