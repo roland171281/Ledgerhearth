@@ -55,6 +55,10 @@ notices and required interpreter/strict-mode directives.
   from strings, template literals, regex literals, and CSS values without
   recreating language lexers; the focused parser prototype establishes that
   existing tooling was insufficient for the required semantics.
+- The bounded header/JSDoc checker now handles shebangs, `use strict`, leading
+  license/comment blocks, and named ESM `export function` / `export async
+  function` declarations. Other ESM/CJS export forms remain explicitly pending
+  manual review in the shared inventory; shape checks do not certify content.
 
 ## Scope and Standards
 

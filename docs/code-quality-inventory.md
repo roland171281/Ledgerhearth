@@ -2,7 +2,7 @@
 
 Status: Phase 1 baseline inventory; per-file factual and usefulness review is pending.
 
-Snapshot: generated from `git ls-files` at commit `4c41969` (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
+Snapshot: generated from `git ls-files` at commit `8c4ec05` plus the two candidate paths introduced by the header-check slice (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
 
 ## Scope decisions
 
@@ -10,9 +10,9 @@ Snapshot: generated from `git ls-files` at commit `4c41969` (2026-12-29). This i
 - `.github/workflows/ci.yml` and all tracked `test-env/*.sh` files are explicitly included: they are maintained CI/test-environment configuration or scripts and support comments.
 - The five other tracked JSON files (`.c8-authorization.json`, `.c8rc.json`, `package.json`, `scripts/authorization-coverage-manifest.json`, and `tests/architecture.baseline.json`) are maintained but JSON does not support comments; their relevant contracts need adjacent documentation review, not file headers or new size caps.
 - Exclude four `public/vendor/` files as vendored assets, two `public/locales/` files as data dictionaries, two `docs/audits/*/*.json` files as audit sample data, and `package-lock.json` as generated dependency metadata. Vendor exclusion does not permit removing or rewriting upstream license/copyright notices; preserve them, and keep `LICENSE` and `THIRD_PARTY_NOTICES.md` in packaged distributions as `build-win.sh` does. Keep the linked audit report and package manifest as the adjacent human-readable sources where applicable.
-- Header-marker status below is a mechanical first-line scan after a shebang and, for JavaScript, `use strict`. It does not certify that a header is factual or useful. Every in-scope JavaScript file still needs an exported-function/JSDoc review; excluded locale and vendor files are not part of that review.
+- Header-marker status below is a mechanical first-line scan after a shebang and, for JavaScript, `use strict`. It does not certify that a header is factual or useful. The automated JSDoc shape check currently covers named ESM `export function` and `export async function` declarations; other export forms remain explicitly pending manual per-file review. Excluded locale and vendor files are not part of that review.
 
-Counts: 471 tracked candidates; 462 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 418 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
+Counts: 473 tracked candidates; 464 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 420 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
 
 ## Tracked candidates
 
@@ -239,6 +239,7 @@ Counts: 471 tracked candidates; 462 maintained/in-scope files when commentless J
 | `scripts/run-coverage.sh` | `scripts` | Shell | Maintained source; in scope | No leading comment marker; review pending | Not applicable |
 | `scripts/run-tests.sh` | `scripts` | Shell | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
 | `scripts/seed-test-data.js` | `scripts` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
+| `scripts/source-documentation-checks.js` | `scripts` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `scripts/upgrade-helper.js` | `scripts` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `scripts/upgrade.js` | `scripts` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `scripts/upgrade.sh` | `scripts` | Shell | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
@@ -450,6 +451,7 @@ Counts: 471 tracked candidates; 462 maintained/in-scope files when commentless J
 | `tests/repository-authorization.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/server-startup.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/settings.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
+| `tests/source-documentation-checks.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/sse.api.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/sse.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/store.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |

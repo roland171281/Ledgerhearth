@@ -64,6 +64,7 @@ fi
 FAST_TESTS=(
   tests/architecture.test.js
   tests/comment-aware-line-count.unit.test.js
+  tests/source-documentation-checks.unit.test.js
   tests/api.admin.test.js
   tests/admin-policy.unit.test.js
   tests/project-access-matrix.unit.test.js
@@ -178,6 +179,7 @@ E2E_TESTS=(
 
 UNIT_TESTS=(
   tests/comment-aware-line-count.unit.test.js
+  tests/source-documentation-checks.unit.test.js
   tests/attachment-repository.unit.test.js
   tests/auth-boundary.unit.test.js
   tests/user-account-policy.unit.test.js

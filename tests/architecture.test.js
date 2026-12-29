@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Architecture guardrails without additional dependencies:
+ * Architecture guardrails with parser-backed source documentation checks:
  * - File-size ratchet and hard limits by source type.
  * - No new generic sequential fragment names outside reviewed exceptions.
  * - Acyclic, reachable frontend imports and correct static module delivery.
@@ -12,6 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const { hasModuleHeader, exportedFunctionsWithoutJsDoc } = require('../scripts/source-documentation-checks');
 
 const { startTestServer } = require('./helpers/test-server');
 
@@ -68,32 +69,6 @@ function hardLimit(rel) {
   if (rel.endsWith('.css')) return 400;
   return 300;
 }
-
-function hasModuleHeader(rel) {
-  const lines = read(rel).split(/\r?\n/);
-  let i = 0;
-  while (i < lines.length && lines[i].trim() === '') i += 1;
-  const first = lines[i]?.trim() ?? '';
-  if (rel.endsWith('.js') && (first === "'use strict';" || first === '"use strict";')) {
-    i += 1;
-    while (i < lines.length && lines[i].trim() === '') i += 1;
-  }
-  const head = (lines[i] ?? '').trimStart();
-  return head.startsWith('//') || head.startsWith('/*');
-}
-
-function exportedFnsWithoutJsDoc(rel) {
-  const src = read(rel);
-  const re = /^export\s+(?:async\s+)?function\s+([A-Za-z0-9_$]+)/gm;
-  const missing = [];
-  let match;
-  while ((match = re.exec(src))) {
-    const before = src.slice(0, match.index).trimEnd();
-    if (!before.endsWith('*/')) missing.push(match[1]);
-  }
-  return missing;
-}
-
 
 function httpGet(url) {
   return new Promise((resolve, reject) => {
@@ -226,11 +201,12 @@ test('Architecture: neue Dateien haben Modulkopf und JSDoc für Exporte', () => 
   const failures = [];
   for (const rel of listSourceFiles()) {
     if (existing.has(rel)) continue;
-    if (!hasModuleHeader(rel)) {
+    const source = read(rel);
+    if (!hasModuleHeader(source, path.extname(rel))) {
       failures.push(`${rel}: Modulkopf fehlt (kurzer Kommentar am Dateianfang).`);
     }
     if (rel.endsWith('.js')) {
-      const missing = exportedFnsWithoutJsDoc(rel);
+      const missing = exportedFunctionsWithoutJsDoc(source);
       if (missing.length > 0) {
         failures.push(`${rel}: JSDoc fehlt vor exportierter Funktion: ${missing.join(', ')}.`);
       }
