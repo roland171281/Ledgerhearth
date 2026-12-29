@@ -1,10 +1,10 @@
 'use strict';
 
-/** MCP tool definitions (definitions-a). */
+/** MCP task and diary tool definitions. */
 
 const { LISTS } = require('../client');
 
-const TOOLS_A = [
+const TASK_DIARY_TOOL_DEFINITIONS = [
   {
     name: 'get_today',
     description: 'Read the HEUTE cockpit groups for today (overdue, due today, working, worked today).',
@@ -241,4 +241,4 @@ const TOOLS_A = [
   },
 ];
 
-module.exports = { TOOLS_A };
+module.exports = { TASK_DIARY_TOOL_DEFINITIONS };

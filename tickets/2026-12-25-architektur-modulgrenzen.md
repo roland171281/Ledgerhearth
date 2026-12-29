@@ -188,6 +188,10 @@ architecture or security audit.
   `definitions-d.js` now lives in `search-tool-definition.js`. The registry
   appends the same definition array in the same position; the legacy generic
   filename exception was removed.
+- The task, work-log, diary, and task-comment definitions formerly grouped in
+  `definitions-a.js` now live in `task-diary-tool-definitions.js`; the registry
+  keeps the same array in the same position and the generic-name exception is
+  removed.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

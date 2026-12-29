@@ -147,7 +147,6 @@
     "tests/upgrade.unit.test.js"
   ],
   "genericNameExceptions": [
-    "mcp/tools/definitions-a.js",
     "mcp/tools/definitions-b.js",
     "mcp/tools/definitions-c.js",
     "mcp/tools/tool-cases-1.js",
