@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * renderDay nested init statements (render-init-02).
+ * Today's task groups, work-hour totals, and day-extra sections.
  */
 
-/** Runs extracted nested initialization statements. */
-export function runRenderInit02(__ctx, __lc) {
+/** Installs day activity sections for the current render. */
+export function installDayActivitySections(__ctx, __lc) {
   
     
       __lc.renderTodayGroups = () => {

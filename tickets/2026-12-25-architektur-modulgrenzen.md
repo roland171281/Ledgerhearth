@@ -222,6 +222,9 @@ architecture or security audit.
 - The final render step formerly named `render-init-04.js` now lives in
   `day-notes-overlay.js` / `installDayNotesOverlay`, which owns the day-note
   object and notes-overlay controls. It remains last in the render sequence.
+- The second render step formerly named `render-init-02.js` now lives in
+  `day-activity-sections.js` / `installDayActivitySections`; it still renders
+  today's groups, worked-hour totals, and day extras before the picker step.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned
