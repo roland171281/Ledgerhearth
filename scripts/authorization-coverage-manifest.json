@@ -1939,7 +1939,7 @@
       ]
     },
     {
-      "source": "server/repositories/user-repo/user-account-operations.js",
+      "source": "server/repositories/user-repo/user-account-administration.js",
       "tests": [
         "tests/api.auth.test.js",
         "tests/api.admin.test.js",
@@ -1947,7 +1947,7 @@
         "tests/authorization-account-owner-postgres.test.js",
         "tests/authorization-setup-postgres.test.js"
       ],
-      "rationale": "User lookup, credential verification, and account administration are exercised by authentication and administration flows.",
+      "rationale": "User role, active status, password reset, and session administration are exercised by authentication and administration flows.",
       "cases": [
         {
           "id": "auth.account.stale-session-token-denied",
@@ -2016,6 +2016,11 @@
           "decision": "deny"
         }
       ]
+    },
+    {
+      "source": "server/repositories/user-repo/user-authentication.js",
+      "tests": ["tests/api.auth.test.js"],
+      "rationale": "User lookup and password verification are exercised through the authentication API."
     },
     {
       "source": "server/repositories/user-repo/user-account-removal.js",

@@ -1,7 +1,8 @@
 'use strict';
 
 const { installUserInitialSetup } = require('./user-repo/user-initial-setup.js');
-const { installUserAccountOperations } = require('./user-repo/user-account-operations.js');
+const { installUserAccountAdministration } = require('./user-repo/user-account-administration.js');
+const { installUserAuthentication } = require('./user-repo/user-authentication.js');
 const { installUserAccountRemoval } = require('./user-repo/user-account-removal.js');
 const { installUserApiTokens } = require('./user-repo/user-api-tokens.js');
 const { installUserPreferences } = require('./user-repo/user-preferences.js');
@@ -85,7 +86,7 @@ function createUserRepo(db) {
     HEX_COLOR_RE,
     SUPPORTED_FONT_SIZES,
   };
-  for (const install of [installUserInitialSetup, installUserAccountOperations, installUserAccountRemoval, installUserApiTokens, installUserPreferences]) {
+  for (const install of [installUserInitialSetup, installUserAccountAdministration, installUserAuthentication, installUserAccountRemoval, installUserApiTokens, installUserPreferences]) {
     Object.assign(__ctx, install(__ctx));
   }
 

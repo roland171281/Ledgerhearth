@@ -127,9 +127,12 @@ architecture or security audit.
   after the shared account/authentication methods; their transaction and
   membership-lock behavior is unchanged.
 - First-user and first-admin creation now live in `user-initial-setup.js`;
-  account lookup, credential verification, and account administration remain
-  in `user-account-operations.js`. The setup installer runs first so the rest
-  of the repository can use its count and administrator-lock helpers.
+  the setup installer runs first so the other account modules can use its
+  count and administrator-lock helpers.
+- User lookup and credential verification now live in `user-authentication.js`;
+  role, active-status, password-reset, and session administration remain in
+  `user-account-administration.js`. The administration installer runs first
+  because the other account modules consume its shared lock helpers.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
@@ -215,7 +218,7 @@ this is not a complete inventory.
 
 - **Unclear module names:** Examples include
   `public/js/components/account/account-fn-01.js`,
-  `server/repositories/user-repo/user-account-operations.js`, and
+  `server/repositories/user-repo/user-account-administration.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.
 - **Forwarders without an evident responsibility:**
