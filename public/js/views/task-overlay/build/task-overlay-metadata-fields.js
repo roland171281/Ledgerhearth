@@ -1,11 +1,10 @@
 'use strict';
 
 /**
- * buildOverlay nested init statements (build-init-02).
+ * Install due, priority, project, and owner field behavior in the task overlay.
  */
 
-/** Runs extracted nested initialization statements. */
-export function runBuildInit02(__ctx, __lc) {
+export function installTaskOverlayMetadataFields(__ctx, __lc) {
   
       __lc.dueLabelOptions = {
         dateShort: __ctx.fmtDateShort,

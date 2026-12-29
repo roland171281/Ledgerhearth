@@ -186,7 +186,6 @@
     "public/js/views/project-overlay/overlay-fn-05.js",
     "public/js/views/project-overlay/overlay-fn-06.js",
     "public/js/views/project-overlay/overlay-init-01.js",
-    "public/js/views/task-overlay/build/build-init-02.js",
     "public/js/views/task-overlay/build/build-init-03.js",
     "server/repositories/pages-repo/pages-repo-fn-01.js",
     "server/repositories/pages-repo/pages-repo-fn-02.js",
