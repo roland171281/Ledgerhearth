@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  41 existing tracked matches are listed as removable exceptions in the
+  40 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -133,6 +133,10 @@ architecture or security audit.
   role, active-status, password-reset, and session administration remain in
   `user-account-administration.js`. The administration installer runs first
   because the other account modules consume its shared lock helpers.
+- Admin API handling now composes a route dispatcher with focused user and
+  system handlers. The outer admin check still runs before either handler, and
+  user-route order, backup authorization, request parsing, and audit calls keep
+  their prior order.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one

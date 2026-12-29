@@ -1643,13 +1643,12 @@
       ]
     },
     {
-      "source": "server/routes/admin/admin-routes-fn-02.js",
+      "source": "server/routes/admin/admin-user-routes.js",
       "tests": [
         "tests/api.admin.test.js",
-        "tests/api.system.test.js",
         "tests/sse.api.test.js"
       ],
-      "rationale": "Admin actions, account status changes, and admin-only operations are covered by admin API tests.",
+      "rationale": "Admin account operations and their session/token stream revocations are covered by API tests.",
       "cases": [
         {
           "id": "admin.member.create-denied.route",
@@ -1659,16 +1658,6 @@
         {
           "id": "admin.account.password-reset-member-denied",
           "test": "Authorization matrix: non-admin cannot create administrator-managed users",
-          "decision": "deny"
-        },
-        {
-          "id": "admin.system.backup-admin-only",
-          "test": "Admin system API: update, backup, and explicit system authorization",
-          "decision": "allow"
-        },
-        {
-          "id": "admin.system.backup-member-denied",
-          "test": "Admin system API: update, backup, and explicit system authorization",
           "decision": "deny"
         },
         {
@@ -1687,6 +1676,28 @@
           "decision": "deny"
         }
       ]
+    },
+    {
+      "source": "server/routes/admin/admin-system-routes.js",
+      "tests": ["tests/api.system.test.js"],
+      "rationale": "System status, backup, and update routes are covered by the system API suite.",
+      "cases": [
+        {
+          "id": "admin.system.backup-admin-only",
+          "test": "Admin system API: update, backup, and explicit system authorization",
+          "decision": "allow"
+        },
+        {
+          "id": "admin.system.backup-member-denied",
+          "test": "Admin system API: update, backup, and explicit system authorization",
+          "decision": "deny"
+        }
+      ]
+    },
+    {
+      "source": "server/routes/admin/admin-route-dispatcher.js",
+      "tests": ["tests/api.admin.test.js", "tests/api.system.test.js", "tests/sse.api.test.js"],
+      "rationale": "The dispatcher applies the admin route gate before invoking either operation-specific handler."
     },
     {
       "source": "mcp/tools/handlers.js",

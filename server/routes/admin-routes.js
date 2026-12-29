@@ -1,7 +1,9 @@
 'use strict';
 
 const { installAdminRoutesFn01 } = require('./admin/admin-routes-fn-01.js');
-const { installAdminRoutesFn02 } = require('./admin/admin-routes-fn-02.js');
+const { installAdminUserRoutes } = require('./admin/admin-user-routes.js');
+const { installAdminSystemRoutes } = require('./admin/admin-system-routes.js');
+const { installAdminRouteDispatcher } = require('./admin/admin-route-dispatcher.js');
 
 const { ERROR_CODES, HttpError } = require('../errors');
 const { sendJson, readJsonBody, decodeParam } = require('../http');
@@ -42,7 +44,9 @@ function createAdminRoutes({ store, policy, db, sse, updateChecker, systemStatus
     getBackupDir,
     setBackupDir,
   };
-  for (const install of [installAdminRoutesFn01, installAdminRoutesFn02]) Object.assign(__ctx, install(__ctx));
+  for (const install of [installAdminRoutesFn01, installAdminUserRoutes, installAdminSystemRoutes, installAdminRouteDispatcher]) {
+    Object.assign(__ctx, install(__ctx));
+  }
 
 
 
