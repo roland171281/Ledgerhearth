@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Factory module createTaskOverlay: functions (task-fn-06).
+ * Task trash listing and permanent-purge controls.
  */
 
 import { askConfirm } from '../../components/modals.js';
 
-/** @param {object} __ctx @returns {object} Trash modal and task-overlay operations. */
-export function installTaskFn06(__ctx) {
+/** @param {object} __ctx @returns {{ openTrashModal: () => Promise<void> }} */
+export function installTaskTrashModal(__ctx) {
   
   
   async function openTrashModal() {
@@ -87,24 +87,5 @@ export function installTaskFn06(__ctx) {
     );
     return btn;
   }
-  
-  
-  
-  
-  
-    function getOverlay() { return __ctx.overlay; }
-  
-  
-    function setOverlay(next) { __ctx.overlay = next; }
-  
-  
-    function addSubtaskToCurrent() {
-      if (!__ctx.overlay) return false;
-      const t = __ctx.getTask(__ctx.overlay.id);
-      if (!t) return false;
-      __ctx.addSubtask(t);
-      return true;
-    }
-
-  return { openTrashModal, getOverlay, setOverlay, addSubtaskToCurrent };
+  return { openTrashModal };
 }

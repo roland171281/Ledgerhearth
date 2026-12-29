@@ -17,7 +17,7 @@ import { installTaskOverlayBuilder } from './task-overlay/task-overlay-builder.j
 import { installTaskFn03 } from './task-overlay/task-fn-03.js';
 import { installTaskContentAndComments } from './task-overlay/task-content-and-comments.js';
 import { installTaskHistoryView } from './task-overlay/task-history-view.js';
-import { installTaskFn06 } from './task-overlay/task-fn-06.js';
+import { installTaskTrashModal } from './task-overlay/task-trash-modal.js';
 import { runTaskInit01 } from './task-overlay/task-init-01.js';
 import { registerOverlayFactory } from '../core/overlay-stack.js';
 
@@ -77,20 +77,30 @@ export function createTaskOverlay(deps) {
     installTaskFn03,
     installTaskContentAndComments,
     installTaskHistoryView,
-    installTaskFn06,
+    installTaskTrashModal,
   ];
   for (const install of installers) Object.assign(__ctx, install(__ctx));
   runTaskInit01(__ctx);
 
+  function getOverlay() { return __ctx.overlay; }
+  function setOverlay(next) { __ctx.overlay = next; }
+
+  function addSubtaskToCurrent() {
+    if (!__ctx.overlay) return false;
+    const t = __ctx.getTask(__ctx.overlay.id);
+    if (!t) return false;
+    __ctx.addSubtask(t);
+    return true;
+  }
 
   const overlayApi = {
     openTask: __ctx.openTask,
     closeOverlay: __ctx.closeOverlay,
     renderOverlay: __ctx.renderOverlay,
-    getOverlay: __ctx.getOverlay,
-    setOverlay: __ctx.setOverlay,
+    getOverlay,
+    setOverlay,
     openTrashModal: __ctx.openTrashModal,
-    addSubtaskToCurrent: __ctx.addSubtaskToCurrent,
+    addSubtaskToCurrent,
     getRoot: () => __ctx.overlayDom?.root || null,
     isOpen: () => !!__ctx.overlay,
     flush: () => __ctx.flushMutations(),
