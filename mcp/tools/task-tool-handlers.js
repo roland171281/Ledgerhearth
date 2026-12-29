@@ -1,13 +1,13 @@
 'use strict';
 
-/** MCP tool handler cases (tool-cases-1). */
+/** MCP task tool handlers. */
 
 const { LISTS, LIST_NAMES, todayStr, localDateStr, normTags, api: defaultApi } = require('../client');
 const { normalizeDoc, htmlToDoc, docToHtml, markdownToDoc, docToMarkdown } = require('../../server/services/documents');
 
 const { taskLine, selectToday } = require('./helpers');
 
-async function handle_tool_cases_1(name, api, args, out) {
+async function handleTaskTool(name, api, args, out) {
   switch (name) {
     case 'get_today': {
       const d = await api('GET', '/api/state');
@@ -186,4 +186,4 @@ async function handle_tool_cases_1(name, api, args, out) {
   }
 }
 
-module.exports = { handle_tool_cases_1 };
+module.exports = { handleTaskTool };

@@ -200,6 +200,9 @@ architecture or security audit.
   definitions formerly grouped in `definitions-c.js` now live in
   `project-workflow-tool-definitions.js`; their registry position is preserved
   and the generic-name exception is removed.
+- Task and work-log dispatch formerly named `tool-cases-1.js` is now handled by
+  `task-tool-handlers.js` / `handleTaskTool`. Its call remains first in the
+  dispatcher chain, before diary and project operations.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned
