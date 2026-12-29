@@ -1,119 +1,15 @@
 'use strict';
 
-/**
- * Factory module createProjectOverlay: functions (overlay-fn-01).
- */
-
-export function installOverlayFn01(__ctx) {
-  
-  
-    function plainText(html) {
-      const node = document.createElement('div');
-      node.innerHTML = String(html || '').replace(/<\/(p|div|li|h[1-6]|ul|ol)>/gi, '$& ');
-      return (node.textContent || '').replace(/\s+/g, ' ').trim();
-    }
-  
-  
-  
-    function initials(name) {
-      return String(name || '?').trim().split(/\s+/).map((x) => x[0] || '').slice(0, 2).join('').toUpperCase();
-    }
-  
-  
-    function ownerColor(name) {
-      let h = 0;
-      for (const ch of String(name || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-      return __ctx.OWNER_COLORS[h % __ctx.OWNER_COLORS.length];
-    }
-  
-  
-  
-    function membersPanel(project) {
-      const members = project.members || [];
-      if (!members.length) return '';
-      const owner = project.capabilities?.manage;
-      const chips = members.map((m) => {
-        const role = m.role === 'owner' ? __ctx.tr('Owner') : m.role === 'editor' ? __ctx.tr('Editor') : __ctx.tr('Viewer');
-        return `<span class="project-member-chip" data-role="${m.role}" title="${m.displayName || m.username} (${role})">${__ctx.iconSvg('user-round', 'project-member-icon')}<span>${m.displayName || m.username}</span></span>`;
-      }).join('');
-      return `<div class="project-members-panel" data-el="membersPanel" title="${owner ? __ctx.tr('Mitglieder verwalten') : __ctx.tr('Projektmitglieder')}"${owner ? ' role="button" tabindex="0"' : ''}>
-        <span class="project-members-icon">${__ctx.iconSvg('users')}</span><span class="project-members-sep"></span><span class="project-member-chips">${chips}</span>
-      </div>`;
-    }
-  
-  
-  
-    async function refresh() {
-      await __ctx.loadAllData();
-      __ctx.render();
-    }
-  
-  
-  
-    function flushDescription() {
-      if (__ctx.descTimer) { clearTimeout(__ctx.descTimer); __ctx.descTimer = null; }
-      if (__ctx.pendingDesc === null) return Promise.resolve();
-      const { id, html } = __ctx.pendingDesc;
-      __ctx.pendingDesc = null;
-      return __ctx.api.patchProject(id, { description: html })
-        .catch((e) => console.error('[patchProject description]', e));
-    }
-  
-  
-  
-    function scheduleDescription(id, html) {
-      __ctx.pendingDesc = { id, html };
-      if (__ctx.descTimer) clearTimeout(__ctx.descTimer);
-      __ctx.descTimer = setTimeout(() => {
-        __ctx.descTimer = null;
-        const pending = __ctx.pendingDesc;
-        __ctx.pendingDesc = null;
-        if (pending) {
-          __ctx.api.patchProject(pending.id, { description: pending.html })
-            .catch((e) => console.error('[patchProject description]', e));
-        }
-      }, 600);
-    }
-  
-  
-  
-    function open(id) {
-      if (__ctx.openId && __ctx.openId !== id) { __ctx.flushDescription(); __ctx.dom?.flushPages?.(); }
-      __ctx.openId = id;
-      __ctx.render();
-    }
-  
-  
-  
-    function close() {
-      __ctx.flushDescription();
-      __ctx.dom?.flushPages?.();
-      __ctx.openId = null;
-      document.body.classList.remove('project-overlay-open');
-      __ctx.render();
-    }
-  
-  
-  
-    function isOpen() { return !!__ctx.openId; }
-  
-  
-    function getOpenId() { return __ctx.openId; }
-  
-  
-  
+/** Owns task comment counts, controls, and inline comment panels. */
+export function installProjectTaskComments(__ctx) {
     function taskCommentCount(t) {
       return (t.comments || []).length;
     }
-  
-  
-  
+
     function countProjectTaskComments(project) {
       return __ctx.getData().tasks.filter((t) => t.projectId === project.id && __ctx.taskCommentCount(t) > 0).length;
     }
-  
-  
-  
+
     function updateTaskCommentButton(row, t) {
       const btn = row.querySelector('.c-btn');
       if (!btn) return;
@@ -122,9 +18,7 @@ export function installOverlayFn01(__ctx) {
       btn.innerHTML = __ctx.iconSvg('message-square', 'icon-comments button-icon') + `<span class="c-count">${count || ''}</span>`;
       btn.title = __ctx.tr('Kommentare');
     }
-  
-  
-  
+
     function insertTaskCommentsPanel(row, t) {
       const old = row.nextElementSibling;
       if (old && old.classList && old.classList.contains('mini-comments')) old.remove();
@@ -175,5 +69,5 @@ export function installOverlayFn01(__ctx) {
       return panel;
     }
 
-  return { plainText, initials, ownerColor, membersPanel, refresh, flushDescription, scheduleDescription, open, close, isOpen, getOpenId, taskCommentCount, countProjectTaskComments, updateTaskCommentButton, insertTaskCommentsPanel };
+  return { taskCommentCount, countProjectTaskComments, updateTaskCommentButton, insertTaskCommentsPanel };
 }

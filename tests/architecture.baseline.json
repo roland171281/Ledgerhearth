@@ -147,7 +147,6 @@
     "tests/upgrade.unit.test.js"
   ],
   "genericNameExceptions": [
-    "public/js/components/rich-editor/init-01.js",
-    "public/js/views/project-overlay/overlay-fn-01.js"
+    "public/js/components/rich-editor/init-01.js"
   ]
 }

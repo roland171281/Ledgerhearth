@@ -14,7 +14,9 @@ import { sortTasks } from '../core/sort.js';
 import { startCommentEdit } from '../components/comment-edit.js';
 import { buildTextDiffEl } from '../core/history-diff.js';
 import { dueBadge } from '../components/due-badge.js';
-import { installOverlayFn01 } from './project-overlay/overlay-fn-01.js';
+import { installProjectOverlaySession } from './project-overlay/project-overlay-session.js';
+import { installProjectOverlayMembers } from './project-overlay/project-overlay-members.js';
+import { installProjectTaskComments } from './project-overlay/project-task-comments.js';
 import { installProjectOverlayTaskList } from './project-overlay/project-overlay-task-list.js';
 import { installProjectOverlayJournal } from './project-overlay/project-overlay-journal.js';
 import { installProjectSharingDialog } from './project-overlay/project-sharing-dialog.js';
@@ -72,7 +74,7 @@ export function createProjectOverlay(deps) {
     buildTextDiffEl,
     dueBadge,
   };
-  for (const install of [installOverlayFn01, installProjectOverlayTaskList, installProjectOverlayJournal, installProjectSharingDialog, installProjectOverlayViewSync, installProjectOverlayBuilder, installProjectOverlayRenderer]) Object.assign(__ctx, install(__ctx));
+  for (const install of [installProjectOverlaySession, installProjectOverlayMembers, installProjectTaskComments, installProjectOverlayTaskList, installProjectOverlayJournal, installProjectSharingDialog, installProjectOverlayViewSync, installProjectOverlayBuilder, installProjectOverlayRenderer]) Object.assign(__ctx, install(__ctx));
   initializeProjectOverlayState(__ctx);
 
 
