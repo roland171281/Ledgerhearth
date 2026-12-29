@@ -1,11 +1,10 @@
 'use strict';
 
 /**
- * buildOverlay nested init statements (build-init-01).
+ * Build the task overlay shell, title, list control, and base field references.
  */
 
-/** Runs extracted nested initialization statements. */
-export function runBuildInit01(__ctx, __lc) {
+export function createTaskOverlayShellAndListField(__ctx, __lc) {
   
       __lc.root = document.createElement('div');
   
