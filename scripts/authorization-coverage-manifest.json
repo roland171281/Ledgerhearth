@@ -894,7 +894,7 @@
       ]
     },
     {
-      "source": "server/repositories/task-repo/task-repo-fn-03.js",
+      "source": "server/repositories/task-repo/task-lifecycle.js",
       "tests": [
         "tests/api.history.test.js",
         "tests/api.task-restore-ownership.test.js",

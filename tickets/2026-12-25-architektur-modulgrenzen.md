@@ -75,8 +75,12 @@ architecture or security audit.
   creation, lookup, update, and deletion operations. It is now
   `task-mutations.js`, still installed by the `task-repo.js` composition root;
   its implementation body and task assignment/authorization order are
-  unchanged. Restore, purge, and task lock operations remain in the separate
-  lifecycle module for a later slice.
+  unchanged. Restore, purge, and task lock operations are kept together in the
+  separate `task-lifecycle.js` module; the small project-assignment adapters
+  remain in `task-repo-init-01.js` for a later slice.
+- The task lifecycle file's `restoreTaskRevision`, `purgeTask`, and lock
+  helpers are now named `task-lifecycle.js` / `installTaskLifecycle`; it remains
+  installed by `task-repo.js`, with the same transaction and access-lock order.
 
 ## Coordination and Scope
 
@@ -107,7 +111,7 @@ this is not a complete inventory.
 - **Unclear module names:** Examples include
   `public/js/components/pages-editor/pages-fn-01.js`,
   `public/js/views/task-overlay/task-fn-04.js`,
-  `server/repositories/task-repo/task-repo-fn-03.js`, and
+  `server/repositories/task-repo/task-repo-init-01.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.
 - **Forwarders without an evident responsibility:**

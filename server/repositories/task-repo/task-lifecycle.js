@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createTaskRepo: functions (task-repo-fn-03).
+ * Restore and purge tasks under their lifecycle and access locks.
  */
 
-function installTaskRepoFn03(__ctx) {
+function installTaskLifecycle(__ctx) {
   async function lockTaskLifecycleTx(tx, taskId) {
     await __ctx.access.lockTaskAccessTx(tx, taskId);
   }
@@ -173,4 +173,4 @@ function installTaskRepoFn03(__ctx) {
   return { restoreTaskRevision, purgeTask, lockTaskLifecycleTx, lockTaskAccessTx };
 }
 
-module.exports = { installTaskRepoFn03 };
+module.exports = { installTaskLifecycle };

@@ -2,7 +2,7 @@
 
 const { installTaskStateProjection } = require('./task-repo/task-state-projection.js');
 const { installTaskMutations } = require('./task-repo/task-mutations.js');
-const { installTaskRepoFn03 } = require('./task-repo/task-repo-fn-03.js');
+const { installTaskLifecycle } = require('./task-repo/task-lifecycle.js');
 const { runTaskRepoInit01 } = require('./task-repo/task-repo-init-01.js');
 
 const { ERROR_CODES, HttpError } = require('../errors');
@@ -59,7 +59,7 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
     ERROR_CODES,
     parseJsonCol,
   };
-  for (const install of [installTaskStateProjection, installTaskMutations, installTaskRepoFn03]) Object.assign(__ctx, install(__ctx));
+  for (const install of [installTaskStateProjection, installTaskMutations, installTaskLifecycle]) Object.assign(__ctx, install(__ctx));
   runTaskRepoInit01(__ctx);
 
 
