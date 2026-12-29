@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  45 existing tracked matches are listed as removable exceptions in the
+  44 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -110,6 +110,12 @@ architecture or security audit.
   module because it projects visible rows. Both installers receive the single
   `__ctx` built by `pages-repo.js`; the mutation installer depends on its query,
   projection, locking, and access helpers. Installer order is unchanged.
+- The project repository's lifecycle operations (`reopen`, `archive`, and
+  `delete`) now live in `project-lifecycle.js`; member listing, membership
+  changes, and share-candidate lookup live in `project-membership.js`. Both
+  installers receive the single context from `project-repo.js`, after the
+  existing project-operation installer. Authorization helpers and lock order
+  are unchanged.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one

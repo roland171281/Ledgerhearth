@@ -303,8 +303,9 @@ Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless J
 | `server/repositories/pages-repo/pages-repo-setup.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/project-journal-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `server/repositories/project-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
+| `server/repositories/project-repo/project-lifecycle.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `server/repositories/project-repo/project-membership.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/project-repo/project-repo-fn-01.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `server/repositories/project-repo/project-repo-fn-02.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/search-repo.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/subtask-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `server/repositories/tag-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
@@ -499,7 +500,7 @@ Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 45 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 44 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
@@ -543,7 +544,6 @@ These 45 tracked paths match the guardrail patterns in the current inventory. Th
 | `public/js/views/project-overlay/overlay-fn-06.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/project-overlay/overlay-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/project-repo/project-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
-| `server/repositories/project-repo/project-repo-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/user-repo/user-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/user-repo/user-repo-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/routes/admin/admin-routes-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |

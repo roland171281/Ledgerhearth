@@ -1,7 +1,8 @@
 'use strict';
 
 const { installProjectRepoFn01 } = require('./project-repo/project-repo-fn-01.js');
-const { installProjectRepoFn02 } = require('./project-repo/project-repo-fn-02.js');
+const { installProjectLifecycle } = require('./project-repo/project-lifecycle.js');
+const { installProjectMembership } = require('./project-repo/project-membership.js');
 
 const { ERROR_CODES, HttpError } = require('../errors');
 const { HEX_COLOR_RE, uid } = require('../domain');
@@ -101,7 +102,9 @@ function createProjectRepo(db, { journal = null, access, links = null } = {}) {
     nameTakenError,
     isUniqueViolation,
   };
-  for (const install of [installProjectRepoFn01, installProjectRepoFn02]) Object.assign(__ctx, install(__ctx));
+  for (const install of [installProjectRepoFn01, installProjectLifecycle, installProjectMembership]) {
+    Object.assign(__ctx, install(__ctx));
+  }
 
 
 

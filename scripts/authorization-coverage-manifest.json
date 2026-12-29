@@ -4,7 +4,8 @@
     "server/services/document-preservation.js",
     "server/repositories/task-repo/task-mutations.js",
     "server/repositories/project-repo/project-repo-fn-01.js",
-    "server/repositories/project-repo/project-repo-fn-02.js",
+    "server/repositories/project-repo/project-lifecycle.js",
+    "server/repositories/project-repo/project-membership.js",
     "server/repositories/membership-lock.js",
     "server/repositories/comment-repo.js",
     "server/repositories/subtask-repo.js",
@@ -1243,7 +1244,7 @@
       ]
     },
     {
-      "source": "server/repositories/project-repo/project-repo-fn-02.js",
+      "source": "server/repositories/project-repo/project-lifecycle.js",
       "tests": [
         "tests/api.admin.test.js",
         "tests/api.day-extras.authorization.test.js",
@@ -1255,7 +1256,34 @@
         "tests/authorization-postgres.test.js",
         "tests/authorization-account-owner-postgres.test.js"
       ],
-      "rationale": "Membership mutation behavior and per-project owner serialization are covered by API, unit, and PostgreSQL concurrency suites.",
+      "rationale": "Project lifecycle mutations and their active-manager checks are covered by API, unit, and PostgreSQL suites.",
+      "cases": [
+        {
+          "id": "project.lifecycle-mutations-require-active-manager",
+          "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first",
+          "decision": "deny"
+        },
+        {
+          "id": "project.delete-preserves-personal-extras",
+          "test": "Authorization matrix: deleting a project preserves personal time extras",
+          "decision": "allow"
+        }
+      ]
+    },
+    {
+      "source": "server/repositories/project-repo/project-membership.js",
+      "tests": [
+        "tests/api.admin.test.js",
+        "tests/api.day-extras.authorization.test.js",
+        "tests/api.project-sharing.test.js",
+        "tests/api.project-management-authorization.test.js",
+        "tests/project-repo-assignment.unit.test.js",
+        "tests/repository-authorization.unit.test.js",
+        "tests/project-lifecycle-authorization.unit.test.js",
+        "tests/authorization-postgres.test.js",
+        "tests/authorization-account-owner-postgres.test.js"
+      ],
+      "rationale": "Member management, share-candidate behavior, and owner serialization are covered by API, unit, and PostgreSQL concurrency suites.",
       "cases": [
         {
           "id": "project.members.list-shared-read-policy",
@@ -1273,11 +1301,6 @@
           "decision": "deny"
         },
         {
-          "id": "project.lifecycle-mutations-require-active-manager",
-          "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first",
-          "decision": "deny"
-        },
-        {
           "id": "project.member-management-owner-only",
           "test": "Project management routes return 404 for outsiders and 403 for viewers",
           "decision": "deny"
@@ -1286,11 +1309,6 @@
           "id": "project.share-candidates.revocation-serialized",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
-        },
-        {
-          "id": "project.delete-preserves-personal-extras",
-          "test": "Authorization matrix: deleting a project preserves personal time extras",
-          "decision": "allow"
         }
       ]
     },
