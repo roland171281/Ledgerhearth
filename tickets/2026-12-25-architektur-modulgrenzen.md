@@ -29,6 +29,13 @@ architecture or security audit.
   imports the existing implementations directly; it did not refactor the
   context, implementation bodies, or initialization order. Architecture and
   desktop smoke checks passed; the higher-risk editor context remains open.
+- A shared fixture now exercises escaped pipes, left/right alignment, and a
+  caption through both browser table paste and server Markdown parsing. The
+  implementations remain separate because they serve browser ESM and server
+  CommonJS contracts. The linked snippet report was reviewed: it leaves parser
+  provenance unresolved and recommends checking development/session records
+  and seeking legal advice if doubt remains; this slice makes no provenance or
+  clearance claim and does not change either parser implementation.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one

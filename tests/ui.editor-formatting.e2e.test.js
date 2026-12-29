@@ -4,6 +4,7 @@
  * rich editor browser E2E (part 2/5).
  */
 const test = require('node:test');
+const tableFixture = require('./fixtures/markdown-table-contract');
 const {
   assert, startTestServer, withPage, setupAlice, login, openTask, closeTask,
   setRangeByOffsets, selectText, clickInText, EDITOR, PNG_BASE64,
@@ -328,10 +329,14 @@ test('editor: tables insert, edit via table bar, paste HTML/Markdown and persist
 
     // Plain-text GFM pipe table paste also becomes a table block.
     await appendFreshParagraphAndFocus(page);
-    await dispatchPaste(page, { text: '| A | B |\n| :--- | ---: |\n| 1 | 2 |\n\n: Aus Text' });
+    await dispatchPaste(page, { text: [
+      tableFixture.header, tableFixture.delimiter, tableFixture.body, tableFixture.captionLine,
+    ].join('\n') });
     await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table').length === 2);
     const tables = pasteEditor.locator('table');
-    assert.equal(await tables.nth(1).locator('caption').innerText(), 'Aus Text');
+    assert.equal(await tables.nth(1).locator('caption').innerText(), tableFixture.expected.caption);
+    assert.deepEqual(await tables.nth(1).locator('thead th').allTextContents(), tableFixture.expected.headers);
+    assert.deepEqual(await tables.nth(1).locator('tbody td').allTextContents(), tableFixture.expected.body);
     assert.equal(await tables.nth(1).locator('th').first().getAttribute('data-align'), 'left');
     assert.equal(await tables.nth(1).locator('th').nth(1).getAttribute('data-align'), 'right');
     assert.equal(await tables.nth(1).locator('tbody td').count(), 2);
@@ -345,6 +350,9 @@ test('editor: tables insert, edit via table bar, paste HTML/Markdown and persist
     await page.waitForTimeout(250);
     const savedPaste = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'TabellenPaste');
     assert.equal((savedPaste.note.match(/<table/g) || []).length, 1);
-    assert.match(savedPaste.note, /Aus Text/);
+    assert.ok(savedPaste.note.includes(tableFixture.expected.caption));
+    for (const cell of [...tableFixture.expected.headers, ...tableFixture.expected.body]) {
+      assert.ok(savedPaste.note.includes(cell), `saved table includes ${cell}`);
+    }
   });
 });
