@@ -5,7 +5,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createPagesRepo } = require('../server/repositories/pages-repo');
 const { createTaskRepo } = require('../server/repositories/task-repo');
-const { runTaskRepoInit01 } = require('../server/repositories/task-repo/task-repo-init-01');
 const { createProjectAccess } = require('../server/services/project-access');
 const taskPolicy = createProjectAccess({});
 const taskVisibilityPredicate = taskPolicy.taskVisibilityPredicate;
@@ -56,19 +55,6 @@ test('task state uses the shared project membership predicate for comments', asy
   const comments = queries.find(({ sql }) => sql.includes('FROM project_comments pc'));
   assert.match(comments.sql, /WHERE shared_membership\(pc\.project_id\)/);
   assert.deepEqual(comments.params, ['reader']);
-});
-
-test('task repository init delegates both project assignment guards', async () => {
-  const calls = [];
-  const context = { projects: {
-    async assertAssignable(...args) { calls.push(['assert', ...args]); return 'checked'; },
-    async assignableProjectId(...args) { calls.push(['restore', ...args]); return 'visible'; },
-  } };
-  runTaskRepoInit01(context);
-
-  assert.equal(await context.assertAssignable('tx', 'u1', 'p1'), 'checked');
-  assert.equal(await context.assignableProjectId('tx', 'u1', 'p2'), 'visible');
-  assert.deepEqual(calls, [['assert', 'tx', 'u1', 'p1'], ['restore', 'tx', 'u1', 'p2']]);
 });
 
 test('pages repositories cover document format conflicts, fallback conversion and DB races', async () => {

@@ -2027,6 +2027,7 @@
       "source": "server/repositories/task-repo.js",
       "tests": [
         "tests/pages-task-authorization.unit.test.js",
+        "tests/task-assignment-policy.unit.test.js",
         "tests/api.tasks.test.js",
         "tests/api.project-sharing.test.js"
       ],
@@ -2041,20 +2042,10 @@
           "id": "task.lifecycle-project-lock.required",
           "test": "task repository requires assignment guards and task access locking policy",
           "decision": "deny"
-        }
-      ]
-    },
-    {
-      "source": "server/repositories/task-repo/task-repo-init-01.js",
-      "tests": [
-        "tests/pages-task-authorization.unit.test.js",
-        "tests/api.project-sharing.test.js"
-      ],
-      "rationale": "Task repository assignment guard delegation is exercised directly and through shared task flows.",
-      "cases": [
+        },
         {
           "id": "task.assignment-guards.delegate",
-          "test": "task repository init delegates both project assignment guards",
+          "test": "task repository delegates create and trash-restore project assignment guards",
           "decision": "allow"
         }
       ]

@@ -3,7 +3,6 @@
 const { installTaskStateProjection } = require('./task-repo/task-state-projection.js');
 const { installTaskMutations } = require('./task-repo/task-mutations.js');
 const { installTaskLifecycle } = require('./task-repo/task-lifecycle.js');
-const { runTaskRepoInit01 } = require('./task-repo/task-repo-init-01.js');
 
 const { ERROR_CODES, HttpError } = require('../errors');
 const {
@@ -49,6 +48,8 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
     links,
     preservation,
     projectNote: createHistoryDocumentProjector(links, preservation).projectNote,
+    assertAssignable: (q, userId, projectId) => projects.assertAssignable(q, userId, projectId),
+    assignableProjectId: (q, userId, projectId) => projects.assignableProjectId(q, userId, projectId),
     uid,
     LISTS,
     clampPriority,
@@ -60,7 +61,6 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
     parseJsonCol,
   };
   for (const install of [installTaskStateProjection, installTaskMutations, installTaskLifecycle]) Object.assign(__ctx, install(__ctx));
-  runTaskRepoInit01(__ctx);
 
 
   return {

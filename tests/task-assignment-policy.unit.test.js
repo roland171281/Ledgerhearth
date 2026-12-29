@@ -5,6 +5,38 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createTaskRepo } = require('../server/repositories/task-repo');
 
+test('task repository delegates create and trash-restore project assignment guards', async () => {
+  const calls = [];
+  let snapshots = 0;
+  const db = { async transaction(fn) { return fn(this); }, async query(sql) {
+    if (sql.includes('SELECT h.rev, h.snapshot')) return { rows: [{
+      rev: 1, snapshot: JSON.stringify({ title: 'Restored', list: 'inbox', projectId: 'p-restore', tags: [], subtasks: [] }),
+      action: 'delete', user_id: 'u1', changes: '{}',
+    }] };
+    return { rows: [] };
+  } };
+  const projects = {
+    async assertAssignable(_tx, _userId, id) { calls.push(['create', id]); return id; },
+    async assignableProjectId(_tx, _userId, id) { calls.push(['restore', id]); return id; },
+    async listProjects() { return []; },
+  };
+  const repo = createTaskRepo(db, {
+    history: {
+      async buildTaskSnapshotTx() { snapshots += 1; return snapshots === 2 ? null : { title: 'Task' }; },
+      async recordHistoryTx() {},
+    },
+    tags: { async replaceTaskLabels() {} }, projects,
+    access: {
+      taskVisibilityPredicate: () => 'TRUE', projectMembershipPredicate: () => 'TRUE',
+      async lockTaskProjectTx() {}, async lockTaskAccessTx() {}, async authorize() { return true; },
+    },
+  });
+
+  await repo.createTask('u1', { projectId: 'p-create' });
+  await repo.restoreTaskRevision('u1', 't-restore', { historyId: 'h1' });
+  assert.deepEqual(calls, [['create', 'p-create'], ['restore', 'p-restore']]);
+});
+
 test('task assignment sends move, detach, transfer and owner-clear actions to policy', async () => {
   const actions = [];
   const writes = [];
