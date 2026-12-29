@@ -1,0 +1,86 @@
+/* Rich editor runtime composition. */
+'use strict';
+
+import { api } from '../../core/api.js';
+import { iconSvg } from '../../core/icons.js';
+import { tr } from '../../core/format.js';
+import * as pasteHelpers from './paste-sanitizer.js';
+import * as mathDom from './math-dom.js';
+import * as editorHelpers from './editor-helpers.js';
+import * as screenshot from './screenshot.js';
+import { highlightCodeBlocks } from './syntax-highlight.js';
+import { renderMermaidBlocks, getSelectedMermaidPreview, clearMermaidSelection, selectMermaidPreview, mermaidSourceForPreview, removeMermaidBlock } from './mermaid-render.js';
+import { installMermaidClipboard } from './mermaid-clipboard.js';
+import { installMermaidKeyboard } from './mermaid-keyboard.js';
+import { installCodeKeyboard } from './code-keyboard.js';
+import { installCoreHistory } from './fn-core-history.js';
+import { installFormatting } from './fn-formatting.js';
+import { installTextColor } from './fn-text-color.js';
+import { installInlineFormat } from './fn-inline-format.js';
+import { installHighlight } from './fn-highlight.js';
+import { installPasteBar } from './fn-paste-bar.js';
+import { installTablesSelect } from './fn-tables-select.js';
+import { installTablesStructure } from './fn-tables-structure.js';
+import { installTablesUi } from './fn-tables-ui.js';
+import { installCodeBar } from './fn-code-bar.js';
+import { installTablesActions } from './fn-tables-actions.js';
+import { installBlocks } from './fn-blocks.js';
+import { installLists } from './fn-lists.js';
+import { installApplyBlock } from './fn-apply-block.js';
+import { installLinks } from './fn-links.js';
+import { installInternalLinks } from './fn-internal-links.js';
+import { installLinkDialog } from './fn-link-dialog.js';
+import { installMathCore } from './fn-math-core.js';
+import { installMathBar } from './fn-math-bar.js';
+import { installMathTyping } from './fn-math-typing.js';
+import { installMathClipboard } from './fn-math-clipboard.js';
+import { installImages } from './fn-images.js';
+import { installMenuBubble } from './fn-menu-bubble.js';
+import { installInlineCode } from './fn-inline-code.js';
+import { runInit01 } from './init-01.js';
+import { runInit02 } from './init-02.js';
+import { runInit03Main as runInit03 } from './init-03-main.js';
+import { runInit04 } from './init-04.js';
+import { runInit05 } from './init-05.js';
+import { runInit06Main as runInit06 } from './init-06-main.js';
+import { runInit07 } from './init-07.js';
+
+/**
+ * Compose and initialize one editor instance's shared runtime context.
+ * @param {HTMLElement} wrap - Host element that contains the editor.
+ * @param {() => string} getHtml - Returns the current host HTML value.
+ * @param {(html: string) => void} setHtml - Persists editor HTML to the host.
+ * @param {object} options - Project, task, link, and read-only options.
+ * @returns {object} Per-instance context shared by the feature installers.
+ */
+function createEditorRuntime(wrap, getHtml, setHtml, {
+  getProjectId = null,
+  getTaskId = null,
+  getLinkContext = null,
+  onInternalLink = null,
+  readOnly = false,
+} = {}) {
+  const __ctx = {
+    wrap, getHtml, setHtml, getProjectId, getTaskId, getLinkContext, onInternalLink, readOnly,
+    api, iconSvg, tr, highlightCodeBlocks, renderMermaidBlocks,
+    getSelectedMermaidPreview, clearMermaidSelection, selectMermaidPreview, mermaidSourceForPreview, removeMermaidBlock,
+    ...pasteHelpers, ...mathDom, ...editorHelpers, ...screenshot,
+  };
+  Object.defineProperty(__ctx, 'shotPoll', {
+    get() { return screenshot.isShotBusy() ? true : null; },
+  });
+  for (const install of [installCoreHistory, installFormatting, installTextColor, installInlineFormat, installHighlight, installPasteBar, installTablesSelect, installTablesStructure, installTablesUi, installCodeBar, installTablesActions, installBlocks, installLists, installApplyBlock, installLinks, installInternalLinks, installLinkDialog, installMathCore, installMathBar, installMathTyping, installMathClipboard, installImages, installMenuBubble, installInlineCode]) Object.assign(__ctx, install(__ctx));
+  runInit01(__ctx);
+  runInit02(__ctx);
+  runInit03(__ctx);
+  installMermaidClipboard(__ctx);
+  installMermaidKeyboard(__ctx);
+  installCodeKeyboard(__ctx);
+  runInit04(__ctx);
+  runInit05(__ctx);
+  runInit06(__ctx);
+  runInit07(__ctx);
+  return __ctx;
+}
+
+export { createEditorRuntime };

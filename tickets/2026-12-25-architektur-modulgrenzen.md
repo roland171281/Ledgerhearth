@@ -54,9 +54,16 @@ architecture or security audit.
   `warm`, `nord`, `ozean`, and `wald` selectors; the second contains
   `mitternacht`, `rose`, and `contrast`, followed by shared body accent-ring,
   reset, and icon rules. Each selector owns its theme's custom properties under
-  `@layer tokens` and shares no mutable state. The target is one
+  `@layer tokens` and shares no mutable state. The split now has one
   `theme-<id>.css` module per selector, imported in the existing order; the
-  shared non-theme rules move into the existing `tokens/base.css` module.
+  shared non-theme rules are in the existing `tokens/base.css` module.
+- The editor composition boundary now has two roles: `rich-editor.js` retains
+  the public `buildEditor` handle API, while
+  `rich-editor/editor-runtime.js` owns per-instance context construction,
+  feature installation, and ordered initialization. The extracted wiring and
+  initialization calls keep their existing order. The context still crosses
+  feature installers, and persistent listeners still have no editor disposer;
+  lifecycle ownership remains open for a separate follow-up.
 
 ## Coordination and Scope
 
