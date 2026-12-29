@@ -1,17 +1,12 @@
 'use strict';
 
-/**
- * Factory module createAccountUI: functions (account-fn-02).
- */
-
+/** Installs the account and settings modal openers. */
 import { runSettingsInit01 } from './settings/settings-init-01.js';
 import { runSettingsInit02 } from './settings/settings-init-02.js';
 import { runSettingsInit03 } from './settings/settings-init-03.js';
 
-/** Installs account settings modal functions. */
-export function installAccountFn02(__ctx) {
-  
-  
+/** Installs the account and settings modal openers. */
+export function installAccountModalControls(__ctx) {
   function openSettingsModal(initialTab = 'account') {
   const __lc = { initialTab };
 
@@ -21,5 +16,9 @@ export function installAccountFn02(__ctx) {
 
 }
 
-  return { openSettingsModal };
+  function openAccountModal() {
+    __ctx.openSettingsModal('account');
+  }
+
+  return { openSettingsModal, openAccountModal };
 }
