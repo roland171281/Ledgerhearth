@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  54 existing tracked matches are listed as removable exceptions in the
+  53 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -63,6 +63,11 @@ architecture or security audit.
   root already owns overlay composition and initializes the overlay state
   before exposing those callbacks. The moved function bodies and behavior are
   unchanged.
+- The task overlay's subtask drag behavior and incremental view synchronization
+  are now separate modules, `task-subtask-reordering.js` and
+  `task-overlay-sync.js`. `task-overlay.js` installs the reordering helper
+  before the synchronizer, preserving the existing dependency through `__ctx`;
+  both functions keep their existing bodies.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
@@ -147,7 +152,7 @@ rough search found about 60 JavaScript and CSS files matching these patterns;
 this is not a complete inventory.
 
 - **Unclear module names:** Examples include
-  `public/js/views/task-overlay/task-fn-06.js`,
+  `public/js/views/task-overlay/task-fn-01.js`,
   `server/repositories/pages-repo/pages-repo-init-01.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.

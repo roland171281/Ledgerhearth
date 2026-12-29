@@ -14,7 +14,8 @@ import { consumeSuppressClick, setSuppressNextClick } from '../components/drag-s
 import { createFieldSelect } from '../components/field-select.js';
 import { installTaskFn01 } from './task-overlay/task-fn-01.js';
 import { installTaskOverlayBuilder } from './task-overlay/task-overlay-builder.js';
-import { installTaskFn03 } from './task-overlay/task-fn-03.js';
+import { installTaskSubtaskReordering } from './task-overlay/task-subtask-reordering.js';
+import { installTaskOverlaySync } from './task-overlay/task-overlay-sync.js';
 import { installTaskContentAndComments } from './task-overlay/task-content-and-comments.js';
 import { installTaskHistoryView } from './task-overlay/task-history-view.js';
 import { installTaskTrashModal } from './task-overlay/task-trash-modal.js';
@@ -74,7 +75,8 @@ export function createTaskOverlay(deps) {
   const installers = [
     installTaskFn01,
     installTaskOverlayBuilder,
-    installTaskFn03,
+    installTaskSubtaskReordering,
+    installTaskOverlaySync,
     installTaskContentAndComments,
     installTaskHistoryView,
     installTaskTrashModal,
