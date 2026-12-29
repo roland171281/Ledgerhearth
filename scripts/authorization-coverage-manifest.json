@@ -810,7 +810,7 @@
       ]
     },
     {
-      "source": "server/repositories/task-repo/task-repo-fn-01.js",
+      "source": "server/repositories/task-repo/task-state-projection.js",
       "tests": [
         "tests/api.tasks.test.js",
         "tests/api.day-extras.authorization.test.js",

@@ -11,7 +11,7 @@ const REVIEWED_AUTHORIZATION_SOURCES = Object.freeze([
   'server/repositories/membership-lock.js',
   'server/repositories/task-repo.js', 'server/repositories/pages-repo/pages-repo-init-01.js',
   'server/repositories/task-repo/task-repo-init-01.js', 'server/services/link-service.js',
-  'server/repositories/task-repo/task-repo-fn-01.js', 'server/repositories/task-repo/task-repo-fn-03.js',
+  'server/repositories/task-repo/task-state-projection.js', 'server/repositories/task-repo/task-repo-fn-03.js',
   'server/repositories/task-repo/task-repo-fn-02.js', 'server/services/project-access.js',
   'server/repositories/project-repo/project-repo-fn-02.js',
   'server/repositories/project-repo/project-repo-fn-01.js', 'server/repositories/comment-repo.js',

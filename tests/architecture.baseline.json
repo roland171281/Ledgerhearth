@@ -204,7 +204,6 @@
     "server/repositories/pages-repo/pages-repo-init-01.js",
     "server/repositories/project-repo/project-repo-fn-01.js",
     "server/repositories/project-repo/project-repo-fn-02.js",
-    "server/repositories/task-repo/task-repo-fn-01.js",
     "server/repositories/task-repo/task-repo-fn-02.js",
     "server/repositories/task-repo/task-repo-fn-03.js",
     "server/repositories/task-repo/task-repo-init-01.js",

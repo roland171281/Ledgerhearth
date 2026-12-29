@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * Factory module createTaskRepo: functions (task-repo-fn-01).
+ * Project task, diary, tag, comment, and page data into the caller's state view.
  */
 
 const { uid } = require('../../domain');
 
-function installTaskRepoFn01(__ctx) {
+function installTaskStateProjection(__ctx) {
   
     async function getState(userId) {
       const ownedOrShared = `SELECT id FROM tasks t WHERE ${__ctx.access.taskVisibilityPredicate('t')}`;
@@ -202,4 +202,4 @@ function installTaskRepoFn01(__ctx) {
   return { getState };
 }
 
-module.exports = { installTaskRepoFn01 };
+module.exports = { installTaskStateProjection };

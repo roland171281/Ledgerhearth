@@ -64,6 +64,13 @@ architecture or security audit.
   initialization calls keep their existing order. The context still crosses
   feature installers, and persistent listeners still have no editor disposer;
   lifecycle ownership remains open for a separate follow-up.
+- The task repository's former `task-repo-fn-01.js` contained only `getState`,
+  which projects visible tasks, worker-owned diary entries, labels, project
+  comments, and pages. It is now named `task-state-projection.js`; the only
+  importer is the existing `task-repo.js` composition root. The 205-line
+  implementation body is unchanged. The separate create/update/delete module,
+  restore/purge lifecycle module, and assignment adapters remain mapped as
+  follow-up work rather than being renamed in this slice.
 
 ## Coordination and Scope
 
@@ -94,7 +101,7 @@ this is not a complete inventory.
 - **Unclear module names:** Examples include
   `public/js/components/pages-editor/pages-fn-01.js`,
   `public/js/views/task-overlay/task-fn-04.js`,
-  `server/repositories/task-repo/task-repo-fn-01.js`, and
+  `server/repositories/task-repo/task-repo-fn-02.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.
 - **Forwarders without an evident responsibility:**
