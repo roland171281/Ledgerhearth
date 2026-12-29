@@ -6,6 +6,25 @@ References: [Architecture](../docs/architecture.md), [AGENTS.md](../AGENTS.md),
 Review baseline: commit `41d3f8e`. This is a brief assessment, not a complete
 architecture or security audit.
 
+## Coordination and Scope
+
+This ticket is the architecture track of the code-quality work. The related
+[documentation ticket](2026-12-25-code-documentation-standards.md) owns headers,
+JSDoc, inline-comment standards, and source-aware size accounting. Keep the
+tracks separately reviewable and closable; use one shared, finite inventory so
+file scope and exceptions cannot drift between them. Phase 1 of the
+documentation ticket owns creation of `docs/code-quality-inventory.md`; this
+ticket consumes it and adds architecture detail only for modules selected for
+review or refactoring. Every inventory row records the tracked path, source
+root/format, maintained and in-scope decision, documentation status, and any
+exception/reason. For each selected architecture area, additionally record
+responsibility, current importers, shared-state owner/lifetime where applicable,
+and target name or boundary. Derive the inventory from `git ls-files`, not
+untracked build output. Explicitly decide the scope of tracked
+`.github/workflows/ci.yml` and `test-env/*.sh`; do not assume they are excluded
+because the current architecture checker skips those directories. Do not treat
+this ticket as a full audit of the whole application.
+
 ## Problem and Findings
 
 Some large files were split into numbered or lettered fragments. Their names do
@@ -46,32 +65,63 @@ this is not a complete inventory.
 
 ## Approach
 
-1. Inventory affected modules and document actual responsibilities, public
-   imports, state, lifetimes, and dependencies for each area. Define a small,
-   prioritized target structure with meaningful file names before refactoring.
-2. Reorganize by responsibility in small, independently reviewable steps.
-   Preserve public imports and behavior; separate renames, extractions, behavior
-   changes, and CSS layer adjustments. Retain compatibility facades only when
-   they serve a concrete purpose.
-3. Compare table parser requirements and behavior using shared examples first.
-   Respect browser ESM and server CommonJS without a build step; use a shared
-   implementation only if it supports the actual boundaries and runtimes.
-4. Update architecture checks and documentation deliberately. Keep exceptions
-   for existing names visible and removable; do not allow arbitrary new numbered
-   fragments wholesale.
+1. **Map before moving.** Consume the shared tracked-source inventory created
+   by the documentation ticket. Prioritize small areas with clear
+   responsibilities and low coupling. Record public imports, shared-state
+   ownership/lifetime, initialization dependencies, and target names for each
+   selected area before its refactor. Select a low-risk pilot from that map; do
+   not start with the broad `rich-editor` or `task-repo` contexts.
+2. **Add narrow guardrails.** After capturing current generic-name exceptions,
+   reject new sequential fragment names such as `fn-07.js`, `part-b.js`, or
+   `themes-c.css`, while allowing domain numbers such as migration IDs and
+   protocol versions. Keep this independent of file-size thresholds and test
+   both rejected and allowed names. The checker can identify naming patterns;
+   reviewers still decide whether a name describes a real responsibility. Do
+   not start a structural refactor until the shared inventory, name exceptions,
+   header criteria, and corresponding naming/header guardrails are agreed and
+   pass their focused checks. The documentation track's size-counter prototype
+   may proceed independently; changing the size metric or baseline is not a
+   prerequisite for the first behavior-preserving pilot.
+3. **Compare parser contracts before parser edits.** Add shared examples for
+   escaped pipes, alignment, captions, and other observed edge cases, then
+   compare browser paste and server Markdown parsing. Review the browser
+   implementation's provenance against the linked snippet report as a separate,
+   read-only check. Aim for verified behavior, not mandatory code sharing:
+   native browser ESM, server CommonJS, and the no-build constraint may require
+   separate implementations.
+4. **Refactor one cohesive area at a time.** Document the area's API/state
+   boundary and initialization dependency graph first. Preserve public imports
+   and behavior; retain compatibility facades only for a real contract. Remove
+   forwarding modules only after checking every tracked importer and static
+   module reachability. Keep extraction (moved function bodies byte-identical),
+   renames/documentation, behavior changes, and CSS layer changes in separate
+   reviewable commits. Do not create arbitrary forwarding modules or fragments
+   to meet line limits. After the pilot is reviewed, address `rich-editor` and
+   `task-repo` as separate, higher-risk areas.
+5. **Keep the inventory current.** Record remaining legacy names, shared-context
+   fields, and justified facades as explicit removable exceptions with status
+   and reason. Update `AGENTS.md` and `docs/architecture.md` with the final
+   naming and module-boundary rules in the same documentation phase.
 
 ## Acceptance Criteria
 
-- Names and responsibilities are clear in the areas addressed; remaining
-  exceptions and context fields are justified and documented.
+- The shared inventory has a common base schema for all tracked candidates and
+  states its roots, exclusions, documentation status, and exceptions. Detailed
+  responsibility/import/state-owner maps and target structures exist for each
+  selected or completed architecture area, not as a full-application audit.
+  Remaining areas are explicitly left open rather than implied done.
+- Names and responsibilities are clear in completed areas; remaining legacy
+  names, shared-context fields, and facades have an owner, reason, and status.
 - Public imports and browser, Electron, API, and MCP behavior remain intact.
   There are no unsolicited UI or data-format changes.
 - New guardrails have positive and negative tests, including permitted
-  domain-specific numbers and existing exceptions, and do not encourage
-  splitting solely to meet line limits.
-- Parser and converter changes have edge-case tests and golden HTML/Markdown
-  assertions. Browser changes receive targeted E2E tests and
-  `npm run test:desktop`; CSS changes also verify layers, geometry, stacking,
-  and light and dark themes.
-- After each refactoring phase, run targeted tests and `npm test`; review the
-  import graph, file-size ratchet, and remaining risks.
+  domain-specific numbers and inventoried existing exceptions, and do not
+  encourage splitting solely to meet line limits.
+- Parser edits, if any, preserve the agreed shared examples. Converter changes
+  have edge-case tests and golden HTML/Markdown assertions. Browser changes get
+  relevant targeted E2E coverage and `npm run test:desktop`; CSS behavior/layer
+  changes also verify layers, geometry, stacking, and light/dark themes.
+- Each batch runs only the relevant architecture/import and behavior checks;
+  run `npm test` at the end of each substantial refactoring phase, not after
+  every documentation-only or mechanical step. Review import reachability,
+  static serving/MIME, file-size ratchet, and remaining risks where applicable.
