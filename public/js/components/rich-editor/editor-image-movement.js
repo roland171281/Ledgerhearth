@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Rich editor module: editor initialization statements
+ * Rich editor image movement lifecycle and handlers
  */
 
-export function runInit02(__ctx) {
+export function installEditorImageMovement(__ctx) {
   
     __ctx.cancelImageMove = () => {
       if (__ctx.moveGhost) { __ctx.moveGhost.remove(); __ctx.moveGhost = null; }

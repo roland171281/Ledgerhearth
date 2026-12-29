@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  32 existing tracked matches are listed as removable exceptions in the
+  31 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -145,7 +145,7 @@ architecture or security audit.
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
   `__ctx` object per editor instance and returns methods that close over it;
   event listeners retain it. Persistent document/window listeners are installed
-  by `init-02.js`, `init-03-main.js`, `init-07.js`, `fn-highlight.js`, and
+  by `editor-image-movement.js`, `init-03-main.js`, `init-07.js`, `fn-highlight.js`, and
   `fn-text-color.js`; there is no editor disposer to remove them. The context
   can therefore outlive its editor DOM, which remains an explicit lifecycle
   issue for follow-up. Core feature installers are merged before initialization;
@@ -160,6 +160,10 @@ architecture or security audit.
   `fn-core-history.js`, while table resize state and methods are split between
   that step and table feature installers. No module boundary or field ownership
   has been changed by this map.
+- The rich-editor image movement initializer is now
+  `editor-image-movement.js`; it owns the drag ghost, candidate lifecycle,
+  and image-layer repositioning observers. It remains at initialization
+  step 2 after the DOM and image state are created.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

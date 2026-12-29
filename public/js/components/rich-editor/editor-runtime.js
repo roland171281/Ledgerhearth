@@ -38,7 +38,7 @@ import { installImages } from './fn-images.js';
 import { installMenuBubble } from './fn-menu-bubble.js';
 import { installInlineCode } from './fn-inline-code.js';
 import { runInit01 } from './init-01.js';
-import { runInit02 } from './init-02.js';
+import { installEditorImageMovement } from './editor-image-movement.js';
 import { runInit03Main as runInit03 } from './init-03-main.js';
 import { runInit04 } from './init-04.js';
 import { runInit05 } from './init-05.js';
@@ -71,7 +71,7 @@ function createEditorRuntime(wrap, getHtml, setHtml, {
   });
   for (const install of [installCoreHistory, installFormatting, installTextColor, installInlineFormat, installHighlight, installPasteBar, installTablesSelect, installTablesStructure, installTablesUi, installCodeBar, installTablesActions, installBlocks, installLists, installApplyBlock, installLinks, installInternalLinks, installLinkDialog, installMathCore, installMathBar, installMathTyping, installMathClipboard, installImages, installMenuBubble, installInlineCode]) Object.assign(__ctx, install(__ctx));
   runInit01(__ctx);
-  runInit02(__ctx);
+  installEditorImageMovement(__ctx);
   runInit03(__ctx);
   installMermaidClipboard(__ctx);
   installMermaidKeyboard(__ctx);
