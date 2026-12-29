@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  43 existing tracked matches are listed as removable exceptions in the
+  42 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -122,6 +122,10 @@ architecture or security audit.
   the record installer, then lifecycle and membership installers consume the
   shared helpers from that context. All four use one `__ctx`; project/member
   lock order is preserved.
+- User persistence methods now have separate account-removal, API-token, and
+  preference installers. The user repository composition root installs them
+  after the shared account/authentication methods; their transaction and
+  membership-lock behavior is unchanged.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one

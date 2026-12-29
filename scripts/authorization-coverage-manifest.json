@@ -2007,14 +2007,40 @@
       ]
     },
     {
-      "source": "server/repositories/user-repo/user-repo-fn-02.js",
+      "source": "server/repositories/user-repo/user-account-removal.js",
       "tests": [
         "tests/api.admin.test.js",
         "tests/user-account-policy.unit.test.js",
         "tests/authorization-account-owner-postgres.test.js",
         "tests/mcp.http.test.js"
       ],
-      "rationale": "User status, token, and administrative persistence paths are exercised through admin APIs.",
+      "rationale": "Soft account removal and project owner protections are exercised through admin and PostgreSQL flows.",
+      "cases": [
+        {
+          "id": "admin.soft-delete.last-active-project-owner-denied",
+          "test": "admin account removal denies deactivating or deleting a last active project owner",
+          "decision": "deny"
+        },
+        {
+          "id": "admin.soft-delete.after-owner-reassignment-allowed",
+          "test": "admin account removal succeeds after another active project owner is assigned",
+          "decision": "allow"
+        },
+        {
+          "id": "admin.soft-delete.membership-race-serialized",
+          "test": "PostgreSQL serializes account deactivation and deletion against project owner removal",
+          "decision": "deny"
+        }
+      ]
+    },
+    {
+      "source": "server/repositories/user-repo/user-api-tokens.js",
+      "tests": [
+        "tests/user-account-policy.unit.test.js",
+        "tests/authorization-account-owner-postgres.test.js",
+        "tests/mcp.http.test.js"
+      ],
+      "rationale": "API token creation, authentication, and revocation are exercised through policy and PostgreSQL flows.",
       "cases": [
         {
           "id": "auth.token.stale-session-denied",
@@ -2035,23 +2061,13 @@
           "id": "auth.token.denied-call-telemetry",
           "test": "MCP HTTP matrix: denied bearer calls update token telemetry without domain writes",
           "decision": "deny"
-        },
-        {
-          "id": "admin.soft-delete.last-active-project-owner-denied",
-          "test": "admin account removal denies deactivating or deleting a last active project owner",
-          "decision": "deny"
-        },
-        {
-          "id": "admin.soft-delete.after-owner-reassignment-allowed",
-          "test": "admin account removal succeeds after another active project owner is assigned",
-          "decision": "allow"
-        },
-        {
-          "id": "admin.soft-delete.membership-race-serialized",
-          "test": "PostgreSQL serializes account deactivation and deletion against project owner removal",
-          "decision": "deny"
         }
       ]
+    },
+    {
+      "source": "server/repositories/user-repo/user-preferences.js",
+      "tests": ["tests/api.auth.test.js"],
+      "rationale": "Authenticated user preference updates are covered by the auth API suite."
     },
     {
       "source": "server/repositories/task-repo.js",
