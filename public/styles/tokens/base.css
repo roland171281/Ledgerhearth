@@ -177,4 +177,44 @@ body.dark {
   --dc-work-accent: #7ea2ff; --dc-extras-accent: #a99bf0; --dc-notes-accent: #6ccfba;
   color-scheme: dark; /* native Controls (Datumspicker etc.) dunkel */
 }
+
+
+body {
+  /* Resolve the ring from the body's theme accent, not the root default. */
+  --accent-ring: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+.ui-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  vertical-align: -0.15em;
+}
+.title-icon { width: 24px; height: 24px; margin-right: 6px; vertical-align: -5px; }
+.section-icon { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+.button-icon { width: 15px; height: 15px; vertical-align: -3px; }
+.chip-icon { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
+.inline-icon { width: 15px; height: 15px; margin-left: 4px; color: var(--icon-done); vertical-align: -3px; }
+.icon-inbox { color: var(--icon-inbox); }
+.icon-working { color: var(--icon-working); }
+.icon-backlog { color: var(--icon-backlog); }
+.icon-waiting { color: var(--icon-waiting); }
+.icon-done { color: var(--icon-done); }
+.icon-overview { color: var(--icon-overview); }
+.icon-diary { color: var(--icon-diary); }
+.icon-tags { color: var(--icon-tags); }
+.icon-today { color: var(--icon-today); }
+.icon-accent, .icon-comments, .icon-history { color: var(--accent); }
+.icon-danger { color: var(--danger); }
+.icon-search { color: var(--icon-search); }
+.icon-work { color: var(--icon-working); }
+.icon-diary-nav { color: var(--icon-nav-diary); }
+.icon-worked { color: var(--chip-orange-text); }
+.icon-hours { color: var(--chip-sky-text); }
+.icon-notes { color: var(--chip-blue-text); }
+.icon-account { width: 15px; height: 15px; color: var(--icon-nav-backlog); }
+.icon-theme { color: var(--icon-theme); }
 }

@@ -2,7 +2,7 @@
 
 Status: Phase 1 baseline inventory; per-file factual and usefulness review is pending.
 
-Snapshot: generated from `git ls-files` at commit `ecc3b09` with the two forwarding paths removed by the current pilot slice (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
+Snapshot: generated from `git ls-files` at commit `8568681` with the two theme fragments replaced by seven named theme modules in the current pilot slice (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
 
 ## Scope decisions
 
@@ -12,7 +12,7 @@ Snapshot: generated from `git ls-files` at commit `ecc3b09` with the two forward
 - Exclude four `public/vendor/` files as vendored assets, two `public/locales/` files as data dictionaries, two `docs/audits/*/*.json` files as audit sample data, and `package-lock.json` as generated dependency metadata. Vendor exclusion does not permit removing or rewriting upstream license/copyright notices; preserve them, and keep `LICENSE` and `THIRD_PARTY_NOTICES.md` in packaged distributions as `build-win.sh` does. Keep the linked audit report and package manifest as the adjacent human-readable sources where applicable.
 - Header-marker status below is a mechanical first-line scan after a shebang and, for JavaScript, `use strict`. It does not certify that a header is factual or useful. The automated JSDoc shape check currently covers named ESM `export function` and `export async function` declarations; other export forms remain explicitly pending manual per-file review. Excluded locale and vendor files are not part of that review.
 
-Counts: 471 tracked candidates; 462 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 418 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
+Counts: 476 tracked candidates; 467 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 423 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
 
 ## Tracked candidates
 
@@ -209,8 +209,13 @@ Counts: 471 tracked candidates; 462 maintained/in-scope files when commentless J
 | `public/styles/overlays/history.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
 | `public/styles/overlays/week.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
 | `public/styles/tokens/base.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
-| `public/styles/tokens/themes-a.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
-| `public/styles/tokens/themes-b.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
+| `public/styles/tokens/theme-contrast.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
+| `public/styles/tokens/theme-mitternacht.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
+| `public/styles/tokens/theme-nord.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
+| `public/styles/tokens/theme-ozean.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
+| `public/styles/tokens/theme-rose.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
+| `public/styles/tokens/theme-wald.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
+| `public/styles/tokens/theme-warm.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
 | `public/styles/views/day-notes.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
 | `public/styles/views/day.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
 | `public/styles/views/diary-controls.css` | `public` | CSS | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Not applicable |
@@ -548,8 +553,6 @@ These 69 tracked paths match the guardrail patterns as of the Phase 1 snapshot. 
 | `public/js/views/task-overlay/task-fn-05.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/task-overlay/task-fn-06.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/task-overlay/task-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
-| `public/styles/tokens/themes-a.css` | Legacy exception; review responsibility and target name before changing this area |
-| `public/styles/tokens/themes-b.css` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/pages-repo/pages-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/pages-repo/pages-repo-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/pages-repo/pages-repo-init-01.js` | Legacy exception; review responsibility and target name before changing this area |

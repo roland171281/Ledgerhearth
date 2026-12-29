@@ -1,0 +1,52 @@
+/* Theme tokens for warm. */
+@layer tokens {
+/* ---------- Warm (light, paper/sepia) ---------- */
+body[data-theme="warm"] {
+  --bg: #f3ead9;
+  --card: #fffaf0;
+  --border: #e3d5bf;
+  --text: #3d3429;
+  --muted: #8b7a66;
+  --accent: #b35c2e;
+  --accent-dark: #8c441f;
+  --danger: #b33a3a;
+  --sidebar-bg: #2d2620;
+  --sidebar-accent: #fcd34d;
+  --sidebar-text: #d8cbb9;
+  --hover: #ece0cc;
+  --toolbar-bg: #fbf4e8;
+  --check-border: #c8b99f;
+  --check-hover-bg: #e7f2df;
+  --danger-hover-bg: #f8e2dc;
+  --danger-border: #e7c3b8;
+  --chip-green-bg: #e8f2df;  --chip-green-text: #3f6b35;
+  --chip-amber-bg: #f8e6c3;  --chip-amber-text: #8a5a14;
+  --chip-orange-bg: #f7e1cd; --chip-orange-text: #8b4e1f;
+  --chip-blue-bg: #e7edf7;   --chip-blue-text: #315a8a;
+  --chip-sky-bg: #e3eff4;    --chip-sky-text: #2c6473;
+  --kcol-bg: #eee3d1;
+  --kcount-bg: #e1d3bd;
+  --prio-high-bg: #f6dcd8;   --prio-high-text: #9b2c2c;
+  --prio-med-bg: #f8e6c3;    --prio-med-text: #8a5a14;
+  --prio-low-bg: #e8f2df;    --prio-low-text: #3f6b35;
+  --icon-inbox: #4b6f8a;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #a85b2a;   --icon-nav-working: #fdba74;
+  --icon-backlog: #7b5a9a;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #8a5a14;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #3f6b35;      --icon-nav-done: #86efac;
+  --icon-overview: #2c6473;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #8a4a6b;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #5a4a8a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #8a5a14;     --icon-nav-today: #fcd34d;
+  --icon-theme: #e6b35c;
+  --icon-search: #6f6252;
+  --dc-work-bg: #f6efe2;    --dc-work-head: #efe3cf;    --dc-work-border: #e0d2bd;
+  --dc-extras-bg: #f7efe9;  --dc-extras-head: #efe2d7;  --dc-extras-border: #e2d2c4;
+  --dc-notes-bg: #edf4ea;   --dc-notes-head: #e0edda;   --dc-notes-border: #cfe0c8;
+  --dc-done-bg: #f4efe7;    --dc-done-head: #ebe3d7;    --dc-done-border: #ddd2c2;
+  --dc-work-accent: #b35c2e; --dc-extras-accent: #9a5a7a; --dc-notes-accent: #4f7a55;
+  --calendar-week-1: #e6b35c; --calendar-week-2: #d98a5c; --calendar-week-3: #c7a15a; --calendar-week-4: #b8a06a;
+  --calendar-today: #e6b35c;
+  color-scheme: light;
+}
+}

@@ -1,0 +1,63 @@
+/* Theme tokens for mitternacht. */
+@layer tokens {
+/* ---------- Mitternacht (dark, plum/indigo) ---------- */
+body[data-theme="mitternacht"] {
+  --bg: #171326;
+  --card: #211a36;
+  --border: #3a2f55;
+  --text: #e4def5;
+  --muted: #a49bc0;
+  --accent: #a78bfa;
+  --accent-dark: #7c5ce0;
+  --danger: #e07a9a;
+  --sidebar-bg: #100d1a;
+  --sidebar-accent: #a78bfa;
+  --sidebar-text: #cfc7e4;
+  --hover: #2d2447;
+  --toolbar-bg: #1c1630;
+  --check-border: #4d4168;
+  --check-hover-bg: #2a3b33;
+  --danger-hover-bg: #3a2236;
+  --danger-border: #5a3450;
+  --done-text: #86efac;
+  --done-check-bg: #2ba55d;
+  --done-check-border: #2ba55d;
+  --sidebar-hover: rgba(255,255,255,.08);
+  --sidebar-hover-strong: rgba(255,255,255,.16);
+  --sidebar-border: rgba(255,255,255,.16);
+  --sidebar-muted: #8a7da8;
+  --sidebar-count-bg: rgba(255,255,255,.16);
+  --sidebar-count-active-bg: rgba(255,255,255,.26);
+  --kcol-head-text: #c4b5fd;
+  --tag-hover-bg: #3a2f55;
+  --chip-green-bg: #1f3a33;  --chip-green-text: #8fd0a8;
+  --chip-amber-bg: #3b3420;  --chip-amber-text: #e6c477;
+  --chip-orange-bg: #3b2c20; --chip-orange-text: #e6a36a;
+  --chip-blue-bg: #2a2447;   --chip-blue-text: #b7a4ff;
+  --chip-sky-bg: #1d3343;    --chip-sky-text: #7fc7e0;
+  --kcol-bg: #1b1530;
+  --kcount-bg: #3a2f55;
+  --prio-high-bg: #3a2236;   --prio-high-text: #ff9ab5;
+  --prio-med-bg: #3b3420;    --prio-med-text: #e6c477;
+  --prio-low-bg: #1f3a33;    --prio-low-text: #8fd0a8;
+  --icon-inbox: #7dd3fc;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #fdba74;   --icon-nav-working: #fdba74;
+  --icon-backlog: #c4b5fd;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #fcd34d;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #86efac;      --icon-nav-done: #86efac;
+  --icon-overview: #67e8f9;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #f0abfc;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #a5b4fc;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #fcd34d;     --icon-nav-today: #fcd34d;
+  --icon-theme: #c4b5fd;
+  --icon-search: #b8aed4;
+  --dc-work-bg: #221b3a;    --dc-work-head: #2a2147;    --dc-work-border: #3b2d5e;
+  --dc-extras-bg: #2a1f3f;  --dc-extras-head: #33264d;  --dc-extras-border: #46365f;
+  --dc-notes-bg: #1d2e35;   --dc-notes-head: #243b43;   --dc-notes-border: #304f59;
+  --dc-done-bg: #241e34;    --dc-done-head: #2c2540;    --dc-done-border: #3a3150;
+  --dc-work-accent: #a78bfa; --dc-extras-accent: #e879f9; --dc-notes-accent: #6ccfba;
+  --calendar-week-1: #a78bfa; --calendar-week-2: #e879f9; --calendar-week-3: #67e8f9; --calendar-week-4: #86efac;
+  --calendar-today: #a78bfa;
+  color-scheme: dark;
+}
+}

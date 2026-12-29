@@ -1,0 +1,63 @@
+/* Theme tokens for wald. */
+@layer tokens {
+/* ---------- Wald (light, sage/green) ---------- */
+body[data-theme="wald"] {
+  --bg: #edf3e8;
+  --card: #fbfdf8;
+  --border: #d5e2cf;
+  --text: #243326;
+  --muted: #657565;
+  --accent: #3f7d4e;
+  --accent-dark: #2d5c39;
+  --danger: #a84343;
+  --sidebar-bg: #1d2b20;
+  --sidebar-accent: #86efac;
+  --sidebar-text: #cfdcc8;
+  --hover: #e2ecd9;
+  --toolbar-bg: #f5faf1;
+  --check-border: #b7c9ad;
+  --check-hover-bg: #e2f0df;
+  --danger-hover-bg: #f5e2df;
+  --danger-border: #dfbdb7;
+  --done-text: #2d6b3f;
+  --done-check-bg: #2f8a4f;
+  --done-check-border: #2f8a4f;
+  --sidebar-hover: rgba(255,255,255,.08);
+  --sidebar-hover-strong: rgba(255,255,255,.16);
+  --sidebar-border: rgba(255,255,255,.16);
+  --sidebar-muted: #7e9a82;
+  --sidebar-count-bg: rgba(255,255,255,.16);
+  --sidebar-count-active-bg: rgba(255,255,255,.26);
+  --kcol-head-text: #55705a;
+  --tag-hover-bg: #dbe8d2;
+  --chip-green-bg: #e2f0df;  --chip-green-text: #2d6b3f;
+  --chip-amber-bg: #f5ecc9;  --chip-amber-text: #6f5a14;
+  --chip-orange-bg: #f5e2cf; --chip-orange-text: #7a4a1f;
+  --chip-blue-bg: #e4edf5;   --chip-blue-text: #345a7a;
+  --chip-sky-bg: #e3f1ed;    --chip-sky-text: #2a6b5a;
+  --kcol-bg: #e6eedf;
+  --kcount-bg: #d5e2cf;
+  --prio-high-bg: #f3dfdc;   --prio-high-text: #8f2c2c;
+  --prio-med-bg: #f5ecc9;    --prio-med-text: #6f5a14;
+  --prio-low-bg: #e2f0df;    --prio-low-text: #2d6b3f;
+  --icon-inbox: #356f8a;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #a85b2a;   --icon-nav-working: #fdba74;
+  --icon-backlog: #6d4fa0;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #7a5a14;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #2d6b3f;      --icon-nav-done: #86efac;
+  --icon-overview: #2a6b5a;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #7a3a5a;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #4a4a7a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #7a5a14;     --icon-nav-today: #fcd34d;
+  --icon-theme: #86efac;
+  --icon-search: #5f7562;
+  --dc-work-bg: #eef6e9;    --dc-work-head: #e2eedb;    --dc-work-border: #d2e3c8;
+  --dc-extras-bg: #f4f1e7;  --dc-extras-head: #ebe5d6;  --dc-extras-border: #ded5c2;
+  --dc-notes-bg: #eaf3ef;   --dc-notes-head: #deebe5;   --dc-notes-border: #cbe0d7;
+  --dc-done-bg: #f0f3ed;    --dc-done-head: #e7ece2;    --dc-done-border: #d8e0d0;
+  --dc-work-accent: #3f7d4e; --dc-extras-accent: #8a6a3a; --dc-notes-accent: #2a7d6a;
+  --calendar-week-1: #86efac; --calendar-week-2: #a3e635; --calendar-week-3: #5eead4; --calendar-week-4: #fcd34d;
+  --calendar-today: #3f7d4e;
+  color-scheme: light;
+}
+}

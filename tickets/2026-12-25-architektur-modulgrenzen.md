@@ -49,6 +49,14 @@ architecture or security audit.
   `fn-core-history.js`, while table resize state and methods are split between
   that step and table feature installers. No module boundary or field ownership
   has been changed by this map.
+- The low-coupling theme-token map is explicit: `main.css` is the only importer
+  of `themes-a.css` and `themes-b.css`. The first file contains independent
+  `warm`, `nord`, `ozean`, and `wald` selectors; the second contains
+  `mitternacht`, `rose`, and `contrast`, followed by shared body accent-ring,
+  reset, and icon rules. Each selector owns its theme's custom properties under
+  `@layer tokens` and shares no mutable state. The target is one
+  `theme-<id>.css` module per selector, imported in the existing order; the
+  shared non-theme rules move into the existing `tokens/base.css` module.
 
 ## Coordination and Scope
 

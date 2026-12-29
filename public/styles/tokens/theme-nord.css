@@ -1,0 +1,52 @@
+/* Theme tokens for nord. */
+@layer tokens {
+/* ---------- Nord (dark, blue-gray) ---------- */
+body[data-theme="nord"] {
+  --bg: #1e2633;
+  --card: #273142;
+  --border: #3b4a61;
+  --text: #d8e2f0;
+  --muted: #93a4bb;
+  --accent: #88c0d0;
+  --accent-dark: #5e9fb3;
+  --danger: #e07a7a;
+  --sidebar-bg: #141a24;
+  --sidebar-accent: #88c0d0;
+  --sidebar-text: #c1cddd;
+  --hover: #334155;
+  --toolbar-bg: #232d3d;
+  --check-border: #4d5f78;
+  --check-hover-bg: #1f3a33;
+  --danger-hover-bg: #3a252b;
+  --danger-border: #5a3540;
+  --chip-green-bg: #1f3a33;  --chip-green-text: #8fd0a8;
+  --chip-amber-bg: #3b3420;  --chip-amber-text: #e6c477;
+  --chip-orange-bg: #3b2c20; --chip-orange-text: #e6a36a;
+  --chip-blue-bg: #24354f;   --chip-blue-text: #9ab8e6;
+  --chip-sky-bg: #1d3343;    --chip-sky-text: #7fc7e0;
+  --kcol-bg: #202a39;
+  --kcount-bg: #3b4a61;
+  --prio-high-bg: #3a252b;   --prio-high-text: #ff9a9a;
+  --prio-med-bg: #3b3420;    --prio-med-text: #e6c477;
+  --prio-low-bg: #1f3a33;    --prio-low-text: #8fd0a8;
+  --icon-inbox: #7dd3fc;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #fdba74;   --icon-nav-working: #fdba74;
+  --icon-backlog: #c4b5fd;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #fcd34d;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #86efac;      --icon-nav-done: #86efac;
+  --icon-overview: #67e8f9;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #f0abfc;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #a5b4fc;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #fcd34d;     --icon-nav-today: #fcd34d;
+  --icon-theme: #bfdbfe;
+  --icon-search: #b8c4d4;
+  --dc-work-bg: #232f40;    --dc-work-head: #28374b;    --dc-work-border: #354a63;
+  --dc-extras-bg: #292d40;  --dc-extras-head: #30354b;  --dc-extras-border: #414866;
+  --dc-notes-bg: #203332;   --dc-notes-head: #263d3b;   --dc-notes-border: #33514d;
+  --dc-done-bg: #252b38;    --dc-done-head: #2c3443;    --dc-done-border: #3a4658;
+  --dc-work-accent: #7ea2ff; --dc-extras-accent: #a99bf0; --dc-notes-accent: #6ccfba;
+  --calendar-week-1: #88c0d0; --calendar-week-2: #81a1c1; --calendar-week-3: #8fbcbb; --calendar-week-4: #a3be8c;
+  --calendar-today: #88c0d0;
+  color-scheme: dark;
+}
+}

@@ -1,0 +1,75 @@
+/* Theme tokens for contrast. */
+@layer tokens {
+/* ---------- High contrast (light) ---------- */
+body[data-theme="contrast"] {
+  --bg: #ffffff;
+  --card: #ffffff;
+  --border: #000000;
+  --text: #000000;
+  --muted: #222222;
+  --accent: #0033cc;
+  --accent-dark: #001f7a;
+  --danger: #b00020;
+  --sidebar-bg: #000000;
+  --sidebar-accent: #66aaff;
+  --sidebar-text: #ffffff;
+  --hover: #e6e6e6;
+  --toolbar-bg: #ffffff;
+  --check-border: #000000;
+  --check-hover-bg: #d9f2df;
+  --danger-hover-bg: #ffe0e0;
+  --danger-border: #000000;
+  --chip-green-bg: #d9f2df;  --chip-green-text: #004d00;
+  --chip-amber-bg: #fff3c4;  --chip-amber-text: #5a3d00;
+  --chip-orange-bg: #ffe0c2; --chip-orange-text: #6b2e00;
+  --chip-blue-bg: #dbe6ff;   --chip-blue-text: #001f7a;
+  --chip-sky-bg: #d9f0ff;    --chip-sky-text: #003b5c;
+  --kcol-bg: #f2f2f2;
+  --kcount-bg: #d9d9d9;
+  --prio-high-bg: #ffd6d6;   --prio-high-text: #8a0000;
+  --prio-med-bg: #fff3c4;    --prio-med-text: #5a3d00;
+  --prio-low-bg: #d9f2df;    --prio-low-text: #004d00;
+  --icon-inbox: #003b5c;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #6b2e00;   --icon-nav-working: #fdba74;
+  --icon-backlog: #3a1a6b;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #5a3d00;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #004d00;      --icon-nav-done: #86efac;
+  --icon-overview: #003b5c;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #5a003b;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #1a1a8a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #5a3d00;     --icon-nav-today: #fcd34d;
+  --icon-theme: #b45309;
+  --icon-search: #222222;
+  --dc-work-bg: #ffffff;    --dc-work-head: #f2f2f2;    --dc-work-border: #000000;
+  --dc-extras-bg: #ffffff;  --dc-extras-head: #f2f2f2;  --dc-extras-border: #000000;
+  --dc-notes-bg: #ffffff;   --dc-notes-head: #f2f2f2;   --dc-notes-border: #000000;
+  --dc-done-bg: #ffffff;    --dc-done-head: #f2f2f2;    --dc-done-border: #000000;
+  --dc-work-accent: #0033cc; --dc-extras-accent: #5a003b; --dc-notes-accent: #004d00;
+  --on-accent: #fff;
+  --on-danger: #fff;
+  --on-waiting: #fff;
+  --done-text: #004d00;
+  --done-check-bg: #004d00;
+  --done-check-border: #004d00;
+  --sidebar-hover: rgba(255,255,255,.25);
+  --sidebar-hover-strong: rgba(255,255,255,.35);
+  --sidebar-border: rgba(255,255,255,.45);
+  --sidebar-muted: #d0d0d0;
+  --sidebar-count-bg: rgba(255,255,255,.25);
+  --sidebar-count-active-bg: rgba(255,255,255,.4);
+  --kcol-head-text: #000000;
+  --tag-hover-bg: #e6e6e6;
+  --backdrop: rgba(0,0,0,.7);
+  --backdrop-strong: rgba(0,0,0,.7);
+  --shadow-sm: 0 2px 10px rgba(0,0,0,.3);
+  --shadow-md: 0 8px 24px rgba(0,0,0,.4);
+  --shadow-lg: 0 18px 48px rgba(0,0,0,.5);
+  --shadow-xl: 0 24px 70px rgba(0,0,0,.6);
+  --calendar-week-1: #67e8f9;
+  --calendar-week-2: #f9a8d4;
+  --calendar-week-3: #86efac;
+  --calendar-week-4: #fcd34d;
+  --calendar-today: #66aaff;
+  color-scheme: light;
+}
+}

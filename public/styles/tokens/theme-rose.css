@@ -1,0 +1,63 @@
+/* Theme tokens for rose. */
+@layer tokens {
+/* ---------- Rosé (light, blush) ---------- */
+body[data-theme="rose"] {
+  --bg: #f8eef0;
+  --card: #fff9fa;
+  --border: #ead4d9;
+  --text: #3d2b31;
+  --muted: #8a6f76;
+  --accent: #b84a6a;
+  --accent-dark: #8e3350;
+  --danger: #b33a48;
+  --sidebar-bg: #332127;
+  --sidebar-accent: #f0abfc;
+  --sidebar-text: #e6cfd4;
+  --hover: #f1dfe3;
+  --toolbar-bg: #fdf5f6;
+  --check-border: #d6b8bf;
+  --check-hover-bg: #f2e2e8;
+  --danger-hover-bg: #f8e2e5;
+  --danger-border: #e6b8c0;
+  --done-text: #3f6b35;
+  --done-check-bg: #2f8a4f;
+  --done-check-border: #2f8a4f;
+  --sidebar-hover: rgba(255,255,255,.08);
+  --sidebar-hover-strong: rgba(255,255,255,.16);
+  --sidebar-border: rgba(255,255,255,.16);
+  --sidebar-muted: #8a6f76;
+  --sidebar-count-bg: rgba(255,255,255,.16);
+  --sidebar-count-active-bg: rgba(255,255,255,.26);
+  --kcol-head-text: #7a5a62;
+  --tag-hover-bg: #f0d8de;
+  --chip-green-bg: #e8f2df;  --chip-green-text: #3f6b35;
+  --chip-amber-bg: #f8e6c3;  --chip-amber-text: #8a5a14;
+  --chip-orange-bg: #fde6d8; --chip-orange-text: #8a4a2a;
+  --chip-blue-bg: #e7edf7;   --chip-blue-text: #315a8a;
+  --chip-sky-bg: #e3eff4;    --chip-sky-text: #2c6473;
+  --kcol-bg: #f3e3e6;
+  --kcount-bg: #ead4d9;
+  --prio-high-bg: #f6dcd8;   --prio-high-text: #9b2c2c;
+  --prio-med-bg: #f8e6c3;    --prio-med-text: #8a5a14;
+  --prio-low-bg: #e8f2df;    --prio-low-text: #3f6b35;
+  --icon-inbox: #4b6f8a;     --icon-nav-inbox: #7dd3fc;
+  --icon-working: #a85b2a;   --icon-nav-working: #fdba74;
+  --icon-backlog: #7b5a9a;   --icon-nav-backlog: #c4b5fd;
+  --icon-waiting: #8a5a14;   --icon-nav-waiting: #fcd34d;
+  --icon-done: #3f6b35;      --icon-nav-done: #86efac;
+  --icon-overview: #2c6473;  --icon-nav-overview: #67e8f9;
+  --icon-diary: #8a4a6b;     --icon-nav-diary: #f0abfc;
+  --icon-tags: #5a4a8a;      --icon-nav-tags: #a5b4fc;
+  --icon-today: #8a5a14;     --icon-nav-today: #fcd34d;
+  --icon-theme: #f0abfc;
+  --icon-search: #7a626a;
+  --dc-work-bg: #fbeef1;    --dc-work-head: #f6e0e6;    --dc-work-border: #ecd0d8;
+  --dc-extras-bg: #fdf0e8;  --dc-extras-head: #f8e4d6;  --dc-extras-border: #ecd2c0;
+  --dc-notes-bg: #eef5ee;   --dc-notes-head: #e3efe3;   --dc-notes-border: #d3e4d3;
+  --dc-done-bg: #f5eff1;    --dc-done-head: #ede3e6;    --dc-done-border: #e1d2d6;
+  --dc-work-accent: #b84a6a; --dc-extras-accent: #c77a3a; --dc-notes-accent: #4f7a55;
+  --calendar-week-1: #f9a8d4; --calendar-week-2: #fda4af; --calendar-week-3: #fcd34d; --calendar-week-4: #86efac;
+  --calendar-today: #b84a6a;
+  color-scheme: light;
+}
+}
