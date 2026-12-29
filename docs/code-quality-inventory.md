@@ -39,7 +39,7 @@ Counts: 488 tracked candidates; 479 maintained/in-scope files when commentless J
 | `mcp/tools/definitions-a.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `mcp/tools/definitions-b.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `mcp/tools/definitions-c.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `mcp/tools/definitions-d.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `mcp/tools/search-tool-definition.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `mcp/tools/handlers.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `mcp/tools/helpers.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `mcp/tools/project-handlers.js` | `mcp` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -509,14 +509,13 @@ Counts: 488 tracked candidates; 479 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 26 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 25 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
 | `mcp/tools/definitions-a.js` | Legacy exception; review responsibility and target name before changing this area |
 | `mcp/tools/definitions-b.js` | Legacy exception; review responsibility and target name before changing this area |
 | `mcp/tools/definitions-c.js` | Legacy exception; review responsibility and target name before changing this area |
-| `mcp/tools/definitions-d.js` | Legacy exception; review responsibility and target name before changing this area |
 | `mcp/tools/tool-cases-1.js` | Legacy exception; review responsibility and target name before changing this area |
 | `mcp/tools/tool-cases-2.js` | Legacy exception; review responsibility and target name before changing this area |
 | `mcp/tools/tool-cases-3.js` | Legacy exception; review responsibility and target name before changing this area |

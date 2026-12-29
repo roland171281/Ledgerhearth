@@ -184,6 +184,10 @@ architecture or security audit.
   after feature methods are composed; history remains installed before resize
   handlers can call it. Their per-editor state remains on the existing
   `__ctx`, and the generic-name exception was removed.
+- The single `search_knowledge` MCP definition formerly in
+  `definitions-d.js` now lives in `search-tool-definition.js`. The registry
+  appends the same definition array in the same position; the legacy generic
+  filename exception was removed.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned
