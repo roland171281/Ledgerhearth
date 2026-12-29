@@ -145,7 +145,8 @@ architecture or security audit.
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
   `__ctx` object per editor instance and returns methods that close over it;
   event listeners retain it. Persistent document/window listeners are installed
-  by `editor-image-movement.js`, `init-03-main.js`, `editor-input-handlers.js`, `fn-highlight.js`, and
+  by `editor-image-movement.js`, `editor-selection-history.js`,
+  `editor-table-resizing.js`, `editor-input-handlers.js`, `fn-highlight.js`, and
   `fn-text-color.js`; there is no editor disposer to remove them. The context
   can therefore outlive its editor DOM, which remains an explicit lifecycle
   issue for follow-up. Core feature installers are merged before initialization;
@@ -157,9 +158,8 @@ architecture or security audit.
   actions; step 6, table/list/code/menu keyboard handling; step 7, input,
   beforeinput and clipboard-image handling. Current shared-state overlap is
   recorded for follow-up: step 3 initializes history fields used by
-  `fn-core-history.js`, while table resize state and methods are split between
-  that step and table feature installers. No module boundary or field ownership
-  has been changed by this map.
+  `fn-core-history.js`; table resize state, handle detection, and event
+  listeners are now owned together by `editor-table-resizing.js`.
 - The editor input initializer is now `editor-input-handlers.js`; it owns
   beforeinput/input, clipboard, paste, and drop handling at the existing
   final initialization step.
@@ -177,6 +177,13 @@ architecture or security audit.
   `editor-image-movement.js`; it owns the drag ghost, candidate lifecycle,
   and image-layer repositioning observers. It remains at initialization
   step 2 after the DOM and image state are created.
+- The former `init-03-main.js` now has two named responsibilities:
+  `editor-selection-history.js` initializes selection/history and editor
+  input state, while `editor-table-resizing.js` owns resize state, handle
+  detection, and pointer listeners. The runtime installs them consecutively
+  after feature methods are composed; history remains installed before resize
+  handlers can call it. Their per-editor state remains on the existing
+  `__ctx`, and the generic-name exception was removed.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

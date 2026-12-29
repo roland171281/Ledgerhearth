@@ -12,7 +12,7 @@ Snapshot: reconciled from `git ls-files` at commit `2c19671` plus the input-hand
 - Exclude four `public/vendor/` files as vendored assets, two `public/locales/` files as data dictionaries, two `docs/audits/*/*.json` files as audit sample data, and `package-lock.json` as generated dependency metadata. Vendor exclusion does not permit removing or rewriting upstream license/copyright notices; preserve them, and keep `LICENSE` and `THIRD_PARTY_NOTICES.md` in packaged distributions as `build-win.sh` does. Keep the linked audit report and package manifest as the adjacent human-readable sources where applicable.
 - Header-marker status below is a mechanical first-line scan after a shebang and, for JavaScript, `use strict`. It does not certify that a header is factual or useful. The automated JSDoc shape check currently covers named ESM `export function` and `export async function` declarations; other export forms remain explicitly pending manual per-file review. Excluded locale and vendor files are not part of that review.
 
-Counts: 487 tracked candidates; 478 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 434 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
+Counts: 488 tracked candidates; 479 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 435 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
 
 ## Tracked candidates
 
@@ -113,7 +113,8 @@ Counts: 487 tracked candidates; 478 maintained/in-scope files when commentless J
 | `public/js/components/rich-editor/fn-text-color.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/init-01.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-image-movement.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `public/js/components/rich-editor/init-03-main.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/rich-editor/editor-selection-history.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/rich-editor/editor-table-resizing.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-command-and-popup-state.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-toolbar-actions.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor/editor-keyboard-interactions.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
@@ -508,7 +509,7 @@ Counts: 487 tracked candidates; 478 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 27 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 26 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
@@ -520,7 +521,6 @@ These 27 tracked paths match the guardrail patterns in the current inventory. Th
 | `mcp/tools/tool-cases-2.js` | Legacy exception; review responsibility and target name before changing this area |
 | `mcp/tools/tool-cases-3.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/components/rich-editor/init-01.js` | Legacy exception; review responsibility and target name before changing this area |
-| `public/js/components/rich-editor/init-03-main.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/day/day-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/day/day-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/day/render/render-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |

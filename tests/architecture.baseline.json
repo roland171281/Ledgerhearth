@@ -155,7 +155,6 @@
     "mcp/tools/tool-cases-2.js",
     "mcp/tools/tool-cases-3.js",
     "public/js/components/rich-editor/init-01.js",
-    "public/js/components/rich-editor/init-03-main.js",
     "public/js/views/day/day-fn-01.js",
     "public/js/views/day/day-init-01.js",
     "public/js/views/day/render/render-fn-01.js",

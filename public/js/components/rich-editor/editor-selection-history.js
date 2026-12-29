@@ -1,9 +1,9 @@
 'use strict';
 
-/** Core editor initialization without Mermaid-specific handlers. */
+/** Installs image selection, saved selection, history, and editor input state. */
 
-/** Runs runInit03Main. */
-export function runInit03Main(__ctx) {
+/** Installs selection and history state for one editor instance. */
+export function installEditorSelectionAndHistory(__ctx) {
   
     // Delete the selected image with Delete/Backspace (Esc clears the selection)
     __ctx.ed.addEventListener('keydown', (e) => {
@@ -123,66 +123,6 @@ export function runInit03Main(__ctx) {
   
   
     __ctx.resetHistory();
-  
-  
-  
-    // ---- Table resize (col width / row height) ----
-    __ctx.tableResize = null;
-  
-  
-    __ctx.ed.addEventListener('mousemove', (e) => {
-      if (__ctx.tableResize) {
-        if (__ctx.tableResize.type === 'col') {
-          const dx = e.clientX - __ctx.tableResize.startX;
-          __ctx.setColWidth(__ctx.tableResize.table, __ctx.tableResize.colIndex, __ctx.tableResize.startW + dx, __ctx.tableResize.startWidths);
-        } else if (__ctx.tableResize.type === 'row') {
-          const dy = e.clientY - __ctx.tableResize.startY;
-          __ctx.setRowHeight(__ctx.tableResize.row, __ctx.tableResize.startH + dy);
-        }
-        return;
-      }
-      const hit = __ctx.hitResizeHandle(e);
-      if (hit && hit.type === 'col') __ctx.ed.style.cursor = 'col-resize';
-      else if (hit && hit.type === 'row') __ctx.ed.style.cursor = 'row-resize';
-      else if (__ctx.ed.style.cursor === 'col-resize' || __ctx.ed.style.cursor === 'row-resize') __ctx.ed.style.cursor = '';
-    });
-  
-  
-    __ctx.ed.addEventListener('mousedown', (e) => {
-      if (__ctx.readOnly) return;
-      const hit = __ctx.hitResizeHandle(e);
-      if (!hit) return;
-      e.preventDefault();
-      e.stopPropagation();
-      __ctx.ensureHistoryBase();
-      if (hit.type === 'col') {
-        hit.startWidths = __ctx.snapshotColWidths(hit.table);
-        hit.startW = hit.startWidths[hit.colIndex] || hit.startW;
-      }
-      __ctx.tableResize = hit;
-      __ctx.wrap.classList.add('table-resizing');
-    });
-  
-  
-    window.addEventListener('mousemove', (e) => {
-      if (!__ctx.tableResize) return;
-      if (__ctx.tableResize.type === 'col') {
-        const dx = e.clientX - __ctx.tableResize.startX;
-        __ctx.setColWidth(__ctx.tableResize.table, __ctx.tableResize.colIndex, __ctx.tableResize.startW + dx, __ctx.tableResize.startWidths);
-      } else if (__ctx.tableResize.type === 'row') {
-        const dy = e.clientY - __ctx.tableResize.startY;
-        __ctx.setRowHeight(__ctx.tableResize.row, __ctx.tableResize.startH + dy);
-      }
-    });
-  
-  
-    window.addEventListener('mouseup', () => {
-      if (!__ctx.tableResize) return;
-      __ctx.clearTableResize();
-      __ctx.setHtml(__ctx.currentHtml());
-      __ctx.commitHistory();
-      __ctx.updateTableBar();
-    });
   
   
   
