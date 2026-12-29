@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Factory module createTaskOverlay: initialization statements (task-init-01).
+ * Initialize task overlay state and history field labels for one factory instance.
  */
 
-export function runTaskInit01(__ctx) {
+export function initializeTaskOverlayState(__ctx) {
   
     __ctx.overlay = null;
   

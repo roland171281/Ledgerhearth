@@ -19,7 +19,7 @@ import { installTaskOverlaySync } from './task-overlay/task-overlay-sync.js';
 import { installTaskContentAndComments } from './task-overlay/task-content-and-comments.js';
 import { installTaskHistoryView } from './task-overlay/task-history-view.js';
 import { installTaskTrashModal } from './task-overlay/task-trash-modal.js';
-import { runTaskInit01 } from './task-overlay/task-init-01.js';
+import { initializeTaskOverlayState } from './task-overlay/task-overlay-initial-state.js';
 import { registerOverlayFactory } from '../core/overlay-stack.js';
 
 /** Factory createTaskOverlay (decomposed into ./task-overlay). */
@@ -82,7 +82,7 @@ export function createTaskOverlay(deps) {
     installTaskTrashModal,
   ];
   for (const install of installers) Object.assign(__ctx, install(__ctx));
-  runTaskInit01(__ctx);
+  initializeTaskOverlayState(__ctx);
 
   function getOverlay() { return __ctx.overlay; }
   function setOverlay(next) { __ctx.overlay = next; }
