@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  35 existing tracked matches are listed as removable exceptions in the
+  34 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -160,6 +160,9 @@ architecture or security audit.
   `fn-core-history.js`, while table resize state and methods are split between
   that step and table feature installers. No module boundary or field ownership
   has been changed by this map.
+- The account settings initializer for the system tab is now
+  `system-settings-pane.js`; it owns lazy rendering and system pane actions.
+  `account-modal-controls.js` calls it at the same initialization point.
 - The one-line account admin-users initializer is now owned directly by
   `account.js` after the feature installers run. Its numbered forwarding
   module and generic-name exception were removed without changing order.

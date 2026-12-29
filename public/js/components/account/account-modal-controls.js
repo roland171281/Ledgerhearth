@@ -2,7 +2,7 @@
 
 /** Installs the account and settings modal openers. */
 import { runSettingsInit01 } from './settings/settings-init-01.js';
-import { runSettingsInit02 } from './settings/settings-init-02.js';
+import { installSystemSettingsPane } from './settings/system-settings-pane.js';
 import { runSettingsInit03 } from './settings/settings-init-03.js';
 
 /** Installs the account and settings modal openers. */
@@ -11,7 +11,7 @@ export function installAccountModalControls(__ctx) {
   const __lc = { initialTab };
 
   runSettingsInit01(__ctx, __lc);
-  runSettingsInit02(__ctx, __lc);
+  installSystemSettingsPane(__ctx, __lc);
   runSettingsInit03(__ctx, __lc);
 
 }

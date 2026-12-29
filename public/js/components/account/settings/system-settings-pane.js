@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * openSettingsModal nested init statements (settings-init-02).
+ * System settings tab behavior for the account modal.
  */
 
 import { systemPaneHtml } from './system-pane-html.js';
 
-/** Runs extracted nested initialization statements. */
-export function runSettingsInit02(__ctx, __lc) {
+/** Installs the lazy system settings pane renderer and its actions. */
+export function installSystemSettingsPane(__ctx, __lc) {
   
     
       __lc.renderSystem = async () => {
