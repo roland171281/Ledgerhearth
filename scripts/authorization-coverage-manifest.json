@@ -1939,7 +1939,7 @@
       ]
     },
     {
-      "source": "server/repositories/user-repo/user-repo-fn-01.js",
+      "source": "server/repositories/user-repo/user-account-operations.js",
       "tests": [
         "tests/api.auth.test.js",
         "tests/api.admin.test.js",
@@ -1947,7 +1947,7 @@
         "tests/authorization-account-owner-postgres.test.js",
         "tests/authorization-setup-postgres.test.js"
       ],
-      "rationale": "User credential and session operations are exercised by authentication and administration flows.",
+      "rationale": "User lookup, credential verification, and account administration are exercised by authentication and administration flows.",
       "cases": [
         {
           "id": "auth.account.stale-session-token-denied",
@@ -1983,7 +1983,18 @@
           "id": "admin.deactivation.membership-race-serialized",
           "test": "PostgreSQL serializes account deactivation and deletion against project owner removal",
           "decision": "deny"
-        },
+        }
+      ]
+    },
+    {
+      "source": "server/repositories/user-repo/user-initial-setup.js",
+      "tests": [
+        "tests/api.auth.test.js",
+        "tests/api.admin.test.js",
+        "tests/authorization-setup-postgres.test.js"
+      ],
+      "rationale": "The first-user and first-admin creation lock is exercised by the auth API and PostgreSQL race suites.",
+      "cases": [
         {
           "id": "auth.setup.postgres-serializes-first-admin",
           "test": "PostgreSQL serializes concurrent first-admin setup requests",

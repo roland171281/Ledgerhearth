@@ -7,7 +7,8 @@ const path = require('node:path');
 const REVIEWED_AUTHORIZATION_SOURCES = Object.freeze([
   'server/app.js', 'server/auth/middleware.js', 'server/auth/session.js', 'server/store.js',
   'server/auth/rate-limit.js', 'server/repositories/user-repo.js',
-  'server/repositories/user-repo/user-repo-fn-01.js',
+  'server/repositories/user-repo/user-account-operations.js',
+  'server/repositories/user-repo/user-initial-setup.js',
   'server/repositories/user-repo/user-account-removal.js',
   'server/repositories/user-repo/user-api-tokens.js',
   'server/repositories/user-repo/user-preferences.js',

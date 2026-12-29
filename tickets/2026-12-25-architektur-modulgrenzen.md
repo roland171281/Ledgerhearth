@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  42 existing tracked matches are listed as removable exceptions in the
+  41 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -126,6 +126,10 @@ architecture or security audit.
   preference installers. The user repository composition root installs them
   after the shared account/authentication methods; their transaction and
   membership-lock behavior is unchanged.
+- First-user and first-admin creation now live in `user-initial-setup.js`;
+  account lookup, credential verification, and account administration remain
+  in `user-account-operations.js`. The setup installer runs first so the rest
+  of the repository can use its count and administrator-lock helpers.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
@@ -211,7 +215,7 @@ this is not a complete inventory.
 
 - **Unclear module names:** Examples include
   `public/js/components/account/account-fn-01.js`,
-  `server/repositories/user-repo/user-repo-fn-01.js`, and
+  `server/repositories/user-repo/user-account-operations.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.
 - **Forwarders without an evident responsibility:**
