@@ -2,8 +2,8 @@
 
 /** Keyboard initialization for tables, lists, code and menus. */
 
-/** Runs runInit06Main. */
-export function runInit06Main(__ctx) {
+/** Runs installEditorKeyboardInteractions. */
+export function installEditorKeyboardInteractions(__ctx) {
   
   
     __ctx.ed.addEventListener('keydown', (e) => {

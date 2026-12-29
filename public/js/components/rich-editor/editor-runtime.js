@@ -42,7 +42,7 @@ import { installEditorImageMovement } from './editor-image-movement.js';
 import { runInit03Main as runInit03 } from './init-03-main.js';
 import { installEditorCommandAndPopupState } from './editor-command-and-popup-state.js';
 import { installEditorToolbarActions } from './editor-toolbar-actions.js';
-import { runInit06Main as runInit06 } from './init-06-main.js';
+import { installEditorKeyboardInteractions } from './editor-keyboard-interactions.js';
 import { runInit07 } from './init-07.js';
 
 /**
@@ -78,7 +78,7 @@ function createEditorRuntime(wrap, getHtml, setHtml, {
   installCodeKeyboard(__ctx);
   installEditorCommandAndPopupState(__ctx);
   installEditorToolbarActions(__ctx);
-  runInit06(__ctx);
+  installEditorKeyboardInteractions(__ctx);
   runInit07(__ctx);
   return __ctx;
 }

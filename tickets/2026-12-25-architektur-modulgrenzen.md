@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  29 existing tracked matches are listed as removable exceptions in the
+  28 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -160,6 +160,9 @@ architecture or security audit.
   `fn-core-history.js`, while table resize state and methods are split between
   that step and table feature installers. No module boundary or field ownership
   has been changed by this map.
+- The editor keyboard initializer is now `editor-keyboard-interactions.js`;
+  it retains the table, list, code, and menu key handling at initialization
+  step 6 after the toolbar actions.
 - The editor table and code-language toolbar behavior is now
   `editor-toolbar-actions.js`; it remains in initialization step 5 after
   popup state and before the keyboard interaction module.
