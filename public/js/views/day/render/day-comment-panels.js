@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * renderDay nested functions (render-fn-01).
+ * Day-view inline comment panels and their shared toggle state.
  */
 
-/** Installs extracted nested functions. */
-export function installRenderFn01(__ctx, __lc) {
+/** Installs day-view comment panel behavior. */
+export function installDayCommentPanels(__ctx, __lc) {
   
     
       function countCommentTasks() {

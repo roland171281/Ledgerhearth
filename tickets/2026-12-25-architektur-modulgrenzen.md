@@ -216,6 +216,9 @@ architecture or security audit.
 - The `renderDay` factory formerly named `installDayFn01` now lives in
   `day-view-renderer.js` as `installDayViewRenderer`; its four nested render
   initializers still run in order, and the day factory now installs it directly.
+- The nested functions formerly grouped in `render-fn-01.js` now live in
+  `day-comment-panels.js` / `installDayCommentPanels`; it continues to install
+  on the per-render `__lc` before the four ordered render steps.
 - `settings-init-03.js` is now split into tab navigation, appearance
   controls, and account actions modules. They install in the original order
   after the modal shell and system pane; the per-open `__lc` remains owned

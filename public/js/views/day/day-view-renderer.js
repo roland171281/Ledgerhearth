@@ -4,7 +4,7 @@
  * Composes the day-view renderer and its per-render context.
  */
 
-import { installRenderFn01 } from './render/render-fn-01.js';
+import { installDayCommentPanels } from './render/day-comment-panels.js';
 import { runRenderInit01 } from './render/render-init-01.js';
 import { runRenderInit02 } from './render/render-init-02.js';
 import { runRenderInit03 } from './render/render-init-03.js';
@@ -16,7 +16,7 @@ export function installDayViewRenderer(__ctx) {
   
   function renderDay(main, dateStr) {
   const __lc = { main, dateStr };
-  Object.assign(__lc, installRenderFn01(__ctx, __lc));
+  Object.assign(__lc, installDayCommentPanels(__ctx, __lc));
   runRenderInit01(__ctx, __lc);
   runRenderInit02(__ctx, __lc);
   runRenderInit03(__ctx, __lc);
