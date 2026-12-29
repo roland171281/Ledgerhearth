@@ -1,95 +1,7 @@
 'use strict';
 
-/**
- * openSettingsModal nested init statements (settings-init-03).
- */
-
-/** Runs extracted nested initialization statements. */
-export function runSettingsInit03(__ctx, __lc) {
-  
-    
-      __lc.showTab = (name) => {
-        if (name === 'admin' && !__lc.isAdmin) name = 'account';
-        for (const tab of __lc.tabs) {
-          const active = tab.dataset.settingsTab === name;
-          tab.classList.toggle('active', active);
-          tab.setAttribute('aria-selected', String(active));
-        }
-        for (const pane of __lc.panes) pane.hidden = pane.dataset.settingsPane !== name;
-        if (name === 'admin' && !__lc.adminRendered) {
-          __lc.adminRendered = true;
-          __ctx.adminUsers.renderInto(__lc.bd.querySelector('#admin-pane'));
-        }
-        if (name === 'system' && !__lc.systemRendered) {
-          __lc.systemRendered = true;
-          __lc.renderSystem();
-        }
-      };
-  
-  
-      for (const tab of __lc.tabs) tab.onclick = () => __lc.showTab(tab.dataset.settingsTab);
-  
-  
-      __lc.showTab(__lc.initialTab);
-  
-  
-    
-      __lc.themeCards = [...__lc.bd.querySelectorAll('.theme-card')];
-  
-  
-      __lc.markTheme = (id) => {
-        for (const card of __lc.themeCards) {
-          const active = card.dataset.themeId === id;
-          card.classList.toggle('active', active);
-          card.setAttribute('aria-pressed', String(active));
-        }
-      };
-  
-  
-      for (const card of __lc.themeCards) {
-        card.onclick = () => {
-          __ctx.applyTheme(card.dataset.themeId);
-          __lc.markTheme(card.dataset.themeId);
-          const accent = __lc.bd.querySelector('#acc-accent');
-          if (accent && !localStorage.getItem('accent')) {
-            requestAnimationFrame(() => { accent.value = __ctx.effectiveAccent(); });
-          }
-        };
-      }
-  
-  
-      __lc.accentInput = __lc.bd.querySelector('#acc-accent');
-  
-  
-      __lc.accentInput.addEventListener('input', () => __ctx.setAccent(__lc.accentInput.value));
-  
-  
-      __lc.accentInput.addEventListener('change', () => __ctx.setAccent(__lc.accentInput.value));
-  
-  
-      __lc.bd.querySelector('#acc-accent-reset').onclick = () => {
-        __ctx.setAccent('');
-        requestAnimationFrame(() => { __lc.accentInput.value = __ctx.effectiveAccent(); });
-      };
-  
-  
-      __lc.fontButtons = [...__lc.bd.querySelectorAll('[data-font-size]')];
-  
-  
-      __lc.markFontSize = (id) => {
-        for (const button of __lc.fontButtons) button.setAttribute('aria-pressed', String(button.dataset.fontSize === id));
-      };
-  
-  
-      for (const button of __lc.fontButtons) {
-        button.onclick = () => {
-          __ctx.setFontSize(button.dataset.fontSize);
-          __lc.markFontSize(button.dataset.fontSize);
-        };
-      }
-  
-  
-    
+/** Installs token, password, locale, server, and logout actions. */
+export function installSettingsAccountActions(__ctx, __lc) {
       __lc.loadTokens = async () => {
         const listEl = __lc.bd.querySelector('#tok-list');
         try {
@@ -114,12 +26,12 @@ export function runSettingsInit03(__ctx, __lc) {
           listEl.textContent = __ctx.i18n.errorMessage(err);
         }
       };
-  
-  
+
+
       __lc.loadTokens();
-  
-  
-    
+
+
+
       __lc.bd.querySelector('#tok-add').onclick = async () => {
         const label = __lc.bd.querySelector('#tok-label').value.trim() || 'MCP';
         const created = await __ctx.api.createToken(label);
@@ -138,9 +50,9 @@ export function runSettingsInit03(__ctx, __lc) {
         box.append(txt, cp, hint);
         __lc.loadTokens();
       };
-  
-  
-    
+
+
+
       __lc.bd.querySelector('#pw-save').onclick = async () => {
         const msg = __lc.bd.querySelector('#pw-msg');
         msg.textContent = '';
@@ -154,9 +66,9 @@ export function runSettingsInit03(__ctx, __lc) {
           msg.textContent = __ctx.i18n.errorMessage(err);
         }
       };
-  
-  
-    
+
+
+
       __lc.bd.querySelector('#acc-locale').onchange = async (e) => {
         const locale = e.target.value;
         __ctx.i18n.setLocale(locale);
@@ -170,16 +82,16 @@ export function runSettingsInit03(__ctx, __lc) {
         __ctx.renderAccountBar();
         __ctx.render();
       };
-  
-  
-    
+
+
+
       __lc.bd.querySelector('#acc-server')?.addEventListener('click', () => {
         __lc.close();
         __ctx.api.configureServer?.();
       });
-  
-  
-    
+
+
+
       __lc.bd.querySelector('#acc-logout-all').onclick = async () => {
         __ctx.flushMutations();
         await __ctx.api.logoutAll();
@@ -195,9 +107,9 @@ export function runSettingsInit03(__ctx, __lc) {
         __ctx.renderAccountBar();
         __ctx.render();
       };
-  
-  
-    
+
+
+
       __lc.bd.querySelector('#acc-logout').onclick = async () => {
         __ctx.flushMutations();
         await __ctx.api.logout();
@@ -213,5 +125,4 @@ export function runSettingsInit03(__ctx, __lc) {
         __ctx.renderAccountBar();
         __ctx.render();
       };
-  
-}
+  }

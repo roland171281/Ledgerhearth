@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  33 existing tracked matches are listed as removable exceptions in the
+  32 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -160,6 +160,10 @@ architecture or security audit.
   `fn-core-history.js`, while table resize state and methods are split between
   that step and table feature installers. No module boundary or field ownership
   has been changed by this map.
+- `settings-init-03.js` is now split into tab navigation, appearance
+  controls, and account actions modules. They install in the original order
+  after the modal shell and system pane; the per-open `__lc` remains owned
+  by `openSettingsModal`.
 - `settings-init-01.js` is now `settings-modal-shell.js`; it creates the
   modal DOM, close handlers, tab and pane references, and render flags.
   The existing per-open `__lc` still owns those references.
