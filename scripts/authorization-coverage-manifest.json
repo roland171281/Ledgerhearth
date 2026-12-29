@@ -3,7 +3,8 @@
     "server/services/project-access.js",
     "server/services/document-preservation.js",
     "server/repositories/task-repo/task-mutations.js",
-    "server/repositories/project-repo/project-repo-fn-01.js",
+    "server/repositories/project-repo/project-records.js",
+    "server/repositories/project-repo/project-task-assignment.js",
     "server/repositories/project-repo/project-lifecycle.js",
     "server/repositories/project-repo/project-membership.js",
     "server/repositories/membership-lock.js",
@@ -439,7 +440,7 @@
       ]
     },
     {
-      "source": "server/repositories/project-repo/project-repo-fn-01.js",
+      "source": "server/repositories/project-repo/project-records.js",
       "tests": [
         "tests/repository-authorization.unit.test.js",
         "tests/project-repo-assignment.unit.test.js",
@@ -448,7 +449,7 @@
         "tests/api.admin.test.js",
         "tests/authorization-postgres.test.js"
       ],
-      "rationale": "Project assignment and owner lifecycle decisions are asserted at repository and API layers; PostgreSQL tests serialize editor writes with membership revocation.",
+      "rationale": "Project record reads and writes are asserted at repository and API layers; PostgreSQL tests serialize editor writes with membership revocation.",
       "cases": [
         {
           "id": "project.editor.write-before-revoke",
@@ -459,21 +460,6 @@
           "id": "project.editor.write-after-revoke",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
-        },
-        {
-          "id": "project.restore-assignment.expected-denials-detach",
-          "test": "project restore assignment detaches only on expected project errors",
-          "decision": "deny"
-        },
-        {
-          "id": "project.assignment.destination-policy",
-          "test": "project assignment uses named read and edit actions after locking the destination",
-          "decision": "deny"
-        },
-        {
-          "id": "project.assignment.locked-policy-actions",
-          "test": "project assignment uses named read and edit actions after locking the destination",
-          "decision": "allow"
         },
         {
           "id": "project.fields.owner-requires-manage-policy",
@@ -499,6 +485,32 @@
           "id": "project.description.deactivation-both-orders",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
+        }
+      ]
+    },
+    {
+      "source": "server/repositories/project-repo/project-task-assignment.js",
+      "tests": [
+        "tests/project-repo-assignment.unit.test.js",
+        "tests/project-lifecycle-authorization.unit.test.js",
+        "tests/authorization-postgres.test.js"
+      ],
+      "rationale": "Task assignment checks and restore detachment behavior are covered at repository and PostgreSQL layers.",
+      "cases": [
+        {
+          "id": "project.restore-assignment.expected-denials-detach",
+          "test": "project restore assignment detaches only on expected project errors",
+          "decision": "deny"
+        },
+        {
+          "id": "project.assignment.destination-policy",
+          "test": "project assignment uses named read and edit actions after locking the destination",
+          "decision": "deny"
+        },
+        {
+          "id": "project.assignment.locked-policy-actions",
+          "test": "project assignment uses named read and edit actions after locking the destination",
+          "decision": "allow"
         }
       ]
     },

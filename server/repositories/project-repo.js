@@ -1,6 +1,7 @@
 'use strict';
 
-const { installProjectRepoFn01 } = require('./project-repo/project-repo-fn-01.js');
+const { installProjectRecords } = require('./project-repo/project-records.js');
+const { installProjectTaskAssignment } = require('./project-repo/project-task-assignment.js');
 const { installProjectLifecycle } = require('./project-repo/project-lifecycle.js');
 const { installProjectMembership } = require('./project-repo/project-membership.js');
 
@@ -102,7 +103,7 @@ function createProjectRepo(db, { journal = null, access, links = null } = {}) {
     nameTakenError,
     isUniqueViolation,
   };
-  for (const install of [installProjectRepoFn01, installProjectLifecycle, installProjectMembership]) {
+  for (const install of [installProjectRecords, installProjectTaskAssignment, installProjectLifecycle, installProjectMembership]) {
     Object.assign(__ctx, install(__ctx));
   }
 

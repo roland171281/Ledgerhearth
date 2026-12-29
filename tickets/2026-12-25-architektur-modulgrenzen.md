@@ -13,7 +13,7 @@ architecture or security audit.
   `git ls-files`. It records the base scope/status schema, explicit exclusions,
   and the current first-line header-marker baseline.
 - The architecture test now rejects new generic sequential fragment names. Its
-  44 existing tracked matches are listed as removable exceptions in the
+  43 existing tracked matches are listed as removable exceptions in the
   inventory and `tests/architecture.baseline.json`; domain numbers remain
   allowed. Header/JSDoc guardrails are implemented and covered by focused tests.
 - Area-specific responsibility/import/state-owner maps and structural
@@ -116,6 +116,12 @@ architecture or security audit.
   installers receive the single context from `project-repo.js`, after the
   existing project-operation installer. Authorization helpers and lock order
   are unchanged.
+- Project task assignment checks and restore fallback now live in
+  `project-task-assignment.js`; project record reads, creation, updates, and
+  completion live in `project-records.js`. The assignment installer follows
+  the record installer, then lifecycle and membership installers consume the
+  shared helpers from that context. All four use one `__ctx`; project/member
+  lock order is preserved.
 - The selected rich-editor context map is now explicit: `rich-editor.js`
   exports `buildEditor` to `pages-editor.js`, `project-view.js`,
   `project-overlay.js`, `day-view.js`, and `task-overlay.js`. It creates one
@@ -201,7 +207,7 @@ this is not a complete inventory.
 
 - **Unclear module names:** Examples include
   `public/js/components/account/account-fn-01.js`,
-  `server/repositories/project-repo/project-repo-fn-01.js`, and
+  `server/repositories/user-repo/user-repo-fn-01.js`, and
   `public/styles/tokens/themes-a.css` / `themes-b.css`. Identify their actual
   responsibilities instead of merely renaming them.
 - **Forwarders without an evident responsibility:**

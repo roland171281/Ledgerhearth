@@ -2,7 +2,7 @@
 
 Status: Phase 1 baseline inventory; per-file factual and usefulness review is pending.
 
-Snapshot: reconciled from `git ls-files` at commit `97ee9a5` plus the shared table-contract fixture introduced by this slice (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
+Snapshot: reconciled from `git ls-files` at commit `68c6950` plus the project task-assignment module introduced by this slice (2026-12-29). This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
 
 ## Scope decisions
 
@@ -12,7 +12,7 @@ Snapshot: reconciled from `git ls-files` at commit `97ee9a5` plus the shared tab
 - Exclude four `public/vendor/` files as vendored assets, two `public/locales/` files as data dictionaries, two `docs/audits/*/*.json` files as audit sample data, and `package-lock.json` as generated dependency metadata. Vendor exclusion does not permit removing or rewriting upstream license/copyright notices; preserve them, and keep `LICENSE` and `THIRD_PARTY_NOTICES.md` in packaged distributions as `build-win.sh` does. Keep the linked audit report and package manifest as the adjacent human-readable sources where applicable.
 - Header-marker status below is a mechanical first-line scan after a shebang and, for JavaScript, `use strict`. It does not certify that a header is factual or useful. The automated JSDoc shape check currently covers named ESM `export function` and `export async function` declarations; other export forms remain explicitly pending manual per-file review. Excluded locale and vendor files are not part of that review.
 
-Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 424 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
+Counts: 478 tracked candidates; 469 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 425 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
 
 ## Tracked candidates
 
@@ -303,9 +303,10 @@ Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless J
 | `server/repositories/pages-repo/pages-repo-setup.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/project-journal-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `server/repositories/project-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
+| `server/repositories/project-repo/project-records.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/project-repo/project-lifecycle.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/project-repo/project-membership.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
-| `server/repositories/project-repo/project-repo-fn-01.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `server/repositories/project-repo/project-task-assignment.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/search-repo.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `server/repositories/subtask-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `server/repositories/tag-repo.js` | `server` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
@@ -500,7 +501,7 @@ Counts: 477 tracked candidates; 468 maintained/in-scope files when commentless J
 
 ## Existing generic-name exceptions
 
-These 44 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
+These 43 tracked paths match the guardrail patterns in the current inventory. They are grandfathered only for compatibility; the list is mirrored in `tests/architecture.baseline.json` and may shrink as an area is reviewed and renamed. Do not add a new path here without an explicit ticket review.
 
 | Path | Status |
 | --- | --- |
@@ -543,7 +544,6 @@ These 44 tracked paths match the guardrail patterns in the current inventory. Th
 | `public/js/views/project-overlay/overlay-fn-05.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/project-overlay/overlay-fn-06.js` | Legacy exception; review responsibility and target name before changing this area |
 | `public/js/views/project-overlay/overlay-init-01.js` | Legacy exception; review responsibility and target name before changing this area |
-| `server/repositories/project-repo/project-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/user-repo/user-repo-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/repositories/user-repo/user-repo-fn-02.js` | Legacy exception; review responsibility and target name before changing this area |
 | `server/routes/admin/admin-routes-fn-01.js` | Legacy exception; review responsibility and target name before changing this area |
