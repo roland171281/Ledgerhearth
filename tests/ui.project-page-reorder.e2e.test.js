@@ -34,7 +34,7 @@ test('UI E2E: project pages reorder by drag and keyboard and persist without los
     await openProject(page, srv.baseUrl, 'Seitenreihenfolge');
     const hintId = await page.locator('[data-testid="page-tab"]').first().getAttribute('aria-describedby');
     assert.match(await page.locator(`[id="${hintId}"]`).textContent(), /Leertaste.*Pfeiltasten.*Escape/);
-    const handle = page.locator('.page-tab-row[draggable="true"]').first();
+    const handle = page.locator('.page-tab-row[draggable="true"] [data-testid="page-delete"]').first();
     const third = page.locator('.page-tab-row').filter({ has: page.locator('.page-tab-title', { hasText: 'Drei' }) });
     await handle.dragTo(third, { targetPosition: { x: 100, y: 30 } });
     await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')].map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Zwei,Drei,Eins');

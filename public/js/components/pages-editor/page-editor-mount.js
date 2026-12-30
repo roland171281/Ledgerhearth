@@ -141,7 +141,7 @@ export function mountPageEditor(__ctx) {
 
     __ctx.listEl.addEventListener('dragstart', (e) => {
       const row = e.target.closest('.page-tab-row');
-      if (!row || e.target.closest('.page-tab-del') || __ctx.reorderPending || __ctx.keyboardReorderId || __ctx.collectionMutationPending) return e.preventDefault();
+      if (!row || __ctx.reorderPending || __ctx.keyboardReorderId || __ctx.collectionMutationPending) return e.preventDefault();
       e.dataTransfer?.setData('text/plain', row?.dataset.pageId || '');
       if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
       row?.classList.add('dragging');
