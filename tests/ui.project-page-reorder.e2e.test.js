@@ -24,6 +24,12 @@ async function visiblePageIds(page) {
   return page.locator('.page-tab-row').evaluateAll((rows) => rows.map((row) => row.dataset.pageId));
 }
 
+async function dragToPageTitle(source, target, edge) {
+  const box = await target.boundingBox();
+  const y = edge === 'after' ? Math.max(1, box.height - 1) : 1;
+  await source.dragTo(target, { targetPosition: { x: box.width / 2, y } });
+}
+
 test('UI E2E: project pages reorder by drag and keyboard and persist without losing the active draft', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
@@ -50,17 +56,17 @@ test('UI E2E: project pages reorder by drag and keyboard and persist without los
     });
     assert.ok(Math.abs(markerCenters.after - markerCenters.before) < 0.1, JSON.stringify(markerCenters));
     const handle = page.locator('.page-tab-row[draggable="true"]').first();
-    const third = page.locator('.page-tab-row').filter({ has: page.locator('.page-tab-title', { hasText: 'Drei' }) });
-    await handle.dragTo(third, { targetPosition: { x: 100, y: 1 } });
+    const third = page.locator('.page-tab-title', { hasText: 'Drei' });
+    await dragToPageTitle(handle, third, 'before');
     await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')].map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Zwei,Eins,Drei');
     assert.deepEqual(await visiblePageIds(page), [pages[1].id, pages[0].id, pages[2].id]);
 
     const firstPage = page.locator(`.page-tab-row[data-page-id="${pages[0].id}"]`);
-    const secondPage = page.locator(`.page-tab-row[data-page-id="${pages[1].id}"]`);
-    await firstPage.dragTo(secondPage, { targetPosition: { x: 100, y: 1 } });
+    const secondPage = page.locator(`.page-tab-row[data-page-id="${pages[1].id}"] .page-tab-title`);
+    await dragToPageTitle(firstPage, secondPage, 'before');
     await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')].map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Eins,Zwei,Drei');
 
-    await firstPage.dragTo(secondPage, { targetPosition: { x: 100, y: 30 } });
+    await dragToPageTitle(firstPage, secondPage, 'after');
     await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')].map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Zwei,Eins,Drei');
     assert.deepEqual(await visiblePageIds(page), [pages[1].id, pages[0].id, pages[2].id]);
 
@@ -199,8 +205,8 @@ test('UI E2E: a newer shared page order matching the old baseline is not replace
     });
 
     const first = page.locator('.page-tab-row[draggable="true"]').first();
-    const third = page.locator('.page-tab-row').filter({ has: page.locator('.page-tab-title', { hasText: 'Drei' }) });
-    await first.dragTo(third, { targetPosition: { x: 100, y: 30 } });
+    const third = page.locator('.page-tab-title', { hasText: 'Drei' });
+    await dragToPageTitle(first, third, 'after');
     await responseCaptured;
     assert.equal(await page.locator('[data-testid="page-add"]').isDisabled(), true);
     assert.equal(await page.locator('[data-testid="page-delete"]').first().isDisabled(), true);

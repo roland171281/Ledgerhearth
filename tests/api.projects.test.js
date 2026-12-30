@@ -213,7 +213,7 @@ test('Projects: trash restore retains projectId and live restore ignores snapsho
   }
 });
 
-test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pfad)', async () => {
+test('Kompatibilität: Datenbank auf Schema 008 wird bis zum aktuellen Schema migriert', async () => {
   // Simulate an old installation: apply only migrations <= 008, seed data
   // the old way (no project_id anywhere), then boot the new migrator.
   const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
@@ -240,7 +240,7 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pf
        VALUES ('t-old', 'u-old', 'Bestandsaufgabe', 'inbox', FALSE, '2026-01-01T00:00:00Z', 3)`
     );
 
-    // New app boots: migrator applies 009..012 on top of 008.
+    // New app boots: migrator applies every newer migration on top of 008.
     await runMigrations({ transaction: db.transaction, query: (sql, params = []) => db.query(sql, params) });
     const applied = await db.query('SELECT id FROM schema_migrations ORDER BY id');
     assert.deepEqual(applied.rows.map((r) => r.id), [
@@ -258,6 +258,8 @@ test('Kompatibilität: Datenbank auf Schema 008 wird auf 012 migriert (Update-Pf
       '021_task_attachment_lifecycle',
       '022_attachment_url_rotation',
       '023_task_scoped_labels',
+      '024_project_description_attachments',
+      '025_attachment_image_dimensions',
     ]);
 
     // Old-style writes (no project_id) still work; the column defaults to NULL.

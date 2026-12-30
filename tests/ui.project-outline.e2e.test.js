@@ -23,7 +23,7 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     title: 'Mit Gliederung', content: `<h1>Planung</h1>${paragraphs}<h2>Termin</h2><h3>Details</h3>`,
   });
   await alice('POST', `/api/projects/${paged.id}/pages`, { title: 'Ohne Gliederung', content: '<p>Nur Text</p>' });
-  for (let index = 3; index <= 54; index++) {
+  for (let index = 3; index <= 53; index++) {
     await alice('POST', `/api/projects/${paged.id}/pages`, { title: `Seite ${index}`, content: '<p>Inhalt</p>' });
   }
 
