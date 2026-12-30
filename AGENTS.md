@@ -4,8 +4,8 @@ myTODOs is a multi-user Getting Things Done app with tasks, shared projects and 
 
 ## Engineering rules
 
-- Inspect the relevant code, tests, and `package.json` before editing. Outline the affected files and call out any proposed dependencies. Ask about ambiguity that materially changes the work.
-- Solve the requested problem directly. Keep diffs focused and preserve existing behavior and public imports. Leave unrelated renames, formatting, and refactors for separate changes. Deliver runnable code without placeholders.
+- Before editing, inspect the relevant code, tests, and `package.json`; map each requested behavior to the current behavior and affected files. Call out proposed dependencies. If plausible interpretations would change user-visible behavior, ask which one the user intends.
+- Solve the agreed problem directly. Keep diffs focused and preserve existing behavior and public imports. Do not remove or change an existing user action, shortcut, API behavior, or output unless requested or necessary for the agreed behavior; state the consequence before implementing a necessary change. Leave unrelated renames, formatting, and refactors for separate changes. Deliver runnable code without placeholders.
 - Before choosing a complex solution, weigh its concrete benefit against the added concepts and maintenance cost. Prefer the simplest straightforward solution that meets the requirements and fits the architecture plan. Use abstractions when they clarify real responsibilities or useful reuse; avoid generic frameworks and speculative layers without a demonstrated need. Follow the architecture plan and explain trade-offs when it rules out the simplest local change.
 - Reuse existing project utilities, native APIs, and installed libraries. Use established implementations for date math, validation, cryptography, and retries. Add a maintained dependency only when existing options cannot meet the need.
 - Give configuration, URLs, and thresholds descriptive names. Read secrets from the environment and keep them out of source control. Validate external input at module boundaries and handle missing values, empty collections, and timeouts with descriptive errors.
@@ -30,8 +30,9 @@ myTODOs is a multi-user Getting Things Done app with tasks, shared projects and 
 - Temporary extraction steps must lead to a final structure with meaningful names and responsibilities. Do not leave numbered fragments or forwarding-only modules as the end state solely to meet size limits; verify the final structure and imports before reporting completion.
 - Maintain the fast and static architecture checks for the file-size ratchet, acyclic browser imports, module reachability with HTTP 200 and JavaScript MIME type, and CSS layer boundaries. Keep CSS rules inside their declared layers and avoid reopening closed layers.
 - Add or update the smallest regression test for behavior changes. Reuse shared E2E setup under `tests/helpers/`. Use golden assertions to verify byte-identical HTML and Markdown output when splitting converters.
+- For each accepted review finding, verify its triggering scenario and adjacent interaction after the fix. Rerun the relevant tests; add a focused regression test when behavior changed, and record unresolved findings or verification gaps.
 - Run targeted tests between extraction steps and `npm test` at the end of each refactor phase. Run `npm run test:desktop` after a browser module split. Verify layout geometry, inset, stacking, and light and dark themes after CSS layer changes.
-- Before reporting completion, check imports, error handling, and the final diff. Report the checks that ran and any gaps. When sharing changes as code snippets, show the directory layout for multi-file changes and identify each snippet by its path.
+- Before reporting completion, check imports, error handling, and the full diff against this short map: requirement → current behavior → change → check. Report the checks that ran and any gaps. When sharing changes as code snippets, show the directory layout for multi-file changes and identify each snippet by its path.
 
 ## Shared checkouts
 
