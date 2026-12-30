@@ -25,7 +25,6 @@ export function installProjectOverlayViewSync(__ctx) {
       els.bar.style.width = `${pct}%`;
       els.progress.setAttribute('aria-valuenow', String(pct));
       els.metaText.textContent = __ctx.tr('{done} von {total} erledigt', { done: counts.done, total: counts.total });
-      els.taskCount.textContent = String(counts.total);
       const commentTasks = __ctx.countProjectTaskComments(project);
       els.taskCommentsCount.textContent = commentTasks ? String(commentTasks) : '';
       els.taskCommentsToggle.classList.toggle('active', __ctx.showAllTaskComments);

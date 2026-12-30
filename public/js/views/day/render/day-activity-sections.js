@@ -24,7 +24,7 @@ export function installDayActivitySections(__ctx, __lc) {
           const group = document.createElement('div');
           group.className = 'today-group';
           group.dataset.group = g.key;
-          group.innerHTML = `<div class="today-group-head"><span class="today-dot ${g.dot}"></span>${g.label}<span class="today-count">${g.tasks.length}</span></div>`;
+          group.innerHTML = `<div class="today-group-head"><span class="today-dot ${g.dot}"></span>${g.label} (${g.tasks.length})</div>`;
           for (const t of g.tasks) {
             const isDoneGroup = g.key === 'done';
             const row = __lc.makeTaskRow(t, isDoneGroup);
@@ -128,7 +128,7 @@ export function installDayActivitySections(__ctx, __lc) {
           el.textContent = sum > 0 ? 'Σ ' + __ctx.fmtHours(sum) : '';
         }
         const cnt = __ctx.$('#extras-count');
-        if (cnt) cnt.textContent = __lc.getExtras().length;
+        if (cnt) cnt.textContent = ` (${__lc.getExtras().length})`;
         // Day total (Σ in the TASKS heading) also includes "extras" - update immediately
         __lc.updateHoursTotal();
       };

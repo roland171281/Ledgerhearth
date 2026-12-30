@@ -79,14 +79,20 @@
   background: var(--dc-notes-head); color: var(--text);
   padding: 0 6px 0 0;
 }
+.project-tasks > .day-card-head {
+  height: calc(36px * var(--font-scale)); box-sizing: border-box;
+  background: var(--dc-work-bg); border-bottom: 0;
+}
+.project-tasks > .day-card-head h3 { color: var(--text); }
+.project-overlay-card .project-tasks > .day-card-head:hover { filter: none; }
 .project-desc-toggle {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
   border: none; background: transparent; color: var(--text);
   padding: 9px 12px; cursor: pointer; text-align: left;
-  font-size: calc(11px * var(--font-scale)); font-weight: 700;
+  font-size: calc(12.5px * var(--font-scale)); font-weight: 700;
   letter-spacing: .06em; text-transform: uppercase;
 }
-.project-desc-toggle:hover { background: color-mix(in srgb, var(--dc-notes-accent) 10%, transparent); }
+.project-desc-toggle:hover { background: transparent; }
 .project-desc-max {
   width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   border: none; border-radius: 7px; background: none; color: var(--muted); cursor: pointer;

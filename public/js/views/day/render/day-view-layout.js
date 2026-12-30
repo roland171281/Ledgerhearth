@@ -44,11 +44,10 @@ export function installDayViewLayout(__ctx, __lc) {
         <section class="day-card dc-work" data-card="work">
           <div class="day-card-head" role="button" tabindex="0">
             <span class="dc-chev" aria-hidden="true">▾</span>
-            <h3>${__ctx.iconSvg('wrench', 'icon-working section-icon')}${__ctx.tr('AUFGABEN')}</h3>
+            <h3>${__ctx.iconSvg('wrench', 'icon-working section-icon')}<span>${__ctx.tr('AUFGABEN')}</span><span class="day-inline-count"> (${__lc.isToday ? __lc.todayGroups.total + __lc.done.length : __lc.worked.length})</span></h3>
             <span class="dc-spacer"></span>
             <span class="dc-badge" id="worked-total"></span>
             ${__lc.isToday ? `<button type="button" class="pill comments-toggle${__ctx.showAllComments ? ' active' : ''}${__lc.countCommentTasks() === 0 ? ' empty' : ''}" id="day-comments-toggle" aria-pressed="${__ctx.showAllComments}" title="${__ctx.tr('Alle Kommentare ein-/ausblenden')}">${__ctx.iconSvg('message-square', 'icon-comments button-icon')} ${__ctx.tr('Kommentare')}<span class="comments-toggle-count">${__lc.countCommentTasks()}</span></button>` : ''}
-            <span class="dc-count" title="${__ctx.tr('Aufgaben an diesem Tag')}">${__lc.isToday ? __lc.todayGroups.total + __lc.done.length : __lc.worked.length}</span>
           </div>
           <div class="day-card-body">
             <div id="sec-worked"></div>
@@ -66,10 +65,9 @@ export function installDayViewLayout(__ctx, __lc) {
         <section class="day-card dc-extras" data-card="extras">
           <div class="day-card-head" role="button" tabindex="0">
             <span class="dc-chev" aria-hidden="true">▾</span>
-            <h3>${__ctx.iconSvg('globe', 'icon-overview section-icon')}${__ctx.tr('Sonstiges (ohne Task)')}</h3>
+            <h3>${__ctx.iconSvg('globe', 'icon-overview section-icon')}<span>${__ctx.tr('SONSTIGES')}</span><span class="day-inline-count" id="extras-count"> (${((__ctx.getData().days[__lc.dateStr] || {}).extras || []).length})</span></h3>
             <span class="dc-spacer"></span>
             <span class="dc-badge" id="extras-total"></span>
-            <span class="dc-count" id="extras-count" title="${__ctx.tr('Einträge ohne Aufgabe')}">${((__ctx.getData().days[__lc.dateStr] || {}).extras || []).length}</span>
           </div>
           <div class="day-card-body">
             <div id="sec-extras"></div>
@@ -101,9 +99,8 @@ export function installDayViewLayout(__ctx, __lc) {
         ${__lc.isToday ? '' : `<section class="day-card dc-done" data-card="done">
           <div class="day-card-head" role="button" tabindex="0">
             <span class="dc-chev" aria-hidden="true">▾</span>
-            <h3>${__ctx.iconSvg('circle-check', 'icon-done section-icon')}${__ctx.tr('Erledigt an diesem Tag')}</h3>
+            <h3>${__ctx.iconSvg('circle-check', 'icon-done section-icon')}<span>${__ctx.tr('Erledigt an diesem Tag')}</span><span class="day-inline-count"> (${__lc.done.length})</span></h3>
             <span class="dc-spacer"></span>
-            <span class="dc-count" title="${__ctx.tr('Erledigte Aufgaben')}">${__lc.done.length}</span>
           </div>
           <div class="day-card-body">
             <div id="sec-done"></div>

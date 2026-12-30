@@ -116,7 +116,7 @@ export function installProjectOverlayTaskList(__ctx) {
         { key: 'overdue', label: __ctx.tr('ÜBERFÄLLIG'), dot: 'danger', tasks: open.filter(isOverdue) },
         { key: 'due', label: __ctx.tr('HEUTE FÄLLIG'), dot: 'warn', tasks: open.filter(isDueToday) },
         { key: 'working', label: __ctx.tr('IN ARBEIT'), dot: 'working', tasks: open.filter((t) => t.list === 'working' && !isOverdue(t) && !isDueToday(t)) },
-        { key: 'open', label: __ctx.tr('Offen'), dot: 'accent', tasks: open.filter((t) => t.list !== 'working' && !isOverdue(t) && !isDueToday(t)) },
+        { key: 'open', label: __ctx.tr('OFFEN'), dot: 'accent', tasks: open.filter((t) => t.list !== 'working' && !isOverdue(t) && !isDueToday(t)) },
         { key: 'done', label: __ctx.tr('ERLEDIGT'), dot: 'done', tasks: done },
       ];
       const canTransfer = project.capabilities?.editTasks;
@@ -125,7 +125,7 @@ export function installProjectOverlayTaskList(__ctx) {
         const group = document.createElement('div');
         group.className = 'today-group project-task-group';
         group.dataset.group = g.key;
-        group.innerHTML = `<div class="today-group-head"><span class="today-dot ${g.dot}"></span>${g.label}<span class="today-count">${g.tasks.length}</span></div>`;
+        group.innerHTML = `<div class="today-group-head"><span class="today-dot ${g.dot}"></span>${g.label} (${g.tasks.length})</div>`;
         const sorted = __ctx.sortTasks(g.tasks, g.key === 'done' ? 'done' : 'inbox');
         for (const t of sorted) {
           const row = __ctx.makeProjectMiniRow(t, g.key, canTransfer, project);

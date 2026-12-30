@@ -37,8 +37,16 @@ test('UI E2E: Projects — HEUTE tasks box, checkbox, existing picker, comments,
     await page.locator('[data-testid="project-quick-add"]').press('Enter');
     const kartons = page.locator('.project-mini-task', { hasText: 'Kartons kaufen' });
     await kartons.waitFor();
+    assert.equal(
+      (await page.locator('.project-task-group[data-group="open"] .today-group-head').textContent()).replace(/\s+/g, ' ').trim(),
+      'OFFEN (1)',
+    );
     await kartons.locator('.check').click();
     await page.waitForTimeout(300);
+    assert.equal(
+      (await page.locator('.project-task-group[data-group="done"] .today-group-head').textContent()).replace(/\s+/g, ' ').trim(),
+      'ERLEDIGT (1)',
+    );
     let state = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'Kartons kaufen');
     assert.equal(state.done, true);
     assert.equal(state.list, 'done');

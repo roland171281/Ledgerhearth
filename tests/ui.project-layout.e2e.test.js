@@ -42,6 +42,70 @@ test('UI E2E: Project layout — long description and tasks split height 50/50, 
       `title pill should extend up to members panel (gap ${header.members.left - header.title.right})`);
     assert.equal(initial.desc.collapsed, false);
     assert.equal(initial.desc.isLong, true);
+    const sectionHeaders = await page.evaluate(() => ({
+      description: document.querySelector('.project-desc-head').getBoundingClientRect().height,
+      tasks: document.querySelector('[data-el="tasksHead"]').getBoundingClientRect().height,
+      taskCountExists: !!document.querySelector('[data-el="taskCount"]'),
+      tasksBackground: getComputedStyle(document.querySelector('[data-el="tasksHead"]')).backgroundColor,
+      expectedTasksBackground: (() => {
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = 'var(--dc-work-bg)';
+        document.querySelector('[data-el="tasksCard"]').append(probe);
+        const background = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return background;
+      })(),
+      tasksBottomBorder: getComputedStyle(document.querySelector('[data-el="tasksHead"]')).borderBottomWidth,
+      descriptionFontSize: getComputedStyle(document.querySelector('.project-desc-toggle')).fontSize,
+      tasksFontSize: getComputedStyle(document.querySelector('[data-el="tasksHead"] h3')).fontSize,
+      tasksTitleColor: getComputedStyle(document.querySelector('[data-el="tasksHead"] h3')).color,
+      expectedTasksTitleColor: (() => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--text)';
+        document.querySelector('[data-el="tasksCard"]').append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      })(),
+      tasksTitleHasIcon: !!document.querySelector('[data-el="tasksHead"] h3 .section-icon'),
+      highContrastTheme: (() => {
+        const theme = document.body.dataset.theme;
+        document.body.dataset.theme = 'contrast';
+        const head = document.querySelector('[data-el="tasksHead"]');
+        const style = getComputedStyle(head);
+        const result = {
+          background: style.backgroundColor,
+          title: getComputedStyle(head.querySelector('h3')).color,
+          chevron: getComputedStyle(head.querySelector('.dc-chev')).color,
+          progress: getComputedStyle(head.querySelector('.project-meta')).color,
+          maximize: getComputedStyle(head.querySelector('.project-tasks-max')).color,
+        };
+        if (theme) document.body.dataset.theme = theme;
+        else delete document.body.dataset.theme;
+        return result;
+      })(),
+    }));
+    assert.ok(Math.abs(sectionHeaders.description - sectionHeaders.tasks) <= 1,
+      `description (${sectionHeaders.description}px) and tasks (${sectionHeaders.tasks}px) headers should match`);
+    assert.equal(sectionHeaders.taskCountExists, false, 'the small total-task count is omitted from the header');
+    assert.equal(sectionHeaders.tasksBackground, sectionHeaders.expectedTasksBackground,
+      'the tasks header uses the dark blue tone needed for its white title');
+    assert.equal(sectionHeaders.tasksBottomBorder, '0px', 'the tasks header has no horizontal divider');
+    assert.equal(sectionHeaders.tasksTitleColor, sectionHeaders.expectedTasksTitleColor,
+      'the tasks title uses the existing theme foreground');
+    assert.deepEqual(sectionHeaders.highContrastTheme, {
+      background: 'rgb(255, 255, 255)', title: 'rgb(0, 0, 0)', chevron: 'rgb(34, 34, 34)',
+      progress: 'rgb(34, 34, 34)', maximize: 'rgb(34, 34, 34)',
+    }, 'the original high-contrast theme background and readable foregrounds remain intact');
+    assert.equal(sectionHeaders.tasksTitleHasIcon, false, 'the tasks title has no leading icon');
+    assert.equal(sectionHeaders.descriptionFontSize, sectionHeaders.tasksFontSize,
+      'description title matches the tasks title size');
+    await page.locator('.project-desc-toggle').hover();
+    assert.equal(await page.locator('.project-desc-toggle').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)',
+      'description bar has no hover highlight');
+    await page.locator('[data-el="tasksHead"]').hover();
+    assert.equal(await page.locator('[data-el="tasksHead"]').evaluate((el) => getComputedStyle(el).filter), 'none',
+      'tasks bar has no hover highlight');
     assert.equal(initial.scroll.overflowY, 'auto');
     assert.ok(initial.scroll.scrollH <= initial.scroll.clientH + 1,
       `outer project scroll must not appear (scrollH ${initial.scroll.scrollH}, clientH ${initial.scroll.clientH})`);

@@ -58,7 +58,7 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
               <section class="day-card dc-work project-tasks" data-el="tasksCard">
                 <div class="day-card-head" data-el="tasksHead" role="button" tabindex="0">
                   <span class="dc-chev" aria-hidden="true">▾</span>
-                  <h3>${__ctx.iconSvg('wrench', 'icon-working section-icon')}${__ctx.tr('AUFGABEN')}</h3>
+                  <h3>${__ctx.tr('AUFGABEN')}</h3>
                   <span class="project-task-progress">
                     <span class="project-progress project-progress-sm" data-el="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="${__ctx.tr('Fortschritt')}">
                       <span class="project-progress-bar" data-el="bar"></span>
@@ -67,7 +67,6 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
                   </span>
                   <span class="dc-spacer"></span>
                   <button type="button" class="pill comments-toggle" data-el="taskCommentsToggle" aria-pressed="false" title="${__ctx.tr('Alle Kommentare ein-/ausblenden')}">${__ctx.iconSvg('message-square', 'icon-comments button-icon')} ${__ctx.tr('Kommentare')}<span class="comments-toggle-count" data-el="taskCommentsCount"></span></button>
-                  <span class="dc-count" data-el="taskCount"></span>
                   <button type="button" class="project-desc-max project-tasks-max" data-el="tasksMax" title="${__ctx.tr('Aufgaben maximieren')}" aria-label="${__ctx.tr('Aufgaben maximieren')}">${__ctx.iconSvg('maximize-2')}</button>
                 </div>
                 <div class="day-card-body">
@@ -113,7 +112,6 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
           progress: __lc.q('[data-el="progress"]'),
           bar: __lc.q('[data-el="bar"]'),
           metaText: __lc.q('[data-el="metaText"]'),
-          taskCount: __lc.q('[data-el="taskCount"]'),
           tasksCard: __lc.q('[data-el="tasksCard"]'),
           tasksHead: __lc.q('[data-el="tasksHead"]'),
           tasksMax: __lc.q('[data-el="tasksMax"]'),

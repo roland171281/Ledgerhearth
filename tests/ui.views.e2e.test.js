@@ -26,6 +26,14 @@ test('UI E2E: Day view logs task hours, extras, and inline comments', async (t) 
     await page.locator('.nav-diary-head').click();
     await page.locator('#nav-diary-days .nav-day.today').click();
     await page.locator('#sec-worked .hours-input').waitFor();
+    assert.equal(
+      (await page.locator('.day-card[data-card="work"] .day-card-head h3').textContent()).replace(/\s+/g, ' ').trim(),
+      'AUFGABEN (1)',
+    );
+    assert.equal(
+      (await page.locator('#sec-worked .today-group-head').first().textContent()).replace(/\s+/g, ' ').trim(),
+      'IN ARBEIT (1)',
+    );
 
     // Update task hours and verify day total recalculates.
     const hoursInp = page.locator('#sec-worked .hours-input').first();
@@ -39,6 +47,8 @@ test('UI E2E: Day view logs task hours, extras, and inline comments', async (t) 
     await page.locator('#extra-add').click();
     await page.locator('#sec-extras .extra-row').waitFor();
     assert.match((await page.locator('#sec-extras').textContent()) || '', /Team-Sync/);
+    assert.equal((await page.locator('#extras-count').textContent()).trim(), '(1)');
+    assert.match((await page.locator('.day-card[data-card="extras"] .day-card-head h3').textContent()).replace(/\s+/g, ' ').trim(), /SONSTIGES \(1\)$/);
 
     // Add inline comment on worked task.
     await page.locator('#sec-worked .c-btn').first().click();

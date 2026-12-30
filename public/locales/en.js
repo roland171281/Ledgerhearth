@@ -38,6 +38,8 @@
     'Entfernen': 'Remove',
     'Erledigt': 'Done',
     'ERLEDIGT': 'DONE',
+    'OFFEN': 'OPEN',
+    'SONSTIGES': 'OTHER',
     'Offen': 'Open',
     'Heute': 'Today',
     'Morgen': 'Tomorrow',
