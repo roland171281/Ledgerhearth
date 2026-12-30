@@ -45,9 +45,11 @@ test('UI E2E: Project layout — long description and tasks split height 50/50, 
     assert.equal(initial.scroll.overflowY, 'auto');
     assert.ok(initial.scroll.scrollH <= initial.scroll.clientH + 1,
       `outer project scroll must not appear (scrollH ${initial.scroll.scrollH}, clientH ${initial.scroll.clientH})`);
-    // Long description shares the remaining height roughly 50/50 with the tasks card.
+    // Long descriptions split the available height evenly with the tasks card.
     assert.ok(initial.desc.rect.h > 150, `description card should be tall, got ${initial.desc.rect.h}`);
     assert.ok(initial.tasks.rect.h > 150, `tasks card should be tall, got ${initial.tasks.rect.h}`);
+    assert.ok(initial.desc.rect.h >= initial.scroll.clientH / 3 - 1,
+      `description should reserve one third (${initial.desc.rect.h} of ${initial.scroll.clientH})`);
     assert.ok(Math.abs(initial.desc.rect.h - initial.tasks.rect.h) <= 6,
       `description (${initial.desc.rect.h}) and tasks (${initial.tasks.rect.h}) should share height ~50/50`);
     // The 20 tasks overflow inside the tasks card (own scrollbar), not the page.
@@ -109,6 +111,39 @@ test('UI E2E: Project layout — long description and tasks split height 50/50, 
     assert.equal(expandedAgain.tasks.collapsed, false);
     assert.equal(expandedAgain.tasks.bodyDisplay, 'flex');
     assert.ok(Math.abs(expandedAgain.tasks.rect.h - normalH) <= 2);
+  });
+});
+
+test('UI E2E: long page rail contributes to project description sizing', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const project = (await alice('POST', '/api/projects', { name: 'Viele Projektseiten' })).data;
+  await alice('POST', '/api/tasks', { title: 'Eine Aufgabe', list: 'inbox', projectId: project.id });
+  for (let index = 1; index <= 18; index++) {
+    await alice('POST', `/api/projects/${project.id}/pages`, {
+      title: `Längerer Seitentitel ${index}`, content: '',
+    });
+  }
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await openProject(page, project.name);
+    await page.waitForFunction(() => document.querySelector('[data-el="descCard"]')?.classList.contains('is-long'));
+    const sizes = await page.evaluate(() => {
+      const scroll = document.querySelector('.project-scroll');
+      const description = document.querySelector('[data-el="descCard"]');
+      const railList = document.querySelector('.pages-list');
+      return {
+        available: scroll.clientHeight,
+        description: description.getBoundingClientRect().height,
+        railClient: railList.clientHeight,
+        railContent: railList.scrollHeight,
+      };
+    });
+    assert.ok(sizes.railContent > sizes.railClient, 'many pages scroll inside their rail');
+    assert.ok(sizes.description >= sizes.available / 3 - 1,
+      `page rail reserves at least one third for the description (${sizes.description}/${sizes.available})`);
   });
 });
 
@@ -236,8 +271,8 @@ test('UI E2E: Project layout — short/empty description, auto-collapse on blur,
     const one = await measureProject(page);
     assert.equal(one.desc.collapsed, false);
     assert.equal(one.desc.isLong, false);
-    assert.ok(one.desc.rect.h > 100 && one.desc.rect.h < 200,
-      `short description should stay compact, got ${one.desc.rect.h}`);
+    assert.ok(one.desc.rect.h >= one.scroll.clientH / 3 - 1 && one.desc.rect.h < 300,
+      `short description should reserve a third without becoming long (${one.desc.rect.h} of ${one.scroll.clientH})`);
     assert.ok(one.tasks.rect.h > one.desc.rect.h + 80,
       `tasks should use remaining height (desc ${one.desc.rect.h}, tasks ${one.tasks.rect.h})`);
     assert.ok(one.scroll.scrollH <= one.scroll.clientH + 1, 'outer scroll must stay quiet with one task');

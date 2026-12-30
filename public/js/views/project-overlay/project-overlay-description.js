@@ -30,7 +30,10 @@ export function installProjectOverlayDescription(__ctx, __lc) {
           const headH = __lc.els.descCard.querySelector('.project-desc-head')?.offsetHeight || 0;
           const titleEl = host.querySelector('.pages-title');
           const toolbarEl = host.querySelector('.pages-editor .toolbar') || host.querySelector('.toolbar');
-          const natural = headH + (titleEl?.offsetHeight || 0) + (toolbarEl?.offsetHeight || 0) + editorEl.scrollHeight + 2;
+          const contentH = (titleEl?.offsetHeight || 0) + (toolbarEl?.offsetHeight || 0) + editorEl.scrollHeight;
+          const pageList = host.querySelector('.pages-list');
+          const pageRailH = pageList ? (host.querySelector('.pages-rail-head')?.offsetHeight || 0) + pageList.scrollHeight : 0;
+          const natural = headH + Math.max(contentH, pageRailH) + 2;
           __lc.els.descCard.classList.toggle('is-long', natural > sc.clientHeight * 0.5);
         }
   

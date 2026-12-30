@@ -107,10 +107,11 @@ body.dark .project-list-icon { color: #9ca3af; }
 }
 .project-scroll > .project-desc-card { flex: 0 1 auto; min-height: 0; }
 .project-scroll > .project-desc-card.collapsed { flex: 0 0 auto; }
-.project-scroll > .project-desc-card:not(.collapsed) { min-height: calc(128px * var(--font-scale)); }
-.project-scroll > .project-desc-card:not(.collapsed):has(.pages-shell) { min-height: calc(184px * var(--font-scale)); }
-.project-scroll > .project-desc-card:not(.collapsed):not(.maximized).is-long { flex: 1 1 0; min-height: calc(128px * var(--font-scale)); }
-.project-scroll > .project-desc-card:not(.collapsed):not(.maximized).is-long:has(.pages-shell) { min-height: calc(184px * var(--font-scale)); }
+.project-scroll > .project-desc-card:not(.collapsed) { min-height: max(calc(128px * var(--font-scale)), 33.333cqh); }
+.project-scroll > .project-desc-card:not(.collapsed):has(.pages-shell) { min-height: max(calc(184px * var(--font-scale)), 33.333cqh); }
+.project-scroll > .project-desc-card:not(.collapsed):not(.maximized).is-long {
+  flex: 1 1 0;
+}
 .project-scroll > .project-desc-card:not(.collapsed):not(.maximized).is-long ~ .project-tasks:not(.collapsed) { flex: 1 1 0; }
 .project-scroll > .project-desc-card.maximized,
 .project-scroll > .project-desc-card.maximized:not(.collapsed),
