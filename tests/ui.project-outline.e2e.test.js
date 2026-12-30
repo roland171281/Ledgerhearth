@@ -83,7 +83,8 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
         const rowsHeight = [...list.children].reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
         return { actual: list.clientHeight, content: rowsHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) };
       })(),
-      gap: el.querySelector('.project-outline-spacer').clientHeight,
+      gap: el.querySelector('.project-outline').getBoundingClientRect().top -
+        el.querySelector('.pages-list').lastElementChild.getBoundingClientRect().bottom,
     }));
     assert.ok(Math.abs(shortRailSizes.list.actual - shortRailSizes.list.content) <= 1,
       `short page lists keep content height instead of filling the rail: ${JSON.stringify(shortRailSizes)}`);
@@ -131,13 +132,34 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     const scrollInsets = await rail.evaluate((el) => ({
       headerBottom: el.querySelector('.pages-rail-head').getBoundingClientRect().bottom,
       pageListTop: el.querySelector('.pages-list').getBoundingClientRect().top,
+      pageListBottom: el.querySelector('.pages-list').getBoundingClientRect().bottom,
+      outlineTop: el.querySelector('.project-outline').getBoundingClientRect().top,
       outlineTitleBottom: el.querySelector('.project-outline-title').getBoundingClientRect().bottom,
       outlineListTop: el.querySelector('.project-outline-list').getBoundingClientRect().top,
+      outlineTitle: el.querySelector('.project-outline-title').getBoundingClientRect(),
+      outlineLabel: el.querySelector('.project-outline-title span').getBoundingClientRect(),
+      lowerRule: el.querySelector('.project-outline-title').getBoundingClientRect().bottom,
+      titleAlignment: getComputedStyle(el.querySelector('.project-outline-title')).alignItems,
+      titleBottomBorder: parseFloat(getComputedStyle(el.querySelector('.project-outline-title')).borderBottomWidth),
+      outlineTopBorder: parseFloat(getComputedStyle(el.querySelector('.project-outline')).borderTopWidth),
     }));
-    assert.ok(scrollInsets.pageListTop >= scrollInsets.headerBottom + 5,
-      `page scrollbar starts below its header rule: ${JSON.stringify(scrollInsets)}`);
-    assert.ok(scrollInsets.outlineListTop >= scrollInsets.outlineTitleBottom + 5,
-      `outline scrollbar starts below its section title: ${JSON.stringify(scrollInsets)}`);
+    assert.ok(Math.abs(scrollInsets.pageListTop - scrollInsets.headerBottom) <= 1,
+      `page scrollbar is inset below its header rule: ${JSON.stringify(scrollInsets)}`);
+    assert.ok(Math.abs(scrollInsets.pageListBottom - scrollInsets.outlineTop) <= 1,
+      `page scrollbar reaches the outline divider: ${JSON.stringify(scrollInsets)}`);
+    assert.ok(Math.abs(scrollInsets.outlineListTop - scrollInsets.outlineTitleBottom - 1) <= 0.1,
+      `outline scrollbar is inset below its section title: ${JSON.stringify(scrollInsets)}`);
+    assert.equal(scrollInsets.titleAlignment, 'center');
+    assert.ok(Math.abs((scrollInsets.outlineLabel.top + scrollInsets.outlineLabel.bottom) / 2 -
+      (scrollInsets.outlineTitle.top + scrollInsets.outlineTitle.bottom) / 2) <= 1,
+    `outline label is vertically centered between horizontal rules: ${JSON.stringify(scrollInsets)}`);
+    assert.ok(Math.abs(scrollInsets.outlineLabel.left - scrollInsets.outlineTitle.left - 10) <= 1,
+      `outline label remains left aligned: ${JSON.stringify(scrollInsets)}`);
+    assert.equal(scrollInsets.outlineTopBorder, 1);
+    assert.equal(scrollInsets.titleBottomBorder, 1);
+    assert.ok(Math.abs((scrollInsets.outlineLabel.top + scrollInsets.outlineLabel.bottom) / 2 -
+      (scrollInsets.outlineTop + scrollInsets.outlineTopBorder + scrollInsets.lowerRule) / 2) <= 1,
+    `outline label is centered between the visible rules: ${JSON.stringify(scrollInsets)}`);
     await page.locator('[data-testid="page-tab"]', { hasText: 'Ohne Gliederung' }).click();
     await page.waitForFunction(() => document.querySelector('.pages-rail .project-outline')?.hidden === true);
     await page.locator('[data-testid="page-tab"]', { hasText: 'Mit Gliederung' }).click();
@@ -153,6 +175,19 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     });
     await page.waitForFunction(() => document.querySelector('.pages-rail [data-testid="project-outline-item"]:nth-child(2)')?.textContent === 'Neuer Abschnitt');
     assert.equal(await focusedItem.evaluate((item) => item === document.activeElement), true);
+    await page.locator('.pages-editor .editor').evaluate((editor) => {
+      for (let index = 1; index <= 20; index++) {
+        const heading = document.createElement('h2');
+        heading.textContent = `Weiterer Abschnitt ${index}`;
+        editor.append(heading);
+      }
+    });
+    await page.waitForFunction(() => document.querySelectorAll('.pages-rail [data-testid="project-outline-item"]').length === 24);
+    const outlineScroll = await rail.locator('.project-outline-list').evaluate((list) => ({
+      viewport: list.clientHeight, content: list.scrollHeight,
+    }));
+    assert.ok(outlineScroll.content > outlineScroll.viewport,
+      `a long outline gets its own scroll area: ${JSON.stringify(outlineScroll)}`);
     await page.setViewportSize({ width: 600, height: 800 });
     const expandedNarrowRail = await rail.evaluate((el) => ({
       rail: el.getBoundingClientRect(),
@@ -167,13 +202,29 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     assert.ok(expandedNarrowRail.listTop >= expandedNarrowRail.headBottom - 1);
     await page.locator('.pages-rail-toggle').click();
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.pages-rail .project-outline')).display === 'none');
-    assert.equal(await page.locator('.pages-rail .project-outline-spacer').evaluate((spacer) => getComputedStyle(spacer).display), 'none');
+    assert.equal(await page.locator('.pages-rail .project-outline-spacer').count(), 0);
     assert.equal(await page.getByRole('tab', { name: 'Mit Gliederung' }).count(), 1);
     assert.equal(await page.locator('.pages-rail.collapsed .page-tab-title').first().evaluate((title) => getComputedStyle(title).display), 'block');
     assert.equal(await page.locator('.pages-rail.collapsed [data-testid="page-add"]').isVisible(), true);
     assert.equal(await page.locator('.pages-rail.collapsed .pages-add-label').evaluate((label) => getComputedStyle(label).display), 'none');
     assert.equal(await page.locator('.pages-rail-toggle').getAttribute('aria-expanded'), 'false');
     assert.equal(await rail.locator('.pages-list').evaluate((list) => getComputedStyle(list).maxHeight), 'none');
+    await page.locator('.pages-rail-toggle').click();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.pages-rail .project-outline')).display !== 'none');
+    const reopenedScrollbars = await rail.evaluate((el) => ({
+      headerGap: el.querySelector('.pages-list').getBoundingClientRect().top -
+        el.querySelector('.pages-rail-head').getBoundingClientRect().bottom,
+      outlineGap: el.querySelector('.project-outline-list').getBoundingClientRect().top -
+        el.querySelector('.project-outline-title').getBoundingClientRect().bottom,
+      pageList: { viewport: el.querySelector('.pages-list').clientHeight, content: el.querySelector('.pages-list').scrollHeight },
+      outlineList: { viewport: el.querySelector('.project-outline-list').clientHeight, content: el.querySelector('.project-outline-list').scrollHeight },
+    }));
+    assert.ok(Math.abs(reopenedScrollbars.headerGap) <= 1 && Math.abs(reopenedScrollbars.outlineGap - 1) <= 0.1,
+      `scrollbars return below their separators after reopening: ${JSON.stringify(reopenedScrollbars)}`);
+    assert.ok(reopenedScrollbars.pageList.content > reopenedScrollbars.pageList.viewport);
+    assert.ok(reopenedScrollbars.outlineList.content > reopenedScrollbars.outlineList.viewport);
+    await page.locator('.pages-rail-toggle').click();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.pages-rail .project-outline')).display === 'none');
     const narrowRail = await rail.evaluate((el) => ({
       rail: el.getBoundingClientRect(),
       add: el.querySelector('.pages-add-head').getBoundingClientRect(),

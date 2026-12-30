@@ -167,7 +167,6 @@
 .pages-rail.collapsed .page-tab-row { justify-content: center; padding-right: 0; }
 .pages-rail.collapsed .page-tab-del { display: none; }
 .pages-rail.collapsed .project-outline { display: none; }
-.pages-rail.collapsed .project-outline-spacer { display: none; }
 .pages-rail-head {
   display: flex; align-items: center; justify-content: space-between; gap: 4px;
   height: 45px; box-sizing: border-box;
@@ -195,10 +194,10 @@
 .pages-add-symbol { font-size: calc(16px * var(--font-scale)); line-height: 1; }
 .pages-list {
   display: flex; flex-direction: column; gap: 0; min-width: 0;
-  margin-top: 6px; padding: 4px 0; flex: 1; min-height: 0; overflow-y: auto;
+  margin-top: 0; padding: 4px 0; flex: 1; min-height: 0; overflow-y: auto;
 }
-.pages-rail.has-project-outline .pages-list { flex: 0 1 auto; max-height: 50%; }
-.project-outline-spacer { flex: 0 1 12px; min-height: 0; }
+.pages-rail.has-project-outline .pages-list { flex: 0 1 auto; max-height: 50%; padding-bottom: 16px; }
+.pages-rail.collapsed.has-project-outline .pages-list { padding-bottom: 4px; }
 .project-outline {
   display: flex; flex: 1 1 50%; flex-direction: column; min-height: 0;
   border-top: 1px solid var(--dc-notes-border);
@@ -209,10 +208,16 @@
   color: var(--muted); font-size: calc(10px * var(--font-scale));
   font-weight: 800; letter-spacing: .07em; text-transform: uppercase;
 }
+.pages-rail .project-outline-title {
+  display: flex; align-items: center; box-sizing: border-box; height: 39px;
+  padding: 0 10px; white-space: nowrap;
+}
+.pages-rail .project-outline-title:has(+ .project-outline-list > .project-outline-h1:first-child) { border-bottom: 1px solid var(--dc-notes-border); }
 .project-outline-list {
   display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0;
-  margin-top: 6px; overflow-y: auto; padding-bottom: 4px;
+  margin-top: 0; overflow-y: auto; padding-bottom: 4px;
 }
+.pages-rail .project-outline-list { margin-top: 1px; }
 .project-outline-item {
   flex: 0 0 auto; border: 0; border-radius: 0; padding: 6px 10px;
   background: transparent; color: var(--text); font: inherit;
@@ -225,6 +230,7 @@
   border-top: 1px solid var(--dc-notes-border);
   color: var(--accent); font-size: calc(12.5px * var(--font-scale)); font-weight: 750;
 }
+.pages-rail .project-outline-h1:first-child { margin-top: 0; border-top: 0; }
 .project-outline-h2 { margin-left: 8px; padding-left: 12px; border-left: 2px solid var(--dc-notes-border); font-weight: 650; }
 .project-outline-h3 {
   position: relative; margin-left: 18px; padding-left: 14px;
@@ -242,9 +248,19 @@
 .project-description-editor-host > .rich-editor-root { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; }
 .project-description-editor-host > .rich-editor-root > .editor { flex: 1 1 auto; min-height: 0; }
 .page-tab-row {
-  display: flex; align-items: center; gap: 2px; min-width: 0;
+  position: relative; display: flex; align-items: center; gap: 2px; min-width: 0;
   padding-right: 4px;
 }
+.page-tab-row[draggable="true"] { cursor: grab; }
+.page-tab-row[draggable="true"]:active { cursor: grabbing; }
+.page-tab-row.keyboard-dragging { outline: 1px dashed var(--dc-notes-accent); outline-offset: -2px; }
+.page-tab-row.drop-before::before, .page-tab-row.drop-after::after {
+  position: absolute; z-index: 1; left: 3px; right: 3px; height: 2px;
+  background: var(--dc-notes-accent); content: '';
+}
+.page-tab-row.drop-before::before { top: 0; }
+.page-tab-row.drop-after::after { bottom: 0; }
+.page-tab-row.dragging { opacity: .45; }
 .page-tab-row:hover { background: var(--hover); }
 .page-tab-row.active { background: color-mix(in srgb, var(--dc-notes-accent) 12%, transparent); }
 .page-tab {
@@ -255,6 +271,10 @@
 }
 .page-tab[aria-selected="true"] { background: transparent; font-weight: 650; }
 .page-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pages-order-announcement, .pages-reorder-hint {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
 .page-tab-del {
   flex: none; width: 22px; height: 22px; border: 0; border-radius: 6px;
   background: transparent; color: var(--muted); cursor: pointer; opacity: 0;

@@ -7,6 +7,7 @@ import { iconSvg } from '../core/icons.js';
 import { tr } from '../core/format.js';
 import { installPageEditorSession } from './pages-editor/page-editor-session.js';
 import { installPageCollectionActions } from './pages-editor/page-collection-actions.js';
+import { installPageOrderActions } from './pages-editor/page-order-actions.js';
 import { mountPageEditor } from './pages-editor/page-editor-mount.js';
 
 /**
@@ -27,6 +28,8 @@ import { mountPageEditor } from './pages-editor/page-editor-mount.js';
  * @param {(id: string, patch: object) => Promise<any>} opts.onSave
  * @param {(id: string) => Promise<object>} [opts.onReload]  load latest page on conflict
  * @param {(page: object) => Promise<boolean>} [opts.onDelete]  false = keep
+ * @param {(ids: string[]) => Promise<Array>} [opts.onReorder]  persist page order
+ * @param {() => Promise<Array>} [opts.onReadOrder]  refresh order after concurrent updates
  * @param {(pages: Array) => void} [opts.onLocalChange]
  */
 /** Factory createPagesEditor (decomposed into ./pages-editor). */
@@ -42,6 +45,8 @@ export function createPagesEditor({
   onSave = null,
   onReload = null,
   onDelete = null,
+  onReorder = null,
+  onReadOrder = null,
   onLocalChange = null,
 } = {}) {
   // One factory instance owns this context. The returned handle and installed
@@ -58,12 +63,14 @@ export function createPagesEditor({
     onSave,
     onReload,
     onDelete,
+    onReorder,
+    onReadOrder,
     onLocalChange,
     tr,
     iconSvg,
     buildEditor,
   };
-  for (const install of [installPageEditorSession, installPageCollectionActions]) {
+  for (const install of [installPageEditorSession, installPageCollectionActions, installPageOrderActions]) {
     Object.assign(__ctx, install(__ctx));
   }
   mountPageEditor(__ctx);

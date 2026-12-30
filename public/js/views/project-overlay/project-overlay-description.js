@@ -130,6 +130,9 @@ export function installProjectOverlayDescription(__ctx, __lc) {
               __lc.els.descAddPage = btn;
             }
           } else {
+            const editorProjectId = project.id;
+            let editorInstance;
+            const editorIsCurrent = () => __ctx.openId === editorProjectId && host.isConnected && __lc.pagesEditor === editorInstance;
             __ctx.descCollapsed = false;
             __lc.els.descCard.classList.remove('collapsed');
             __lc.els.descToggle.setAttribute('aria-expanded', 'true');
@@ -148,6 +151,11 @@ export function installProjectOverlayDescription(__ctx, __lc) {
               },
               onSave: (id, patch) => __ctx.api.updateProjectPage(id, patch),
               onReload: (id) => __ctx.api.getProjectPage(id),
+              onReorder: async (ids) => {
+                const result = await __ctx.api.reorderProjectPages(editorProjectId, ids);
+                return result.pages;
+              },
+              onReadOrder: async () => editorIsCurrent() ? (await __ctx.api.listProjectPages(editorProjectId)).pages : null,
               onDelete: async (page) => {
                 const p = __ctx.projectById(__ctx.openId);
                 if (!p) return false;
@@ -180,11 +188,13 @@ export function installProjectOverlayDescription(__ctx, __lc) {
                 });
               },
               onLocalChange: (pagesNow) => {
-                const p = __ctx.projectById(__ctx.openId);
+                if (!editorIsCurrent()) return;
+                const p = __ctx.projectById(editorProjectId);
                 if (p) p.pages = pagesNow;
                 __lc.updateDescSizeClass();
               },
             });
+            editorInstance = __lc.pagesEditor;
             __lc.descriptionSearchCleanup = mountProjectDescriptionSearch({
               toolbar: host.querySelector('.pages-editor .toolbar'), api: __ctx.api, getProjectId: () => __ctx.openId,
               types: ['project', 'project_page'], selectResult: (match) => {

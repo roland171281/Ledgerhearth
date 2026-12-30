@@ -37,6 +37,7 @@ export function mountPageEditor(__ctx) {
             <button type="button" class="pages-rail-toggle" data-el="railToggle" title="${__ctx.tr('Seitenleiste einklappen')}" aria-label="${__ctx.tr('Seitenleiste einklappen')}" aria-expanded="true">«</button>
           </div>
           <div class="pages-list" data-el="list" role="tablist" aria-orientation="vertical"></div>
+          ${__ctx.onReorder && !__ctx.readOnly ? `<div class="pages-order-announcement" data-el="orderStatus" role="status" aria-live="polite"></div>` : ''}
         </nav>
         <div class="pages-content" data-el="panel" role="tabpanel">
           <input class="pages-title" data-el="title" data-testid="page-title" aria-label="${__ctx.tr('Seitentitel')}" autocomplete="off" spellcheck="false" ${__ctx.readOnly ? 'readonly' : ''} />
@@ -67,6 +68,8 @@ export function mountPageEditor(__ctx) {
   
   
     __ctx.addBtn = __ctx.host.querySelector('[data-el="add"]');
+
+    __ctx.orderStatusEl = __ctx.host.querySelector('[data-el="orderStatus"]');
   
   
     __ctx.railToggle = __ctx.host.querySelector('[data-el="railToggle"]');
@@ -114,8 +117,54 @@ export function mountPageEditor(__ctx) {
   
   
     __ctx.listEl.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown') { e.preventDefault(); __ctx.moveSelection(1); }
+      const tab = e.target.closest('.page-tab');
+      if (__ctx.keyboardReorderId) {
+        e.stopPropagation();
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          __ctx.movePageInList(__ctx.keyboardReorderId, e.key === 'ArrowDown' ? 1 : -1);
+        } else if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          __ctx.finishKeyboardReorder(true);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          __ctx.finishKeyboardReorder(false);
+        }
+        return;
+      }
+      if (__ctx.onReorder && !__ctx.readOnly && !__ctx.reorderPending && !__ctx.collectionMutationPending && tab && e.key === ' ') {
+        e.preventDefault();
+        __ctx.beginKeyboardReorder(tab.dataset.pageId);
+      } else if (e.key === 'ArrowDown') { e.preventDefault(); __ctx.moveSelection(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); __ctx.moveSelection(-1); }
+    });
+
+    __ctx.listEl.addEventListener('dragstart', (e) => {
+      const row = e.target.closest('.page-tab-row');
+      if (!row || e.target.closest('.page-tab-del') || __ctx.reorderPending || __ctx.keyboardReorderId || __ctx.collectionMutationPending) return e.preventDefault();
+      e.dataTransfer?.setData('text/plain', row?.dataset.pageId || '');
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+      row?.classList.add('dragging');
+    });
+    __ctx.listEl.addEventListener('dragover', (e) => {
+      const row = e.target.closest('.page-tab-row');
+      if (!row || __ctx.reorderPending || __ctx.keyboardReorderId || __ctx.collectionMutationPending) return;
+      e.preventDefault();
+      __ctx.listEl.querySelectorAll('.drop-before, .drop-after').forEach((el) => el.classList.remove('drop-before', 'drop-after'));
+      const after = e.clientY >= row.getBoundingClientRect().top + row.offsetHeight / 2;
+      row.classList.add(after ? 'drop-after' : 'drop-before');
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    });
+    __ctx.listEl.addEventListener('drop', (e) => {
+      const row = e.target.closest('.page-tab-row');
+      const sourceId = e.dataTransfer?.getData('text/plain');
+      if (!row || !sourceId) return;
+      e.preventDefault();
+      const after = row.classList.contains('drop-after');
+      __ctx.reorderPage(sourceId, row.dataset.pageId, after);
+    });
+    __ctx.listEl.addEventListener('dragend', () => {
+      __ctx.listEl.querySelectorAll('.dragging, .drop-before, .drop-after').forEach((el) => el.classList.remove('dragging', 'drop-before', 'drop-after'));
     });
   
   

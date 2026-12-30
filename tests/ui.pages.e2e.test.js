@@ -88,6 +88,8 @@ test('UI E2E: Project pages are read-only for viewers', async (t) => {
     assert.equal(await page.locator('[data-testid="page-tab"]').count(), 2);
     assert.equal(await page.locator('[data-testid="page-add"]').count(), 0);
     assert.equal(await page.locator('[data-testid="page-delete"]').count(), 0);
+    assert.equal(await page.locator('.page-tab-row[draggable="true"]').count(), 0);
+    assert.equal(await page.locator('[data-testid="page-tab"][aria-describedby]').count(), 0);
     assert.equal(await page.locator('[data-testid="page-title"]').getAttribute('readonly'), '');
     assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'false');
     assert.equal(await page.locator('.pages-editor .toolbar').isVisible(), false);

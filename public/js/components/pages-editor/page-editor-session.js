@@ -157,7 +157,11 @@ export function installPageEditorSession(__ctx) {
       __ctx.listEl.innerHTML = '';
       for (const p of __ctx.list) {
         const row = document.createElement('div');
-        row.className = 'page-tab-row' + (p.id === __ctx.currentId ? ' active' : '');
+        row.className = 'page-tab-row' + (p.id === __ctx.currentId ? ' active' : '') +
+          (__ctx.keyboardReorderId === p.id ? ' keyboard-dragging' : '');
+        row.dataset.pageId = p.id;
+        row.draggable = !!(__ctx.onReorder && !__ctx.readOnly && !__ctx.reorderPending &&
+          !__ctx.collectionMutationPending && !__ctx.keyboardReorderId);
         const tab = document.createElement('button');
         tab.type = 'button';
         tab.className = 'page-tab';
@@ -169,6 +173,14 @@ export function installPageEditorSession(__ctx) {
         tab.tabIndex = p.id === __ctx.currentId ? 0 : -1;
         tab.innerHTML = '<span class="page-tab-title"></span>';
         tab.querySelector('.page-tab-title').textContent = p.title || __ctx.tr('Ohne Titel');
+        if (__ctx.onReorder && !__ctx.readOnly) {
+          const hint = document.createElement('span');
+          hint.id = `page-reorder-hint-${p.id}`;
+          hint.className = 'pages-reorder-hint';
+          hint.textContent = __ctx.tr('Leertaste startet das Verschieben. Mit Pfeiltasten bewegen, mit Leertaste oder Eingabetaste speichern, mit Escape abbrechen.');
+          tab.setAttribute('aria-describedby', hint.id);
+          row.appendChild(hint);
+        }
         tab.onclick = () => __ctx.select(p.id);
         row.appendChild(tab);
         if (!__ctx.readOnly) {
@@ -179,16 +191,16 @@ export function installPageEditorSession(__ctx) {
           del.title = __ctx.tr('Seite löschen');
           del.setAttribute('aria-label', __ctx.tr('Seite löschen'));
           del.textContent = '✕';
+          del.disabled = __ctx.reorderPending || __ctx.collectionMutationPending || __ctx.keyboardReorderId;
           del.onclick = (e) => { e.stopPropagation(); __ctx.removePage(p); };
           row.appendChild(del);
         }
         __ctx.listEl.appendChild(row);
       }
       __ctx.updateConflictBanner();
+      if (__ctx.addBtn) __ctx.addBtn.disabled = __ctx.reorderPending || __ctx.collectionMutationPending || __ctx.keyboardReorderId;
     }
-  
-  
-  
+
     function applyActive({ force = false } = {}) {
       const p = __ctx.current();
       if (!p) return;
