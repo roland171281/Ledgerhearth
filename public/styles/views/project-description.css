@@ -258,8 +258,8 @@
   position: absolute; z-index: 1; left: 3px; right: 3px; height: 2px;
   background: var(--dc-notes-accent); content: '';
 }
-.page-tab-row.drop-before::before { top: 0; }
-.page-tab-row.drop-after::after { bottom: 0; }
+.page-tab-row.drop-before::before { top: -1px; }
+.page-tab-row.drop-after::after { bottom: -1px; }
 .page-tab-row.dragging { opacity: .45; }
 .page-tab-row:hover { background: var(--hover); }
 .page-tab-row.active { background: color-mix(in srgb, var(--dc-notes-accent) 12%, transparent); }

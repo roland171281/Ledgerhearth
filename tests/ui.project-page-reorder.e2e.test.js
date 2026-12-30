@@ -34,11 +34,35 @@ test('UI E2E: project pages reorder by drag and keyboard and persist without los
     await openProject(page, srv.baseUrl, 'Seitenreihenfolge');
     const hintId = await page.locator('[data-testid="page-tab"]').first().getAttribute('aria-describedby');
     assert.match(await page.locator(`[id="${hintId}"]`).textContent(), /Leertaste.*Pfeiltasten.*Escape/);
-    const handle = page.locator('.page-tab-row[draggable="true"] [data-testid="page-delete"]').first();
+    const markerCenters = await page.locator('.page-tab-row').evaluateAll((rows) => {
+      const [previous, next] = rows;
+      previous.classList.add('drop-after');
+      next.classList.add('drop-before');
+      const after = getComputedStyle(previous, '::after');
+      const before = getComputedStyle(next, '::before');
+      const centers = {
+        after: previous.getBoundingClientRect().bottom - parseFloat(after.bottom) - parseFloat(after.height) / 2,
+        before: next.getBoundingClientRect().top + parseFloat(before.top) + parseFloat(before.height) / 2,
+      };
+      previous.classList.remove('drop-after');
+      next.classList.remove('drop-before');
+      return centers;
+    });
+    assert.ok(Math.abs(markerCenters.after - markerCenters.before) < 0.1, JSON.stringify(markerCenters));
+    const handle = page.locator('.page-tab-row[draggable="true"]').first();
     const third = page.locator('.page-tab-row').filter({ has: page.locator('.page-tab-title', { hasText: 'Drei' }) });
-    await handle.dragTo(third, { targetPosition: { x: 100, y: 30 } });
-    await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')].map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Zwei,Drei,Eins');
-    assert.deepEqual(await visiblePageIds(page), [pages[1].id, pages[2].id, pages[0].id]);
+    await handle.dragTo(third, { targetPosition: { x: 100, y: 1 } });
+    await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')].map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Zwei,Eins,Drei');
+    assert.deepEqual(await visiblePageIds(page), [pages[1].id, pages[0].id, pages[2].id]);
+
+    const firstPage = page.locator(`.page-tab-row[data-page-id="${pages[0].id}"]`);
+    const secondPage = page.locator(`.page-tab-row[data-page-id="${pages[1].id}"]`);
+    await firstPage.dragTo(secondPage, { targetPosition: { x: 100, y: 1 } });
+    await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')].map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Eins,Zwei,Drei');
+
+    await firstPage.dragTo(secondPage, { targetPosition: { x: 100, y: 30 } });
+    await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')].map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Zwei,Eins,Drei');
+    assert.deepEqual(await visiblePageIds(page), [pages[1].id, pages[0].id, pages[2].id]);
 
     await page.locator('[data-testid="page-tab"]', { hasText: 'Zwei' }).click();
     const editor = page.locator('.pages-editor .editor[contenteditable="true"]');
@@ -49,19 +73,19 @@ test('UI E2E: project pages reorder by drag and keyboard and persist without los
     await page.keyboard.press('Space');
     await page.keyboard.press('Alt+ArrowDown');
     await page.keyboard.press('Space');
-    await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')].map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Drei,Zwei,Eins');
+    await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')].map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Eins,Zwei,Drei');
     await page.waitForTimeout(700);
     assert.equal(await page.locator('.page-tab-row.active').getAttribute('data-page-id'), pages[1].id);
 
     const saved = (await alice('GET', `/api/projects/${project.id}/pages`)).data.pages;
-    assert.deepEqual(saved.map((item) => item.id), [pages[2].id, pages[1].id, pages[0].id]);
+    assert.deepEqual(saved.map((item) => item.id), [pages[0].id, pages[1].id, pages[2].id]);
     assert.match((await alice('GET', `/api/project-pages/${pages[1].id}`)).data.content, /Entwurf/);
     await page.reload();
     await page.locator('[data-nav="inbox"]').waitFor();
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'Seitenreihenfolge' }).click();
     await page.locator('.pages-shell').waitFor();
-    assert.deepEqual(await visiblePageIds(page), [pages[2].id, pages[1].id, pages[0].id]);
+    assert.deepEqual(await visiblePageIds(page), [pages[0].id, pages[1].id, pages[2].id]);
   });
 });
 
