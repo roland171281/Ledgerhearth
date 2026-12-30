@@ -23,9 +23,18 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     assert.match(up.data.id, /^att/);
     assert.equal(up.data.url, `/api/attachments/${up.data.id}`);
     assert.equal(up.data.mime, 'image/png');
+    assert.equal(up.data.width, undefined, 'legacy clients may upload data that cannot be measured');
     const generatedName = await alice('POST', '/api/attachments', { mime: 'image/png', base64: payload });
     assert.equal(generatedName.status, 201);
     assert.match(generatedName.data.filename, /^img-\d+\.png$/);
+
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jgJcAAAAASUVORK5CYII=';
+    const measured = await alice('POST', '/api/attachments', {
+      mime: 'image/png', base64: png, filename: 'measured.png',
+    });
+    assert.deepEqual({ width: measured.data.width, height: measured.data.height }, { width: 1, height: 1 });
+    const persistedDimensions = await srv.db.query('SELECT width, height FROM attachments WHERE id = $1', [measured.data.id]);
+    assert.deepEqual(persistedDimensions.rows[0], { width: 1, height: 1 });
 
     // Fetching returns the original bytes and the correct Content-Type.
     const got = await alice('GET', up.data.url);
@@ -37,6 +46,9 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     // Security headers: an attachment must not be interpreted as an active page.
     assert.equal(got.headers.get('x-content-type-options'), 'nosniff');
     assert.match(got.headers.get('content-security-policy') || '', /default-src 'none'/);
+    const measuredImage = await alice('GET', measured.data.url);
+    assert.equal(measuredImage.headers.get('x-image-width'), '1');
+    assert.equal(measuredImage.headers.get('x-image-height'), '1');
 
     // Isolation: another user gets 404 (no leak, not even existence confirmation).
     const bobGot = await bob('GET', up.data.url);
@@ -53,7 +65,7 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     const stored = await srv.db.query('SELECT COUNT(*)::int AS count FROM attachments WHERE user_id = $1', [
       (await srv.store.getUserByUsername('alice')).id,
     ]);
-    assert.equal(stored.rows[0].count, 2, 'invalid MIME requests must not create attachment rows');
+    assert.equal(stored.rows[0].count, 3, 'invalid MIME requests must not create attachment rows');
     const aliceId = (await srv.store.getUserByUsername('alice')).id;
     await srv.db.query(
       'INSERT INTO attachments (id, user_id, filename, mime, data, created_at) VALUES ($1, $2, $3, $4, $5, $6)',

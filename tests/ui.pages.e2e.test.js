@@ -91,6 +91,8 @@ test('UI E2E: Project pages are read-only for viewers', async (t) => {
     assert.equal(await page.locator('[data-testid="page-title"]').getAttribute('readonly'), '');
     assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'false');
     assert.equal(await page.locator('.pages-editor .toolbar').isVisible(), false);
+    assert.equal(await page.locator('.pages-editor [data-editor-history="undo"]').isVisible(), false);
+    assert.equal(await page.locator('.pages-editor [data-editor-history="redo"]').isVisible(), false);
     assert.match(await page.locator('.pages-editor .editor').innerText(), /Nur lesen/);
     await page.locator('[data-testid="page-tab"]', { hasText: 'Links' }).click();
     await page.waitForFunction(() => /Zweite/.test(document.querySelector('.pages-editor .editor')?.innerText || ''));
@@ -114,6 +116,12 @@ test('UI E2E: Editors can create project pages and edit the description', async 
     await page.locator('[data-testid="project-page-add"]').click();
     await page.locator('[data-testid="page-tab"]').waitFor();
     assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'true');
+    assert.equal(await page.locator('.pages-editor .editor > *').first().evaluate((el) => getComputedStyle(el).maxWidth), 'none');
+    assert.equal(await page.locator('.pages-editor .editor').evaluate((el) => {
+      const image = document.createElement('img');
+      el.appendChild(image);
+      return getComputedStyle(image).maxWidth;
+    }), '100%');
     assert.equal((await alice('GET', `/api/projects/${project.id}/pages`)).data.pages.length, 1);
   });
 });

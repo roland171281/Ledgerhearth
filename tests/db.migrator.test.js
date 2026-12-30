@@ -43,9 +43,10 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
       '022_attachment_url_rotation',
       '023_task_scoped_labels',
       '024_project_description_attachments',
+      '025_attachment_image_dimensions',
     ]);
     const meta1 = await db1.query("SELECT value FROM app_meta WHERE key = 'schema_version'");
-    assert.equal(meta1.rows[0].value, '024');
+    assert.equal(meta1.rows[0].value, '025');
 
     const store1 = createStore(db1);
     const user = await store1.createUser({ username: 'alice', password: 'geheim' });
@@ -59,7 +60,7 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
     const task2 = await db2.query('SELECT priority FROM tasks WHERE id = $1', [task.id]);
     assert.equal(Number(task2.rows[0].priority), 1);
     const count2 = await db2.query('SELECT COUNT(*)::int AS n FROM schema_migrations');
-    assert.equal(count2.rows[0].n, 24); // 001..024
+    assert.equal(count2.rows[0].n, 25); // 001..025
 
     // Legacy marker from pre-migrator databases: 002 is recorded, but not re-applied.
     await db2.query("DELETE FROM schema_migrations WHERE id = '002_priority_invert'");

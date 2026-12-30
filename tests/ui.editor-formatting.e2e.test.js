@@ -66,6 +66,33 @@ test('editor: clear formatting is precise for partial, styled and cross-block se
   });
 });
 
+test('editor: block alignment centers and right-aligns images', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const image = await alice('POST', '/api/attachments', {
+    mime: 'image/png', base64: PNG_BASE64, filename: 'aligned.png',
+  });
+  await alice('POST', '/api/tasks', {
+    title: 'Bildausrichtung', list: 'inbox',
+    note: `<p data-align="center"><img src="${image.data.url}" width="120" height="60"></p>` +
+      `<p data-align="right"><img src="${image.data.url}" width="120" height="60"></p>`,
+  });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    const editor = await openTask(page, 'Bildausrichtung');
+    const positions = await editor.locator('img').evaluateAll((images) => images.map((image) => {
+      const box = image.getBoundingClientRect();
+      const parent = image.parentElement.getBoundingClientRect();
+      return { center: (box.left + box.right) / 2, parentCenter: (parent.left + parent.right) / 2,
+        right: box.right, parentRight: parent.right };
+    }));
+    assert.ok(Math.abs(positions[0].center - positions[0].parentCenter) <= 1, 'centered image aligns to its paragraph');
+    assert.ok(Math.abs(positions[1].right - positions[1].parentRight) <= 1, 'right-aligned image reaches its paragraph edge');
+  });
+});
+
 test('editor: clearing an H1 removes its heading rule; deleting its text leaves no empty heading', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());

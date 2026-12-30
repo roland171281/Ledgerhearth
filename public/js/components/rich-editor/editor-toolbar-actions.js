@@ -5,6 +5,15 @@
  */
 
 export function installEditorToolbarActions(__ctx) {
+  for (const [button, action] of [[__ctx.undoButton, __ctx.undo], [__ctx.redoButton, __ctx.redo]]) {
+    button?.addEventListener('mousedown', (event) => event.preventDefault());
+    button?.addEventListener('click', () => {
+      if (__ctx.readOnly || button.disabled) return;
+      action();
+      try { __ctx.ed.focus({ preventScroll: true }); } catch { __ctx.ed.focus(); }
+    });
+  }
+
   
     __ctx.tableBarEl.addEventListener('click', (e) => {
       const bgBtn = e.target.closest('button[data-table-bg]');

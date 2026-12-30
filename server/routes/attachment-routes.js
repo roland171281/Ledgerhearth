@@ -51,6 +51,10 @@ function createAttachmentRoutes({ store }) {
         'Cache-Control': 'private, no-store',
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; sandbox",
+        ...(att.width && att.height ? {
+          'X-Image-Width': String(att.width),
+          'X-Image-Height': String(att.height),
+        } : {}),
       });
       res.end(att.data);
       return true;

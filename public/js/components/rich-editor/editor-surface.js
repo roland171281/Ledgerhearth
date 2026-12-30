@@ -17,6 +17,10 @@ export function initializeEditorSurface(__ctx) {
         <button type="button" class="tb-btn" data-menu="codeblock" title="${__ctx.tr('Code & Zitat')}" aria-haspopup="menu" aria-expanded="false"><span class="tb-label">${__ctx.tr('Code / Zitat')}</span>${__ctx.chevron}</button>
         <button type="button" class="tb-btn" data-menu="insert" title="${__ctx.tr('Einfügen')}" aria-haspopup="menu" aria-expanded="false"><span class="tb-label">${__ctx.tr('Einfügen')}</span>${__ctx.chevron}</button>
         <span class="tb-spacer"></span>
+        <span class="editor-history-controls" role="group" aria-label="${__ctx.tr('Bearbeitung')}">
+          <button type="button" class="editor-history-btn" data-editor-history="undo" aria-label="${__ctx.tr('Rückgängig')}" title="${__ctx.tr('Rückgängig')} (Ctrl/Cmd+Z)" disabled>${__ctx.iconSvg('undo-2')}</button>
+          <button type="button" class="editor-history-btn" data-editor-history="redo" aria-label="${__ctx.tr('Wiederholen')}" title="${__ctx.tr('Wiederholen')} (Ctrl/Cmd+Shift+Z)" disabled>${__ctx.iconSvg('redo-2')}</button>
+        </span>
       </div>
       <div class="editor" contenteditable="true"></div>
       <div class="editor-menu" role="menu" hidden popover="manual"></div>
@@ -93,6 +97,10 @@ export function initializeEditorSurface(__ctx) {
     __ctx.toolbarEl = __ctx.wrap.querySelector('.toolbar');
 
 
+    __ctx.undoButton = __ctx.toolbarEl.querySelector('[data-editor-history="undo"]');
+    __ctx.redoButton = __ctx.toolbarEl.querySelector('[data-editor-history="redo"]');
+
+
     __ctx.menuEl = __ctx.wrap.querySelector('.editor-menu');
 
 
@@ -135,6 +143,10 @@ export function initializeEditorSurface(__ctx) {
         el.removeAttribute('contenteditable');
         if (!el.classList.length) el.removeAttribute('class');
       });
+      clone.querySelectorAll('img.image-loading, img.image-failed').forEach((img) => {
+        img.classList.remove('image-loading', 'image-failed');
+        img.removeAttribute('aria-busy');
+      });
       return clone.innerHTML;
     };
 
@@ -146,6 +158,42 @@ export function initializeEditorSurface(__ctx) {
 
 
     __ctx.ed.innerHTML = __ctx.getHtml() || __ctx.EMPTY_HTML;
+
+
+    const trackedImages = new WeakSet();
+    const finishedImages = new WeakSet();
+    const finishImage = (image, failed) => {
+      finishedImages.add(image);
+      image.classList.remove('image-loading');
+      image.classList.toggle('image-failed', failed);
+      image.removeAttribute('aria-busy');
+    };
+    const trackImage = (image) => {
+      if (trackedImages.has(image) || finishedImages.has(image)) return;
+      trackedImages.add(image);
+      if (image.complete) {
+        if (!image.naturalWidth) finishImage(image, true);
+        return;
+      }
+      image.classList.add('image-loading');
+      image.setAttribute('aria-busy', 'true');
+    };
+    const trackImages = (root) => {
+      if (root instanceof HTMLImageElement) trackImage(root);
+      root.querySelectorAll?.('img').forEach(trackImage);
+    };
+    trackImages(__ctx.ed);
+    __ctx.ed.addEventListener('load', (event) => {
+      if (event.target instanceof HTMLImageElement) finishImage(event.target, false);
+    }, true);
+    __ctx.ed.addEventListener('error', (event) => {
+      if (event.target instanceof HTMLImageElement) finishImage(event.target, true);
+    }, true);
+    new MutationObserver((records) => {
+      records.forEach((record) => record.addedNodes.forEach((node) => {
+        if (node.nodeType === Node.ELEMENT_NODE) trackImages(node);
+      }));
+    }).observe(__ctx.ed, { childList: true, subtree: true });
 
 
     __ctx.hydrateMath(__ctx.ed);

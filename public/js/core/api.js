@@ -182,10 +182,8 @@ export const api = (() => {
     listTrash: () => request('GET', '/api/trash'),
     purgeTask: (taskId) => request('DELETE', `/api/trash/${encodeURIComponent(taskId)}`),
 
-    saveImage: async (mime, base64, filename, projectId = null, taskId = null) => {
-      const res = await request('POST', '/api/attachments', { mime, base64, filename, projectId, taskId });
-      return res.url;
-    },
+    saveImage: (mime, base64, filename, projectId = null, taskId = null) =>
+      request('POST', '/api/attachments', { mime, base64, filename, projectId, taskId }),
 
     // Image from clipboard (browser fallback; in Electron electronBridge.readClipboardImage takes over)
     readClipboardImage: async () => {

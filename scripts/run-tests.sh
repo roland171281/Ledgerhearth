@@ -69,6 +69,7 @@ FAST_TESTS=(
   tests/admin-policy.unit.test.js
   tests/project-access-matrix.unit.test.js
   tests/api.attachments.test.js
+  tests/image-dimensions-migration.unit.test.js
   tests/api.auth.test.js
   tests/api.setup-race.test.js
   tests/api.history.test.js
@@ -171,6 +172,7 @@ E2E_TESTS=(
   tests/ui.search.e2e.test.js
   tests/ui.editor-mermaid.e2e.test.js
   tests/ui.project-layout.e2e.test.js
+  tests/ui.image-layout.e2e.test.js
   tests/ui.project-picker.e2e.test.js
   tests/regressions.e2e.test.js
   tests/regressions.keyboard-due.e2e.test.js
@@ -181,6 +183,7 @@ UNIT_TESTS=(
   tests/comment-aware-line-count.unit.test.js
   tests/source-documentation-checks.unit.test.js
   tests/attachment-repository.unit.test.js
+  tests/image-dimensions-migration.unit.test.js
   tests/auth-boundary.unit.test.js
   tests/user-account-policy.unit.test.js
   tests/auth.unit.test.js

@@ -119,6 +119,62 @@ test('UI E2E: editor toolbar menus, slash command, bubble and paste modes', asyn
   });
 });
 
+test('UI E2E: paragraph toolbar aligns a framed image and persists it', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const image = await alice('POST', '/api/attachments', {
+    mime: 'image/png', base64: PNG_BASE64, filename: 'toolbar-alignment.png',
+  });
+  await alice('POST', '/api/tasks', {
+    title: 'Toolbar Bildausrichtung', list: 'inbox',
+    note: `<p data-align="center"><img src="${image.data.url}" width="120" height="60"></p>` +
+      `<p data-align="center"><img src="${image.data.url}" width="120" height="60"></p>` +
+      `<p data-align="center"><img src="${image.data.url}" width="120" height="60"></p>` +
+      `<blockquote data-align="right"><p data-align="center"><img src="${image.data.url}" width="120" height="60"></p></blockquote>`,
+  });
+
+  await withPage(t, async (page) => {
+    await loginInBrowser(page, srv.baseUrl);
+    const editor = await openTask(page, 'Toolbar Bildausrichtung');
+    const images = editor.locator('img');
+    for (const [index, alignment] of [[0, 'center'], [1, 'right'], [2, 'left']]) {
+      await images.nth(index).click();
+      await page.locator('#editor-wrap .img-frame').waitFor();
+      await page.locator('#editor-wrap .tb-btn[data-menu="paragraph"]').click();
+      await page.locator(`#editor-wrap .editor-menu [data-cmd="align-${alignment}"]`).click();
+      assert.equal(await images.nth(index).getAttribute('data-align'), alignment);
+      await page.waitForFunction((i) => {
+        const image = document.querySelectorAll('#editor-wrap .editor img')[i]?.getBoundingClientRect();
+        const frame = document.querySelector('#editor-wrap .img-frame')?.getBoundingClientRect();
+        return image && frame && Math.abs(frame.left - image.left + 3) <= 1;
+      }, index);
+      const geometry = await images.nth(index).evaluate((image) => {
+        const box = image.getBoundingClientRect();
+        const parent = image.parentElement.getBoundingClientRect();
+        return { left: box.left, parentLeft: parent.left, center: (box.left + box.right) / 2,
+          parentCenter: (parent.left + parent.right) / 2, right: box.right, parentRight: parent.right };
+      });
+      if (alignment === 'center') assert.ok(Math.abs(geometry.center - geometry.parentCenter) <= 1);
+      else if (alignment === 'right') assert.ok(Math.abs(geometry.right - geometry.parentRight) <= 1);
+      else assert.ok(Math.abs(geometry.left - geometry.parentLeft) <= 1);
+    }
+    const nested = await images.nth(3).evaluate((image) => {
+      const box = image.getBoundingClientRect();
+      const parent = image.parentElement.getBoundingClientRect();
+      return { center: (box.left + box.right) / 2, parentCenter: (parent.left + parent.right) / 2 };
+    });
+    assert.ok(Math.abs(nested.center - nested.parentCenter) <= 1,
+      'the nearest centered paragraph wins over an oppositely aligned ancestor');
+    await closeTask(page);
+    const saved = await alice('GET', '/api/state');
+    const note = saved.data.tasks.find((task) => task.title === 'Toolbar Bildausrichtung').note;
+    assert.match(note, /<img[^>]*data-align="center"/);
+    assert.match(note, /<img[^>]*data-align="right"/);
+    assert.match(note, /<img[^>]*data-align="left"/);
+  });
+});
+
 test('UI E2E: clear formatting keeps block structure and unselected inline styles', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
@@ -199,7 +255,33 @@ test('UI E2E: editor undo/redo and screenshot insertion', async (t) => {
     await page.locator('.task .title', { hasText: 'UndoRedo' }).click();
     await page.locator('[data-testid="task-overlay"]').waitFor();
     const editor = page.locator('#editor-wrap .editor[contenteditable="true"]');
+    const undoButton = page.locator('#editor-wrap [data-editor-history="undo"]');
+    const redoButton = page.locator('#editor-wrap [data-editor-history="redo"]');
+    await page.waitForFunction(() => {
+      const undo = document.querySelector('#editor-wrap [data-editor-history="undo"]');
+      const redo = document.querySelector('#editor-wrap [data-editor-history="redo"]');
+      return undo?.disabled && redo?.disabled;
+    });
     await editor.click();
+
+    // Text edits use the same history through the visible controls.
+    await page.keyboard.press('End');
+    await page.keyboard.type(' per pulsante');
+    await page.waitForFunction(() => !document.querySelector('#editor-wrap [data-editor-history="undo"]')?.disabled);
+    await undoButton.click();
+    await page.waitForFunction(() => !/per pulsante/.test(document.querySelector('#editor-wrap .editor')?.textContent || ''));
+    assert.equal(await redoButton.isDisabled(), false);
+    assert.equal(await editor.evaluate((el) => document.activeElement === el), true);
+    await redoButton.click();
+    await page.waitForFunction(() => /per pulsante/.test(document.querySelector('#editor-wrap .editor')?.textContent || ''));
+    assert.equal(await editor.evaluate((el) => {
+      const selection = window.getSelection();
+      return !!selection?.anchorNode && el.contains(selection.anchorNode);
+    }), true);
+    await undoButton.click();
+    await page.waitForFunction(() => !/per pulsante/.test(document.querySelector('#editor-wrap .editor')?.textContent || ''));
+    await page.keyboard.type(' neue Eingabe');
+    await page.waitForFunction(() => document.querySelector('#editor-wrap [data-editor-history="redo"]')?.disabled);
 
     // Clear formatting, undo, redo.
     await page.keyboard.press('End');
@@ -219,6 +301,11 @@ test('UI E2E: editor undo/redo and screenshot insertion', async (t) => {
     await page.locator('#editor-wrap .tb-btn[data-menu="insert"]').click();
     await page.locator('#editor-wrap .editor-menu [data-cmd="hr"]').click();
     await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor hr').length === 1);
+    await undoButton.click();
+    await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor hr').length === 0);
+    assert.equal(await redoButton.isDisabled(), false);
+    await redoButton.click();
+    await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor hr').length === 1);
     await page.keyboard.press('Control+z');
     await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor hr').length === 0);
 
@@ -228,6 +315,8 @@ test('UI E2E: editor undo/redo and screenshot insertion', async (t) => {
     await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor img').length === 1, null, { timeout: 5000 });
     const src = await editor.locator('img').first().getAttribute('src');
     assert.match(String(src), /^\/api\/attachments\/att/);
+    assert.equal(await editor.locator('img').first().getAttribute('width'), '1');
+    assert.equal(await editor.locator('img').first().getAttribute('height'), '1');
 
     // Double-click image -> alt text popover; applying is undoable.
     await editor.locator('img').first().dblclick();
