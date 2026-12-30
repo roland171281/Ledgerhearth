@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seitenleiste – fünf Kopfvarianten</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f2f4f3;
+      --card: #fffaf0;
+      --rail: #edf4ea;
+      --head: #e0edda;
+      --line: #cfe0c8;
+      --text: #3d3429;
+      --muted: #8b7a66;
+      --accent: #4f7a55;
+      --active: #e2eee0;
+      font: 14px/1.45 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; color: var(--text); background: var(--page); }
+    h1 { margin: 0 0 8px; font-size: 25px; }
+    .intro { margin: 0 0 24px; color: var(--muted); }
+    .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .option { min-width: 0; overflow: hidden; border: 1px solid #dfe4df; border-radius: 12px; background: white; box-shadow: 0 4px 16px #28342b0d; }
+    .option-copy { padding: 15px 17px 12px; }
+    .option h2 { margin: 0; font-size: 16px; }
+    .option-copy p { margin: 5px 0 0; min-height: 40px; color: var(--muted); font-size: 12px; }
+    .mock { height: 276px; display: flex; padding: 10px 12px 14px; background: #f8f8f5; }
+    .rail { width: 218px; flex: none; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--rail); }
+    .content { flex: 1; margin: 0 0 0 12px; border: 1px solid #e8e8e2; border-radius: 8px; background: var(--card); }
+    .content:before { content: ''; display: block; width: 45%; height: 9px; margin: 24px 20px; border-radius: 5px; background: #e5e2d9; box-shadow: 0 24px 0 #eeece5, 0 48px 0 #eeece5, 0 72px 0 #eeece5; }
+    .head { min-height: 40px; display: flex; align-items: center; gap: 7px; padding: 6px 9px; border-bottom: 1px solid var(--line); background: var(--head); }
+    .label { flex: 1; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    button { font: inherit; color: var(--muted); cursor: default; }
+    .quiet { width: 27px; height: 27px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; font-size: 16px; }
+    .quiet:hover { background: white; color: var(--text); }
+    .add-row { min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 5px 10px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--accent); text-align: left; font-size: 12px; }
+    .tabs { display: flex; flex-direction: column; gap: 2px; padding: 5px 4px; }
+    .tab { height: 31px; display: flex; align-items: center; padding: 0 10px; overflow: hidden; border: 0; border-radius: 6px; background: transparent; color: var(--text); text-align: left; font-size: 12px; }
+    .tab.active { background: var(--active); font-weight: 650; }
+    .outline { margin-top: auto; min-height: 0; padding: 8px 0 6px; overflow: hidden; border-top: 1px solid var(--line); }
+    .outline-title { padding: 0 10px 6px; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; }
+    .entry { height: 24px; padding: 4px 10px; overflow: hidden; color: var(--text); font-size: 11px; white-space: nowrap; }
+    .entry.level1 { margin-top: 3px; color: var(--accent); font-size: 12px; font-weight: 750; }
+    .entry.level2 { margin-left: 8px; padding-left: 12px; border-left: 2px solid var(--line); font-weight: 650; }
+    .entry.level3 { margin-left: 18px; padding-left: 14px; color: var(--muted); font-size: 10px; }
+    .create-button { min-height: 35px; display: flex; align-items: center; gap: 8px; margin: 7px 8px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: #f8fbf6; color: var(--accent); text-align: left; font-size: 12px; }
+    .footer { margin-top: auto; min-height: 40px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 5px 8px; border-top: 1px solid var(--line); background: var(--head); }
+    .vertical { display: flex; min-width: 0; }
+    .strip { width: 37px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; border-right: 1px solid var(--line); background: var(--head); }
+    .vertical .rest { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    .vertical .head { border-bottom: 1px solid var(--line); }
+    .inline-add { height: 29px; margin: 4px 5px; border: 1px dashed var(--line); border-radius: 6px; background: transparent; color: var(--accent); text-align: left; font-size: 11px; }
+    .divider-toggle { width: 100%; height: 22px; border: 0; border-top: 1px solid var(--line); background: var(--head); color: var(--muted); font-size: 11px; }
+    .collapsed-mini { width: 38px; min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--rail); }
+    .mini-title { max-width: 31px; overflow: hidden; padding: 4px; border-radius: 4px; background: var(--active); color: var(--text); font-size: 9px; white-space: nowrap; }
+    .caption { margin-top: 8px; color: var(--muted); font-size: 11px; }
+    @media (max-width: 1050px) { .options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { body { padding: 16px; } .options { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>Seitenleiste: fünf neue Varianten</h1>
+  <p class="intro">Gleiche Rail-Breite und gleiche Farben. Die Gliederung bleibt unter den Seiten; variiert wird, wo die Aktionen sitzen.</p>
+  <main class="options">
+    <article class="option">
+      <div class="option-copy"><h2>1 · Seitenliste zuerst</h2><p>Kein „Seiten“-Titel. „Neue Seite“ ist ein klarer Eintrag; Einklappen bleibt oben rechts.</p></div>
+      <div class="mock"><nav class="rail"><div class="head"><button class="quiet">«</button></div><button class="add-row">＋ Neue Seite</button><div class="tabs"><button class="tab active">Griechenland</button><button class="tab">Rhodos &amp; Lindos</button><button class="tab">Reiseplan</button></div><section class="outline"><div class="outline-title">INHALTSVERZEICHNIS</div><div class="entry level1">Überblick</div><div class="entry level2">Rhodos</div><div class="entry level3">Ritterfestung</div></section></nav><div class="content"></div></div>
+      <div class="option-copy caption">Kompakt, mit direkter Aktion. Seitenliste startet sofort.</div>
+    </article>
+    <article class="option">
+      <div class="option-copy"><h2>2 · Titel und klare Aktion</h2><p>Der Titel bleibt. Einklappen sitzt außen; „Neue Seite“ bekommt eine eigene, gut treffbare Zeile.</p></div>
+      <div class="mock"><nav class="rail"><div class="head"><span class="label">Seiten</span><button class="quiet">«</button></div><button class="add-row">＋ Neue Seite</button><div class="tabs"><button class="tab active">Griechenland</button><button class="tab">Rhodos &amp; Lindos</button><button class="tab">Reiseplan</button></div><section class="outline"><div class="outline-title">INHALTSVERZEICHNIS</div><div class="entry level1">Überblick</div><div class="entry level2">Rhodos</div><div class="entry level3">Ritterfestung</div></section></nav><div class="content"></div></div>
+      <div class="option-copy caption">Sehr eindeutig, braucht aber eine zusätzliche Zeile Höhe.</div>
+    </article>
+    <article class="option">
+      <div class="option-copy"><h2>3 · Aktionen am Fuß</h2><p>Oben steht nur „Seiten“. Die Aktionen sind in einer festen unteren Leiste gebündelt.</p></div>
+      <div class="mock"><nav class="rail"><div class="head"><span class="label">Seiten</span></div><div class="tabs"><button class="tab active">Griechenland</button><button class="tab">Rhodos &amp; Lindos</button><button class="tab">Reiseplan</button></div><section class="outline"><div class="outline-title">INHALTSVERZEICHNIS</div><div class="entry level1">Überblick</div><div class="entry level2">Rhodos</div><div class="entry level3">Ritterfestung</div></section><div class="footer"><button class="quiet">＋</button><button class="quiet">«</button></div></nav><div class="content"></div></div>
+      <div class="option-copy caption">Ruhiger oberer Rand; Aktionen kosten Platz unten.</div>
+    </article>
+    <article class="option">
+      <div class="option-copy"><h2>4 · Schmale Aktionsspur</h2><p>Plus und Einklappen haben feste Plätze links neben Seiten und Gliederung.</p></div>
+      <div class="mock"><nav class="rail vertical"><div class="strip"><button class="quiet">«</button><button class="quiet">＋</button></div><div class="rest"><div class="head"><span class="label">Seiten</span></div><div class="tabs"><button class="tab active">Griechenland</button><button class="tab">Rhodos &amp; Lindos</button><button class="tab">Reiseplan</button></div><section class="outline"><div class="outline-title">INHALTSVERZEICHNIS</div><div class="entry level1">Überblick</div><div class="entry level2">Rhodos</div><div class="entry level3">Ritterfestung</div></section></div></nav><div class="content"></div></div>
+      <div class="option-copy caption">Aktionen sind getrennt von Titeln, Rail-Inhalt wird schmaler.</div>
+    </article>
+    <article class="option">
+      <div class="option-copy"><h2>5 · „Neue Seite“ in der Liste</h2><p>Plus sitzt direkt bei den Seitentiteln. Einklappen bleibt in der Kopfzeile.</p></div>
+      <div class="mock"><nav class="rail"><div class="head"><span class="label">Seiten</span><button class="quiet">«</button></div><div class="tabs"><button class="tab active">Griechenland</button><button class="tab">Rhodos &amp; Lindos</button><button class="tab">Reiseplan</button><button class="inline-add">＋ Neue Seite</button></div><section class="outline"><div class="outline-title">INHALTSVERZEICHNIS</div><div class="entry level1">Überblick</div><div class="entry level2">Rhodos</div><div class="entry level3">Ritterfestung</div></section></nav><div class="content"></div></div>
+      <div class="option-copy caption">Die Aktion folgt dem Inhalt; bei vielen Seiten kann sie nach unten rutschen.</div>
+    </article>
+    <article class="option">
+      <div class="option-copy"><h2>Minimierte Rail · Beispiel 1/2</h2><p>Titel bleiben kurz erkennbar. Einklappen und Hinzufügen bleiben mit einem Klick erreichbar.</p></div>
+      <div class="mock"><nav class="collapsed-mini"><button class="quiet">»</button><button class="quiet">＋</button><span class="mini-title">Griechenland</span><span class="mini-title">Rhodos…</span><span class="mini-title">Reiseplan</span></nav><div class="content"></div></div>
+      <div class="option-copy caption">Gilt für alle Varianten: keine generischen Dateisymbole als Seitennamen.</div>
+    </article>
+  </main>
+</body>
+</html>
