@@ -8,6 +8,12 @@ export function mountProjectDescriptionOutline({ editor, host, layoutHost = host
   outline.setAttribute('aria-label', tr('Inhaltsverzeichnis'));
   outline.innerHTML = `<div class="project-outline-title"></div><div class="project-outline-list"></div>`;
   outline.querySelector('.project-outline-title').textContent = tr('Inhaltsverzeichnis');
+  const spacer = host.classList.contains('pages-rail') ? document.createElement('div') : null;
+  if (spacer) {
+    spacer.className = 'project-outline-spacer';
+    spacer.setAttribute('aria-hidden', 'true');
+    host.appendChild(spacer);
+  }
   host.appendChild(outline);
   const list = outline.querySelector('.project-outline-list');
   let highlightAnimation = null;
@@ -17,6 +23,7 @@ export function mountProjectDescriptionOutline({ editor, host, layoutHost = host
       .map((heading) => ({ heading, title: heading.textContent.replace(/\s+/g, ' ').trim() }))
       .filter((entry) => entry.title);
     outline.hidden = headings.length === 0;
+    if (spacer) spacer.hidden = headings.length === 0;
     layoutHost.classList.toggle('has-project-outline', headings.length > 0);
     const activeItem = list.contains(document.activeElement) ? document.activeElement : null;
     const activeHeading = activeItem?.heading;
@@ -67,6 +74,7 @@ export function mountProjectDescriptionOutline({ editor, host, layoutHost = host
     observer.disconnect();
     highlightAnimation?.cancel();
     layoutHost.classList.remove('has-project-outline');
+    spacer?.remove();
     outline.remove();
   };
 }

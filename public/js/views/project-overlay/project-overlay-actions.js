@@ -103,9 +103,6 @@ export function initializeProjectOverlayActions(__ctx, __lc) {
         // Clear + keep focus after Enter; the project remains the active context.
         __lc.addInput = __lc.q('[data-testid="project-quick-add"]');
 
-        __lc.els.contentSearch.onclick = () => __ctx.openContentSearch?.(__ctx.openId);
-
-
         __lc.addInput.onkeydown = (e) => {
           if (e.key === 'Escape') return; // let the global Esc staircase close the project
           e.stopPropagation();

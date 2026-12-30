@@ -577,6 +577,8 @@
     'Palette-Modus': 'Palette mode',
     'Suche': 'Search',
     'Suchtreffer': 'Search results',
+    'Weitere Treffer laden': 'Load more results',
+    'Treffer im Titel: {title}': 'Title match: {title}',
     'Alle': 'All',
     'Seiten': 'Pages',
     'Tagesnotizen': 'Day notes',

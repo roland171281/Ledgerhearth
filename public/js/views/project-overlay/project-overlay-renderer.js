@@ -5,18 +5,24 @@
  */
 
 export function installProjectOverlayRenderer(__ctx) {
+      function disposeOverlay() {
+        if (!__ctx.dom) return;
+        __ctx.dom.disposeSearch?.();
+        __ctx.dom.root.remove();
+        __ctx.dom = null;
+      }
   
   
     function renderProjectOverlay() {
       if (!__ctx.openId) {
         document.body.classList.remove('project-overlay-open');
-        if (__ctx.dom) { __ctx.dom.root.remove(); __ctx.dom = null; }
+        disposeOverlay();
         return;
       }
       const project = __ctx.projectById(__ctx.openId);
       if (!project) {
         document.body.classList.remove('project-overlay-open');
-        if (__ctx.dom) { __ctx.dom.root.remove(); __ctx.dom = null; }
+        disposeOverlay();
         __ctx.openId = null;
         return;
       }
@@ -26,7 +32,7 @@ export function installProjectOverlayRenderer(__ctx) {
         __ctx.sync(project);
         return;
       }
-      if (__ctx.dom) __ctx.dom.root.remove();
+      disposeOverlay();
       __ctx.dom = __ctx.build(project);
       __ctx.sync(project);
     }

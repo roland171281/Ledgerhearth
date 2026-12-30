@@ -63,6 +63,7 @@ fi
 # "fast" = everything except browser E2E: stable, fast, ideal for refactors.
 FAST_TESTS=(
   tests/architecture.test.js
+  tests/content-search-controller.unit.test.js
   tests/comment-aware-line-count.unit.test.js
   tests/source-documentation-checks.unit.test.js
   tests/api.admin.test.js
@@ -172,6 +173,7 @@ E2E_TESTS=(
   tests/ui.search.e2e.test.js
   tests/ui.editor-mermaid.e2e.test.js
   tests/ui.project-layout.e2e.test.js
+  tests/ui.project-outline.e2e.test.js
   tests/ui.image-layout.e2e.test.js
   tests/ui.project-picker.e2e.test.js
   tests/regressions.e2e.test.js
@@ -180,6 +182,7 @@ E2E_TESTS=(
 )
 
 UNIT_TESTS=(
+  tests/content-search-controller.unit.test.js
   tests/comment-aware-line-count.unit.test.js
   tests/source-documentation-checks.unit.test.js
   tests/attachment-repository.unit.test.js

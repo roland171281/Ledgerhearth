@@ -33,9 +33,8 @@ export function mountPageEditor(__ctx) {
       <div class="pages-shell">
         <nav class="pages-rail" aria-label="${__ctx.tr('Seiten')}">
           <div class="pages-rail-head">
-            <span class="pages-rail-title">${__ctx.tr('Seiten')}</span>
-            ${__ctx.readOnly ? '' : `<button type="button" class="pages-add" data-el="add" data-testid="page-add" title="${__ctx.tr('Neue Seite')}" aria-label="${__ctx.tr('Neue Seite')}">+</button>`}
-            <button type="button" class="pages-rail-toggle" data-el="railToggle" title="${__ctx.tr('Seitenleiste einklappen')}" aria-label="${__ctx.tr('Seitenleiste einklappen')}">«</button>
+            ${__ctx.readOnly ? `<span class="pages-rail-title">${__ctx.tr('Seiten')}</span>` : `<button type="button" class="pages-add-head" data-el="add" data-testid="page-add" title="${__ctx.tr('Neue Seite')}" aria-label="${__ctx.tr('Neue Seite')}"><span class="pages-add-symbol" aria-hidden="true">＋</span><span class="pages-add-label">${__ctx.tr('Neue Seite')}</span></button>`}
+            <button type="button" class="pages-rail-toggle" data-el="railToggle" title="${__ctx.tr('Seitenleiste einklappen')}" aria-label="${__ctx.tr('Seitenleiste einklappen')}" aria-expanded="true">«</button>
           </div>
           <div class="pages-list" data-el="list" role="tablist" aria-orientation="vertical"></div>
         </nav>
@@ -105,6 +104,7 @@ export function mountPageEditor(__ctx) {
       const label = __ctx.railCollapsed ? __ctx.tr('Seitenleiste ausklappen') : __ctx.tr('Seitenleiste einklappen');
       __ctx.railToggle.title = label;
       __ctx.railToggle.setAttribute('aria-label', label);
+      __ctx.railToggle.setAttribute('aria-expanded', String(!__ctx.railCollapsed));
     });
   
   

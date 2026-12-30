@@ -10,8 +10,9 @@ headings. Reuse the project page rail so pages and headings stay in one place.
 ## Scope
 
 - Show H1–H3 headings from the description or currently selected project page.
-- Keep the page list above the outline and cap its share at half the rail when
-  both sections have content; each section scrolls within the rail.
+- Keep the page list at its natural content height when short and cap it at
+  half the rail when long; the outline uses the remaining room. Both sections
+  scroll internally when their content exceeds their available height.
 - Hide the outline when the current content has no non-empty headings. For a
   single description, hide the rail entirely when the outline is empty.
 - Selecting an outline entry scrolls the active editor to that heading and
@@ -45,6 +46,21 @@ headings. Reuse the project page rail so pages and headings stay in one place.
   focus by heading identity when entries are inserted or removed; collapsing
   the pages rail hides the outline; maximizing the single description editor
   restores its existing uncapped height.
-- Verification: `node --test tests/ui.project-layout.e2e.test.js` (6/6),
+- Outline levels now have clearer typography and indentation: H1 uses a strong
+  section treatment, H2 is indented, and H3 is smaller, muted and indented
+  further. E2E assertions verify increasing indentation and descending type size.
+- The page list now grows to its natural height and only reaches the 50% cap
+  when its content needs it; the E2E test covers both short and long lists.
+- A one-line flexible gap separates the page list and outline when space is
+  available; it shrinks when the rail is constrained.
+- Removed the redundant file icon before each page title; the shared rail now
+  relies on clear title text and the selected-row styling. Collapsed rails show
+  a short visible title prefix and preserve each full tab's accessible name.
+- Final rail header: the left side is a subtle „＋ Neue Seite“ action, with the
+  collapse control at the outer right edge. Read-only users retain the „Seiten“
+  label. The collapsed rail keeps a plus-only create button with an accessible
+  name; `aria-expanded` tracks collapse state, and the page list regains full
+  height when the outline is hidden.
+- Verification: `node --test tests/ui.project-outline.e2e.test.js` (1/1),
   `node --test tests/architecture.test.js` (7/7), plus syntax checks and
   `git diff --check`.

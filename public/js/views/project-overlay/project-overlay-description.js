@@ -6,6 +6,7 @@
 
 import { navigateInternal } from '../../core/overlay-stack.js';
 import { mountProjectDescriptionOutline } from './project-description-outline.js';
+import { mountProjectDescriptionSearch } from './project-description-search.js';
 
 /** Installs extracted nested functions. */
 export function installProjectOverlayDescription(__ctx, __lc) {
@@ -73,6 +74,8 @@ export function installProjectOverlayDescription(__ctx, __lc) {
           }
           __lc.descMode = mode;
           __ctx.flushDescription();
+          __lc.descriptionSearchCleanup?.();
+          __lc.descriptionSearchCleanup = null;
           __lc.outline?.();
           __lc.outline = null;
           host.innerHTML = '';
@@ -101,6 +104,12 @@ export function installProjectOverlayDescription(__ctx, __lc) {
                 readOnly: !canWrite,
               },
             );
+            __lc.descriptionSearchCleanup = mountProjectDescriptionSearch({
+              toolbar: host.querySelector('.toolbar'), api: __ctx.api, getProjectId: () => __ctx.openId,
+              types: ['project', 'project_page'], selectResult: () => editor.element.focus(), tr: __ctx.tr, iconSvg: __ctx.iconSvg,
+              initialQuery: __lc.descriptionSearchQuery || '',
+              onQueryChange: (query) => { __lc.descriptionSearchQuery = query; },
+            });
             __lc.outline = mountProjectDescriptionOutline({
               editor: editor.element,
               host: host.querySelector('.project-description-outline-host'),
@@ -175,6 +184,15 @@ export function installProjectOverlayDescription(__ctx, __lc) {
                 if (p) p.pages = pagesNow;
                 __lc.updateDescSizeClass();
               },
+            });
+            __lc.descriptionSearchCleanup = mountProjectDescriptionSearch({
+              toolbar: host.querySelector('.pages-editor .toolbar'), api: __ctx.api, getProjectId: () => __ctx.openId,
+              types: ['project', 'project_page'], selectResult: (match) => {
+                if (match.type === 'project_page') __lc.pagesEditor?.select(match.id);
+                else __lc.pagesEditor?.getEditorElement()?.focus();
+              },
+              tr: __ctx.tr, iconSvg: __ctx.iconSvg, initialQuery: __lc.descriptionSearchQuery || '',
+              onQueryChange: (query) => { __lc.descriptionSearchQuery = query; },
             });
             __lc.outline = mountProjectDescriptionOutline({
               editor: __lc.pagesEditor.getEditorElement(),

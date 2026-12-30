@@ -32,6 +32,7 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
               <details class="project-more">
                 <summary title="${__ctx.tr('Mehr')}" aria-label="${__ctx.tr('Mehr')}">⋯</summary>
                 <div class="project-more-menu">
+                  <button type="button" class="project-search-action" data-testid="project-content-search">${__ctx.tr('In diesem Projekt suchen')}</button>
                   <button type="button" class="project-share-btn" data-testid="project-share"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Teilen')}</button>
                   <button type="button" class="project-archive-btn" data-testid="project-archive"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Archivieren')}</button>
                   <button type="button" class="danger-btn" data-testid="project-delete"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Löschen')}</button>
@@ -48,7 +49,6 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
                     <span class="project-desc-preview" data-el="descPreview"></span>
                   </button>
                   <button type="button" class="project-desc-max" data-el="descMax" title="${__ctx.tr('Beschreibung maximieren')}" aria-label="${__ctx.tr('Beschreibung maximieren')}">${__ctx.iconSvg('maximize-2')}</button>
-                  <button type="button" class="project-search-btn" data-el="contentSearch" title="${__ctx.tr('In diesem Projekt suchen')}" aria-label="${__ctx.tr('In diesem Projekt suchen')}">${__ctx.iconSvg('search')}</button>
                 </div>
                 <div class="project-desc-body" data-testid="project-description"></div>
               </section>
@@ -103,6 +103,7 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
           completeBtn: __lc.q('[data-testid="project-complete"]'),
           reopenBtn: __lc.q('[data-testid="project-reopen"]'),
           moreMenu: __lc.q('.project-more'),
+          projectSearch: __lc.q('[data-testid="project-content-search"]'),
           shareBtn: __lc.q('[data-testid="project-share"]'),
           archiveBtn: __lc.q('[data-testid="project-archive"]'),
           deleteBtn: __lc.q('[data-testid="project-delete"]'),
@@ -119,7 +120,6 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
           descCard: __lc.q('[data-el="descCard"]'),
           descToggle: __lc.q('[data-el="descToggle"]'),
           descMax: __lc.q('[data-el="descMax"]'),
-          contentSearch: __lc.q('[data-el="contentSearch"]'),
           descPreview: __lc.q('[data-el="descPreview"]'),
           backlinks: __lc.q('[data-el="backlinks"]'),
           descAddPage: null,
@@ -165,6 +165,12 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
           __lc.els.descMax.title = label;
           __lc.els.descMax.setAttribute('aria-label', label);
           if (maximized) __lc.els.descCard.querySelector('.editor')?.focus();
+        };
+
+
+        __lc.els.projectSearch.onclick = () => {
+          __lc.els.moreMenu.open = false;
+          __ctx.openContentSearch?.(__ctx.openId);
         };
   
   

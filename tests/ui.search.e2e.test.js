@@ -56,7 +56,8 @@ test('UI E2E: project search scope and type filter constrain palette results', a
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: first.name }).click();
     await page.locator('[data-testid="project-overlay"]').waitFor();
-    await page.locator('[data-el="contentSearch"]').click();
+    await page.locator('.project-more summary').click();
+    await page.locator('[data-testid="project-content-search"]').click();
     assert.equal(await page.locator('#palette-tab-search').getAttribute('aria-selected'), 'true');
     assert.equal(await page.locator('#palette-project-name').textContent(), first.name);
     await page.locator('#palette-input').fill('zircon');

@@ -27,6 +27,18 @@ test('Search API: indexes content, filters by type, and applies project access r
   const page = (await alice('POST', `/api/projects/${project.id}/pages`, {
     title: 'Search page', content: '<p>quasarpagedoc content</p>',
   })).data;
+  const projectTitleMatch = (await alice('GET', `/api/search?q=Search&projectId=${project.id}&types=project`)).data.results[0];
+  assert.equal(projectTitleMatch.titleMatched, true);
+  assert.equal(projectTitleMatch.bodyMatched, false);
+  assert.equal(projectTitleMatch.snippet, 'Search project');
+  const splitTitleBodyMatch = (await alice('GET', `/api/search?q=Search%20quasar&projectId=${project.id}&types=project`)).data.results[0];
+  assert.equal(splitTitleBodyMatch.titleMatched, false);
+  assert.equal(splitTitleBodyMatch.bodyMatched, false);
+  assert.match(splitTitleBodyMatch.snippet, /quasar project summary/);
+  const pageTitleMatch = (await alice('GET', `/api/search?q=Search&projectId=${project.id}&types=project_page`)).data.results[0];
+  assert.equal(pageTitleMatch.titleMatched, true);
+  assert.equal(pageTitleMatch.bodyMatched, false);
+  assert.equal(pageTitleMatch.snippet, 'Search page');
   await alice('POST', `/api/projects/${project.id}/comments`, { text: 'quasarprojectcomment details' });
 
   const ownResults = await alice('GET', '/api/search?q=quasarprivate');
@@ -64,6 +76,31 @@ test('Search API: indexes content, filters by type, and applies project access r
   assert.deepEqual(new Set(projectOnly.data.results.map((result) => result.type)), new Set(['project', 'project_page']));
   assert.equal((await alice('GET', '/api/search?q=quasar&types=unknown')).status, 400);
   assert.equal((await alice('GET', '/api/search?q=')).status, 400);
+});
+
+test('Search API: project page results support offset pagination', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = createCookieClient(srv.baseUrl);
+  await alice('POST', '/api/auth/setup', { username: 'alice', password: 'secret' });
+  const project = (await alice('POST', '/api/projects', { name: 'Pagination project' })).data;
+  const first = (await alice('POST', `/api/projects/${project.id}/pages`, {
+    title: 'Pagination first', content: '<p>paginationneedle</p>',
+  })).data;
+  const second = (await alice('POST', `/api/projects/${project.id}/pages`, {
+    title: 'Pagination second', content: '<p>paginationneedle</p>',
+  })).data;
+  const firstPage = await alice('GET', `/api/search?q=paginationneedle&projectId=${project.id}&types=project_page&limit=1`);
+  const nextPage = await alice('GET', `/api/search?q=paginationneedle&projectId=${project.id}&types=project_page&limit=1&offset=1`);
+  assert.equal(nextPage.status, 200);
+  assert.equal(nextPage.data.counts.project_page, 2);
+  assert.equal(firstPage.data.results.length, 1);
+  assert.equal(nextPage.data.results.length, 1);
+  assert.notEqual(nextPage.data.results[0].id, firstPage.data.results[0].id);
+  assert.deepEqual(new Set([firstPage.data.results[0].id, nextPage.data.results[0].id]), new Set([first.id, second.id]));
+  const beyondOldLimit = await alice('GET', `/api/search?q=paginationneedle&projectId=${project.id}&types=project_page&limit=1&offset=1001`);
+  assert.equal(beyondOldLimit.status, 200);
+  assert.deepEqual(beyondOldLimit.data.results, []);
 });
 
 test('Search API: rejects unauthenticated requests', async (t) => {

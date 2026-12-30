@@ -165,8 +165,9 @@ export function installPageEditorSession(__ctx) {
         tab.dataset.testid = 'page-tab';
         tab.setAttribute('role', 'tab');
         tab.setAttribute('aria-selected', String(p.id === __ctx.currentId));
+        tab.setAttribute('aria-label', p.title || __ctx.tr('Ohne Titel'));
         tab.tabIndex = p.id === __ctx.currentId ? 0 : -1;
-        tab.innerHTML = `<span class="page-tab-ico">${__ctx.iconSvg('file-text')}</span><span class="page-tab-title"></span>`;
+        tab.innerHTML = '<span class="page-tab-title"></span>';
         tab.querySelector('.page-tab-title').textContent = p.title || __ctx.tr('Ohne Titel');
         tab.onclick = () => __ctx.select(p.id);
         row.appendChild(tab);

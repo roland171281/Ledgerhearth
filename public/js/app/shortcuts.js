@@ -19,12 +19,13 @@ export function createShortcuts(__ctx) {
       group: __ctx.tr('Aktionen'),
       run: () => __ctx.newTask(query),
     }),
-    onSearch: async ({ query, types, projectId }) => {
+    onSearch: async ({ query, types, projectId, signal }) => {
       const { results, counts } = await __ctx.api.searchContent({
         q: query,
         types,
         projectId,
         limit: 12,
+        signal,
       });
       const items = results.map((result) => ({
         label: result.title || __ctx.tr('(ohne Titel)'),
