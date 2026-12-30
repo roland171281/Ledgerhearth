@@ -43,18 +43,23 @@ test('UI E2E: Project layout — long description and tasks split height 50/50, 
     assert.equal(initial.desc.collapsed, false);
     assert.equal(initial.desc.isLong, true);
     const sectionHeaders = await page.evaluate(() => ({
+      descriptionSurface: (() => {
+        const existingHead = document.querySelector('.pages-rail-head');
+        const head = existingHead || document.createElement('div');
+        if (!existingHead) {
+          head.className = 'pages-rail-head';
+          document.body.append(head);
+        }
+        const color = getComputedStyle(head).backgroundColor;
+        if (!existingHead) head.remove();
+        return color;
+      })(),
       description: document.querySelector('.project-desc-head').getBoundingClientRect().height,
       tasks: document.querySelector('[data-el="tasksHead"]').getBoundingClientRect().height,
+      descriptionHeadBackground: getComputedStyle(document.querySelector('.project-desc-head')).backgroundColor,
       taskCountExists: !!document.querySelector('[data-el="taskCount"]'),
       tasksBackground: getComputedStyle(document.querySelector('[data-el="tasksHead"]')).backgroundColor,
-      expectedTasksBackground: (() => {
-        const probe = document.createElement('span');
-        probe.style.backgroundColor = 'var(--dc-work-bg)';
-        document.querySelector('[data-el="tasksCard"]').append(probe);
-        const background = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        return background;
-      })(),
+      expectedTasksBackground: getComputedStyle(document.querySelector('[data-el="tasksCard"]')).backgroundColor,
       tasksBottomBorder: getComputedStyle(document.querySelector('[data-el="tasksHead"]')).borderBottomWidth,
       descriptionFontSize: getComputedStyle(document.querySelector('.project-desc-toggle')).fontSize,
       tasksFontSize: getComputedStyle(document.querySelector('[data-el="tasksHead"] h3')).fontSize,
@@ -69,7 +74,9 @@ test('UI E2E: Project layout — long description and tasks split height 50/50, 
       })(),
       tasksTitleHasIcon: !!document.querySelector('[data-el="tasksHead"] h3 .section-icon'),
       highContrastTheme: (() => {
+        const wasDark = document.body.classList.contains('dark');
         const theme = document.body.dataset.theme;
+        document.body.classList.remove('dark');
         document.body.dataset.theme = 'contrast';
         const head = document.querySelector('[data-el="tasksHead"]');
         const style = getComputedStyle(head);
@@ -82,14 +89,56 @@ test('UI E2E: Project layout — long description and tasks split height 50/50, 
         };
         if (theme) document.body.dataset.theme = theme;
         else delete document.body.dataset.theme;
+        document.body.classList.toggle('dark', wasDark);
         return result;
+      })(),
+      themeSurfaces: (() => {
+        const body = document.body;
+        const originalTheme = body.dataset.theme;
+        const wasDark = body.classList.contains('dark');
+        return ['light', 'warm', 'ozean', 'wald', 'rose', 'contrast', 'dark', 'nord', 'mitternacht'].map((theme) => {
+          body.dataset.theme = theme;
+          body.classList.toggle('dark', ['dark', 'nord', 'mitternacht'].includes(theme));
+          const card = document.querySelector('[data-el="tasksCard"]');
+          const head = document.querySelector('[data-el="tasksHead"]');
+          const token = document.createElement('span');
+          token.style.backgroundColor = 'var(--dc-work-bg)';
+          card.append(token);
+          const rawBackground = getComputedStyle(token).backgroundColor;
+          token.remove();
+          return {
+            theme,
+            rawBackground,
+            cardBackground: getComputedStyle(card).backgroundColor,
+            headBackground: getComputedStyle(head).backgroundColor,
+            descriptionBackground: (() => {
+              const existingHead = document.querySelector('.pages-rail-head');
+              const railHead = existingHead || document.createElement('div');
+              if (!existingHead) {
+                railHead.className = 'pages-rail-head';
+                document.body.append(railHead);
+              }
+              const color = getComputedStyle(railHead).backgroundColor;
+              if (!existingHead) railHead.remove();
+              return color;
+            })(),
+            descriptionHeadBackground: getComputedStyle(document.querySelector('.project-desc-head')).backgroundColor,
+          };
+        }).map((style) => {
+          if (originalTheme) body.dataset.theme = originalTheme;
+          else delete body.dataset.theme;
+          body.classList.toggle('dark', wasDark);
+          return style;
+        });
       })(),
     }));
     assert.ok(Math.abs(sectionHeaders.description - sectionHeaders.tasks) <= 1,
       `description (${sectionHeaders.description}px) and tasks (${sectionHeaders.tasks}px) headers should match`);
     assert.equal(sectionHeaders.taskCountExists, false, 'the small total-task count is omitted from the header');
+    assert.equal(sectionHeaders.descriptionHeadBackground, sectionHeaders.descriptionSurface,
+      'description bar matches the description surface');
     assert.equal(sectionHeaders.tasksBackground, sectionHeaders.expectedTasksBackground,
-      'the tasks header uses the dark blue tone needed for its white title');
+      'the tasks header matches the task surface');
     assert.equal(sectionHeaders.tasksBottomBorder, '0px', 'the tasks header has no horizontal divider');
     assert.equal(sectionHeaders.tasksTitleColor, sectionHeaders.expectedTasksTitleColor,
       'the tasks title uses the existing theme foreground');
@@ -97,6 +146,15 @@ test('UI E2E: Project layout — long description and tasks split height 50/50, 
       background: 'rgb(255, 255, 255)', title: 'rgb(0, 0, 0)', chevron: 'rgb(34, 34, 34)',
       progress: 'rgb(34, 34, 34)', maximize: 'rgb(34, 34, 34)',
     }, 'the original high-contrast theme background and readable foregrounds remain intact');
+    for (const style of sectionHeaders.themeSurfaces) {
+      const lightTheme = ['light', 'warm', 'ozean', 'wald', 'rose'].includes(style.theme);
+      assert.equal(style.cardBackground !== style.rawBackground, lightTheme,
+        `${style.theme} background contrast adjustment matches its light/dark mode`);
+      assert.equal(style.headBackground, style.cardBackground,
+        `${style.theme} project task header remains continuous with the card`);
+      assert.equal(style.descriptionHeadBackground, style.descriptionBackground,
+        `${style.theme} description header matches the description surface`);
+    }
     assert.equal(sectionHeaders.tasksTitleHasIcon, false, 'the tasks title has no leading icon');
     assert.equal(sectionHeaders.descriptionFontSize, sectionHeaders.tasksFontSize,
       'description title matches the tasks title size');

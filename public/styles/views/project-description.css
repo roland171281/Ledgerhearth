@@ -73,6 +73,9 @@
   border-radius: 11px; overflow: hidden;
   display: flex; flex-direction: column;
 }
+body:not(.dark):not([data-theme="contrast"]) .project-desc-card {
+  background: color-mix(in srgb, var(--dc-notes-bg) 95%, var(--text));
+}
 .project-desc-head {
   display: flex; align-items: center; gap: 4px; width: 100%;
   flex: 0 0 auto;
@@ -82,6 +85,9 @@
 .project-tasks > .day-card-head {
   height: calc(36px * var(--font-scale)); box-sizing: border-box;
   background: var(--dc-work-bg); border-bottom: 0;
+}
+body:not(.dark):not([data-theme="contrast"]) .project-tasks > .day-card-head {
+  background: color-mix(in srgb, var(--dc-work-bg) 95%, var(--text));
 }
 .project-tasks > .day-card-head h3 { color: var(--text); }
 .project-overlay-card .project-tasks > .day-card-head:hover { filter: none; }
