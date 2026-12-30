@@ -5,6 +5,7 @@
  */
 
 import { navigateInternal } from '../../core/overlay-stack.js';
+import { mountProjectDescriptionOutline } from './project-description-outline.js';
 
 /** Installs extracted nested functions. */
 export function installProjectOverlayDescription(__ctx, __lc) {
@@ -72,12 +73,18 @@ export function installProjectOverlayDescription(__ctx, __lc) {
           }
           __lc.descMode = mode;
           __ctx.flushDescription();
+          __lc.outline?.();
+          __lc.outline = null;
           host.innerHTML = '';
           __lc.els.descAddPage = null;
           if (mode === 'single') {
             __lc.pagesEditor = null;
+            host.innerHTML = `<div class="project-description-shell">
+              <div class="project-description-outline-host"></div>
+              <div class="project-description-editor-host"></div>
+            </div>`;
             const editor = __ctx.buildEditor(
-              host,
+              host.querySelector('.project-description-editor-host'),
               () => __ctx.projectById(__ctx.openId)?.description || '',
               (html) => {
                 const p = __ctx.projectById(__ctx.openId);
@@ -94,6 +101,12 @@ export function installProjectOverlayDescription(__ctx, __lc) {
                 readOnly: !canWrite,
               },
             );
+            __lc.outline = mountProjectDescriptionOutline({
+              editor: editor.element,
+              host: host.querySelector('.project-description-outline-host'),
+              layoutHost: host.querySelector('.project-description-shell'),
+              tr: __ctx.tr,
+            });
             if (canWrite) {
               const btn = document.createElement('button');
               btn.type = 'button';
@@ -162,6 +175,12 @@ export function installProjectOverlayDescription(__ctx, __lc) {
                 if (p) p.pages = pagesNow;
                 __lc.updateDescSizeClass();
               },
+            });
+            __lc.outline = mountProjectDescriptionOutline({
+              editor: __lc.pagesEditor.getEditorElement(),
+              host: __lc.pagesEditor.getRailElement(),
+              layoutHost: __lc.pagesEditor.getRailElement(),
+              tr: __ctx.tr,
             });
           }
           __lc.updateDescSizeClass();

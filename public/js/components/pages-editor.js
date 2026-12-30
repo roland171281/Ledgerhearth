@@ -72,6 +72,8 @@ export function createPagesEditor({
   return {
     getActiveId: () => __ctx.currentId,
     getPages: () => __ctx.list,
+    getEditorElement: () => __ctx.editor.element,
+    getRailElement: () => __ctx.railEl,
     setPages: __ctx.setPages,
     select: __ctx.select,
     flush: __ctx.flush,

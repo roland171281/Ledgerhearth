@@ -644,6 +644,7 @@
     'Historische Arbeit an einer nicht mehr sichtbaren Aufgabe': 'Historical work on a task that is no longer visible',
     'Projekte': 'Projects',
     'Projekt hinzufügen': 'Add project',
+    'Inhaltsverzeichnis': 'Contents',
     'Kein Projekt': 'No project',
     'Neues Projekt': 'New project',
     'Projektname': 'Project name',
