@@ -7,6 +7,13 @@
 export function installPageCollectionActions(__ctx) {
     function setPages(next) {
       const nextList = (next || []).map((p) => ({ ...p }));
+      if (__ctx.nativeDragPageId) {
+        __ctx.logPageDragDiagnostic?.('set-pages-during-drag', {
+          sourceId: __ctx.nativeDragPageId,
+          currentOrder: __ctx.list.map((page) => page.id),
+          incomingOrder: nextList.map((page) => page.id),
+        });
+      }
       const oldById = new Map(__ctx.list.map((p) => [p.id, p]));
       const merged = nextList.map((p) => {
         const old = oldById.get(p.id);

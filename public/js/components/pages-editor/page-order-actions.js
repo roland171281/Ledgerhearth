@@ -100,8 +100,14 @@ export function installPageOrderActions(__ctx) {
       const result = await __ctx.onReorder(orderIds());
       returnedIds = Array.isArray(result) ? result.map((page) => page.id) : returnedIds;
       succeeded = true;
+      __ctx.logPageDragDiagnostic?.('reorder-response', { ok: true, returnedOrder: returnedIds });
     } catch (err) {
       returnedIds = priorIds;
+      __ctx.logPageDragDiagnostic?.('reorder-response', {
+        ok: false,
+        errorCode: err?.code || null,
+        errorName: err?.name || 'Error',
+      });
     } finally {
       if (!succeeded || __ctx.reorderNeedsRefresh) returnedIds = await readLatestOrder(returnedIds);
       activeElementBeforeUpdate = document.activeElement;
@@ -123,13 +129,28 @@ export function installPageOrderActions(__ctx) {
   }
 
   async function reorderPage(pageId, targetId, after = false) {
-    if (!__ctx.onReorder || __ctx.readOnly || __ctx.reorderPending || __ctx.collectionMutationPending || __ctx.keyboardReorderId || pageId === targetId) return;
+    const refused = !__ctx.onReorder ? 'no-handler' : __ctx.readOnly ? 'read-only' :
+      __ctx.reorderPending ? 'reorder-pending' : __ctx.collectionMutationPending ? 'collection-pending' :
+        __ctx.keyboardReorderId ? 'keyboard-reorder' : pageId === targetId ? 'same-row' : null;
+    if (refused) {
+      __ctx.logPageDragDiagnostic?.('reorder-refused', { sourceId: pageId, targetId, position: after ? 'after' : 'before', reason: refused });
+      return;
+    }
     const from = __ctx.list.findIndex((page) => page.id === pageId);
-    if (from < 0 || !__ctx.list.some((page) => page.id === targetId)) return;
+    if (from < 0 || !__ctx.list.some((page) => page.id === targetId)) {
+      __ctx.logPageDragDiagnostic?.('reorder-refused', { sourceId: pageId, targetId, reason: 'page-missing' });
+      return;
+    }
     const priorIds = orderIds();
     const [moved] = __ctx.list.splice(from, 1);
     const insertion = __ctx.list.findIndex((page) => page.id === targetId) + (after ? 1 : 0);
     __ctx.list.splice(insertion, 0, moved);
+    __ctx.logPageDragDiagnostic?.('reorder-submit', {
+      sourceId: pageId,
+      targetId,
+      position: after ? 'after' : 'before',
+      submittedOrder: orderIds(),
+    });
     await persistOrder(priorIds);
   }
 

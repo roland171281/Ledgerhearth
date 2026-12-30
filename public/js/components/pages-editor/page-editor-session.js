@@ -156,6 +156,10 @@ export function installPageEditorSession(__ctx) {
     function renderList() {
       if (__ctx.nativeDragPageId) {
         __ctx.nativeDragRenderPending = true;
+        __ctx.logPageDragDiagnostic?.('render-deferred', {
+          sourceId: __ctx.nativeDragPageId,
+          order: __ctx.list.map((page) => page.id),
+        });
         return;
       }
       __ctx.listEl.innerHTML = '';

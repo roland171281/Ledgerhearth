@@ -84,6 +84,7 @@ export function createPagesEditor({
     setPages: __ctx.setPages,
     select: __ctx.select,
     flush: __ctx.flush,
+    dispose: () => __ctx.disposePageDragDiagnostics?.(),
     focusTitle: () => { __ctx.titleInput.focus(); __ctx.titleInput.select(); },
     focusEditor: () => __ctx.editor.focus(),
   };
