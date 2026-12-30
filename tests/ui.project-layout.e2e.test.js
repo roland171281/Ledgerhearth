@@ -114,7 +114,7 @@ test('UI E2E: Project layout — long description and tasks split height 50/50, 
   });
 });
 
-test('UI E2E: long page rail contributes to project description sizing', async (t) => {
+test('UI E2E: many page tabs scroll inside the reserved description height', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
@@ -129,7 +129,6 @@ test('UI E2E: long page rail contributes to project description sizing', async (
   await withPage(t, async (page) => {
     await login(page, srv.baseUrl);
     await openProject(page, project.name);
-    await page.waitForFunction(() => document.querySelector('[data-el="descCard"]')?.classList.contains('is-long'));
     const sizes = await page.evaluate(() => {
       const scroll = document.querySelector('.project-scroll');
       const description = document.querySelector('[data-el="descCard"]');
@@ -168,6 +167,13 @@ test('UI E2E: image-only legacy project descriptions load for non-owner members'
   ]);
   const migrate = require('../server/db/migrations/024_project_description_attachments');
   await srv.db.transaction((tx) => migrate(tx));
+  await srv.db.query('ALTER TABLE attachments DROP CONSTRAINT attachments_image_dimensions_check');
+  await srv.db.query('ALTER TABLE attachments DROP COLUMN width, DROP COLUMN height');
+  await srv.db.query("DELETE FROM schema_migrations WHERE id = '025_attachment_image_dimensions'");
+  const dimensionsMigration = require('../server/db/migrations/025_attachment_image_dimensions');
+  await srv.db.transaction((tx) => dimensionsMigration(tx));
+  const migratedDescription = await srv.db.query('SELECT description FROM projects WHERE id = $1', [project.id]);
+  assert.match(migratedDescription.rows[0].description, /width="1" height="1"/);
   assert.equal((await alice('GET', `/api/attachments/${attachmentId}`)).status, 404);
 
   const viewerClient = createCookieClient(srv.baseUrl);
@@ -179,6 +185,8 @@ test('UI E2E: image-only legacy project descriptions load for non-owner members'
     await login(page, srv.baseUrl);
     await openProject(page, project.name);
     const image = page.locator('[data-testid="project-description"] .editor img');
+    assert.equal(await image.getAttribute('width'), '1');
+    assert.equal(await image.getAttribute('height'), '1');
     await page.waitForFunction(() => {
       const card = document.querySelector('[data-el="descCard"]');
       const img = document.querySelector('[data-testid="project-description"] .editor img');
@@ -250,7 +258,7 @@ test('UI E2E: owner-only project actions disappear after ownership handoff', asy
   });
 });
 
-test('UI E2E: Project layout — short/empty description, auto-collapse on blur, single vs many tasks', async (t) => {
+test('UI E2E: Project layout — short/empty description header toggle, single vs many tasks', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
@@ -302,7 +310,7 @@ test('UI E2E: Project layout — short/empty description, auto-collapse on blur,
     assert.ok(many.box.scrollH > many.box.clientH, 'many tasks need their own internal scrollbar');
     await closeProject(page);
 
-    // Empty description starts collapsed; expanding + blurring empty collapses again.
+    // Only the header toggles the empty description; editor blur leaves it open.
     await openProject(page, 'Leerprojekt');
     const empty = await measureProject(page);
     assert.equal(empty.desc.collapsed, true);
@@ -312,13 +320,15 @@ test('UI E2E: Project layout — short/empty description, auto-collapse on blur,
     await page.waitForFunction(() => !document.querySelector('[data-el="descCard"]')?.classList.contains('collapsed'));
     const editor = page.locator('[data-testid="project-description"] .editor');
     await editor.click();
-    await page.locator('[data-testid="project-quick-add"]').click();
+    await page.locator('[data-el="descToggle"]').click();
     await page.waitForFunction(() => document.querySelector('[data-el="descCard"]')?.classList.contains('collapsed'));
     assert.equal(await page.locator('[data-el="descToggle"]').getAttribute('aria-expanded'), 'false');
-
-    // Non-empty description stays open after blur (and saves).
     await page.locator('[data-el="descToggle"]').click();
     await page.waitForFunction(() => !document.querySelector('[data-el="descCard"]')?.classList.contains('collapsed'));
+    await page.locator('[data-testid="project-quick-add"]').click();
+    assert.equal(await page.locator('[data-el="descCard"]').evaluate((el) => el.classList.contains('collapsed')), false);
+
+    // Non-empty description stays open after blur (and saves).
     await editor.fill('Bleibt sichtbar');
     await page.locator('[data-testid="project-quick-add"]').click();
     await page.waitForTimeout(100);

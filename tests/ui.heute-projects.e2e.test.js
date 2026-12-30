@@ -244,7 +244,7 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
   });
 });
 
-test('UI E2E: Projects — header, search, quick-create and description maximize', async (t) => {
+test('UI E2E: Projects — header, search, empty project window and description maximize', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
@@ -256,19 +256,23 @@ test('UI E2E: Projects — header, search, quick-create and description maximize
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="projects-view"]').waitFor();
 
-    // Full-width project header with create bar and search.
+    // The header opens a new, empty project window; search remains below it.
     assert.match((await page.locator('.list-bar-projects h1').textContent()) || '', /PROJEKTE/);
-    await page.locator('[data-testid="project-create-name"]').fill('Umzug');
-    await page.locator('[data-testid="project-create-submit"]').click();
-    await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).waitFor();
-    await page.locator('[data-testid="projects-search"]').fill('Umz');
+    assert.equal((await page.locator('[data-testid="project-create-open"]').textContent()).trim(), 'Projekt hinzufügen');
+    await page.locator('[data-testid="projects-search"]').fill('Zwei');
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="project-row"]').length === 1);
-    assert.match(await page.locator('[data-testid="project-row"]').textContent(), /Umzug/);
+    assert.match(await page.locator('[data-testid="project-row"]').textContent(), /Zweites/);
     await page.locator('[data-testid="projects-search"]').fill('');
+    await page.locator('[data-testid="project-create-open"]').click();
+    await page.locator('[data-testid="project-overlay"]').waitFor();
+    assert.equal(await page.locator('[data-testid="project-title"]').inputValue(), 'Neues Projekt');
+    assert.equal(await page.locator('[data-testid="project-title"]').evaluate((el) => el.selectionStart === 0 && el.selectionEnd === el.value.length), true);
+    assert.equal(await page.locator('[data-el="taskCount"]').textContent(), '0');
+    await page.locator('[data-testid="project-title"]').fill('Umzug');
+    await page.locator('[data-testid="project-title"]').press('Enter');
+    await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).waitFor();
 
     // Project window: task-style title pill, collapsible and maximizable description.
-    await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).click();
-    await page.locator('[data-testid="project-overlay"]').waitFor();
     assert.equal((await page.locator('.project-title-pill .field-label').textContent()).trim(), 'Titel');
 
     // Owner can share the project by username and role.

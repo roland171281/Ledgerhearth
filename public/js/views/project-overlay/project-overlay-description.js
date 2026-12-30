@@ -31,9 +31,7 @@ export function installProjectOverlayDescription(__ctx, __lc) {
           const titleEl = host.querySelector('.pages-title');
           const toolbarEl = host.querySelector('.pages-editor .toolbar') || host.querySelector('.toolbar');
           const contentH = (titleEl?.offsetHeight || 0) + (toolbarEl?.offsetHeight || 0) + editorEl.scrollHeight;
-          const pageList = host.querySelector('.pages-list');
-          const pageRailH = pageList ? (host.querySelector('.pages-rail-head')?.offsetHeight || 0) + pageList.scrollHeight : 0;
-          const natural = headH + Math.max(contentH, pageRailH) + 2;
+          const natural = headH + contentH + 2;
           __lc.els.descCard.classList.toggle('is-long', natural > sc.clientHeight * 0.5);
         }
   
@@ -96,16 +94,6 @@ export function installProjectOverlayDescription(__ctx, __lc) {
                 readOnly: !canWrite,
               },
             );
-            editor.element.addEventListener('blur', () => {
-              const p = __ctx.projectById(__ctx.openId);
-              if (!p || __lc.descMode !== 'single' || __lc.els.descCard.classList.contains('maximized')) return;
-              if (!__lc.hasDescriptionContent(p.description) && !(p.pages || []).length) {
-                __ctx.descCollapsed = true;
-                __lc.els.descCard.classList.add('collapsed');
-                __lc.els.descCard.classList.remove('is-long');
-                __lc.els.descToggle.setAttribute('aria-expanded', 'false');
-              }
-            });
             if (canWrite) {
               const btn = document.createElement('button');
               btn.type = 'button';

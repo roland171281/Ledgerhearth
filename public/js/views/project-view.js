@@ -20,6 +20,9 @@ import { dueBadge } from '../components/due-badge.js';
  */
 export function createProjectsView({ getData, render, loadAllData, projectCounts, onOpenProject }) {
   let projectsSearch = '';
+  let pendingProjectId = null;
+  let creatingProject = false;
+  let createErrorMessage = '';
 
   function renderProjects(main) {
     const all = getData().projects || [];
@@ -30,13 +33,14 @@ export function createProjectsView({ getData, render, loadAllData, projectCounts
 
     main.innerHTML = `
       <div class="list-bar list-bar-projects">
-        <h1>${iconSvg('folder', 'icon-projects title-icon')}${tr('PROJEKTE')}</h1>
-        <div class="subtitle">${active} ${taskWord}${q ? ` · ${tr('{shown} von {total} gefiltert', { shown: shown.length, total: all.length })}` : ''}</div>
-        <div class="quickadd">
-          <input id="projects-qa" data-testid="project-create-name" placeholder="${tr('Neues Projekt … (Enter)')}" autocomplete="off" spellcheck="false" />
-          <button id="projects-qa-btn" data-testid="project-create-submit">${tr('Hinzufügen')}</button>
+        <div class="projects-heading-row">
+          <div class="projects-heading-copy">
+            <h1>${iconSvg('folder', 'icon-projects title-icon')}${tr('PROJEKTE')}</h1>
+            <div class="subtitle">${active} ${taskWord}${q ? ` · ${tr('{shown} von {total} gefiltert', { shown: shown.length, total: all.length })}` : ''}</div>
+          </div>
+          <button class="project-create-btn" data-testid="project-create-open">${tr('Projekt hinzufügen')}</button>
         </div>
-        <div id="projects-error" class="project-create-error" hidden></div>
+        <div class="project-create-error" data-testid="project-create-error" hidden></div>
       </div>
       <div class="search-row">
         <span class="search-icon">${iconSvg('search', 'icon-search')}</span>
@@ -99,31 +103,51 @@ export function createProjectsView({ getData, render, loadAllData, projectCounts
     const clear = main.querySelector('#projects-search-clear');
     if (clear) clear.onclick = () => { projectsSearch = ''; render(); };
 
-    const input = main.querySelector('#projects-qa');
-    const error = main.querySelector('#projects-error');
-    const add = async () => {
-      const name = input.value.trim();
-      if (!name) { error.textContent = tr('Projektname darf nicht leer sein'); error.hidden = false; input.focus(); return; }
-      error.hidden = true;
+    const createButton = main.querySelector('[data-testid="project-create-open"]');
+    const createError = main.querySelector('[data-testid="project-create-error"]');
+    createError.textContent = createErrorMessage;
+    createError.hidden = !createErrorMessage;
+    createButton.disabled = creatingProject;
+    createButton.onclick = async () => {
+      if (creatingProject) return;
+      creatingProject = true;
+      createErrorMessage = '';
+      createButton.disabled = true;
+      createError.hidden = true;
       try {
-        await api.createProject({ name });
-        input.value = '';
+        if (!pendingProjectId) {
+          const project = await api.createProject({ name: nextProjectName() });
+          pendingProjectId = project.id;
+        }
         await loadAllData();
-        render();
-        document.querySelector('#projects-qa')?.focus();
-      } catch (e) {
-        error.textContent = (e && e.message) || tr('Projekt konnte nicht erstellt werden.');
-        error.hidden = false;
-        input.focus();
+        const projectId = pendingProjectId;
+        creatingProject = false;
+        createErrorMessage = '';
+        onOpenProject(projectId);
+        const title = document.querySelector('[data-testid="project-title"]');
+        title?.focus();
+        title?.select();
+        pendingProjectId = null;
+      } catch (error) {
+        createErrorMessage = pendingProjectId
+          ? tr('Projekt erstellt, konnte aber nicht geöffnet werden.')
+          : (error && error.message) || tr('Projekt konnte nicht erstellt werden.');
+        creatingProject = false;
+        const currentError = document.querySelector('[data-testid="project-create-error"]');
+        const currentButton = document.querySelector('[data-testid="project-create-open"]');
+        if (currentError) { currentError.textContent = createErrorMessage; currentError.hidden = false; }
+        if (currentButton) currentButton.disabled = false;
       }
     };
-    main.querySelector('#projects-qa-btn').onclick = add;
-    input.onkeydown = (e) => {
-      e.stopPropagation();
-      if (e.key === 'Enter') { e.preventDefault(); add(); }
-      if (e.key === 'Escape') { input.value = ''; input.blur(); }
-    };
-    if (!q && !all.length) input.focus();
+  }
+
+  function nextProjectName() {
+    const base = tr('Neues Projekt');
+    const names = new Set((getData().projects || []).map((project) => project.name.toLocaleLowerCase()));
+    let name = base;
+    let suffix = 2;
+    while (names.has(name.toLocaleLowerCase())) name = `${base} ${suffix++}`;
+    return name;
   }
 
   return renderProjects;
