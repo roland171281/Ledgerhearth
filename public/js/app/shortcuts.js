@@ -169,6 +169,7 @@ export function createShortcuts(__ctx) {
       mode: options.mode,
       projectId: options.projectId || null,
       projectName: project?.name || '',
+      projectLocked: options.projectLocked,
     });
   }
   document.querySelector('#global-search-btn')?.addEventListener('click', () => openPalette({ mode: 'search' }));

@@ -23,6 +23,7 @@
 }
 #palette-input::placeholder { color: var(--muted); }
 .palette-tabs { display: flex; gap: 4px; padding: 7px 12px 0; border-bottom: 1px solid var(--border); }
+.palette-tabs[hidden] { display: none; }
 .palette-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 7px 10px 8px; background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-size: calc(12px * var(--font-scale)); }
 .palette-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 650; }
 .palette-search-tools { display: flex; align-items: center; gap: 8px; min-height: 43px; padding: 6px 12px; border-bottom: 1px solid var(--border); }

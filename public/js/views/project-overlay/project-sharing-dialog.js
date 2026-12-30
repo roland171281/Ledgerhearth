@@ -4,7 +4,7 @@
  * Installs the project member sharing dialog and its membership actions.
  */
 export function installProjectSharingDialog(__ctx) {
-    async function openShareDialog(project) {
+    async function openShareDialog(project, opener = document.activeElement) {
       const id = project.id;
       const bd = document.createElement('div');
       bd.className = 'confirm-backdrop project-share-backdrop';
@@ -73,9 +73,23 @@ export function installProjectSharingDialog(__ctx) {
         }
       };
       loadCandidates();
-      const close = () => bd.remove();
+      const handleEscape = (event) => {
+        if (event.key !== 'Escape' || !bd.isConnected) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      };
+      const close = () => {
+        if (!bd.isConnected) return;
+        document.removeEventListener('keydown', handleEscape, true);
+        bd.remove();
+        const target = opener?.isConnected ? opener : __ctx.dom?.builtFor === id
+          ? __ctx.dom.els.membersHost?.querySelector('[data-el="membersPanel"]') : null;
+        if (target?.isConnected) target.focus();
+      };
       bd.querySelector('.c-no').onclick = close;
       bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
+      document.addEventListener('keydown', handleEscape, true);
       bd.querySelector('[data-testid="project-share-submit"]').onclick = async () => {
         const username = bd.querySelector('[data-testid="project-share-user"]').value;
         const role = bd.querySelector('[data-testid="project-share-role"]').value;

@@ -258,7 +258,7 @@ const projectOverlay = createProjectOverlay({
   subBadge,
   addComment,
   completeTask,
-  reopenTask, openContentSearch: (projectId) => shortcuts?.openPalette({ projectId }),
+  reopenTask, openContentSearch: (projectId) => shortcuts?.openPalette({ projectId, projectLocked: true }),
 });
 
 const projectsView = createProjectsView({

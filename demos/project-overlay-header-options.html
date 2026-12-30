@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projekt-Kopfzeile · ausgewählte Variante</title>
+  <style>
+    :root { color-scheme: dark; --page:#17191c; --card:#23262b; --head:#292d32; --line:#383d43; --text:#e2e4e6; --muted:#9da3aa; --accent:#85b7a3; --accent-bg:#4c8069; font:14px/1.45 system-ui,sans-serif; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:28px; color:var(--text); background:var(--page); }
+    h1 { margin:0 0 7px; font-size:24px; }
+    p { max-width:760px; margin:0 0 20px; color:var(--muted); }
+    .project { max-width:1000px; overflow:hidden; border:1px solid var(--line); border-radius:12px; background:var(--card); box-shadow:0 8px 26px #0003; }
+    .bar { min-height:58px; display:flex; align-items:center; gap:9px; padding:10px; background:var(--head); }
+    .title { flex:1 1 220px; min-width:110px; overflow:hidden; font-size:18px; font-weight:650; white-space:nowrap; text-overflow:ellipsis; }
+    .members { display:flex; align-items:center; gap:4px; flex:none; }
+    .avatar { width:25px; height:25px; display:grid; place-items:center; border:1px solid #59615d; border-radius:50%; color:#d7e5df; background:#40574d; font-size:10px; }
+    button,input { color:inherit; font:inherit; }
+    button { cursor:default; }
+    .action { width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; flex:none; border:1px solid #454a51; border-radius:8px; color:var(--muted); background:transparent; font-size:19px; }
+    .action:hover { color:var(--text); background:#30353b; }
+    .search { color:var(--accent); }
+    .done { width:auto; height:32px; gap:7px; padding:0 10px; border-color:var(--accent-bg); color:#e7f2eb; background:var(--accent-bg); font-size:12px; font-weight:650; }
+    .dots { font-size:20px; }
+    .body { min-height:150px; padding:18px; }
+    .line { height:8px; margin:0 0 11px; border-radius:5px; background:#34383d; }
+    .line.short { width:55%; }
+    .preview { max-width:650px; margin-top:26px; padding:15px; border:1px solid #40504a; border-radius:12px; background:#202522; }
+    .preview h2 { margin:0 0 6px; font-size:16px; }
+    .palette { overflow:hidden; border:1px solid #454a51; border-radius:10px; background:#24272c; box-shadow:0 12px 32px #0005; }
+    .palette-input { width:100%; height:48px; border:0; border-bottom:1px solid var(--line); padding:0 14px; outline:0; background:transparent; font-size:14px; }
+    .scope { padding:9px 13px 2px; color:#b7cfc4; font-size:11px; }
+    .filters { display:flex; gap:5px; margin:8px 12px 0; overflow:hidden; }
+    .filter { flex:none; border:1px solid #44494f; border-radius:999px; padding:3px 8px; color:#9ba1a8; background:#24272b; font-size:10px; }
+    .filter.active { border-color:#779f8e; color:#d6e5dd; }
+    .result { margin:10px 12px; padding:10px; border:1px solid var(--line); border-radius:7px; background:#202327; }
+    .result strong { font-size:12px; }
+    .result span { display:block; margin-top:3px; color:var(--muted); font-size:10px; }
+    @media (max-width:640px) { body { padding:16px; } .bar { flex-wrap:wrap; } .title { min-width:90px; } .members { margin-right:auto; } }
+  </style>
+</head>
+<body>
+  <h1>Projekt-Kopfzeile · ausgewählte Variante</h1>
+  <p>Eine kompakte Kopfzeile mit direkter Lupen-Suche, Done-Schalter und einfachem X. Die Suche bleibt auf das geöffnete Projekt festgelegt; die globale Befehlspalette bleibt davon getrennt.</p>
+  <section class="project">
+    <header class="bar">
+      <div class="title">Threadbasierte Parallelisierung – FEMFAT BASIC</div>
+      <div class="members"><span class="avatar">R</span><span class="avatar">G</span></div>
+      <button class="action search" aria-label="In diesem Projekt suchen">⌕</button>
+      <button class="action done"><span>✓</span>Open</button>
+      <button class="action dots" aria-label="Mehr">⋯</button>
+      <button class="action" aria-label="Schließen">×</button>
+    </header>
+    <div class="body"><div class="line"></div><div class="line"></div><div class="line short"></div></div>
+  </section>
+  <section class="preview">
+    <h2>Projektgebundene Suche</h2>
+    <p>Nur Suchmodus, festes Projekt und vorhandene Inhaltstyp-Filter.</p>
+    <div class="palette">
+      <input class="palette-input" value="Inhalte suchen …" readonly>
+      <div class="filters"><span class="filter active">Alle</span><span class="filter">Aufgaben</span><span class="filter">Seiten</span><span class="filter">Kommentare</span></div>
+      <div class="result"><strong>Projektplan · Seite</strong><span>Kapitel und Inhalt aus diesem Projekt</span></div>
+    </div>
+  </section>
+</body>
+</html>

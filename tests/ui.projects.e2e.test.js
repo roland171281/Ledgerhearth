@@ -87,16 +87,29 @@ test('UI E2E: Projects — HEUTE tasks box, checkbox, existing picker, comments,
     // Finish the remaining task, then exercise complete/reopen/archive.
     await page.locator('.project-mini-task', { hasText: 'Kartons kaufen' }).locator('.check').click();
     await page.waitForFunction(() => !document.querySelector('[data-testid="project-complete"]')?.disabled);
-    await page.locator('[data-testid="project-complete"]').click();
+    const projectStatusButton = page.locator('[data-testid="project-complete"]');
+    const projectStatusName = await projectStatusButton.getAttribute('aria-label');
+    await projectStatusButton.click();
     await page.waitForTimeout(400);
     assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'completed');
-    await page.locator('[data-testid="project-reopen"]').click();
+    assert.equal(await projectStatusButton.getAttribute('aria-pressed'), 'true');
+    assert.equal(await projectStatusButton.getAttribute('aria-label'), projectStatusName);
+    assert.equal((await projectStatusButton.textContent()).trim(), '✓Done');
+    await projectStatusButton.click();
     await page.waitForTimeout(400);
     assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'active');
     await page.locator('.project-more summary').click();
     await page.locator('[data-testid="project-archive"]').click();
     await page.waitForTimeout(400);
     assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'archived');
+    const archivedButton = projectStatusButton;
+    assert.equal((await archivedButton.textContent()).trim(), '✓Archiviert');
+    assert.equal(await archivedButton.evaluate((element) => element.classList.contains('archived')), true);
+    assert.match(await archivedButton.getAttribute('aria-label'), /archiviert.*wiederöffnen/i);
+    assert.equal(await archivedButton.getAttribute('aria-pressed'), null);
+    await archivedButton.click();
+    await page.waitForTimeout(400);
+    assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'active');
   });
 });
 

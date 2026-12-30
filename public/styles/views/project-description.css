@@ -1,8 +1,11 @@
 /* Project description */
 @layer views {
 /* ---------- Project cockpit demo ---------- */
-.project-overlay-card .project-head { align-items: flex-start; gap: 8px; }
-.project-title-block { display: flex; flex-direction: column; gap: 5px; flex: 1 1 320px; min-width: 0; }
+.project-overlay-card .project-head { display: flex; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
+.project-head-actions, .project-head-buttons { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.project-head-actions { flex: 0 1 auto; }
+.project-head-buttons { flex-wrap: wrap; }
+.project-title-block { display: flex; flex-direction: column; gap: 5px; flex: 1 1 220px; min-width: 0; }
 .project-title-pill {
   display: flex; align-items: center; width: 100%;
   padding: 3px 10px; border: 1px solid var(--border); border-radius: 10px;
@@ -22,8 +25,24 @@
 .project-progress-sm { flex: 0 0 90px; width: 90px; height: 6px; border-radius: 3px; margin: 0; }
 .project-meta { display: inline; margin: 0; font-size: calc(11.5px * var(--font-scale)); white-space: nowrap; }
 .project-open-hint { font-size: calc(11.5px * var(--font-scale)); }
-.project-head .btn { padding: 6px 10px; }
-.project-head .back-btn { padding: 6px 10px; }
+.project-head .project-complete-btn { width: auto; min-width: 0; height: var(--project-head-h); padding: 0 9px; font-size: calc(11.5px * var(--font-scale)); }
+.project-head .project-complete-btn .pill-check { font-size: 15px; }
+.project-head .project-complete-btn:disabled { border-color: var(--border); background: var(--hover); color: var(--muted); opacity: .45; cursor: default; }
+.project-head .project-complete-btn:disabled .pill-check { color: var(--muted); }
+.project-head .project-complete-btn.archived { width: auto; min-width: 0; background: var(--hover); border-color: var(--border); color: var(--muted); }
+.project-head .project-complete-btn.archived .pill-check { color: var(--muted); }
+.project-head .project-close-btn,
+.project-head .project-search-btn {
+  width: var(--project-head-h); height: var(--project-head-h); flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer;
+}
+.project-head .project-close-btn { font-size: 23px; line-height: 1; }
+.project-head .project-search-btn .ui-icon { width: 17px; height: 17px; }
+.project-head .project-close-btn:hover,
+.project-head .project-search-btn:hover { background: var(--hover); color: var(--text); }
+.project-head .project-close-btn:focus-visible,
+.project-head .project-search-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.project-head .project-members-host { margin: 0; }
 
 /* Quiet overflow menu: color + delete live here, not in the header. */
 .project-more { position: relative; flex: none; }
@@ -334,6 +353,8 @@
 .project-desc-card.maximized .pages-editor .editor { max-height: none; }
 
 @media (max-width: 680px) {
+  .project-head-actions { flex-wrap: wrap; }
+  .project-head-buttons { flex-wrap: nowrap; }
   .pages-rail { width: 170px; }
   .pages-rail.collapsed { width: 42px; }
   .pages-content { margin-left: 170px; }

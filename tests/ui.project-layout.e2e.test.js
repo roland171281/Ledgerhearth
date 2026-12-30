@@ -236,6 +236,9 @@ test('UI E2E: owner-only project actions disappear after ownership handoff', asy
     await login(page, srv.baseUrl);
     await openProject(page, project.name);
     await page.locator('.project-more summary').click();
+    await page.locator('[data-testid="project-title"]').click();
+    await page.waitForFunction(() => document.querySelector('.project-more')?.open === false);
+    await page.locator('.project-more summary').click();
     for (const action of ['project-complete', 'project-share', 'project-archive', 'project-delete']) {
       assert.equal(await page.locator(`[data-testid="${action}"]`).isVisible(), true);
     }
@@ -244,17 +247,19 @@ test('UI E2E: owner-only project actions disappear after ownership handoff', asy
     assert.equal((await alice('PATCH', `/api/projects/${project.id}/members/${ownerId}`, { role: 'viewer' })).status, 200);
     await page.waitForFunction(() => document.querySelector('.project-more')?.hidden);
     await page.waitForFunction(() => [
-      'project-complete', 'project-reopen', 'project-share', 'project-archive', 'project-delete',
+      'project-complete', 'project-share', 'project-archive', 'project-delete',
     ].every((name) => document.querySelector(`[data-testid="${name}"]`)?.hidden));
+    assert.equal(await page.locator('[data-testid="project-content-search"]').isVisible(), true);
   });
 
   await withPage(t, async (page) => {
     await login(page, srv.baseUrl, { username: 'roland', password: 'geheim' });
     await openProject(page, project.name);
     await page.locator('.project-more summary').click();
-    for (const action of ['project-complete', 'project-share', 'project-archive', 'project-delete']) {
+    for (const action of ['project-share', 'project-archive', 'project-delete']) {
       assert.equal(await page.locator(`[data-testid="${action}"]`).isVisible(), true);
     }
+    assert.equal(await page.locator('[data-testid="project-content-search"]').isVisible(), true);
   });
 });
 

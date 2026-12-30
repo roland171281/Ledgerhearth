@@ -26,19 +26,22 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
                   <input class="project-title-input" data-testid="project-title" value="" aria-label="${__ctx.tr('Projektname')}" />
                 </div>
               </div>
-              <div class="project-members-host" data-el="membersHost">${__ctx.membersPanel(__lc.project)}</div>
-              <button type="button" class="btn project-complete-btn" data-testid="project-complete"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.iconSvg('check', 'button-icon')} ${__ctx.tr('Abschließen')}</button>
-              <button type="button" class="btn" data-testid="project-reopen" hidden>${__ctx.tr('Wieder öffnen')}</button>
-              <details class="project-more">
-                <summary title="${__ctx.tr('Mehr')}" aria-label="${__ctx.tr('Mehr')}">⋯</summary>
-                <div class="project-more-menu">
-                  <button type="button" class="project-search-action" data-testid="project-content-search">${__ctx.tr('In diesem Projekt suchen')}</button>
-                  <button type="button" class="project-share-btn" data-testid="project-share"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Teilen')}</button>
-                  <button type="button" class="project-archive-btn" data-testid="project-archive"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Archivieren')}</button>
-                  <button type="button" class="danger-btn" data-testid="project-delete"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Löschen')}</button>
+              <div class="project-head-actions">
+                <div class="project-members-host" data-el="membersHost">${__ctx.membersPanel(__lc.project)}</div>
+                <div class="project-head-buttons">
+                  <button type="button" class="project-search-btn" data-testid="project-content-search" title="${__ctx.tr('In diesem Projekt suchen')}" aria-label="${__ctx.tr('In diesem Projekt suchen')}">${__ctx.iconSvg('search')}</button>
+                  <button type="button" class="done-pill project-complete-btn" data-testid="project-complete" aria-label="${__ctx.tr('Projektstatus')}"${__lc.project.capabilities?.manage ? '' : ' hidden'}><span class="pill-check">✓</span><span class="pill-label">Open</span></button>
+                  <details class="project-more">
+                    <summary title="${__ctx.tr('Mehr')}" aria-label="${__ctx.tr('Mehr')}">⋯</summary>
+                    <div class="project-more-menu">
+                      <button type="button" class="project-share-btn" data-testid="project-share"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Teilen')}</button>
+                      <button type="button" class="project-archive-btn" data-testid="project-archive"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Archivieren')}</button>
+                      <button type="button" class="danger-btn" data-testid="project-delete"${__lc.project.capabilities?.manage ? '' : ' hidden'}>${__ctx.tr('Löschen')}</button>
+                    </div>
+                  </details>
                 </div>
-              </details>
-              <button type="button" class="back-btn" data-testid="project-close" title="${__ctx.tr('Schließen (Esc)')}">✕ ${__ctx.tr('Schließen')}</button>
+                <button type="button" class="back-btn project-close-btn" data-testid="project-close" title="${__ctx.tr('Schließen (Esc)')}" aria-label="${__ctx.tr('Schließen (Esc)')}">×</button>
+              </div>
             </div>
             <div class="project-scroll">
               <section class="project-desc-card" data-el="descCard">
@@ -101,7 +104,7 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
           titleBlock: __lc.q('.project-title-block'),
           title: __lc.q('[data-testid="project-title"]'),
           completeBtn: __lc.q('[data-testid="project-complete"]'),
-          reopenBtn: __lc.q('[data-testid="project-reopen"]'),
+          completeLabel: __lc.q('[data-testid="project-complete"] .pill-label'),
           moreMenu: __lc.q('.project-more'),
           projectSearch: __lc.q('[data-testid="project-content-search"]'),
           shareBtn: __lc.q('[data-testid="project-share"]'),
@@ -168,10 +171,13 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
         };
 
 
-        __lc.els.projectSearch.onclick = () => {
-          __lc.els.moreMenu.open = false;
-          __ctx.openContentSearch?.(__ctx.openId);
+        __lc.els.projectSearch.onclick = () => __ctx.openContentSearch?.(__ctx.openId);
+
+        const closeMoreOnOutside = (event) => {
+          if (__lc.els.moreMenu.open && !__lc.els.moreMenu.contains(event.target)) __lc.els.moreMenu.open = false;
         };
+        document.addEventListener('pointerdown', closeMoreOnOutside, true);
+        __lc.disposeMenu = () => document.removeEventListener('pointerdown', closeMoreOnOutside, true);
   
   
     

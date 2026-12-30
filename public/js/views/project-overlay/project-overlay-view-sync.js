@@ -45,8 +45,21 @@ export function installProjectOverlayViewSync(__ctx) {
       const canManage = !!project.capabilities?.manage;
       els.moreMenu.hidden = !canManage;
       els.completeBtn.hidden = !canManage;
-      els.completeBtn.disabled = counts.open > 0 || project.status !== 'active';
-      els.reopenBtn.hidden = !canManage || project.status === 'active';
+      const archived = project.status === 'archived';
+      const completed = project.status === 'completed';
+      els.completeBtn.disabled = project.status === 'active' && counts.open > 0;
+      els.completeBtn.classList.toggle('on', completed);
+      els.completeBtn.classList.toggle('archived', archived);
+      els.completeLabel.textContent = archived ? __ctx.tr('Archiviert') : completed ? 'Done' : 'Open';
+      const statusAction = project.status === 'active' ? __ctx.tr('Projekt abschließen') : __ctx.tr('Projekt wieder öffnen');
+      els.completeBtn.title = statusAction;
+      if (archived) {
+        els.completeBtn.removeAttribute('aria-pressed');
+        els.completeBtn.setAttribute('aria-label', __ctx.tr('Projektstatus: archiviert. Zum Wiederöffnen aktivieren'));
+      } else {
+        els.completeBtn.setAttribute('aria-pressed', String(completed));
+        els.completeBtn.setAttribute('aria-label', __ctx.tr('Projektstatus'));
+      }
       els.shareBtn.hidden = !canManage;
       els.archiveBtn.hidden = !canManage || project.status === 'archived';
       els.deleteBtn.hidden = !canManage;

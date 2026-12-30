@@ -7,6 +7,7 @@
 export function installProjectOverlayRenderer(__ctx) {
       function disposeOverlay() {
         if (!__ctx.dom) return;
+        __ctx.dom.disposeMenu?.();
         __ctx.dom.disposeSearch?.();
         __ctx.dom.disposePages?.();
         __ctx.dom.root.remove();

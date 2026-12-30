@@ -8,20 +8,23 @@
 export function initializeProjectOverlayActions(__ctx, __lc) {
 
 
-        // Guarded transitions (server re-checks; 409 refreshes the hint/counts)
-        __lc.els.completeBtn.onclick = () => {
-          if (!__ctx.projectById(__ctx.openId)?.capabilities?.manage) return;
-          __ctx.api.completeProject(__ctx.openId).then(__ctx.refresh).catch((e) => { console.error('[completeProject]', e); __ctx.refresh(); });
+        // One status control completes active projects and reopens completed or archived projects.
+        __lc.els.completeBtn.onclick = async () => {
+          const project = __ctx.projectById(__ctx.openId);
+          if (!project?.capabilities?.manage) return;
+          const action = project.status === 'active' ? 'completeProject' : 'reopenProject';
+          try {
+            await __ctx.api[action](project.id);
+            await __ctx.refresh();
+          } catch (error) {
+            console.error(`[${action}]`, error);
+            await __ctx.refresh();
+          }
         };
 
 
-        __lc.els.reopenBtn.addEventListener('click', () => {
-          if (!__ctx.projectById(__ctx.openId)?.capabilities?.manage) return;
-          __ctx.api.reopenProject(__ctx.openId).then(__ctx.refresh).catch((e) => console.error('[reopenProject]', e));
-        });
-
-
         __lc.els.archiveBtn.addEventListener('click', () => {
+          __lc.els.moreMenu.open = false;
           if (!__ctx.projectById(__ctx.openId)?.capabilities?.manage) return;
           __ctx.api.archiveProject(__ctx.openId).then(__ctx.refresh).catch((e) => console.error('[archiveProject]', e));
         });
@@ -29,19 +32,23 @@ export function initializeProjectOverlayActions(__ctx, __lc) {
 
         __lc.els.shareBtn?.addEventListener('click', () => {
           const project = __ctx.projectById(__ctx.openId);
-          if (project?.capabilities?.manage) __ctx.openShareDialog(project);
+          if (!project?.capabilities?.manage) return;
+          __lc.els.moreMenu.open = false;
+          __ctx.openShareDialog(project, __lc.els.moreMenu.querySelector('summary'));
         });
 
 
         __lc.els.bindMembersPanel = () => {
           const panel = __lc.els.membersHost?.querySelector('[data-el="membersPanel"]');
           panel?.addEventListener('click', () => {
-            if (__ctx.projectById(__ctx.openId)?.capabilities?.manage) __ctx.openShareDialog(__ctx.projectById(__ctx.openId));
+            const project = __ctx.projectById(__ctx.openId);
+            if (project?.capabilities?.manage) __ctx.openShareDialog(project, panel);
           });
           panel?.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              if (__ctx.projectById(__ctx.openId)?.capabilities?.manage) __ctx.openShareDialog(__ctx.projectById(__ctx.openId));
+              const project = __ctx.projectById(__ctx.openId);
+              if (project?.capabilities?.manage) __ctx.openShareDialog(project, panel);
             }
           });
         };
@@ -51,6 +58,7 @@ export function initializeProjectOverlayActions(__ctx, __lc) {
 
 
         __lc.q('[data-testid="project-delete"]').onclick = () => {
+          __lc.els.moreMenu.open = false;
           const p = __ctx.projectById(__ctx.openId);
           if (!p?.capabilities?.manage) return;
           const counts = __ctx.projectCounts(p.id);

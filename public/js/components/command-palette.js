@@ -38,6 +38,8 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
   const filters = root.querySelector('#palette-search-filters');
   const commandTab = root.querySelector('#palette-tab-commands');
   const searchTab = root.querySelector('#palette-tab-search');
+  const tabs = root.querySelector('.palette-tabs');
+  const dialog = root.querySelector('.palette-card');
   const scope = root.querySelector('#palette-project-scope');
   const projectName = root.querySelector('#palette-project-name');
   const clearScope = root.querySelector('#palette-project-clear');
@@ -49,6 +51,7 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
   let mode = 'commands';
   let filterId = 'all';
   let projectId = null;
+  let projectLocked = false;
   let searchState = 'idle';
   let counts = {};
   const searchController = createContentSearchController(({ query, types, projectId, signal }) =>
@@ -72,6 +75,7 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
   }
 
   function setMode(nextMode) {
+    if (projectLocked) return;
     if (mode === nextMode) return;
     mode = nextMode;
     input.value = '';
@@ -198,10 +202,14 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
   function open(nextCommands, opts = {}) {
     commands = nextCommands || [];
     projectId = opts.projectId || null;
-    mode = opts.mode || (projectId ? 'search' : 'commands');
+    projectLocked = Boolean(opts.projectLocked && projectId);
+    mode = projectLocked ? 'search' : (opts.mode || (projectId ? 'search' : 'commands'));
+    tabs.hidden = projectLocked;
+    clearScope.hidden = projectLocked;
+    dialog.setAttribute('aria-label', tr(projectLocked ? 'In diesem Projekt suchen' : 'Befehlspalette'));
     filterId = 'all';
     projectName.textContent = opts.projectName || tr('Projekt');
-    scope.hidden = !projectId;
+    scope.hidden = !projectId || projectLocked;
     content = [];
     counts = {};
     searchState = 'idle';
@@ -239,6 +247,7 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
     filters.appendChild(button);
   }
   clearScope.onclick = () => {
+    if (projectLocked) return;
     projectId = null;
     scope.hidden = true;
     scheduleSearch();
