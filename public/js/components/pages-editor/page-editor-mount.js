@@ -26,6 +26,8 @@ export function mountPageEditor(__ctx) {
   
    // pageId -> Promise (serialized saves per page)
     __ctx.conflicts = new Set();
+    __ctx.nativeDragPageId = null;
+    __ctx.nativeDragRenderPending = false;
   
    // pageIds with unresolved 409 REVISION_CONFLICT
   
@@ -142,6 +144,7 @@ export function mountPageEditor(__ctx) {
     __ctx.listEl.addEventListener('dragstart', (e) => {
       const row = e.target.closest('.page-tab-row');
       if (!row || __ctx.reorderPending || __ctx.keyboardReorderId || __ctx.collectionMutationPending) return e.preventDefault();
+      __ctx.nativeDragPageId = row.dataset.pageId;
       e.dataTransfer?.setData('text/plain', row?.dataset.pageId || '');
       if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
       row?.classList.add('dragging');
@@ -164,6 +167,13 @@ export function mountPageEditor(__ctx) {
       __ctx.reorderPage(sourceId, row.dataset.pageId, after);
     });
     __ctx.listEl.addEventListener('dragend', () => {
+      const shouldRender = __ctx.nativeDragRenderPending;
+      __ctx.nativeDragPageId = null;
+      __ctx.nativeDragRenderPending = false;
+      if (shouldRender) {
+        __ctx.renderList();
+        return;
+      }
       __ctx.listEl.querySelectorAll('.dragging, .drop-before, .drop-after').forEach((el) => el.classList.remove('dragging', 'drop-before', 'drop-after'));
     });
   

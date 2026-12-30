@@ -154,6 +154,10 @@ export function installPageEditorSession(__ctx) {
   
   
     function renderList() {
+      if (__ctx.nativeDragPageId) {
+        __ctx.nativeDragRenderPending = true;
+        return;
+      }
       __ctx.listEl.innerHTML = '';
       for (const p of __ctx.list) {
         const row = document.createElement('div');

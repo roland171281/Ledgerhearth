@@ -123,6 +123,39 @@ test('UI E2E: delayed reorder cannot replace another project pages', async (t) =
   });
 });
 
+test('UI E2E: external page refresh during native drag preserves the drop', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const { project, pages } = await seedProject(alice, 'Aktualisierte Reihenfolge');
+
+  await withPage(t, async (page) => {
+    await openProject(page, srv.baseUrl, 'Aktualisierte Reihenfolge');
+    const source = page.locator(`.page-tab-row[data-page-id="${pages[0].id}"]`);
+    const target = page.locator(`.page-tab-row[data-page-id="${pages[2].id}"]`);
+    const sourceHandle = await source.elementHandle();
+    const sourceBox = await source.boundingBox();
+    await page.mouse.move(sourceBox.x + 80, sourceBox.y + sourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sourceBox.x + 90, sourceBox.y + sourceBox.height / 2, { steps: 2 });
+    await page.waitForFunction((id) => document.querySelector(`.page-tab-row[data-page-id="${id}"]`)?.classList.contains('dragging'), pages[0].id);
+
+    const stateRefresh = page.waitForResponse((response) => response.request().method() === 'GET' && response.url().endsWith('/api/state'));
+    await alice('PATCH', `/api/project-pages/${pages[0].id}`, { title: 'Eins nach Refresh' });
+    await stateRefresh;
+    await page.waitForFunction(() => document.querySelector('.pages-title')?.value === 'Eins nach Refresh');
+    assert.equal(await sourceHandle.evaluate((row) => row.isConnected), true);
+
+    const refreshedTargetBox = await target.boundingBox();
+    await page.mouse.move(refreshedTargetBox.x + 90, refreshedTargetBox.y + refreshedTargetBox.height - 2, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForFunction(() => [...document.querySelectorAll('.page-tab-row')]
+      .map((row) => row.querySelector('.page-tab-title')?.textContent).join(',') === 'Zwei,Drei,Eins nach Refresh', null, { timeout: 5000 });
+    const saved = (await alice('GET', `/api/projects/${project.id}/pages`)).data.pages;
+    assert.deepEqual(saved.map((item) => item.id), [pages[1].id, pages[2].id, pages[0].id]);
+  });
+});
+
 test('UI E2E: failed project page reorder restores order and reports the error', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
