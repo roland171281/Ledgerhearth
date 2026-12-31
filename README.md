@@ -25,6 +25,14 @@ a central PostgreSQL database, and an MCP server for AI assistants.
 |---|---|
 | ![Day view](docs/screenshots/tagesansicht.png) | ![Tag management](docs/screenshots/tags.png) |
 
+| Project pages and outline | Project-scoped search |
+|---|---|
+| ![Project page with the page rail, heading outline and task section](docs/screenshots/project-pages.png) | ![Project-scoped search with a result in the project description](docs/screenshots/project-description-search.png) |
+
+![Project sharing dialog with owner, editor and viewer roles](docs/screenshots/project-sharing.png)
+
+*Project sharing with owner, editor and viewer roles.*
+
 ## Why Ledgerhearth?
 
 - **Capture first, decide later.** Everything starts in the INBOX and moves
@@ -128,14 +136,19 @@ Start here: [docs/README.md](docs/README.md).
 ### Projects
 
 - A single **PROJEKTE** category in the sidebar opens the project list.
-- Projects open in a window like tasks; the collapsible, maximizable rich-text description sits above the project's tasks.
-- Projects can also contain a navigable set of rich-text pages. Owners create,
-  edit and delete pages; members can read them. Page reordering is available
-  through the API.
+- Projects open in a window like tasks; the collapsible, maximizable rich-text
+  description sits above the project's tasks.
+- Headings in the description or active page create a clickable outline. The
+  editor toolbar's search stays scoped to the open project's description and
+  pages.
+- Projects can also contain a navigable set of rich-text pages. Owners and
+  editors create, edit and delete pages; viewers can read them. On desktop,
+  pages can be reordered by dragging a page row or with the keyboard.
 - The task area mirrors the HEUTE cockpit: one blue Aufgaben box, colored dot headings, compact rows, checkbox, priority and task comments.
-- Tasks opened from a project are inset 20 px and return to the project when closed.
+- Tasks opened from a project stay in an inset overlay and return to the project when closed.
 - Projects have active/completed/archived states; completion is blocked while open tasks remain.
-- Project comments and a project change history live in the project window.
+- Project comments and a read-only project change history live in the project
+  window.
 - Projects can be shared with owners, editors and viewers; tasks stay owned by their creator and can be transferred explicitly.
 
 ### Comments and history

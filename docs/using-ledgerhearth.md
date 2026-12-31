@@ -28,6 +28,9 @@ local filter opened with `/` searches title, tags, waiting-for and note text.
 Choose a result to open its task, project, project page or diary day. A comment
 result opens its parent item and moves to the matching comment.
 
+The **Suchen …** field in a project editor is separate from the global search:
+it stays scoped to the open project's description and pages.
+
 ## Edit rich text
 
 The editor toolbar has menus for text and headings, lists, code and quotes,
@@ -84,29 +87,54 @@ Internal-link editing is not available in subtask notes or diary notes. Those
 fields retain the other rich-editor actions. Comments are plain-text fields
 without the rich-editor toolbar.
 
-## Project pages and sharing
+## Project pages, outlines and sharing
 
-Open a project to see its description and tasks. Use **Teilen** in the project
-window to manage membership; this control is available to project owners.
+Open a project to see its description and task section. When the description
+contains headings, a generated outline appears beside it; select a heading in
+the outline to jump to that section. The description and task cards can each be
+collapsed or expanded, and each can be maximized. The outline follows headings
+H1–H3 and is hidden when the active document has no headings.
+
 Projects with pages show a page rail beside the active document. Select a page
-to switch documents; use the **+** button to create another page. To create
-the first page, use **Seite** (Page) in the project-description toolbar. Once
-pages exist, the description is hidden while the page editor is active. Project
-owners and editors can create, edit and delete pages. Page reordering is
-available through the API. Editors may change only the project description in
-project metadata; names, colors, icons and sort order remain owner-only.
+to switch documents. To create the first page, use **Seite** in the
+description toolbar; once pages exist, use **+ Neue Seite** in the rail to add
+more. The outline below the page list follows the active page and appears when
+that page has headings. Use the **«** control to collapse the page rail. When a
+project has pages, its description is hidden while a page is active.
 
-Project owners can share a project with other users as owners, editors or
-viewers. Membership gives access to project content according to the assigned
-role; personal data remains private. To transfer a task, change its
-**Eigentümer** (Owner) field in the task overlay. A member who owns tasks in
-the project cannot be removed until those tasks are transferred to another
-owner. The last project owner cannot be removed or demoted. Removing a member
-removes their membership-based access to shared tasks and pages, but does not
-revoke access to attachments they uploaded. Deleting the last project page
-restores the single-description view. See the
-[security guide](security.md) for the authorization model and the
-[API guide](api.md#projects) for exact permissions.
+On desktop, owners and editors can reorder pages by dragging a page row.
+Keyboard users can focus a page row, press `Space`, move it with `ArrowUp` or
+`ArrowDown`, then press `Space` or `Enter` to save or `Esc` to cancel. Touch
+reordering is not supported. Viewers can read pages but cannot change them.
+Editors may change only the project description in project metadata; names,
+colors, icons and sort order remain owner-only.
+
+![Project page with the page rail, heading outline and task section](screenshots/project-pages.png)
+
+Use the **Suchen …** field in the description or page toolbar to search within
+the open project. Results are grouped by description or page and can be
+selected to navigate to a match.
+
+![Project-scoped search showing a result from the project description](screenshots/project-description-search.png)
+
+Use the member controls in the project header to inspect membership. Project
+owners can manage members through **⋯ → Teilen** and share a project with other
+users as owners, editors or viewers. Membership gives access to project
+content according to the assigned role; personal data remains private.
+
+![Project sharing dialog with owner, editor and viewer roles](screenshots/project-sharing.png)
+
+The **Kommentare**, **Verlauf** and **Backlinks** sections at the bottom of the
+project window start collapsed. Project history is an audit list; it does not
+provide the task-style revision preview and restore actions. To transfer a
+task, change its **Eigentümer** (Owner) field in the task overlay. A member who
+owns tasks in the project cannot be removed until those tasks are transferred
+to another owner. The last project owner cannot be removed or demoted. Removing
+a member removes their membership-based access to shared tasks and pages, but
+does not revoke access to attachments they uploaded. Deleting the last project
+page restores the single-description view. See the [security guide](security.md)
+for the authorization model and the [API guide](api.md#projects) for exact
+permissions.
 
 ## Format portability
 

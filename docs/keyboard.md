@@ -68,6 +68,15 @@ the toolbar **Einfügen** menu, by typing `$…$`/`$$…$$` (or `\(…\)`/`\[…
 or by pasting `$…$`/`$$…$$` or canonical `data-math`/`data-tex` HTML. Store
 format and editing model: [ADR 0002](adr/0002-formeln-katex-latex-im-ast.md).
 
+## Project pages
+
+| Shortcut | Action |
+|---|---|
+| `Space` on a page row | Start reordering the page |
+| `ArrowUp` / `ArrowDown` | Move the selected page |
+| `Space` / `Enter` | Save the new order |
+| `Esc` | Cancel reordering |
+
 ## Navigation sequences
 
 The first key starts a one-second sequence. A small `G …` hint appears; any
