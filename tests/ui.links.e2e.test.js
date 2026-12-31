@@ -227,6 +227,7 @@ test('internal links: project pages, page-editor picker and return to active pag
     await projectOverlay.locator('.backlinks-toggle').click();
     await projectOverlay.locator('.backlink-item', { hasText: 'Aufgabe A' }).waitFor();
 
+    await projectOverlay.locator('[data-testid="project-description-edit-toggle"]').click();
     const editor = projectOverlay.locator('.editor[contenteditable="true"]');
     await editor.click();
     await page.keyboard.type('Seitenziel');

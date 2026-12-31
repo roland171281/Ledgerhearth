@@ -128,6 +128,10 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     const pageOutline = rail.locator('.project-outline');
     await pageOutline.waitFor({ state: 'visible' });
     assert.deepEqual(await rail.locator('[data-testid="project-outline-item"]').allTextContents(), ['Planung', 'Termin', 'Details']);
+    await pageOutline.locator('[data-testid="project-outline-item"]').nth(1).click();
+    assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'false',
+      'outline navigation works while the page editor is locked');
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     const projectCode = page.locator('.pages-editor .editor pre');
     await projectCode.click({ position: { x: 120, y: 20 } });
     await page.keyboard.press('End');

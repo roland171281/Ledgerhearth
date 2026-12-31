@@ -51,6 +51,7 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
                     <span class="project-desc-title">${__ctx.tr('Beschreibung')}</span>
                     <span class="project-desc-preview" data-el="descPreview"></span>
                   </button>
+                  <button type="button" class="project-desc-edit" data-el="descEditToggle" data-testid="project-description-edit-toggle" hidden></button>
                   <button type="button" class="project-desc-max" data-el="descMax" title="${__ctx.tr('Beschreibung maximieren')}" aria-label="${__ctx.tr('Beschreibung maximieren')}">${__ctx.iconSvg('maximize-2')}</button>
                 </div>
                 <div class="project-desc-body" data-testid="project-description"></div>
@@ -120,6 +121,7 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
           taskCommentsCount: __lc.q('[data-el="taskCommentsCount"]'),
           descCard: __lc.q('[data-el="descCard"]'),
           descToggle: __lc.q('[data-el="descToggle"]'),
+          descEditToggle: __lc.q('[data-el="descEditToggle"]'),
           descMax: __lc.q('[data-el="descMax"]'),
           descPreview: __lc.q('[data-el="descPreview"]'),
           backlinks: __lc.q('[data-el="backlinks"]'),

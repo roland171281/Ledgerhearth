@@ -7,7 +7,7 @@ import { ensureMermaid, watchMermaidTheme } from './mermaid-config.js';
 import { ensurePreview, removePreview } from './mermaid-preview.js';
 
 export { getSelectedMermaidPreview, clearMermaidSelection, selectMermaidPreview, mermaidSourceForPreview } from './mermaid-selection.js';
-export { removeMermaidBlock } from './mermaid-preview.js';
+export { removeMermaidBlock, setMermaidSourceEditing } from './mermaid-preview.js';
 
 function codeText(pre) {
   const code = pre.querySelector('code') || pre;
@@ -87,7 +87,8 @@ export async function renderMermaidBlocks(root) {
     const preview = ensurePreview(pre);
     const selection = window.getSelection?.();
     const caretInPre = !!(selection?.rangeCount && pre.contains(selection.anchorNode));
-    if (caretInPre && pre.classList.contains('mermaid-source-collapsed')) {
+    const editable = pre.closest('.editor')?.getAttribute('contenteditable') !== 'false';
+    if (editable && caretInPre && pre.classList.contains('mermaid-source-collapsed')) {
       pre.classList.remove('mermaid-source-collapsed');
       pre.classList.add('mermaid-source-open');
       pre.contentEditable = 'true';

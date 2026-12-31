@@ -34,6 +34,8 @@
     'Pink': 'Pink',
     'zuletzt': 'last used',
     'Wiederherstellen': 'Restore',
+    'Bearbeiten': 'Edit',
+    'Sperren': 'Lock',
     'Zusammenführen': 'Merge',
     'Entfernen': 'Remove',
     'Erledigt': 'Done',

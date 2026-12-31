@@ -86,18 +86,23 @@ test('UI E2E: Project pages are read-only for viewers', async (t) => {
     await page.locator('[data-testid="project-row"]', { hasText: 'Geteilt' }).click();
     await page.locator('.pages-shell').waitFor();
     assert.equal(await page.locator('[data-testid="page-tab"]').count(), 2);
-    assert.equal(await page.locator('[data-testid="page-add"]').count(), 0);
+    assert.equal(await page.locator('[data-testid="page-add"]').isVisible(), false);
     assert.equal(await page.locator('[data-testid="page-delete"]').count(), 0);
     assert.equal(await page.locator('.page-tab-row[draggable="true"]').count(), 0);
     assert.equal(await page.locator('[data-testid="page-tab"][aria-describedby]').count(), 0);
+    assert.equal(await page.locator('[data-testid="project-description-edit-toggle"]').isVisible(), false);
     assert.equal(await page.locator('[data-testid="page-title"]').getAttribute('readonly'), '');
     assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'false');
-    assert.equal(await page.locator('.pages-editor .toolbar').isVisible(), false);
-    assert.equal(await page.locator('.pages-editor [data-editor-history="undo"]').isVisible(), false);
-    assert.equal(await page.locator('.pages-editor [data-editor-history="redo"]').isVisible(), false);
+    assert.equal(await page.locator('.pages-editor .toolbar').isVisible(), true);
+    assert.equal(await page.locator('.pages-editor .toolbar [data-menu="text"]').isVisible(), false);
+    assert.equal(await page.locator('.pages-editor .editor-history-controls').isVisible(), false);
+    assert.equal(await page.locator('.pages-editor .project-description-search-wrap input').isVisible(), true);
     assert.match(await page.locator('.pages-editor .editor').innerText(), /Nur lesen/);
     await page.locator('[data-testid="page-tab"]', { hasText: 'Links' }).click();
     await page.waitForFunction(() => /Zweite/.test(document.querySelector('.pages-editor .editor')?.innerText || ''));
+    await page.locator('[data-testid="page-title"]').focus();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-testid="project-overlay"]').waitFor({ state: 'detached' });
   });
 });
 
@@ -114,6 +119,8 @@ test('UI E2E: Editors can create project pages and edit the description', async 
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'Editor pages' }).click();
     await page.locator('[data-testid="project-description"]').waitFor();
+    assert.equal(await page.locator('[data-testid="project-description"] .editor').getAttribute('contenteditable'), 'false');
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     assert.equal(await page.locator('[data-testid="project-description"] .editor').getAttribute('contenteditable'), 'true');
     await page.locator('[data-testid="project-page-add"]').click();
     await page.locator('[data-testid="page-tab"]').waitFor();
@@ -140,6 +147,7 @@ test('UI E2E: Project page revision conflict can be reloaded or overwritten expl
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'Konflikt' }).click();
     await page.locator('.pages-shell').waitFor();
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     const editor = page.locator('.pages-editor .editor[contenteditable="true"]');
     await page.waitForFunction(() => /Start/.test(document.querySelector('.pages-editor .editor')?.innerText || ''));
 
@@ -149,6 +157,11 @@ test('UI E2E: Project page revision conflict can be reloaded or overwritten expl
     await page.keyboard.type(' lokal');
     await alice('PATCH', `/api/project-pages/${pageRec.id}`, { content: '<p>Server</p>' });
     await page.locator('[data-testid="page-conflict"]').waitFor({ timeout: 5000 });
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
+    assert.equal(await page.locator('[data-testid="project-description-edit-toggle"]').innerText(), 'Bearbeiten');
+    assert.equal(await page.locator('[data-testid="page-conflict"]').isVisible(), true,
+      'locking the editor does not hide conflict recovery for an unsaved draft');
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
 
     // Reload adopts the server version.
     await page.locator('[data-testid="page-conflict"] [data-act="reload"]').click();

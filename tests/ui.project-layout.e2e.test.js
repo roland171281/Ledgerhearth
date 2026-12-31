@@ -228,6 +228,7 @@ test('UI E2E: Project layout — short/empty description header toggle, single v
     assert.equal(await page.locator('[data-el="descToggle"]').getAttribute('aria-expanded'), 'false');
     await page.locator('[data-el="descToggle"]').click();
     await page.waitForFunction(() => !document.querySelector('[data-el="descCard"]')?.classList.contains('collapsed'));
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     await page.locator('[data-testid="project-quick-add"]').click();
     assert.equal(await page.locator('[data-el="descCard"]').evaluate((el) => el.classList.contains('collapsed')), false);
 

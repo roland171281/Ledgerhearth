@@ -112,6 +112,7 @@ export function installEditorInputHandlers(__ctx) {
   
     // Insert images (paste & drop)
     __ctx.ed.addEventListener('paste', async (e) => {
+      if (__ctx.readOnly) { e.preventDefault(); return; }
       const items = [...(e.clipboardData?.items || [])].filter((i) => i.type.startsWith('image/'));
       if (!items.length) {
         const rawText = e.clipboardData?.getData('text/plain') || '';
@@ -201,6 +202,7 @@ export function installEditorInputHandlers(__ctx) {
   
     // Native image drag is disabled; file drops still use the dashed target.
     __ctx.ed.addEventListener('dragover', (e) => {
+      if (__ctx.readOnly) { __ctx.ed.classList.remove('drop-active'); return; }
       e.preventDefault();
       const types = e.dataTransfer ? [...e.dataTransfer.types] : [];
       if (types.includes('Files')) __ctx.ed.classList.add('drop-active');
@@ -216,6 +218,7 @@ export function installEditorInputHandlers(__ctx) {
   
   
     __ctx.ed.addEventListener('drop', async (e) => {
+      if (__ctx.readOnly) { e.preventDefault(); __ctx.ed.classList.remove('drop-active'); return; }
       e.preventDefault();
       __ctx.ed.classList.remove('drop-active');
       __ctx.saveSel();

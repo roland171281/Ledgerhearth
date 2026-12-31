@@ -41,11 +41,12 @@ export function mountPageEditor(__ctx) {
       <div class="pages-shell">
         <nav class="pages-rail" aria-label="${__ctx.tr('Seiten')}">
           <div class="pages-rail-head">
-            ${__ctx.readOnly ? `<span class="pages-rail-title">${__ctx.tr('Seiten')}</span>` : `<button type="button" class="pages-add-head" data-el="add" data-testid="page-add" title="${__ctx.tr('Neue Seite')}" aria-label="${__ctx.tr('Neue Seite')}"><span class="pages-add-symbol" aria-hidden="true">＋</span><span class="pages-add-label">${__ctx.tr('Neue Seite')}</span></button>`}
+            <span class="pages-rail-title" data-el="titleLabel" ${__ctx.readOnly ? '' : 'hidden'}>${__ctx.tr('Seiten')}</span>
+            <button type="button" class="pages-add-head" data-el="add" data-testid="page-add" title="${__ctx.tr('Neue Seite')}" aria-label="${__ctx.tr('Neue Seite')}" ${__ctx.readOnly ? 'hidden' : ''}><span class="pages-add-symbol" aria-hidden="true">＋</span><span class="pages-add-label">${__ctx.tr('Neue Seite')}</span></button>
             <button type="button" class="pages-rail-toggle" data-el="railToggle" title="${__ctx.tr('Seitenleiste einklappen')}" aria-label="${__ctx.tr('Seitenleiste einklappen')}" aria-expanded="true">«</button>
           </div>
           <div class="pages-list" data-el="list" role="tablist" aria-orientation="vertical"></div>
-          ${__ctx.onReorder && !__ctx.readOnly ? `<div class="pages-order-announcement" data-el="orderStatus" role="status" aria-live="polite"></div>` : ''}
+          ${__ctx.onReorder ? `<div class="pages-order-announcement" data-el="orderStatus" role="status" aria-live="polite"></div>` : ''}
         </nav>
         <div class="pages-content" data-el="panel" role="tabpanel">
           <input class="pages-title" data-el="title" data-testid="page-title" aria-label="${__ctx.tr('Seitentitel')}" autocomplete="off" spellcheck="false" ${__ctx.readOnly ? 'readonly' : ''} />
@@ -75,7 +76,7 @@ export function mountPageEditor(__ctx) {
     __ctx.editorHost = __ctx.host.querySelector('[data-el="editor"]');
   
   
-    __ctx.addBtn = __ctx.host.querySelector('[data-el="add"]');
+    __ctx.addBtn = __ctx.host.querySelector('[data-el="add"]'); __ctx.titleLabel = __ctx.host.querySelector('[data-el="titleLabel"]');
 
     __ctx.orderStatusEl = __ctx.host.querySelector('[data-el="orderStatus"]');
   
@@ -95,20 +96,19 @@ export function mountPageEditor(__ctx) {
   
   
   
-    if (!__ctx.readOnly) {
-      __ctx.titleInput.addEventListener('input', () => {
-        const p = __ctx.current();
-        if (!p) return;
-        p.title = __ctx.titleInput.value;
-        __ctx.schedule(p.id, { title: p.title });
-        __ctx.renderList();
-        __ctx.emitLocal();
-      });
-      __ctx.titleInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); __ctx.titleInput.blur(); }
-        if (e.key === 'Escape') { e.stopPropagation(); __ctx.titleInput.blur(); }
-      });
-    }
+    __ctx.titleInput.addEventListener('input', () => {
+      if (__ctx.readOnly) return;
+      const p = __ctx.current();
+      if (!p) return;
+      p.title = __ctx.titleInput.value;
+      __ctx.schedule(p.id, { title: p.title });
+      __ctx.renderList();
+      __ctx.emitLocal();
+    });
+    __ctx.titleInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); __ctx.titleInput.blur(); }
+      if (e.key === 'Escape' && !__ctx.readOnly) { e.stopPropagation(); __ctx.titleInput.blur(); }
+    });
   
   
   
@@ -279,6 +279,7 @@ export function mountPageEditor(__ctx) {
         getLinkContext: __ctx.getLinkContext ? () => __ctx.getLinkContext(__ctx.currentId) : null,
         onInternalLink: __ctx.onInternalLink,
         readOnly: __ctx.readOnly,
+        keepToolbarReadOnly: __ctx.keepToolbarReadOnly,
       },
     );
   

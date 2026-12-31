@@ -56,6 +56,7 @@ function ensureEditableAround(preview) {
 function setPreviewSourceOpen(preview, open) {
   const pre = mermaidSourceForPreview(preview);
   const root = preview.closest('.editor') || document.body;
+  if (open && root.getAttribute('contenteditable') === 'false') return;
   root.querySelectorAll('.code-bar').forEach((bar) => { bar.hidden = true; });
   if (pre) {
     pre.classList.toggle('mermaid-source-open', open);
@@ -68,7 +69,7 @@ function setPreviewSourceOpen(preview, open) {
   const sourceButton = preview.querySelector('.mermaid-preview-source');
   const diagramButton = preview.querySelector('.mermaid-preview-diagram');
   if (sourceButton) {
-    sourceButton.hidden = open;
+    sourceButton.hidden = open || root.getAttribute('contenteditable') === 'false';
     sourceButton.setAttribute('aria-expanded', String(open));
   }
   if (diagramButton) {
@@ -103,6 +104,7 @@ function wirePreview(preview) {
       return;
     }
     if (event.target.closest('.mermaid-preview-body')) {
+      if (preview.closest('.editor')?.getAttribute('contenteditable') === 'false') return;
       selectMermaidPreview(preview);
       event.preventDefault();
       event.stopPropagation();
@@ -128,7 +130,7 @@ function syncPreview(pre, preview, sourceOpen) {
   const sourceButton = preview.querySelector('.mermaid-preview-source');
   const diagramButton = preview.querySelector('.mermaid-preview-diagram');
   if (sourceButton) {
-    sourceButton.hidden = sourceOpen;
+    sourceButton.hidden = sourceOpen || pre.closest('.editor')?.getAttribute('contenteditable') === 'false';
     sourceButton.setAttribute('aria-expanded', String(sourceOpen));
   }
   if (diagramButton) {
@@ -139,6 +141,15 @@ function syncPreview(pre, preview, sourceOpen) {
     sourceButton.hidden = false;
     sourceButton.textContent = sourceOpen ? 'Diagramm' : 'Quelltext';
   }
+}
+
+/** Enables the Mermaid source toggle only while the containing editor is editable. */
+export function setMermaidSourceEditing(root, enabled) {
+  root?.querySelectorAll('.mermaid-preview').forEach((preview) => {
+    if (!enabled && preview.classList.contains('source-open')) setPreviewSourceOpen(preview, false);
+    const sourceButton = preview.querySelector('.mermaid-preview-source');
+    if (sourceButton) sourceButton.hidden = !enabled || preview.classList.contains('source-open');
+  });
 }
 
 function ensurePreview(pre) {

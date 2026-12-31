@@ -57,7 +57,7 @@ export function installPageOrderActions(__ctx) {
   }
 
   function beginKeyboardReorder(pageId) {
-    if (__ctx.reorderPending || __ctx.collectionMutationPending || __ctx.keyboardReorderId) return;
+    if (__ctx.readOnly || __ctx.reorderPending || __ctx.collectionMutationPending || __ctx.keyboardReorderId) return;
     __ctx.keyboardReorderId = pageId;
     __ctx.reorderBaselineIds = orderIds();
     announce('Seite ausgewählt. Mit Pfeiltasten verschieben, Leertaste oder Eingabetaste speichern, Escape bricht ab.');

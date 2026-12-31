@@ -103,6 +103,15 @@ body:not(.dark):not([data-theme="contrast"]) .project-tasks > .day-card-head {
   width: 28px; height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   border: none; border-radius: 7px; background: none; color: var(--muted); cursor: pointer;
 }
+.project-desc-edit {
+  height: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 0 9px; border: 1px solid color-mix(in srgb, var(--dc-notes-accent) 42%, var(--dc-notes-border)); border-radius: 6px;
+  background: color-mix(in srgb, var(--dc-notes-accent) 13%, var(--dc-notes-head)); color: var(--text);
+  font: inherit; font-size: calc(11px * var(--font-scale)); font-weight: 600; cursor: pointer;
+}
+.project-desc-edit:hover { background: color-mix(in srgb, var(--dc-notes-accent) 21%, var(--dc-notes-head)); }
+.project-desc-edit .ui-icon { width: 13px; height: 13px; }
+.project-desc-edit[hidden] { display: none; }
 .project-desc-max:hover { background: color-mix(in srgb, var(--dc-notes-accent) 14%, transparent); color: var(--text); }
 .project-desc-max .ui-icon { width: 15px; height: 15px; }
 .project-desc-caret { color: var(--muted); transition: transform .15s ease; font-size: calc(13px * var(--font-scale)); }
@@ -222,6 +231,7 @@ body:not(.dark):not([data-theme="contrast"]) .project-tasks > .day-card-head {
   font-size: calc(12px * var(--font-scale)); text-align: left; cursor: pointer;
 }
 .pages-add-head:hover { background: var(--hover); color: var(--dc-notes-accent); }
+.pages-add-head[hidden], .pages-rail-title[hidden] { display: none; }
 .pages-add-symbol { font-size: calc(16px * var(--font-scale)); line-height: 1; }
 .pages-list {
   display: flex; flex-direction: column; gap: 0; min-width: 0;

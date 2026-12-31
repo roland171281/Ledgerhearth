@@ -141,6 +141,7 @@ export function installEditorSelectionAndHistory(__ctx) {
   
     // Checklist: clicking an item toggles it
     __ctx.ed.addEventListener('click', (e) => {
+      if (__ctx.readOnly) return;
       const li = e.target.closest('li');
       if (li && li.parentElement.classList.contains('checklist')) {
         __ctx.ensureHistoryBase();

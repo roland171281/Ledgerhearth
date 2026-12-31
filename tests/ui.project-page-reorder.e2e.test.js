@@ -18,6 +18,7 @@ async function openProject(page, baseUrl, name) {
   await page.locator('[data-testid="nav-projects"]').click();
   await page.locator('[data-testid="project-row"]', { hasText: name }).click();
   await page.locator('.pages-shell').waitFor();
+  await page.locator('[data-testid="project-description-edit-toggle"]').click();
 }
 
 async function visiblePageIds(page) {
