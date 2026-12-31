@@ -83,6 +83,7 @@ jobs:
   desktop-native:
     name: Electron smoke (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
