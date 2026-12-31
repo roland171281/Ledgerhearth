@@ -32,12 +32,39 @@ export function mountProjectDescriptionSearch({
     q: options.query, types: options.types, projectId: options.projectId,
     limit: options.limit, offset: options.offset, signal: options.signal,
   }), 180);
-  const state = { query: initialQuery.trim(), matches: [], total: 0, loadingMore: false };
+  const state = { query: initialQuery.trim(), matches: [], total: 0, loadingMore: false, open: Boolean(initialQuery.trim()) };
   const deps = { controller, getProjectId, types, selectResult, tr, input, results, onQueryChange, state };
   input.addEventListener('input', () => search(deps, input.value));
-  input.addEventListener('keydown', (event) => handleSearchKey(event, input, results, deps));
+  input.addEventListener('focus', () => {
+    if (state.suppressNextFocusOpen) {
+      state.suppressNextFocusOpen = false;
+      return;
+    }
+    if (!state.query) return;
+    state.open = true;
+    renderResults(deps);
+  });
+  input.addEventListener('click', () => {
+    if (!state.query || state.open) return;
+    state.open = true;
+    renderResults(deps);
+  });
+  const handleKeydown = (event) => {
+    if (field.contains(event.target)) handleSearchKey(event, input, results, deps);
+  };
+  document.addEventListener('keydown', handleKeydown, true);
+  const closeOutside = (event) => {
+    if (field.contains(event.target) || !state.open) return;
+    state.open = false;
+    renderResults(deps);
+  };
+  document.addEventListener('pointerdown', closeOutside, true);
   if (input.value) search(deps, input.value);
-  return () => controller.cancel();
+  return () => {
+    controller.cancel();
+    document.removeEventListener('keydown', handleKeydown, true);
+    document.removeEventListener('pointerdown', closeOutside, true);
+  };
 }
 
 function createSearchElements(tr, iconSvg) {
@@ -73,6 +100,7 @@ function createSearchElements(tr, iconSvg) {
 function search(deps, query) {
   const state = deps.state;
   state.query = query.trim();
+  state.open = Boolean(state.query);
   state.matches = [];
   state.total = 0;
   state.loadingMore = false;
@@ -132,7 +160,7 @@ function requestResults(deps, append) {
 function renderResults(deps, status = '') {
   const { results: root, input, state, tr, selectResult } = deps;
   root.replaceChildren();
-  if (!state.query) {
+  if (!state.query || !state.open) {
     root.hidden = true;
     input.setAttribute('aria-expanded', 'false');
     return;
@@ -191,14 +219,23 @@ function appendSearchResult(groups, root, match, tr, selectResult) {
 
 function handleSearchKey(event, input, results, deps) {
   const first = results.querySelector('.project-description-search-result');
-  if (event.key === 'Escape' && input.value) {
+  if (event.key === 'Escape' && (deps.state.open || input.value)) {
     event.preventDefault();
-    input.value = '';
-    search(deps, '');
-  } else if (event.key === 'ArrowDown' && first) {
+    event.stopPropagation();
+    const shouldRefocus = document.activeElement !== input;
+    if (deps.state.open) {
+      deps.state.open = false;
+      renderResults(deps);
+    } else {
+      input.value = '';
+      search(deps, '');
+    }
+    if (shouldRefocus) deps.state.suppressNextFocusOpen = true;
+    input.focus();
+  } else if (event.target === input && event.key === 'ArrowDown' && first && deps.state.open) {
     event.preventDefault();
     first.focus();
-  } else if (event.key === 'Enter' && first) {
+  } else if (event.target === input && event.key === 'Enter' && first && deps.state.open) {
     event.preventDefault();
     first.click();
   }

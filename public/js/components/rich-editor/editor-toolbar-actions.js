@@ -60,6 +60,10 @@ export function installEditorToolbarActions(__ctx) {
       __ctx.codeBarEl.addEventListener('mousedown', (e) => e.preventDefault());
       __ctx.codeBarEl.addEventListener('click', (e) => {
         if (__ctx.readOnly) return;
+        if (e.target.closest('.code-exit-btn')) {
+          __ctx.exitCodeBlock?.(__ctx.codeContext?.pre);
+          return;
+        }
         const opt = e.target.closest('.code-lang-opt');
         if (opt) { __ctx.chooseCodeLanguage(opt.dataset.codeLang || ''); return; }
         const btn = e.target.closest('.code-lang-btn');

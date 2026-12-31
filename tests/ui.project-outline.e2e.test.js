@@ -20,7 +20,7 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
   await alice('POST', `/api/projects/${fewPages.id}/pages`, { title: 'Seite Zwei', content: '<p>Weiter.</p>' });
   const paged = (await alice('POST', '/api/projects', { name: 'Gliederung Seiten' })).data;
   await alice('POST', `/api/projects/${paged.id}/pages`, {
-    title: 'Mit Gliederung', content: `<h1>Planung</h1>${paragraphs}<h2>Termin</h2><h3>Details</h3>`,
+    title: 'Mit Gliederung', content: `<h1>Planung</h1>${paragraphs}<h2>Termin</h2><h3>Details</h3><pre><code class="language-python">import os</code></pre>`,
   });
   await alice('POST', `/api/projects/${paged.id}/pages`, { title: 'Ohne Gliederung', content: '<p>Nur Text</p>' });
   for (let index = 3; index <= 53; index++) {
@@ -44,6 +44,34 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     assert.equal(await page.locator('.project-description-search-group').count(), 1);
     assert.equal(await descriptionSearch.getAttribute('aria-expanded'), 'true');
     assert.match(await page.locator('.project-description-search-group').first().innerText(), /Beschreibung/);
+    await descriptionSearch.evaluate((input) => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    assert.equal(await page.locator('[data-testid="description-search-results"]').isVisible(), false);
+    assert.equal(await descriptionSearch.evaluate((input) => document.activeElement === input), true,
+      'a non-focusable outside target can close results without blurring the field');
+    await descriptionSearch.click();
+    assert.equal(await page.locator('[data-testid="description-search-results"]').isVisible(), true,
+      'clicking an already focused search field reopens existing results');
+    await descriptionSearch.press('ArrowDown');
+    assert.equal(await page.locator('[data-testid="description-search-result"]').evaluate((button) => document.activeElement === button), true,
+      'ArrowDown focuses the first search result');
+    assert.equal(await page.locator('[data-testid="description-search-result"]').evaluate((button) =>
+      button.closest('.project-description-search-wrap') !== null), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('[data-testid="description-search-results"]').isVisible(), false,
+      'Escape from a focused result closes the result panel');
+    assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true,
+      'Escape from a result does not close the project');
+    assert.equal(await descriptionSearch.evaluate((input) => document.activeElement === input), true,
+      'Escape from a result returns focus to the search field');
+    await descriptionSearch.fill('Ziel');
+    await page.locator('[data-testid="description-search-result"]').waitFor();
+    await page.locator('.project-desc-body .editor').click({ position: { x: 20, y: 80 } });
+    assert.equal(await page.locator('[data-testid="description-search-results"]').isVisible(), false,
+      'clicking outside the inline search closes its result menu');
+    assert.equal(await descriptionSearch.inputValue(), 'Ziel', 'outside click preserves the search text');
+    await descriptionSearch.focus();
+    assert.equal(await page.locator('[data-testid="description-search-results"]').isVisible(), true,
+      'focusing the search field reopens existing results');
     await descriptionSearch.press('ArrowDown');
     assert.equal(await page.locator('[data-testid="description-search-result"]').evaluate((button) => document.activeElement === button), true);
     await page.keyboard.press('Enter');
@@ -52,6 +80,8 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     await page.getByText('Keine Inhaltstreffer gefunden.').waitFor();
     await descriptionSearch.press('Escape');
     assert.equal(await descriptionSearch.getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true,
+      'Escape closes the search results without closing the project');
     const hierarchy = await singleItems.evaluateAll((items) => items.map((item) => {
       const style = getComputedStyle(item);
       return { size: parseFloat(style.fontSize), margin: parseFloat(style.marginLeft), padding: parseFloat(style.paddingLeft) };
@@ -98,6 +128,20 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     const pageOutline = rail.locator('.project-outline');
     await pageOutline.waitFor({ state: 'visible' });
     assert.deepEqual(await rail.locator('[data-testid="project-outline-item"]').allTextContents(), ['Planung', 'Termin', 'Details']);
+    const projectCode = page.locator('.pages-editor .editor pre');
+    await projectCode.click({ position: { x: 120, y: 20 } });
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    assert.equal(await projectCode.evaluate((pre) => pre.contains(window.getSelection()?.anchorNode)), true,
+      'Enter adds a blank line inside the Python block');
+    assert.equal(await page.locator('.pages-editor .editor pre + p').count(), 0);
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.locator('.pages-editor .editor pre + p').count(), 1,
+      'ArrowDown creates a paragraph below the final blank code line');
+    assert.equal(await page.locator('.pages-editor .editor').evaluate((editor) => {
+      const selection = window.getSelection();
+      return editor.querySelector('pre + p')?.contains(selection?.anchorNode);
+    }), true, 'ArrowDown places the caret in the paragraph after the Python block');
     const pageSearch = page.locator('.pages-editor .project-description-search input');
     await pageSearch.fill('Termin');
     await page.locator('[data-testid="description-search-result"]').waitFor();
@@ -116,6 +160,11 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     assert.equal(await page.locator('[data-testid="description-search-result"]').nth(50)
       .evaluate((button) => document.activeElement === button), true);
     assert.ok(await page.locator('.project-description-search-group').count() > 50);
+    const secondPageResult = page.locator('.project-description-search-result[data-page-id]').nth(1);
+    const secondPageId = await secondPageResult.getAttribute('data-page-id');
+    await secondPageResult.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction((id) => document.querySelector(`.page-tab-row.active[data-page-id="${id}"]`), secondPageId);
     const pageThreeGroup = page.locator('.project-description-search-group').filter({
       has: page.locator('.project-description-search-page', { hasText: /^Seite 3$/ }),
     });

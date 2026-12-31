@@ -148,6 +148,13 @@ body.dark .rich-editor-root {
   background:color-mix(in srgb, var(--accent) 16%, transparent);
   color:var(--accent);
 }
+.code-bar .code-exit-btn {
+  display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 8px;
+  font:inherit; font-size:calc(12px * var(--font-scale)); color:var(--muted);
+  background:transparent; border:0; border-radius:6px; cursor:pointer; white-space:nowrap;
+}
+.code-bar .code-exit-btn[hidden] { display:none; }
+.code-bar .code-exit-btn:hover { background:color-mix(in srgb, var(--accent) 16%, transparent); color:var(--accent); }
 .code-bar .code-lang-btn .chev { opacity:.7; flex:0 0 auto; }
 .code-lang-menu {
   position:fixed; z-index:670;

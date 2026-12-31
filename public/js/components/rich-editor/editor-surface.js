@@ -81,6 +81,7 @@ export function initializeEditorSurface(__ctx) {
         <button type="button" class="code-lang-btn" aria-haspopup="menu" aria-expanded="false" title="${__ctx.tr('Sprache des Code-Blocks')}">
           <span class="code-lang-value">${__ctx.tr('Klartext')}</span>${__ctx.chevron}
         </button>
+        <button type="button" class="code-exit-btn" aria-label="${__ctx.tr('Text darunter')}" title="${__ctx.tr('Codeblock verlassen (Strg/Cmd+Enter)')}">↵ ${__ctx.tr('Text darunter')}</button>
         <div class="code-lang-menu" role="menu" hidden></div>
       </div>
       <div class="table-picker" hidden>

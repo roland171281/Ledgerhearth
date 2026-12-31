@@ -79,7 +79,7 @@ function createEditorRuntime(wrap, getHtml, setHtml, {
   Object.assign(__ctx, installEditorTableResizing(__ctx));
   installMermaidClipboard(__ctx);
   installMermaidKeyboard(__ctx);
-  installCodeKeyboard(__ctx);
+  Object.assign(__ctx, installCodeKeyboard(__ctx));
   installEditorCommandAndPopupState(__ctx);
   installEditorToolbarActions(__ctx);
   installEditorKeyboardInteractions(__ctx);
