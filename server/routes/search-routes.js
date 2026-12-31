@@ -27,7 +27,7 @@ function createSearchRoutes({ store }) {
       return true;
     }
     const limit = parseBoundedInteger(url.searchParams.get('limit'), 20, 1, 50);
-    const offset = parseBoundedInteger(url.searchParams.get('offset'), 0, 0, 1000);
+    const offset = parseBoundedInteger(url.searchParams.get('offset'), 0, 0, 100000);
     if (limit === null || offset === null) {
       sendError(res, 400, ERROR_CODES.VALIDATION_ERROR, 'Ungültiger Suchbereich');
       return true;

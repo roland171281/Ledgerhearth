@@ -244,7 +244,7 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
   });
 });
 
-test('UI E2E: Projects — header, search, quick-create and description maximize', async (t) => {
+test('UI E2E: Projects — header, search, empty project window and description maximize', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
@@ -256,22 +256,33 @@ test('UI E2E: Projects — header, search, quick-create and description maximize
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="projects-view"]').waitFor();
 
-    // Full-width project header with create bar and search.
+    // The header opens a new, empty project window; search remains below it.
     assert.match((await page.locator('.list-bar-projects h1').textContent()) || '', /PROJEKTE/);
-    await page.locator('[data-testid="project-create-name"]').fill('Umzug');
-    await page.locator('[data-testid="project-create-submit"]').click();
-    await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).waitFor();
-    await page.locator('[data-testid="projects-search"]').fill('Umz');
+    assert.equal((await page.locator('[data-testid="project-create-open"]').textContent()).trim(), 'Projekt hinzufügen');
+    await page.locator('[data-testid="projects-search"]').fill('Zwei');
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="project-row"]').length === 1);
-    assert.match(await page.locator('[data-testid="project-row"]').textContent(), /Umzug/);
+    assert.match(await page.locator('[data-testid="project-row"]').textContent(), /Zweites/);
     await page.locator('[data-testid="projects-search"]').fill('');
+    await page.locator('[data-testid="project-create-open"]').click();
+    await page.locator('[data-testid="project-overlay"]').waitFor();
+    assert.equal(await page.locator('[data-testid="project-title"]').inputValue(), 'Neues Projekt');
+    assert.equal(await page.locator('[data-testid="project-title"]').evaluate((el) => el.selectionStart === 0 && el.selectionEnd === el.value.length), true);
+    assert.equal(await page.locator('[data-el="taskCount"]').count(), 0);
+    await page.locator('[data-testid="project-title"]').fill('Umzug');
+    await page.locator('[data-testid="project-title"]').press('Enter');
+    await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).waitFor();
 
     // Project window: task-style title pill, collapsible and maximizable description.
-    await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).click();
-    await page.locator('[data-testid="project-overlay"]').waitFor();
     assert.equal((await page.locator('.project-title-pill .field-label').textContent()).trim(), 'Titel');
 
     // Owner can share the project by username and role.
+    await page.locator('.project-more summary').click();
+    await page.locator('[data-testid="project-share"]').click();
+    await page.locator('.project-share-box').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.project-share-backdrop').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true);
+    assert.equal(await page.locator('.project-more summary').evaluate((button) => document.activeElement === button), true);
     await page.locator('.project-more summary').click();
     await page.locator('[data-testid="project-share"]').click();
     await page.locator('.project-share-box').waitFor();
@@ -282,6 +293,20 @@ test('UI E2E: Projects — header, search, quick-create and description maximize
     await page.locator('.project-share-row', { hasText: 'Bob' }).waitFor();
     const sharedProject = (await alice('GET', '/api/projects')).data.projects.find((p) => p.name === 'Umzug');
     assert.ok(sharedProject.members.some((m) => m.username === 'bob' && m.role === 'editor'));
+    await page.locator('.project-share-box .c-no').click();
+    await page.locator('[data-el="membersPanel"]').click();
+    await page.locator('.project-share-box').waitFor();
+    await page.locator('.project-share-row', { hasText: 'Bob' }).locator('select').selectOption('viewer');
+    await page.waitForFunction(() => document.querySelector('.project-members-host [data-el="membersPanel"] .project-member-chip[title="Bob (Viewer)"]'));
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('Escape');
+    await page.locator('.project-share-backdrop').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true);
+    assert.equal(await page.locator('[data-el="membersPanel"]').evaluate((panel) => document.activeElement === panel), true);
+    await page.locator('[data-el="membersPanel"]').click();
+    await page.locator('.project-share-box').waitFor();
+    await page.locator('.project-share-row', { hasText: 'Bob' }).locator('select').selectOption('editor');
+    await page.waitForFunction(() => document.querySelector('.project-members-host [data-el="membersPanel"] .project-member-chip[title="Bob (Editor)"]'));
     await page.locator('.project-share-box .c-no').click();
 
     await page.locator('[data-el="descToggle"]').click();
@@ -304,7 +329,10 @@ test('UI E2E: Projects — header, search, quick-create and description maximize
     assert.equal((await kartons.locator('.project-task-owner-name').textContent()).trim(), 'Alice');
     assert.equal(await page.locator('.project-mini-task .project-chip').count(), 0);
     assert.match((await page.locator('.project-meta').textContent()) || '', /0 von 1 erledigt/);
-    assert.equal(await page.locator('[data-testid="project-complete"]').isDisabled(), true);
+    const projectStatus = page.locator('[data-testid="project-complete"]');
+    assert.equal(await projectStatus.isDisabled(), true);
+    assert.equal((await projectStatus.textContent()).trim(), '✓Open');
+    assert.equal(await projectStatus.evaluate((element) => getComputedStyle(element).opacity), '0.45');
 
     // Shared projects expose an explicit task-owner transfer (no assigned_to).
     await kartons.locator('.t').click();

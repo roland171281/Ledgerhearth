@@ -1,20 +1,19 @@
 'use strict';
 
 /**
- * Architektur-Guardrails (ohne neue Dependencies):
- * - Dateigrößen-Ratchet: Legacy-Monolithen dürfen nur schrumpfen, neue Dateien
- *   halten die harten Grenzen je Dateityp ein.
- * - ESM-Importgraph: azyklisch, alle Frontend-Module erreichbar und statisch
- *   als JavaScript ausgeliefert.
- * - CSS-Layer: jede Regel liegt in ihrem @layer, kein Layer wird nach dem
- *   Schließen wieder geöffnet; bekannte Altlasten stehen in der Baseline.
- * - Neue Dateien brauchen Modulkopf und JSDoc vor exportierten Funktionen.
+ * Architecture guardrails with parser-backed source documentation checks:
+ * - File-size ratchet and hard limits by source type.
+ * - No new generic sequential fragment names outside reviewed exceptions.
+ * - Acyclic, reachable frontend imports and correct static module delivery.
+ * - CSS layer boundaries and header/JSDoc checks for new source files.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const { hasModuleHeader, exportedFunctionsWithoutJsDoc } = require('../scripts/source-documentation-checks');
+const { countJavaScriptLines, countCssLines } = require('../scripts/comment-aware-line-count');
 
 const { startTestServer } = require('./helpers/test-server');
 
@@ -35,9 +34,15 @@ function read(rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
 }
 
-function lineCount(text) {
-  const parts = text.split(/\r?\n/);
-  return text.endsWith('\n') ? parts.length - 1 : parts.length;
+function lineCount(rel, source) {
+  return rel.endsWith('.css') ? countCssLines(source) : countJavaScriptLines(source);
+}
+
+function hasGenericFragmentName(rel) {
+  const name = path.posix.basename(rel);
+  return /(?:^|-)(?:fn|init)-\d+(?:-main)?\.(?:js|css)$/.test(name)
+    || /(?:^|-)(?:part|themes|definitions)-[a-z]\.(?:js|css)$/.test(name)
+    || /(?:^|-)(?:utils|tool-cases)-\d+\.(?:js|css)$/.test(name);
 }
 
 function listSourceFiles(dir = '') {
@@ -64,32 +69,6 @@ function hardLimit(rel) {
   if (rel.endsWith('.css')) return 400;
   return 300;
 }
-
-function hasModuleHeader(rel) {
-  const lines = read(rel).split(/\r?\n/);
-  let i = 0;
-  while (i < lines.length && lines[i].trim() === '') i += 1;
-  const first = lines[i]?.trim() ?? '';
-  if (rel.endsWith('.js') && (first === "'use strict';" || first === '"use strict";')) {
-    i += 1;
-    while (i < lines.length && lines[i].trim() === '') i += 1;
-  }
-  const head = (lines[i] ?? '').trimStart();
-  return head.startsWith('//') || head.startsWith('/*');
-}
-
-function exportedFnsWithoutJsDoc(rel) {
-  const src = read(rel);
-  const re = /^export\s+(?:async\s+)?function\s+([A-Za-z0-9_$]+)/gm;
-  const missing = [];
-  let match;
-  while ((match = re.exec(src))) {
-    const before = src.slice(0, match.index).trimEnd();
-    if (!before.endsWith('*/')) missing.push(match[1]);
-  }
-  return missing;
-}
-
 
 function httpGet(url) {
   return new Promise((resolve, reject) => {
@@ -172,7 +151,7 @@ function extractFrontendImports(rel) {
 }
 
 test('Architecture: Dateigrößen halten Ratchet und harte Grenzen ein', () => {
-  const actual = new Map(listSourceFiles().map((rel) => [rel, lineCount(read(rel))]));
+  const actual = new Map(listSourceFiles().map((rel) => [rel, lineCount(rel, read(rel))]));
   const failures = [];
 
   for (const [rel, expected] of Object.entries(baseline.maxLines)) {
@@ -202,16 +181,32 @@ test('Architecture: Dateigrößen halten Ratchet und harte Grenzen ein', () => {
   assert.deepEqual(failures, [], failures.join('\n'));
 });
 
+test('Architecture: generische Fragmentnamen bleiben auf Bestandsausnahmen beschränkt', () => {
+  const actual = listSourceFiles().filter(hasGenericFragmentName).sort();
+  const allowed = [...baseline.genericNameExceptions].sort();
+  assert.deepEqual(actual, allowed, 'Neue generische Fragmentnamen oder veraltete Ausnahmen gefunden.');
+});
+
+test('Architecture: Namensschutz erlaubt fachliche Nummern und erkennt generische Fragmente', () => {
+  for (const name of ['fn-07.js', 'panel-init-08.js', 'part-b.js', 'utils-2.js', 'themes-c.css', 'definitions-e.js', 'tool-cases-4.js']) {
+    assert.equal(hasGenericFragmentName(name), true, `${name} muss als generisch erkannt werden`);
+  }
+  for (const name of ['migration-024.js', 'protocol-v2.js', 'project-page-order.js']) {
+    assert.equal(hasGenericFragmentName(name), false, `${name} darf nicht als generisch gelten`);
+  }
+});
+
 test('Architecture: neue Dateien haben Modulkopf und JSDoc für Exporte', () => {
   const existing = new Set(baseline.existingFiles);
   const failures = [];
   for (const rel of listSourceFiles()) {
     if (existing.has(rel)) continue;
-    if (!hasModuleHeader(rel)) {
+    const source = read(rel);
+    if (!hasModuleHeader(source, path.extname(rel))) {
       failures.push(`${rel}: Modulkopf fehlt (kurzer Kommentar am Dateianfang).`);
     }
     if (rel.endsWith('.js')) {
-      const missing = exportedFnsWithoutJsDoc(rel);
+      const missing = exportedFunctionsWithoutJsDoc(source);
       if (missing.length > 0) {
         failures.push(`${rel}: JSDoc fehlt vor exportierter Funktion: ${missing.join(', ')}.`);
       }

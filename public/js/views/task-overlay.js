@@ -12,13 +12,14 @@ import { askConfirm } from '../components/modals.js';
 import { startCommentEdit } from '../components/comment-edit.js';
 import { consumeSuppressClick, setSuppressNextClick } from '../components/drag-state.js';
 import { createFieldSelect } from '../components/field-select.js';
-import { installTaskFn01 } from './task-overlay/task-fn-01.js';
-import { installTaskFn02 } from './task-overlay/task-fn-02.js';
-import { installTaskFn03 } from './task-overlay/task-fn-03.js';
-import { installTaskFn04 } from './task-overlay/task-fn-04.js';
-import { installTaskFn05 } from './task-overlay/task-fn-05.js';
-import { installTaskFn06 } from './task-overlay/task-fn-06.js';
-import { runTaskInit01 } from './task-overlay/task-init-01.js';
+import { installTaskOverlayLifecycle } from './task-overlay/task-overlay-lifecycle.js';
+import { installTaskOverlayBuilder } from './task-overlay/task-overlay-builder.js';
+import { installTaskSubtaskReordering } from './task-overlay/task-subtask-reordering.js';
+import { installTaskOverlaySync } from './task-overlay/task-overlay-sync.js';
+import { installTaskContentAndComments } from './task-overlay/task-content-and-comments.js';
+import { installTaskHistoryView } from './task-overlay/task-history-view.js';
+import { installTaskTrashModal } from './task-overlay/task-trash-modal.js';
+import { initializeTaskOverlayState } from './task-overlay/task-overlay-initial-state.js';
 import { registerOverlayFactory } from '../core/overlay-stack.js';
 
 /** Factory createTaskOverlay (decomposed into ./task-overlay). */
@@ -71,18 +72,37 @@ export function createTaskOverlay(deps) {
     setSuppressNextClick,
     createFieldSelect,
   };
-  for (const install of [installTaskFn01, installTaskFn02, installTaskFn03, installTaskFn04, installTaskFn05, installTaskFn06]) Object.assign(__ctx, install(__ctx));
-  runTaskInit01(__ctx);
+  const installers = [
+    installTaskOverlayLifecycle,
+    installTaskOverlayBuilder,
+    installTaskSubtaskReordering,
+    installTaskOverlaySync,
+    installTaskContentAndComments,
+    installTaskHistoryView,
+    installTaskTrashModal,
+  ];
+  for (const install of installers) Object.assign(__ctx, install(__ctx));
+  initializeTaskOverlayState(__ctx);
 
+  function getOverlay() { return __ctx.overlay; }
+  function setOverlay(next) { __ctx.overlay = next; }
+
+  function addSubtaskToCurrent() {
+    if (!__ctx.overlay) return false;
+    const t = __ctx.getTask(__ctx.overlay.id);
+    if (!t) return false;
+    __ctx.addSubtask(t);
+    return true;
+  }
 
   const overlayApi = {
     openTask: __ctx.openTask,
     closeOverlay: __ctx.closeOverlay,
     renderOverlay: __ctx.renderOverlay,
-    getOverlay: __ctx.getOverlay,
-    setOverlay: __ctx.setOverlay,
+    getOverlay,
+    setOverlay,
     openTrashModal: __ctx.openTrashModal,
-    addSubtaskToCurrent: __ctx.addSubtaskToCurrent,
+    addSubtaskToCurrent,
     getRoot: () => __ctx.overlayDom?.root || null,
     isOpen: () => !!__ctx.overlay,
     flush: () => __ctx.flushMutations(),

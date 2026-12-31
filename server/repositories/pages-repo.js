@@ -1,8 +1,8 @@
 'use strict';
 
-const { installPagesRepoFn01 } = require('./pages-repo/pages-repo-fn-01.js');
-const { installPagesRepoFn02 } = require('./pages-repo/pages-repo-fn-02.js');
-const { runPagesRepoInit01 } = require('./pages-repo/pages-repo-init-01.js');
+const { installPageReadsAndCreate } = require('./pages-repo/pages-repo-read-and-create.js');
+const { installPageMutations } = require('./pages-repo/pages-repo-mutations.js');
+const { configurePagesRepoContext } = require('./pages-repo/pages-repo-setup.js');
 
 const { ERROR_CODES, HttpError } = require('../errors');
 const { uid } = require('../domain');
@@ -130,8 +130,10 @@ function createPagesRepo(db, {
     pickExpectedRevision,
     htmlToDoc,
   };
-  for (const install of [installPagesRepoFn01, installPagesRepoFn02]) Object.assign(__ctx, install(__ctx));
-  runPagesRepoInit01(__ctx);
+  for (const install of [installPageReadsAndCreate, installPageMutations]) {
+    Object.assign(__ctx, install(__ctx));
+  }
+  configurePagesRepoContext(__ctx);
 
 
   return {

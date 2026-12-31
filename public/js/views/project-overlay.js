@@ -14,13 +14,16 @@ import { sortTasks } from '../core/sort.js';
 import { startCommentEdit } from '../components/comment-edit.js';
 import { buildTextDiffEl } from '../core/history-diff.js';
 import { dueBadge } from '../components/due-badge.js';
-import { installOverlayFn01 } from './project-overlay/overlay-fn-01.js';
-import { installOverlayFn02 } from './project-overlay/overlay-fn-02.js';
-import { installOverlayFn03 } from './project-overlay/overlay-fn-03.js';
-import { installOverlayFn04 } from './project-overlay/overlay-fn-04.js';
-import { installOverlayFn05 } from './project-overlay/overlay-fn-05.js';
-import { installOverlayFn06 } from './project-overlay/overlay-fn-06.js';
-import { runOverlayInit01 } from './project-overlay/overlay-init-01.js';
+import { installProjectOverlaySession } from './project-overlay/project-overlay-session.js';
+import { installProjectOverlayMembers } from './project-overlay/project-overlay-members.js';
+import { installProjectTaskComments } from './project-overlay/project-task-comments.js';
+import { installProjectOverlayTaskList } from './project-overlay/project-overlay-task-list.js';
+import { installProjectOverlayJournal } from './project-overlay/project-overlay-journal.js';
+import { installProjectSharingDialog } from './project-overlay/project-sharing-dialog.js';
+import { installProjectOverlayViewSync } from './project-overlay/project-overlay-view-sync.js';
+import { installProjectOverlayBuilder } from './project-overlay/project-overlay-builder.js';
+import { installProjectOverlayRenderer } from './project-overlay/project-overlay-renderer.js';
+import { initializeProjectOverlayState } from './project-overlay/project-overlay-initial-state.js';
 import { registerOverlayFactory } from '../core/overlay-stack.js';
 
 /**
@@ -71,8 +74,8 @@ export function createProjectOverlay(deps) {
     buildTextDiffEl,
     dueBadge,
   };
-  for (const install of [installOverlayFn01, installOverlayFn02, installOverlayFn03, installOverlayFn04, installOverlayFn05, installOverlayFn06]) Object.assign(__ctx, install(__ctx));
-  runOverlayInit01(__ctx);
+  for (const install of [installProjectOverlaySession, installProjectOverlayMembers, installProjectTaskComments, installProjectOverlayTaskList, installProjectOverlayJournal, installProjectSharingDialog, installProjectOverlayViewSync, installProjectOverlayBuilder, installProjectOverlayRenderer]) Object.assign(__ctx, install(__ctx));
+  initializeProjectOverlayState(__ctx);
 
 
   const overlayApi = {

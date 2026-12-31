@@ -3,6 +3,7 @@
 import { tr } from '../core/format.js';
 import { CONTENT_SEARCH_FILTERS, getContentFilterCount } from './content-search-filters.js';
 import { renderPaletteItems, updatePaletteSelection } from './command-palette-list.js';
+import { createContentSearchController } from './content-search-controller.js';
 
 /** Accessible command palette with optional asynchronous content search. */
 export function createCommandPalette({ createCommand, onSearch } = {}) {
@@ -37,6 +38,8 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
   const filters = root.querySelector('#palette-search-filters');
   const commandTab = root.querySelector('#palette-tab-commands');
   const searchTab = root.querySelector('#palette-tab-search');
+  const tabs = root.querySelector('.palette-tabs');
+  const dialog = root.querySelector('.palette-card');
   const scope = root.querySelector('#palette-project-scope');
   const projectName = root.querySelector('#palette-project-name');
   const clearScope = root.querySelector('#palette-project-clear');
@@ -48,10 +51,11 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
   let mode = 'commands';
   let filterId = 'all';
   let projectId = null;
+  let projectLocked = false;
   let searchState = 'idle';
   let counts = {};
-  let searchTimer = null;
-  let searchRequest = 0;
+  const searchController = createContentSearchController(({ query, types, projectId, signal }) =>
+    onSearch({ query, types, projectId, signal }));
 
   const isOpen = () => !root.hidden;
   const query = () => input.value.trim();
@@ -71,6 +75,7 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
   }
 
   function setMode(nextMode) {
+    if (projectLocked) return;
     if (mode === nextMode) return;
     mode = nextMode;
     input.value = '';
@@ -78,8 +83,7 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
     content = [];
     counts = {};
     searchState = 'idle';
-    clearTimeout(searchTimer);
-    searchRequest += 1;
+    searchController.cancel();
     searchTools.hidden = mode !== 'search';
     commandTab.setAttribute('aria-selected', String(mode === 'commands'));
     searchTab.setAttribute('aria-selected', String(mode === 'search'));
@@ -124,7 +128,7 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
         retry.type = 'button';
         retry.className = 'palette-retry';
         retry.textContent = tr('Erneut versuchen');
-        retry.onclick = runSearch;
+        retry.onclick = () => scheduleSearch(0);
         message.append(tr('Suche fehlgeschlagen.'), ' ', retry);
       } else message.textContent = status;
       list.appendChild(message);
@@ -138,40 +142,35 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
     updatePaletteSelection(list, input, selected);
   }
 
-  async function runSearch() {
+  function scheduleSearch(delayMs) {
     const value = query();
-    const requestId = ++searchRequest;
     content = [];
     if (!value || typeof onSearch !== 'function') {
       searchState = 'idle';
+      searchController.cancel();
       render();
       return;
     }
     searchState = 'loading';
     render();
-    try {
-      const response = await onSearch({ query: value, types: activeFilter().types, projectId });
-      if (requestId !== searchRequest || !isOpen() || value !== query()) return;
-      content = response?.items || [];
-      counts = response?.counts || {};
-      searchState = 'done';
-    } catch (error) {
-      if (requestId !== searchRequest || !isOpen()) return;
-      searchState = 'error';
-      console.error('[content search]', error);
-    }
-    selected = 0;
-    render();
-  }
-
-  function scheduleSearch() {
-    clearTimeout(searchTimer);
-    searchRequest += 1;
-    content = [];
-    searchState = query() ? 'loading' : 'idle';
-    render();
-    if (!query() || typeof onSearch !== 'function') return;
-    searchTimer = setTimeout(runSearch, 220);
+    searchController.schedule({
+      query: value, types: activeFilter().types, projectId, delayMs,
+      onResults: (response) => {
+        if (!isOpen() || value !== query()) return;
+        content = response?.items || [];
+        counts = response?.counts || {};
+        searchState = 'done';
+        selected = 0;
+        render();
+      },
+      onError: (error) => {
+        if (!isOpen()) return;
+        searchState = 'error';
+        console.error('[content search]', error);
+        selected = 0;
+        render();
+      },
+    });
   }
 
   function selectFilter(nextFilter) {
@@ -183,8 +182,7 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
 
   function close() {
     if (!isOpen()) return;
-    clearTimeout(searchTimer);
-    searchRequest += 1;
+    searchController.cancel();
     root.hidden = true;
     input.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('palette-open');
@@ -204,13 +202,18 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
   function open(nextCommands, opts = {}) {
     commands = nextCommands || [];
     projectId = opts.projectId || null;
-    mode = opts.mode || (projectId ? 'search' : 'commands');
+    projectLocked = Boolean(opts.projectLocked && projectId);
+    mode = projectLocked ? 'search' : (opts.mode || (projectId ? 'search' : 'commands'));
+    tabs.hidden = projectLocked;
+    clearScope.hidden = projectLocked;
+    dialog.setAttribute('aria-label', tr(projectLocked ? 'In diesem Projekt suchen' : 'Befehlspalette'));
     filterId = 'all';
     projectName.textContent = opts.projectName || tr('Projekt');
-    scope.hidden = !projectId;
+    scope.hidden = !projectId || projectLocked;
     content = [];
     counts = {};
     searchState = 'idle';
+    searchController.cancel();
     previousFocus = document.activeElement;
     input.value = '';
     searchTools.hidden = mode !== 'search';
@@ -244,6 +247,7 @@ export function createCommandPalette({ createCommand, onSearch } = {}) {
     filters.appendChild(button);
   }
   clearScope.onclick = () => {
+    if (projectLocked) return;
     projectId = null;
     scope.hidden = true;
     scheduleSearch();

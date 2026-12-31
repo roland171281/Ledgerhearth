@@ -8,8 +8,8 @@ function withPage(t, fn, { viewport = { width: 1280, height: 800 } } = {}) {
   return base.withPage(t, fn, { permissions: [], viewport });
 }
 
-function login(page, baseUrl) {
-  return base.login(page, baseUrl, { waitAuth: false, toInbox: false });
+function login(page, baseUrl, options = {}) {
+  return base.login(page, baseUrl, { waitAuth: false, toInbox: false, ...options });
 }
 
 async function openProject(page, name) {
@@ -49,7 +49,12 @@ async function measureProject(page) {
     const history = document.querySelector('[data-el="history"]');
     return {
       viewport: { w: window.innerWidth, h: window.innerHeight },
-      scroll: { clientH: scroll.clientHeight, scrollH: scroll.scrollHeight, overflowY: getComputedStyle(scroll).overflowY },
+      scroll: {
+        clientH: scroll.clientHeight,
+        scrollH: scroll.scrollHeight,
+        overflowY: getComputedStyle(scroll).overflowY,
+        containerType: getComputedStyle(scroll).containerType,
+      },
       desc: {
         rect: rect(desc),
         collapsed: desc.classList.contains('collapsed'),

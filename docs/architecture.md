@@ -255,11 +255,13 @@ for backwards compatibility. Codes live in `server/errors.js`.
 ## Architecture guardrails
 
 `tests/architecture.test.js` enforces the structural rules in the normal test
-suites (no extra dependency):
+suites, using the development-only Espree and PostCSS parsers for source checks:
 
 - new JS/CSS files stay within their hard limits (JS 300, UI views 350, CSS
   and tests 400 lines); legacy oversized files may only shrink and the
   baseline is now empty,
+- lines wholly covered by JavaScript or CSS comments do not count toward file
+  size; blank lines and lines mixing code with comments still count,
 - every new file has a module header and exported functions have JSDoc,
 - the browser ESM import graph is acyclic, all modules are reachable from
   `main.js`/`index.html`, and static files are served with the correct

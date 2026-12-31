@@ -3,9 +3,9 @@
 /** MCP tool dispatcher: task cases + project handlers. */
 
 const { api: defaultApi } = require('../client');
-const { handle_tool_cases_1 } = require('./tool-cases-1');
-const { handle_tool_cases_2 } = require('./tool-cases-2');
-const { handle_tool_cases_3 } = require('./tool-cases-3');
+const { handleTaskTool } = require('./task-tool-handlers');
+const { handleDiaryHistoryTool } = require('./diary-history-tool-handlers');
+const { handleProjectPageTool } = require('./project-page-tool-handlers');
 const { handleProjectTool } = require('./project-handlers');
 const { handleSearchKnowledge } = require('./search-handler');
 
@@ -14,9 +14,9 @@ async function handleToolCall(name, args, apiClient = defaultApi) {
   args = args || {};
   const out = (s) => ({ content: [{ type: 'text', text: s }] });
   if (name === 'search_knowledge') return handleSearchKnowledge(args, api);
-  const result = await handle_tool_cases_1(name, api, args, out)
-    || await handle_tool_cases_2(name, api, args, out)
-    || await handle_tool_cases_3(name, api, args, out);
+  const result = await handleTaskTool(name, api, args, out)
+    || await handleDiaryHistoryTool(name, api, args, out)
+    || await handleProjectPageTool(name, api, args, out);
   if (result) return result;
   const projectResult = await handleProjectTool(name, args, api);
   if (projectResult) return projectResult;

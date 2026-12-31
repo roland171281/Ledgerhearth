@@ -40,6 +40,13 @@ test('attachment repository applies storage defaults and persists project scope'
     events.push(`lock:task:${taskId}`);
   } });
 
+  const oversized = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jgJcAAAAASUVORK5CYII=', 'base64');
+  oversized.writeUInt32BE(100001, 16);
+  await assert.rejects(() => repo.saveAttachment('u1', { buffer: oversized }), {
+    status: 400, code: 'VALIDATION_ERROR',
+  });
+  assert.equal(inserts.length, 0, 'unreasonable intrinsic dimensions are rejected before insert');
+
   const defaulted = await repo.saveAttachment('u1', { buffer: Buffer.from('default') });
   assert.equal(defaulted.filename, defaulted.id);
   assert.equal(defaulted.mime, 'application/octet-stream');
@@ -98,6 +105,7 @@ test('attachment repository applies storage defaults and persists project scope'
   attachmentData = { id: 'att1', filename: 'personal.png', mime: 'image/png', data: Buffer.from('image') };
   assert.deepEqual(await repo.getAttachment('u1', 'att1'), {
     id: 'att1', filename: 'personal.png', mime: 'image/png', data: Buffer.from('image'),
+    width: null, height: null,
   });
 });
 

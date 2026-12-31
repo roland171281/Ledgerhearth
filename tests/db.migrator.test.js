@@ -42,9 +42,11 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
       '021_task_attachment_lifecycle',
       '022_attachment_url_rotation',
       '023_task_scoped_labels',
+      '024_project_description_attachments',
+      '025_attachment_image_dimensions',
     ]);
     const meta1 = await db1.query("SELECT value FROM app_meta WHERE key = 'schema_version'");
-    assert.equal(meta1.rows[0].value, '023');
+    assert.equal(meta1.rows[0].value, '025');
 
     const store1 = createStore(db1);
     const user = await store1.createUser({ username: 'alice', password: 'geheim' });
@@ -58,7 +60,7 @@ test('DB-Migrator: applies migrations once, keeps priorities stable and honors l
     const task2 = await db2.query('SELECT priority FROM tasks WHERE id = $1', [task.id]);
     assert.equal(Number(task2.rows[0].priority), 1);
     const count2 = await db2.query('SELECT COUNT(*)::int AS n FROM schema_migrations');
-    assert.equal(count2.rows[0].n, 23); // 001..023
+    assert.equal(count2.rows[0].n, 25); // 001..025
 
     // Legacy marker from pre-migrator databases: 002 is recorded, but not re-applied.
     await db2.query("DELETE FROM schema_migrations WHERE id = '002_priority_invert'");
@@ -149,6 +151,114 @@ test('023_task_scoped_labels detaches migrated task labels from personal registr
     await db.query("DELETE FROM tags WHERE user_id = 'label-editor' AND name = 'shared'");
     const afterRegistryDelete = await db.query('SELECT name FROM task_labels WHERE task_id = $1 ORDER BY LOWER(name)', ['label-task']);
     assert.deepEqual(afterRegistryDelete.rows.map((row) => row.name.toLowerCase()), ['editor only', 'shared']);
+  } finally {
+    await db.close();
+  }
+});
+
+test('024_project_description_attachments classifies only unambiguous legacy project images', async () => {
+  const db = createDatabase({ databaseUrl: '', pgliteDir: 'memory://' });
+  try {
+    await db.initSchema();
+    const store = createStore(db);
+    const owner = await store.createUser({ username: 'image-owner', password: 'secret' });
+    const project = await store.createProject(owner.id, { id: 'image-project', name: 'Image project' });
+    const otherProject = await store.createProject(owner.id, { id: 'other-image-project', name: 'Other project' });
+    for (const id of [
+      'legacy-project-image', 'legacy-cross-scope-image', 'legacy-multi-project-image',
+      'legacy-page-cross-project-image', 'legacy-history-cross-project-image',
+      'legacy-orphan-history-image', 'legacy-history-only-orphan-image', 'legacy-entity-private-image1',
+      'legacy-encoded-project-image', 'legacy-mixed-encoded-project-image', 'legacy-upper-project-image',
+      'legacy-prefix-image', 'legacy-prefix-image-extra',
+    ]) {
+      await db.query(
+        'INSERT INTO attachments (id, user_id, filename, mime, data, created_at) VALUES ($1, $2, $3, $4, $5, NOW())',
+        [id, owner.id, `${id}.png`, 'image/png', Buffer.from('image')]
+      );
+    }
+    const url = (id) => `/api/attachments/${id}`;
+    await db.query(
+      'UPDATE projects SET description = $1 WHERE id = $2',
+      [`${url('legacy-project-image')} ${url('legacy-cross-scope-image')} ${url('legacy-multi-project-image')} ${url('legacy-page-cross-project-image')} ${url('legacy-history-cross-project-image')} ${url('legacy-orphan-history-image')} ${url('legacy-entity-private-image1')} &#47;api/attachments/legacy-encoded-project-image ${url('legacy-mixed-encoded-project-image')} &#47;api/attachments/legacy-mixed-encoded-project-image /API/attachments/legacy-upper-project-image ${url('legacy-prefix-image')} ${url('legacy-prefix-image-extra')}`, project.id]
+    );
+    await store.createTask(owner.id, {
+      id: 'legacy-entity-private-task', title: 'Private encoded attachment reference',
+      note: '<img src="&#47;api/attachments/legacy-entity-private-image&#49;">',
+    });
+    await db.query('UPDATE projects SET description = $1 WHERE id = $2', [url('legacy-multi-project-image'), otherProject.id]);
+    await db.query(
+      `INSERT INTO project_pages (id, project_id, content, content_format, content_doc)
+       VALUES ('legacy-project-image-page', $1, $2, 'blocks', $3::jsonb)`,
+      [project.id, url('legacy-project-image'), JSON.stringify({ type: 'doc', content: [{ type: 'image', attrs: { src: url('legacy-project-image') } }] })]
+    );
+    await db.query(
+      `INSERT INTO project_history (id, user_id, project_id, rev, changed_at, actor, action, changes)
+       VALUES ('legacy-project-image-history', $1, $2, 99, NOW(), 'test', 'update', $3::jsonb)`,
+      [owner.id, project.id, JSON.stringify({ description: { old: null, new: url('legacy-project-image') } })]
+    );
+    await db.query(
+      `INSERT INTO project_pages (id, project_id, content, content_format, content_doc)
+       VALUES ('legacy-page-cross-project', $1, $2, 'blocks', $3::jsonb)`,
+      [otherProject.id, url('legacy-page-cross-project-image'), JSON.stringify({ type: 'doc', content: [{ type: 'image', attrs: { src: url('legacy-page-cross-project-image') } }] })]
+    );
+    await db.query(
+      `INSERT INTO project_history (id, user_id, project_id, rev, changed_at, actor, action, changes)
+       VALUES ('legacy-history-cross-project', $1, $2, 99, NOW(), 'test', 'update', $3::jsonb)`,
+      [owner.id, otherProject.id, JSON.stringify({ description: { old: null, new: url('legacy-history-cross-project-image') } })]
+    );
+    await db.query(
+      `INSERT INTO project_history (id, user_id, project_id, rev, changed_at, actor, action, changes)
+       VALUES ('legacy-orphan-history', $1, 'deleted-project', 99, NOW(), 'test', 'delete', $2::jsonb)`,
+      [owner.id, JSON.stringify({ description: { old: url('legacy-orphan-history-image'), new: null } })]
+    );
+    await db.query(
+      `INSERT INTO project_history (id, user_id, project_id, rev, changed_at, actor, action, changes)
+       VALUES ('legacy-history-only-orphan', $1, 'another-deleted-project', 99, NOW(), 'test', 'delete', $2::jsonb)`,
+      [owner.id, JSON.stringify({ description: { old: url('legacy-history-only-orphan-image'), new: null } })]
+    );
+    await db.query(
+      'INSERT INTO days (user_id, work_date, notes) VALUES ($1, $2, $3)',
+      [owner.id, '2026-12-29', url('legacy-cross-scope-image')]
+    );
+
+    const migrate = require('../server/db/migrations/024_project_description_attachments');
+    await db.transaction((tx) => migrate(tx));
+    const attachments = await db.query(
+      'SELECT id, filename, scope_type, project_id, url_rotated_at FROM attachments ORDER BY filename'
+    );
+    const classified = attachments.rows.find((row) => row.filename === 'legacy-project-image.png');
+    const classifiedPrefix = attachments.rows.find((row) => row.filename === 'legacy-prefix-image-extra.png');
+    assert.ok(classified);
+    assert.ok(classifiedPrefix);
+    assert.equal(attachments.rows.find((row) => row.filename === 'legacy-prefix-image.png').scope_type, 'legacy');
+    assert.notEqual(classified.id, 'legacy-project-image');
+    assert.equal(classified.project_id, project.id);
+    assert.ok(classified.url_rotated_at);
+    assert.deepEqual(attachments.rows.filter((row) => row.scope_type === 'legacy').map((row) => row.id).sort(), [
+      'legacy-cross-scope-image', 'legacy-encoded-project-image', 'legacy-entity-private-image1',
+      'legacy-history-cross-project-image',
+      'legacy-history-only-orphan-image', 'legacy-mixed-encoded-project-image', 'legacy-multi-project-image',
+      'legacy-orphan-history-image', 'legacy-page-cross-project-image', 'legacy-prefix-image', 'legacy-upper-project-image',
+    ].sort());
+    const description = await db.query('SELECT description FROM projects WHERE id = $1', [project.id]);
+    assert.match(description.rows[0].description, new RegExp(classified.id));
+    assert.doesNotMatch(description.rows[0].description, /legacy-project-image/);
+    const pageForProject = await db.query('SELECT content, content_doc::text AS content_doc FROM project_pages WHERE id = $1', ['legacy-project-image-page']);
+    assert.match(pageForProject.rows[0].content, new RegExp(classified.id));
+    assert.match(pageForProject.rows[0].content_doc, new RegExp(classified.id));
+    const historyForProject = await db.query('SELECT changes::text AS changes FROM project_history WHERE id = $1', ['legacy-project-image-history']);
+    assert.match(historyForProject.rows[0].changes, new RegExp(classified.id));
+    const encodedDescription = await db.query('SELECT description FROM projects WHERE id = $1', [project.id]);
+    assert.match(encodedDescription.rows[0].description, /&#47;api\/attachments\/legacy-encoded-project-image/);
+    assert.match(encodedDescription.rows[0].description, /&#47;api\/attachments\/legacy-mixed-encoded-project-image/);
+    assert.match(encodedDescription.rows[0].description, /\/API\/attachments\/legacy-upper-project-image/);
+    assert.match(encodedDescription.rows[0].description, /\/api\/attachments\/legacy-prefix-image\s/);
+    assert.doesNotMatch(encodedDescription.rows[0].description, /\/api\/attachments\/legacy-prefix-image-extra/);
+    const page = await db.query('SELECT content, content_doc::text AS content_doc FROM project_pages WHERE id = $1', ['legacy-page-cross-project']);
+    assert.match(page.rows[0].content, /legacy-page-cross-project-image/);
+    assert.match(page.rows[0].content_doc, /legacy-page-cross-project-image/);
+    const history = await db.query('SELECT changes::text AS changes FROM project_history WHERE id = $1', ['legacy-history-cross-project']);
+    assert.match(history.rows[0].changes, /legacy-history-cross-project-image/);
   } finally {
     await db.close();
   }

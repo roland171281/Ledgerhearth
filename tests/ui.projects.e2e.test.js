@@ -37,8 +37,16 @@ test('UI E2E: Projects — HEUTE tasks box, checkbox, existing picker, comments,
     await page.locator('[data-testid="project-quick-add"]').press('Enter');
     const kartons = page.locator('.project-mini-task', { hasText: 'Kartons kaufen' });
     await kartons.waitFor();
+    assert.equal(
+      (await page.locator('.project-task-group[data-group="open"] .today-group-head').textContent()).replace(/\s+/g, ' ').trim(),
+      'OFFEN (1)',
+    );
     await kartons.locator('.check').click();
     await page.waitForTimeout(300);
+    assert.equal(
+      (await page.locator('.project-task-group[data-group="done"] .today-group-head').textContent()).replace(/\s+/g, ' ').trim(),
+      'ERLEDIGT (1)',
+    );
     let state = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'Kartons kaufen');
     assert.equal(state.done, true);
     assert.equal(state.list, 'done');
@@ -87,16 +95,29 @@ test('UI E2E: Projects — HEUTE tasks box, checkbox, existing picker, comments,
     // Finish the remaining task, then exercise complete/reopen/archive.
     await page.locator('.project-mini-task', { hasText: 'Kartons kaufen' }).locator('.check').click();
     await page.waitForFunction(() => !document.querySelector('[data-testid="project-complete"]')?.disabled);
-    await page.locator('[data-testid="project-complete"]').click();
+    const projectStatusButton = page.locator('[data-testid="project-complete"]');
+    const projectStatusName = await projectStatusButton.getAttribute('aria-label');
+    await projectStatusButton.click();
     await page.waitForTimeout(400);
     assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'completed');
-    await page.locator('[data-testid="project-reopen"]').click();
+    assert.equal(await projectStatusButton.getAttribute('aria-pressed'), 'true');
+    assert.equal(await projectStatusButton.getAttribute('aria-label'), projectStatusName);
+    assert.equal((await projectStatusButton.textContent()).trim(), '✓Done');
+    await projectStatusButton.click();
     await page.waitForTimeout(400);
     assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'active');
     await page.locator('.project-more summary').click();
     await page.locator('[data-testid="project-archive"]').click();
     await page.waitForTimeout(400);
     assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'archived');
+    const archivedButton = projectStatusButton;
+    assert.equal((await archivedButton.textContent()).trim(), '✓Archiviert');
+    assert.equal(await archivedButton.evaluate((element) => element.classList.contains('archived')), true);
+    assert.match(await archivedButton.getAttribute('aria-label'), /archiviert.*wiederöffnen/i);
+    assert.equal(await archivedButton.getAttribute('aria-pressed'), null);
+    await archivedButton.click();
+    await page.waitForTimeout(400);
+    assert.equal((await alice('GET', '/api/projects')).data.projects.find((p) => p.id === umzug.id).status, 'active');
   });
 });
 
@@ -190,7 +211,7 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     await page.locator('.pages-shell').waitFor();
     await page.locator('[data-testid="page-tab"]').waitFor();
     assert.equal(await page.locator('[data-testid="project-page-add"]').isVisible(), false);
-    // Add + collapse live in the rail header; title sits under the toolbar, above the text area.
+    // Creation replaces the rail label; collapse stays on the far edge.
     assert.equal(await page.locator('.pages-rail-head [data-testid="page-add"]').count(), 1);
     assert.equal(await page.locator('.pages-rail-head [data-el="railToggle"]').count(), 1);
     assert.equal(await page.locator('.pages-editor .toolbar [data-menu="more"]').count(), 0);
@@ -200,11 +221,16 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
       const editor = document.querySelector('.pages-editor .editor');
       const rail = document.querySelector('.pages-rail');
       const railHead = document.querySelector('.pages-rail-head');
+      const addButton = document.querySelector('.pages-add-head');
+      const toggle = document.querySelector('.pages-rail-toggle');
       const tr = title.getBoundingClientRect();
       const er = editor.getBoundingClientRect();
       const tbr = toolbar.getBoundingClientRect();
       const rar = rail.getBoundingClientRect();
       const rhr = railHead.getBoundingClientRect();
+      const abr = addButton.getBoundingClientRect();
+      const tgl = toggle.getBoundingClientRect();
+      const list = document.querySelector('.pages-list').getBoundingClientRect();
       const style = getComputedStyle(title);
       const toolbarStyle = getComputedStyle(toolbar);
       const railHeadStyle = getComputedStyle(railHead);
@@ -218,6 +244,11 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
         railHeadHeight: rhr.height,
         toolbarHeight: tbr.height,
         railHeadTop: rhr.top,
+        addInHeader: addButton.closest('.pages-rail-head') === railHead,
+        addRight: abr.right,
+        toggleLeft: tgl.left,
+        railHeadBottom: rhr.bottom,
+        listTop: list.top,
         toolbarTop: tbr.top,
         // Divider under "Seiten" spans the full rail width.
         railHeadWidth: rhr.width,
@@ -233,6 +264,9 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     assert.equal(structure.borderBottomStyle, 'solid');
     assert.ok(Math.abs(structure.railHeadTop - structure.toolbarTop) <= 1, 'rail header and toolbar must align vertically');
     assert.ok(Math.abs(structure.railHeadHeight - structure.toolbarHeight) <= 1, 'rail header and toolbar must have equal height');
+    assert.equal(structure.addInHeader, true);
+    assert.ok(structure.addRight <= structure.toggleLeft, 'collapse stays to the right of the add action');
+    assert.ok(structure.listTop >= structure.railHeadBottom - 1, 'page list begins below the single rail header');
     assert.ok(Math.abs(structure.railHeadWidth - structure.railWidth) <= 1, 'divider under Seiten must span the full rail width');
     assert.equal(structure.railHeadBottomBorder, '1px solid');
     assert.equal(structure.toolbarBottomBorder, '1px solid');

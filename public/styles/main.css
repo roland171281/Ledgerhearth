@@ -7,8 +7,13 @@
 @layer tokens, base, layout, components, views, overlays;
 
 @import './tokens/base.css';
-@import './tokens/themes-a.css';
-@import './tokens/themes-b.css';
+@import './tokens/theme-warm.css';
+@import './tokens/theme-nord.css';
+@import './tokens/theme-ozean.css';
+@import './tokens/theme-wald.css';
+@import './tokens/theme-mitternacht.css';
+@import './tokens/theme-rose.css';
+@import './tokens/theme-contrast.css';
 @import './base.css';
 @import './layout/sidebar.css';
 @import './layout/sidebar-meta.css';

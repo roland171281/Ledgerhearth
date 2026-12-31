@@ -145,5 +145,6 @@
     "tests/update-check.unit.test.js",
     "tests/upgrade-helper.unit.test.js",
     "tests/upgrade.unit.test.js"
-  ]
+  ],
+  "genericNameExceptions": []
 }

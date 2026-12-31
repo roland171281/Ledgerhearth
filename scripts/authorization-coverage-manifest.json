@@ -2,15 +2,17 @@
   "files": [
     "server/services/project-access.js",
     "server/services/document-preservation.js",
-    "server/repositories/task-repo/task-repo-fn-02.js",
-    "server/repositories/project-repo/project-repo-fn-01.js",
-    "server/repositories/project-repo/project-repo-fn-02.js",
+    "server/repositories/task-repo/task-mutations.js",
+    "server/repositories/project-repo/project-records.js",
+    "server/repositories/project-repo/project-task-assignment.js",
+    "server/repositories/project-repo/project-lifecycle.js",
+    "server/repositories/project-repo/project-membership.js",
     "server/repositories/membership-lock.js",
     "server/repositories/comment-repo.js",
     "server/repositories/subtask-repo.js",
     "server/repositories/attachment-repo.js",
-    "server/repositories/pages-repo/pages-repo-fn-01.js",
-    "server/repositories/pages-repo/pages-repo-fn-02.js",
+    "server/repositories/pages-repo/pages-repo-read-and-create.js",
+    "server/repositories/pages-repo/pages-repo-mutations.js",
     "server/auth/middleware.js",
     "scripts/project-owner-remediation.js"
   ],
@@ -336,7 +338,7 @@
       ]
     },
     {
-      "source": "server/repositories/task-repo/task-repo-fn-02.js",
+      "source": "server/repositories/task-repo/task-mutations.js",
       "tests": [
         "tests/pages-task-authorization.unit.test.js",
         "tests/api.tasks.test.js",
@@ -438,7 +440,7 @@
       ]
     },
     {
-      "source": "server/repositories/project-repo/project-repo-fn-01.js",
+      "source": "server/repositories/project-repo/project-records.js",
       "tests": [
         "tests/repository-authorization.unit.test.js",
         "tests/project-repo-assignment.unit.test.js",
@@ -447,7 +449,7 @@
         "tests/api.admin.test.js",
         "tests/authorization-postgres.test.js"
       ],
-      "rationale": "Project assignment and owner lifecycle decisions are asserted at repository and API layers; PostgreSQL tests serialize editor writes with membership revocation.",
+      "rationale": "Project record reads and writes are asserted at repository and API layers; PostgreSQL tests serialize editor writes with membership revocation.",
       "cases": [
         {
           "id": "project.editor.write-before-revoke",
@@ -458,21 +460,6 @@
           "id": "project.editor.write-after-revoke",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
-        },
-        {
-          "id": "project.restore-assignment.expected-denials-detach",
-          "test": "project restore assignment detaches only on expected project errors",
-          "decision": "deny"
-        },
-        {
-          "id": "project.assignment.destination-policy",
-          "test": "project assignment uses named read and edit actions after locking the destination",
-          "decision": "deny"
-        },
-        {
-          "id": "project.assignment.locked-policy-actions",
-          "test": "project assignment uses named read and edit actions after locking the destination",
-          "decision": "allow"
         },
         {
           "id": "project.fields.owner-requires-manage-policy",
@@ -498,6 +485,32 @@
           "id": "project.description.deactivation-both-orders",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
+        }
+      ]
+    },
+    {
+      "source": "server/repositories/project-repo/project-task-assignment.js",
+      "tests": [
+        "tests/project-repo-assignment.unit.test.js",
+        "tests/project-lifecycle-authorization.unit.test.js",
+        "tests/authorization-postgres.test.js"
+      ],
+      "rationale": "Task assignment checks and restore detachment behavior are covered at repository and PostgreSQL layers.",
+      "cases": [
+        {
+          "id": "project.restore-assignment.expected-denials-detach",
+          "test": "project restore assignment detaches only on expected project errors",
+          "decision": "deny"
+        },
+        {
+          "id": "project.assignment.destination-policy",
+          "test": "project assignment uses named read and edit actions after locking the destination",
+          "decision": "deny"
+        },
+        {
+          "id": "project.assignment.locked-policy-actions",
+          "test": "project assignment uses named read and edit actions after locking the destination",
+          "decision": "allow"
         }
       ]
     },
@@ -615,7 +628,7 @@
       ]
     },
     {
-      "source": "server/repositories/pages-repo/pages-repo-fn-01.js",
+      "source": "server/repositories/pages-repo/pages-repo-read-and-create.js",
       "tests": [
         "tests/pages-policy.unit.test.js",
         "tests/pages-task-authorization.unit.test.js",
@@ -654,7 +667,7 @@
       ]
     },
     {
-      "source": "server/repositories/pages-repo/pages-repo-fn-02.js",
+      "source": "server/repositories/pages-repo/pages-repo-mutations.js",
       "tests": [
         "tests/pages-task-authorization.unit.test.js",
         "tests/api.projects.test.js",
@@ -810,7 +823,7 @@
       ]
     },
     {
-      "source": "server/repositories/task-repo/task-repo-fn-01.js",
+      "source": "server/repositories/task-repo/task-state-projection.js",
       "tests": [
         "tests/api.tasks.test.js",
         "tests/api.day-extras.authorization.test.js",
@@ -894,7 +907,7 @@
       ]
     },
     {
-      "source": "server/repositories/task-repo/task-repo-fn-03.js",
+      "source": "server/repositories/task-repo/task-lifecycle.js",
       "tests": [
         "tests/api.history.test.js",
         "tests/api.task-restore-ownership.test.js",
@@ -1243,7 +1256,7 @@
       ]
     },
     {
-      "source": "server/repositories/project-repo/project-repo-fn-02.js",
+      "source": "server/repositories/project-repo/project-lifecycle.js",
       "tests": [
         "tests/api.admin.test.js",
         "tests/api.day-extras.authorization.test.js",
@@ -1255,7 +1268,34 @@
         "tests/authorization-postgres.test.js",
         "tests/authorization-account-owner-postgres.test.js"
       ],
-      "rationale": "Membership mutation behavior and per-project owner serialization are covered by API, unit, and PostgreSQL concurrency suites.",
+      "rationale": "Project lifecycle mutations and their active-manager checks are covered by API, unit, and PostgreSQL suites.",
+      "cases": [
+        {
+          "id": "project.lifecycle-mutations-require-active-manager",
+          "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first",
+          "decision": "deny"
+        },
+        {
+          "id": "project.delete-preserves-personal-extras",
+          "test": "Authorization matrix: deleting a project preserves personal time extras",
+          "decision": "allow"
+        }
+      ]
+    },
+    {
+      "source": "server/repositories/project-repo/project-membership.js",
+      "tests": [
+        "tests/api.admin.test.js",
+        "tests/api.day-extras.authorization.test.js",
+        "tests/api.project-sharing.test.js",
+        "tests/api.project-management-authorization.test.js",
+        "tests/project-repo-assignment.unit.test.js",
+        "tests/repository-authorization.unit.test.js",
+        "tests/project-lifecycle-authorization.unit.test.js",
+        "tests/authorization-postgres.test.js",
+        "tests/authorization-account-owner-postgres.test.js"
+      ],
+      "rationale": "Member management, share-candidate behavior, and owner serialization are covered by API, unit, and PostgreSQL concurrency suites.",
       "cases": [
         {
           "id": "project.members.list-shared-read-policy",
@@ -1273,11 +1313,6 @@
           "decision": "deny"
         },
         {
-          "id": "project.lifecycle-mutations-require-active-manager",
-          "test": "Project lifecycle policy hides inaccessible projects, denies viewers, and locks first",
-          "decision": "deny"
-        },
-        {
           "id": "project.member-management-owner-only",
           "test": "Project management routes return 404 for outsiders and 403 for viewers",
           "decision": "deny"
@@ -1286,11 +1321,6 @@
           "id": "project.share-candidates.revocation-serialized",
           "test": "PostgreSQL serializes task and project authorization races",
           "decision": "deny"
-        },
-        {
-          "id": "project.delete-preserves-personal-extras",
-          "test": "Authorization matrix: deleting a project preserves personal time extras",
-          "decision": "allow"
         }
       ]
     },
@@ -1594,7 +1624,7 @@
       ]
     },
     {
-      "source": "server/routes/admin/admin-routes-fn-01.js",
+      "source": "server/routes/admin/admin-route-guards.js",
       "tests": [
         "tests/api.admin.test.js"
       ],
@@ -1613,13 +1643,12 @@
       ]
     },
     {
-      "source": "server/routes/admin/admin-routes-fn-02.js",
+      "source": "server/routes/admin/admin-user-routes.js",
       "tests": [
         "tests/api.admin.test.js",
-        "tests/api.system.test.js",
         "tests/sse.api.test.js"
       ],
-      "rationale": "Admin actions, account status changes, and admin-only operations are covered by admin API tests.",
+      "rationale": "Admin account operations and their session/token stream revocations are covered by API tests.",
       "cases": [
         {
           "id": "admin.member.create-denied.route",
@@ -1629,16 +1658,6 @@
         {
           "id": "admin.account.password-reset-member-denied",
           "test": "Authorization matrix: non-admin cannot create administrator-managed users",
-          "decision": "deny"
-        },
-        {
-          "id": "admin.system.backup-admin-only",
-          "test": "Admin system API: update, backup, and explicit system authorization",
-          "decision": "allow"
-        },
-        {
-          "id": "admin.system.backup-member-denied",
-          "test": "Admin system API: update, backup, and explicit system authorization",
           "decision": "deny"
         },
         {
@@ -1657,6 +1676,28 @@
           "decision": "deny"
         }
       ]
+    },
+    {
+      "source": "server/routes/admin/admin-system-routes.js",
+      "tests": ["tests/api.system.test.js"],
+      "rationale": "System status, backup, and update routes are covered by the system API suite.",
+      "cases": [
+        {
+          "id": "admin.system.backup-admin-only",
+          "test": "Admin system API: update, backup, and explicit system authorization",
+          "decision": "allow"
+        },
+        {
+          "id": "admin.system.backup-member-denied",
+          "test": "Admin system API: update, backup, and explicit system authorization",
+          "decision": "deny"
+        }
+      ]
+    },
+    {
+      "source": "server/routes/admin/admin-route-dispatcher.js",
+      "tests": ["tests/api.admin.test.js", "tests/api.system.test.js", "tests/sse.api.test.js"],
+      "rationale": "The dispatcher applies the admin route gate before invoking either operation-specific handler."
     },
     {
       "source": "mcp/tools/handlers.js",
@@ -1909,7 +1950,7 @@
       ]
     },
     {
-      "source": "server/repositories/user-repo/user-repo-fn-01.js",
+      "source": "server/repositories/user-repo/user-account-administration.js",
       "tests": [
         "tests/api.auth.test.js",
         "tests/api.admin.test.js",
@@ -1917,7 +1958,7 @@
         "tests/authorization-account-owner-postgres.test.js",
         "tests/authorization-setup-postgres.test.js"
       ],
-      "rationale": "User credential and session operations are exercised by authentication and administration flows.",
+      "rationale": "User role, active status, password reset, and session administration are exercised by authentication and administration flows.",
       "cases": [
         {
           "id": "auth.account.stale-session-token-denied",
@@ -1953,7 +1994,18 @@
           "id": "admin.deactivation.membership-race-serialized",
           "test": "PostgreSQL serializes account deactivation and deletion against project owner removal",
           "decision": "deny"
-        },
+        }
+      ]
+    },
+    {
+      "source": "server/repositories/user-repo/user-initial-setup.js",
+      "tests": [
+        "tests/api.auth.test.js",
+        "tests/api.admin.test.js",
+        "tests/authorization-setup-postgres.test.js"
+      ],
+      "rationale": "The first-user and first-admin creation lock is exercised by the auth API and PostgreSQL race suites.",
+      "cases": [
         {
           "id": "auth.setup.postgres-serializes-first-admin",
           "test": "PostgreSQL serializes concurrent first-admin setup requests",
@@ -1977,14 +2029,45 @@
       ]
     },
     {
-      "source": "server/repositories/user-repo/user-repo-fn-02.js",
+      "source": "server/repositories/user-repo/user-authentication.js",
+      "tests": ["tests/api.auth.test.js"],
+      "rationale": "User lookup and password verification are exercised through the authentication API."
+    },
+    {
+      "source": "server/repositories/user-repo/user-account-removal.js",
       "tests": [
         "tests/api.admin.test.js",
         "tests/user-account-policy.unit.test.js",
         "tests/authorization-account-owner-postgres.test.js",
         "tests/mcp.http.test.js"
       ],
-      "rationale": "User status, token, and administrative persistence paths are exercised through admin APIs.",
+      "rationale": "Soft account removal and project owner protections are exercised through admin and PostgreSQL flows.",
+      "cases": [
+        {
+          "id": "admin.soft-delete.last-active-project-owner-denied",
+          "test": "admin account removal denies deactivating or deleting a last active project owner",
+          "decision": "deny"
+        },
+        {
+          "id": "admin.soft-delete.after-owner-reassignment-allowed",
+          "test": "admin account removal succeeds after another active project owner is assigned",
+          "decision": "allow"
+        },
+        {
+          "id": "admin.soft-delete.membership-race-serialized",
+          "test": "PostgreSQL serializes account deactivation and deletion against project owner removal",
+          "decision": "deny"
+        }
+      ]
+    },
+    {
+      "source": "server/repositories/user-repo/user-api-tokens.js",
+      "tests": [
+        "tests/user-account-policy.unit.test.js",
+        "tests/authorization-account-owner-postgres.test.js",
+        "tests/mcp.http.test.js"
+      ],
+      "rationale": "API token creation, authentication, and revocation are exercised through policy and PostgreSQL flows.",
       "cases": [
         {
           "id": "auth.token.stale-session-denied",
@@ -2005,28 +2088,19 @@
           "id": "auth.token.denied-call-telemetry",
           "test": "MCP HTTP matrix: denied bearer calls update token telemetry without domain writes",
           "decision": "deny"
-        },
-        {
-          "id": "admin.soft-delete.last-active-project-owner-denied",
-          "test": "admin account removal denies deactivating or deleting a last active project owner",
-          "decision": "deny"
-        },
-        {
-          "id": "admin.soft-delete.after-owner-reassignment-allowed",
-          "test": "admin account removal succeeds after another active project owner is assigned",
-          "decision": "allow"
-        },
-        {
-          "id": "admin.soft-delete.membership-race-serialized",
-          "test": "PostgreSQL serializes account deactivation and deletion against project owner removal",
-          "decision": "deny"
         }
       ]
+    },
+    {
+      "source": "server/repositories/user-repo/user-preferences.js",
+      "tests": ["tests/api.auth.test.js"],
+      "rationale": "Authenticated user preference updates are covered by the auth API suite."
     },
     {
       "source": "server/repositories/task-repo.js",
       "tests": [
         "tests/pages-task-authorization.unit.test.js",
+        "tests/task-assignment-policy.unit.test.js",
         "tests/api.tasks.test.js",
         "tests/api.project-sharing.test.js"
       ],
@@ -2041,20 +2115,10 @@
           "id": "task.lifecycle-project-lock.required",
           "test": "task repository requires assignment guards and task access locking policy",
           "decision": "deny"
-        }
-      ]
-    },
-    {
-      "source": "server/repositories/task-repo/task-repo-init-01.js",
-      "tests": [
-        "tests/pages-task-authorization.unit.test.js",
-        "tests/api.project-sharing.test.js"
-      ],
-      "rationale": "Task repository assignment guard delegation is exercised directly and through shared task flows.",
-      "cases": [
+        },
         {
           "id": "task.assignment-guards.delegate",
-          "test": "task repository init delegates both project assignment guards",
+          "test": "task repository delegates create and trash-restore project assignment guards",
           "decision": "allow"
         }
       ]
@@ -2076,7 +2140,7 @@
       ]
     },
     {
-      "source": "server/repositories/pages-repo/pages-repo-init-01.js",
+      "source": "server/repositories/pages-repo/pages-repo-setup.js",
       "tests": [
         "tests/api.projects.test.js",
         "tests/api.project-sharing.test.js",

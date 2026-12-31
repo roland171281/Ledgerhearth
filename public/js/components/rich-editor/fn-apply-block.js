@@ -8,12 +8,23 @@ export function installApplyBlock(__ctx) {
   
   
     function applyParagraphCommand(id) {
+      const alignCommand = id.startsWith('align-');
+      const image = alignCommand && __ctx.imgCur && __ctx.ed.contains(__ctx.imgCur) ? __ctx.imgCur : null;
+      if (image) {
+        const align = id.slice(6);
+        __ctx.ensureHistoryBase();
+        image.setAttribute('data-align', align);
+        __ctx.setHtml(__ctx.currentHtml());
+        __ctx.commitHistory();
+        __ctx.repositionImgHandleSoon();
+        __ctx.updateTableBar();
+        return;
+      }
       __ctx.ed.focus();
       __ctx.restoreSel();
       const selection = window.getSelection();
       if (!selection || !selection.rangeCount || !__ctx.selValid(selection.getRangeAt(0))) return;
       const range = selection.getRangeAt(0);
-      const alignCommand = id.startsWith('align-');
       const cells = alignCommand ? __ctx.selectedTableCells() : [];
       const candidates = cells.length ? [] : [...__ctx.ed.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th')]
         .filter((el) => {

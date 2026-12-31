@@ -16,15 +16,12 @@ async function insertImageFile(file, insert, getProjectId = null, getTaskId = nu
   });
   const [meta, b64] = dataUrl.split(',');
   const mime = meta.match(/data:(.*?);/)[1];
-  const imgUrl = await api.saveImage(
+  const saved = await api.saveImage(
     mime, b64, file.name,
     getProjectId ? getProjectId() : null,
     getTaskId ? getTaskId() : null,
   );
-  const src = (imgUrl.startsWith('/') || imgUrl.startsWith('http') || imgUrl.startsWith('appimg:'))
-    ? imgUrl
-    : ('appimg:///' + imgUrl);
-  insert(`<img src="${src}"><br>`);
+  insert(imageMarkup(saved));
 }
 
 /* Screenshot button: starts the system capture tool (in Electron) and then inserts the
@@ -40,9 +37,16 @@ async function readClipboardShot() {
 }
 
 async function uploadAndInsertShot(img, insert, projectId = null, taskId = null) {
-  const url = await api.saveImage(img.mime, img.base64, img.filename || 'screenshot.png', projectId, taskId);
-  const src = (url.startsWith('/') || url.startsWith('http') || url.startsWith('appimg:')) ? url : ('appimg:///' + url);
-  insert?.(`<img src="${src}"><br>`);
+  const saved = await api.saveImage(img.mime, img.base64, img.filename || 'screenshot.png', projectId, taskId);
+  insert?.(imageMarkup(saved));
+}
+
+function imageMarkup(saved) {
+  const src = (saved.url.startsWith('/') || saved.url.startsWith('http') || saved.url.startsWith('appimg:'))
+    ? saved.url : ('appimg:///' + saved.url);
+  const dimensions = Number.isSafeInteger(saved.width) && Number.isSafeInteger(saved.height)
+    ? ` width="${saved.width}" height="${saved.height}"` : '';
+  return `<img src="${src}"${dimensions}><br>`;
 }
 
 /* Browser: start the capture tool via a registered URL scheme (the browser may ask first) */

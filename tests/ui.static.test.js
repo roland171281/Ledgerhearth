@@ -312,7 +312,7 @@ test('UI contract: project layout, collapsible/maximizable cards and overlay pic
 
   // Description + tasks split the height for long descriptions; both scroll internally.
   assert.match(views, /\.project-scroll \{[\s\S]*?overflow-y: auto;[\s\S]*?display: flex; flex-direction: column;/);
-  assert.match(views, /\.project-desc-card:not\(\.collapsed\):not\(\.maximized\)\.is-long \{ flex: 1 1 0;/);
+  assert.match(views, /\.project-scroll > \.project-desc-card:not\(\.collapsed\):not\(\.maximized\)\.is-long\s*\{\s*flex: 1 1 0;/);
   assert.match(views, /\.project-desc-card:not\(\.collapsed\):not\(\.maximized\)\.is-long ~ \.project-tasks:not\(\.collapsed\) \{ flex: 1 1 0; \}/);
   assert.match(views, /\.project-scroll > \.project-tasks\.collapsed \{ flex: 0 0 auto; min-height: 0; \}/);
   assert.match(views, /\.project-tasks \.day-card-body > \[data-el="tasksBox"\] \{[\s\S]*?overflow-y: auto;/);

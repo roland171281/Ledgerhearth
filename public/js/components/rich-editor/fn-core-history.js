@@ -5,6 +5,13 @@
  */
 
 export function installCoreHistory(__ctx) {
+    function updateHistoryControls() {
+      const current = __ctx.historyStack[__ctx.historyIndex];
+      const pending = !!__ctx.historyTimer && !!current && current.html !== __ctx.canonicalHtml();
+      if (__ctx.undoButton) __ctx.undoButton.disabled = !pending && __ctx.historyIndex <= 0;
+      if (__ctx.redoButton) __ctx.redoButton.disabled = pending || __ctx.historyIndex >= __ctx.historyStack.length - 1;
+    }
+
   
   
     function insertHtmlAtPoint(html, x, y) {
@@ -101,11 +108,12 @@ export function installCoreHistory(__ctx) {
     function pushHistorySnapshot(snap = __ctx.captureSnapshot()) {
       if (__ctx.applyingHistory) return;
       const cur = __ctx.historyStack[__ctx.historyIndex];
-      if (cur && cur.html === snap.html) return;
+      if (cur && cur.html === snap.html) { updateHistoryControls(); return; }
       __ctx.historyStack = __ctx.historyStack.slice(0, __ctx.historyIndex + 1);
       __ctx.historyStack.push(snap);
       if (__ctx.historyStack.length > 100) __ctx.historyStack.shift();
       __ctx.historyIndex = __ctx.historyStack.length - 1;
+      updateHistoryControls();
     }
   
   
@@ -113,6 +121,7 @@ export function installCoreHistory(__ctx) {
       if (__ctx.historyTimer) { clearTimeout(__ctx.historyTimer); __ctx.historyTimer = null; }
       __ctx.historyStack = [__ctx.captureSnapshot()];
       __ctx.historyIndex = 0;
+      updateHistoryControls();
     }
   
   
@@ -123,6 +132,7 @@ export function installCoreHistory(__ctx) {
         __ctx.historyTimer = null;
         __ctx.pushHistorySnapshot();
       }, 500);
+      updateHistoryControls();
     }
   
   
@@ -173,6 +183,7 @@ export function installCoreHistory(__ctx) {
       __ctx.updateBlockLabel();
       __ctx.updateTableBar();
       __ctx.updateCodeBar();
+      updateHistoryControls();
     }
   
   
@@ -188,30 +199,5 @@ export function installCoreHistory(__ctx) {
     }
   
   
-    function clearTableResize() { __ctx.tableResize = null; __ctx.wrap.classList.remove('table-resizing'); }
-  
-  
-    function hitResizeHandle(e) {
-      const cell = e.target.closest ? e.target.closest('td,th') : null;
-      if (!cell || !__ctx.ed.contains(cell)) return null;
-      const rect = cell.getBoundingClientRect();
-      const x = e.clientX, y = e.clientY;
-      const edge = 5;
-      const nearRight = Math.abs(x - rect.right) <= edge && y >= rect.top && y <= rect.bottom;
-      const nearBottom = Math.abs(y - rect.bottom) <= edge && x >= rect.left && x <= rect.right;
-      if (!nearRight && !nearBottom) return null;
-      const table = cell.closest('table');
-      if (!table) return null;
-      const row = cell.parentElement;
-      const colIndex = __ctx.directRowCells(row).indexOf(cell);
-      if (nearRight && colIndex >= 0) {
-        return { type:'col', table, colIndex, startX:x, startW: rect.width };
-      }
-      if (nearBottom) {
-        return { type:'row', row, startY:y, startH: rect.height };
-      }
-      return null;
-    }
-
-  return { insertHtmlAtPoint, placeCaretAtEnd, captureSelectionOffsets, setSelectionOffsets, captureSnapshot, pushHistorySnapshot, resetHistory, scheduleHistory, flushHistory, ensureHistoryBase, commitHistory, applyHistory, undo, redo, clearTableResize, hitResizeHandle };
+  return { insertHtmlAtPoint, placeCaretAtEnd, captureSelectionOffsets, setSelectionOffsets, captureSnapshot, pushHistorySnapshot, resetHistory, scheduleHistory, flushHistory, ensureHistoryBase, commitHistory, applyHistory, undo, redo };
 }

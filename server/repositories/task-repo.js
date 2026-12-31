@@ -1,9 +1,8 @@
 'use strict';
 
-const { installTaskRepoFn01 } = require('./task-repo/task-repo-fn-01.js');
-const { installTaskRepoFn02 } = require('./task-repo/task-repo-fn-02.js');
-const { installTaskRepoFn03 } = require('./task-repo/task-repo-fn-03.js');
-const { runTaskRepoInit01 } = require('./task-repo/task-repo-init-01.js');
+const { installTaskStateProjection } = require('./task-repo/task-state-projection.js');
+const { installTaskMutations } = require('./task-repo/task-mutations.js');
+const { installTaskLifecycle } = require('./task-repo/task-lifecycle.js');
 
 const { ERROR_CODES, HttpError } = require('../errors');
 const {
@@ -49,6 +48,8 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
     links,
     preservation,
     projectNote: createHistoryDocumentProjector(links, preservation).projectNote,
+    assertAssignable: (q, userId, projectId) => projects.assertAssignable(q, userId, projectId),
+    assignableProjectId: (q, userId, projectId) => projects.assignableProjectId(q, userId, projectId),
     uid,
     LISTS,
     clampPriority,
@@ -59,8 +60,7 @@ function createTaskRepo(db, { history, tags, projects, access, pages = null, lin
     ERROR_CODES,
     parseJsonCol,
   };
-  for (const install of [installTaskRepoFn01, installTaskRepoFn02, installTaskRepoFn03]) Object.assign(__ctx, install(__ctx));
-  runTaskRepoInit01(__ctx);
+  for (const install of [installTaskStateProjection, installTaskMutations, installTaskLifecycle]) Object.assign(__ctx, install(__ctx));
 
 
   return {

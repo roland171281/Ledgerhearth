@@ -90,7 +90,7 @@ export function installCodeBar(__ctx) {
       const minTop = Math.max(8, er.top - wr.top + 8);
       const maxTop = Math.max(minTop, Math.min(er.bottom, window.innerHeight) - wr.top - bh - 8);
       let top = rect.top - wr.top - bh - 6;
-      if (top < minTop) top = Math.max(minTop, rect.top - wr.top + 8);
+      if (top < minTop) top = rect.bottom - wr.top + 6;
       top = Math.max(minTop, Math.min(top, maxTop));
       __ctx.codeBarEl.style.left = Math.max(8, left) + 'px';
       __ctx.codeBarEl.style.top = top + 'px';
@@ -105,6 +105,11 @@ export function installCodeBar(__ctx) {
       if (!pre) { __ctx.hideCodeBar(); return; }
       const same = !!(__ctx.codeContext && __ctx.codeContext.pre === pre);
       __ctx.codeContext = { pre };
+      const mermaid = pre.classList.contains('mermaid-source-open') ||
+        pre.classList.contains('mermaid-source-collapsed') ||
+        /(^|\s)language-mermaid(\s|$)/.test(pre.querySelector('code')?.className || '');
+      const exitButton = __ctx.codeBarEl.querySelector('.code-exit-btn');
+      if (exitButton) exitButton.hidden = mermaid;
       if (!same) __ctx.hideCodeLangMenu();
       const valueEl = __ctx.codeBarEl.querySelector('.code-lang-value');
       if (valueEl) valueEl.textContent = __ctx.codeLanguageLabel(__ctx.codeLanguageOf(pre));

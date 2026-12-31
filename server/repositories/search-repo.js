@@ -55,11 +55,13 @@ function createSearchRepo(db, { access } = {}) {
     const queryText = String(q || '').trim();
     const tsquery = toPrefixTsquery(queryText);
     const maxResults = Math.max(1, Math.min(50, Number(limit) || 20));
-    const start = Math.max(0, Math.min(1000, Number(offset) || 0));
+    const start = Math.max(0, Math.min(100000, Number(offset) || 0));
     const result = await db.query(
       `WITH query AS (SELECT to_tsquery('simple', $2) AS terms)
        SELECT d.source_type, d.source_id, ${visibleProjectIdSql} AS visible_project_id,
               d.title, d.body, d.changed_at,
+              (to_tsvector('simple', COALESCE(d.title, '')) @@ query.terms) AS title_matched,
+              (to_tsvector('simple', COALESCE(d.body, '')) @@ query.terms) AS body_matched,
               CASE WHEN ${visibleProjectIdSql} IS NULL THEN '' ELSE p.name END AS project_name,
               c.task_id, dy.work_date,
               ts_rank(d.search_vector, query.terms) AS score
@@ -94,7 +96,9 @@ function createSearchRepo(db, { access } = {}) {
       id: row.source_id,
       type: row.source_type,
       title: row.title || '',
-      snippet: makeSnippet(row.body || row.title, queryText),
+      snippet: makeSnippet(row.title_matched && !row.body_matched ? row.title : row.body, queryText),
+      titleMatched: !!row.title_matched,
+      bodyMatched: !!row.body_matched,
       projectId: row.visible_project_id || null,
       projectName: row.project_name || '',
       taskId: row.task_id || null,

@@ -4,6 +4,7 @@
  * rich editor browser E2E (part 2/5).
  */
 const test = require('node:test');
+const tableFixture = require('./fixtures/markdown-table-contract');
 const {
   assert, startTestServer, withPage, setupAlice, login, openTask, closeTask,
   setRangeByOffsets, selectText, clickInText, EDITOR, PNG_BASE64,
@@ -62,6 +63,33 @@ test('editor: clear formatting is precise for partial, styled and cross-block se
 
     await page.keyboard.press('Control+z');
     await page.waitForFunction(() => /<strong>Bold<\/strong>/.test(document.querySelector('#editor-wrap .editor')?.innerHTML || ''));
+  });
+});
+
+test('editor: block alignment centers and right-aligns images', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const image = await alice('POST', '/api/attachments', {
+    mime: 'image/png', base64: PNG_BASE64, filename: 'aligned.png',
+  });
+  await alice('POST', '/api/tasks', {
+    title: 'Bildausrichtung', list: 'inbox',
+    note: `<p data-align="center"><img src="${image.data.url}" width="120" height="60"></p>` +
+      `<p data-align="right"><img src="${image.data.url}" width="120" height="60"></p>`,
+  });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    const editor = await openTask(page, 'Bildausrichtung');
+    const positions = await editor.locator('img').evaluateAll((images) => images.map((image) => {
+      const box = image.getBoundingClientRect();
+      const parent = image.parentElement.getBoundingClientRect();
+      return { center: (box.left + box.right) / 2, parentCenter: (parent.left + parent.right) / 2,
+        right: box.right, parentRight: parent.right };
+    }));
+    assert.ok(Math.abs(positions[0].center - positions[0].parentCenter) <= 1, 'centered image aligns to its paragraph');
+    assert.ok(Math.abs(positions[1].right - positions[1].parentRight) <= 1, 'right-aligned image reaches its paragraph edge');
   });
 });
 
@@ -328,10 +356,14 @@ test('editor: tables insert, edit via table bar, paste HTML/Markdown and persist
 
     // Plain-text GFM pipe table paste also becomes a table block.
     await appendFreshParagraphAndFocus(page);
-    await dispatchPaste(page, { text: '| A | B |\n| :--- | ---: |\n| 1 | 2 |\n\n: Aus Text' });
+    await dispatchPaste(page, { text: [
+      tableFixture.header, tableFixture.delimiter, tableFixture.body, tableFixture.captionLine,
+    ].join('\n') });
     await page.waitForFunction(() => document.querySelectorAll('#editor-wrap .editor table').length === 2);
     const tables = pasteEditor.locator('table');
-    assert.equal(await tables.nth(1).locator('caption').innerText(), 'Aus Text');
+    assert.equal(await tables.nth(1).locator('caption').innerText(), tableFixture.expected.caption);
+    assert.deepEqual(await tables.nth(1).locator('thead th').allTextContents(), tableFixture.expected.headers);
+    assert.deepEqual(await tables.nth(1).locator('tbody td').allTextContents(), tableFixture.expected.body);
     assert.equal(await tables.nth(1).locator('th').first().getAttribute('data-align'), 'left');
     assert.equal(await tables.nth(1).locator('th').nth(1).getAttribute('data-align'), 'right');
     assert.equal(await tables.nth(1).locator('tbody td').count(), 2);
@@ -345,6 +377,9 @@ test('editor: tables insert, edit via table bar, paste HTML/Markdown and persist
     await page.waitForTimeout(250);
     const savedPaste = (await alice('GET', '/api/state')).data.tasks.find((x) => x.title === 'TabellenPaste');
     assert.equal((savedPaste.note.match(/<table/g) || []).length, 1);
-    assert.match(savedPaste.note, /Aus Text/);
+    assert.ok(savedPaste.note.includes(tableFixture.expected.caption));
+    for (const cell of [...tableFixture.expected.headers, ...tableFixture.expected.body]) {
+      assert.ok(savedPaste.note.includes(cell), `saved table includes ${cell}`);
+    }
   });
 });

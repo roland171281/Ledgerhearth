@@ -44,6 +44,8 @@ test('mermaid: source caret exits upward and Escape closes only zoom', async (t)
     await preview.locator('.mermaid-preview-source').click();
     const pre = page.locator('pre.mermaid-source-open');
     await pre.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.code-bar .code-exit-btn').isVisible(), false,
+      'the ordinary code-block exit action is not shown for Mermaid source');
     await pre.evaluate((element) => {
       element.focus();
       const range = document.createRange();

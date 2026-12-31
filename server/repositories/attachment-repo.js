@@ -2,6 +2,7 @@
 
 const { uid } = require('../domain');
 const { ERROR_CODES, HttpError } = require('../errors');
+const { readImageDimensions, isValidImageDimensions } = require('../services/image-dimensions');
 
 /**
  * Binary images with explicit personal, project, task, or legacy scope.
@@ -20,13 +21,18 @@ function createAttachmentRepo(db, { policy, lockTaskAccessTx } = {}) {
     const id = uid('att');
     const cleanMime = String(input.mime || 'application/octet-stream');
     const cleanName = String(input.filename || id);
+    const dimensions = readImageDimensions(input.buffer);
+    if (dimensions && !isValidImageDimensions(dimensions.width, dimensions.height)) {
+      throw new HttpError(400, ERROR_CODES.VALIDATION_ERROR, 'Image dimensions exceed supported limits');
+    }
     const taskId = scopeType === 'task' ? input.taskId : null;
     const projectId = scopeType === 'project' ? input.projectId : null;
     await q.query(
-      'INSERT INTO attachments (id, user_id, project_id, task_id, scope_type, filename, mime, data, created_at, url_rotated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())',
-      [id, userId, projectId, taskId, scopeType, cleanName, cleanMime, input.buffer, new Date().toISOString()]
+      'INSERT INTO attachments (id, user_id, project_id, task_id, scope_type, filename, mime, data, width, height, created_at, url_rotated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW())',
+      [id, userId, projectId, taskId, scopeType, cleanName, cleanMime, input.buffer,
+        dimensions?.width ?? null, dimensions?.height ?? null, new Date().toISOString()]
     );
-    return { id, filename: cleanName, mime: cleanMime, url: `/api/attachments/${id}` };
+    return { id, filename: cleanName, mime: cleanMime, url: `/api/attachments/${id}`, ...dimensions };
   }
 
   async function saveAttachment(userId, input) {
@@ -113,10 +119,13 @@ function createAttachmentRepo(db, { policy, lockTaskAccessTx } = {}) {
       }
       if (!allowed) return null;
       const dataResult = await tx.query(
-        'SELECT id, filename, mime, data FROM attachments WHERE id = $1', [attachmentId]
+        'SELECT id, filename, mime, data, width, height FROM attachments WHERE id = $1', [attachmentId]
       );
       const row = dataResult.rows[0];
-      return row ? { id: row.id, filename: row.filename, mime: row.mime, data: Buffer.from(row.data) } : null;
+      return row ? {
+        id: row.id, filename: row.filename, mime: row.mime, data: Buffer.from(row.data),
+        width: row.width ?? null, height: row.height ?? null,
+      } : null;
     });
   }
 

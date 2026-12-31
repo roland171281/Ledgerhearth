@@ -23,9 +23,18 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     assert.match(up.data.id, /^att/);
     assert.equal(up.data.url, `/api/attachments/${up.data.id}`);
     assert.equal(up.data.mime, 'image/png');
+    assert.equal(up.data.width, undefined, 'legacy clients may upload data that cannot be measured');
     const generatedName = await alice('POST', '/api/attachments', { mime: 'image/png', base64: payload });
     assert.equal(generatedName.status, 201);
     assert.match(generatedName.data.filename, /^img-\d+\.png$/);
+
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jgJcAAAAASUVORK5CYII=';
+    const measured = await alice('POST', '/api/attachments', {
+      mime: 'image/png', base64: png, filename: 'measured.png',
+    });
+    assert.deepEqual({ width: measured.data.width, height: measured.data.height }, { width: 1, height: 1 });
+    const persistedDimensions = await srv.db.query('SELECT width, height FROM attachments WHERE id = $1', [measured.data.id]);
+    assert.deepEqual(persistedDimensions.rows[0], { width: 1, height: 1 });
 
     // Fetching returns the original bytes and the correct Content-Type.
     const got = await alice('GET', up.data.url);
@@ -37,6 +46,9 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     // Security headers: an attachment must not be interpreted as an active page.
     assert.equal(got.headers.get('x-content-type-options'), 'nosniff');
     assert.match(got.headers.get('content-security-policy') || '', /default-src 'none'/);
+    const measuredImage = await alice('GET', measured.data.url);
+    assert.equal(measuredImage.headers.get('x-image-width'), '1');
+    assert.equal(measuredImage.headers.get('x-image-height'), '1');
 
     // Isolation: another user gets 404 (no leak, not even existence confirmation).
     const bobGot = await bob('GET', up.data.url);
@@ -53,7 +65,7 @@ test('Attachments: Upload, Abruf, Content-Type, Isolation und Fehlerfälle', asy
     const stored = await srv.db.query('SELECT COUNT(*)::int AS count FROM attachments WHERE user_id = $1', [
       (await srv.store.getUserByUsername('alice')).id,
     ]);
-    assert.equal(stored.rows[0].count, 2, 'invalid MIME requests must not create attachment rows');
+    assert.equal(stored.rows[0].count, 3, 'invalid MIME requests must not create attachment rows');
     const aliceId = (await srv.store.getUserByUsername('alice')).id;
     await srv.db.query(
       'INSERT INTO attachments (id, user_id, filename, mime, data, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
@@ -101,4 +113,39 @@ test('Authorization matrix: administrators cannot read or upload project attachm
   assert.equal(deniedUpload.data.code, 'NOT_FOUND');
   const rows = await srv.db.query('SELECT id FROM attachments WHERE project_id = $1', [project.id]);
   assert.deepEqual(rows.rows.map((row) => row.id), [uploaded.data.id]);
+});
+
+test('Legacy attachment migration keeps entity-encoded references in a private task unclassified', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = createCookieClient(srv.baseUrl);
+  assert.equal((await alice('POST', '/api/auth/setup', { username: 'alice', password: 'secret' })).status, 201);
+  const bob = (await createLoggedInClient(srv, { username: 'bob', password: 'secret' })).client;
+  const project = (await alice('POST', '/api/projects', { name: 'Shared legacy image' })).data;
+  assert.equal((await alice('POST', `/api/projects/${project.id}/members`, { username: 'bob', role: 'viewer' })).status, 201);
+  const attachmentIds = ['legacy_entity_project_image1', 'legacy_entity_project_image2'];
+  const urls = attachmentIds.map((id) => `/api/attachments/${id}`);
+  const ownerId = (await srv.store.getUserByUsername('alice')).id;
+  for (const [index, attachmentId] of attachmentIds.entries()) {
+    await srv.db.query(
+      'INSERT INTO attachments (id, user_id, filename, mime, data, created_at) VALUES ($1, $2, $3, $4, $5, NOW())',
+      [attachmentId, ownerId, `legacy-${index}.png`, 'image/png', Buffer.from('image')]
+    );
+  }
+  await alice('PATCH', `/api/projects/${project.id}`, {
+    description: urls.map((url) => `<img src="${url}">`).join(' '),
+  });
+  const privateTask = await bob('POST', '/api/tasks', {
+    title: 'Private image reference', list: 'inbox',
+    note: '<img src="&sol;api/attachments/legacy_entity_project_image&#49;"> <img src="/a&Tab;pi/attachments/legacy_entity_project_image&#50;">',
+  });
+  assert.equal(privateTask.status, 201);
+
+  const migrate = require('../server/db/migrations/024_project_description_attachments');
+  await srv.db.transaction((tx) => migrate(tx));
+  const stored = await srv.db.query('SELECT scope_type, project_id FROM attachments ORDER BY id');
+  assert.deepEqual(stored.rows.map(({ scope_type, project_id }) => ({ scope_type, project_id })), [
+    { scope_type: 'legacy', project_id: null }, { scope_type: 'legacy', project_id: null },
+  ]);
+  for (const url of urls) assert.equal((await bob('GET', url)).status, 404);
 });

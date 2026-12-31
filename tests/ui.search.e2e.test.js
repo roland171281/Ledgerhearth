@@ -53,13 +53,66 @@ test('UI E2E: project search scope and type filter constrain palette results', a
 
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl);
+    await page.setViewportSize({ width: 900, height: 900 });
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: first.name }).click();
     await page.locator('[data-testid="project-overlay"]').waitFor();
-    await page.locator('[data-el="contentSearch"]').click();
-    assert.equal(await page.locator('#palette-tab-search').getAttribute('aria-selected'), 'true');
-    assert.equal(await page.locator('#palette-project-name').textContent(), first.name);
+    assert.equal(await page.locator('[data-testid="project-close"]').getAttribute('aria-label'), 'Schließen (Esc)');
+    assert.equal((await page.locator('[data-testid="project-close"]').textContent()).trim(), '×');
+    assert.match((await page.locator('[data-testid="project-complete"]').textContent()).trim(), /Open$/);
+    assert.equal(await page.locator('[data-testid="project-complete"]').getAttribute('aria-label'), 'Projektstatus');
+    assert.equal(await page.locator('[data-testid="project-complete"]').isVisible(), true);
+    const headerControls = await page.evaluate(() => [
+      '.project-title-pill', '[data-testid="project-close"]',
+      '[data-testid="project-content-search"]', '[data-testid="project-complete"]', '.project-more summary',
+    ].map((selector) => {
+      const rect = document.querySelector(selector).getBoundingClientRect();
+      return { selector, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, height: rect.height };
+    }));
+    assert.ok(Math.max(...headerControls.map((item) => item.top)) - Math.min(...headerControls.map((item) => item.top)) < 2,
+      'project title and actions stay on one row at the tested desktop width');
+    assert.ok(Math.max(...headerControls.map((item) => item.height)) - Math.min(...headerControls.map((item) => item.height)) < 1,
+      'project header controls share one height');
+    await page.evaluate(() => { document.documentElement.dataset.fontSize = 'xlarge'; });
+    const scaledHeaderHeights = await page.evaluate(() => [
+      '[data-testid="project-close"]', '[data-testid="project-content-search"]',
+      '[data-testid="project-complete"]', '.project-more summary',
+    ].map((selector) => document.querySelector(selector).getBoundingClientRect().height));
+    assert.ok(Math.max(...scaledHeaderHeights) - Math.min(...scaledHeaderHeights) < 1,
+      'header control heights still match at the largest font scale');
+    await page.evaluate(() => { document.documentElement.dataset.fontSize = 'normal'; });
+    await page.setViewportSize({ width: 600, height: 900 });
+    const narrowControls = await page.evaluate(() => [
+      '.project-title-pill', '[data-testid="project-close"]',
+      '[data-testid="project-content-search"]', '[data-testid="project-complete"]', '.project-more summary',
+    ].map((selector) => {
+      const element = document.querySelector(selector);
+      const rect = element.getBoundingClientRect();
+      return { selector, visible: getComputedStyle(element).display !== 'none', left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+    }));
+    assert.ok(narrowControls.every((item) => item.visible), 'narrow header keeps all primary controls visible');
+    for (let i = 0; i < narrowControls.length; i++) {
+      for (let j = i + 1; j < narrowControls.length; j++) {
+        const a = narrowControls[i];
+        const b = narrowControls[j];
+        const overlap = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        assert.equal(overlap, false, `${a.selector} does not overlap ${b.selector} at narrow width`);
+      }
+    }
+    for (let i = 0; i < headerControls.length; i++) {
+      for (let j = i + 1; j < headerControls.length; j++) {
+        const a = headerControls[i];
+        const b = headerControls[j];
+        const overlap = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        assert.equal(overlap, false, `${a.selector} does not overlap ${b.selector}`);
+      }
+    }
+    await page.locator('[data-testid="project-content-search"]').click();
+    assert.equal(await page.locator('.palette-tabs').isVisible(), false);
+    assert.equal(await page.locator('#palette-project-clear').isVisible(), false);
+    assert.equal(await page.locator('#palette-project-scope').isVisible(), false);
     await page.locator('#palette-input').fill('zircon');
+    assert.equal(await page.locator('#palette-project-scope').isVisible(), false);
     const results = page.locator('.palette-item', { hasText: 'Atlas' });
     await results.first().waitFor();
     let text = (await results.allTextContents()).join('\n');
@@ -73,7 +126,13 @@ test('UI E2E: project search scope and type filter constrain palette results', a
     assert.match(text, /Atlas Alpha/);
     assert.doesNotMatch(text, /Atlas Beta/);
 
-    await page.locator('#palette-project-clear').click();
+    await page.keyboard.press('Escape');
+    await page.locator('#command-palette').waitFor({ state: 'hidden' });
+    await page.locator('[data-testid="project-close"]').click();
+    await page.locator('[data-testid="project-overlay"]').waitFor({ state: 'detached' });
+    await page.locator('#global-search-btn').click();
+    assert.equal(await page.locator('.palette-tabs').isVisible(), true);
+    assert.equal(await page.locator('#palette-tab-search').getAttribute('aria-selected'), 'true');
     await page.locator('#palette-input').fill('zircon');
     await page.waitForFunction(() => document.querySelectorAll('.palette-item').length >= 2);
     text = (await results.allTextContents()).join('\n');
