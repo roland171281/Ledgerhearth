@@ -11,6 +11,8 @@ export function installPageDragDiagnostics(__ctx) {
   let enabled = new URLSearchParams(location.search).get('debugPageDrag') === '1';
   try { enabled ||= localStorage.getItem('mytodos.debugPageDrag') === '1'; } catch {}
   if (!enabled) return;
+  let consoleEnabled = new URLSearchParams(location.search).get('debugPageDragConsole') === '1';
+  try { consoleEnabled ||= localStorage.getItem('mytodos.debugPageDragConsole') === '1'; } catch {}
 
   const entries = [];
   let completedAttempts = 0;
@@ -113,7 +115,7 @@ export function installPageDragDiagnostics(__ctx) {
   __ctx.logPageDragDiagnostic = (event, details = {}) => {
     const entry = { at: new Date().toISOString(), event, ...details };
     entries.push(entry);
-    console.info('[page-drag-debug]', entry);
+    if (consoleEnabled) console.info('[page-drag-debug]', entry);
     scheduleExport();
   };
   __ctx.completePageDragDiagnosticAttempt = () => {

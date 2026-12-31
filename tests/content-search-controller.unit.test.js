@@ -3,11 +3,15 @@
 /** Shared content-search request lifecycle coverage. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const source = fs.readFileSync(path.join(__dirname, '..', 'public/js/components/content-search-controller.js'), 'utf8');
+const modPromise = import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
 test('content search controller cancels superseded requests and ignores stale results', async () => {
-  const { createContentSearchController } = await import('../public/js/components/content-search-controller.js');
+  const { createContentSearchController } = await modPromise;
   const completed = [];
   const signals = [];
   let loadingCalls = 0;
@@ -35,7 +39,7 @@ test('content search controller cancels superseded requests and ignores stale re
 });
 
 test('content search controller cancels a pending debounce', async () => {
-  const { createContentSearchController } = await import('../public/js/components/content-search-controller.js');
+  const { createContentSearchController } = await modPromise;
   let calls = 0;
   const controller = createContentSearchController(async () => { calls += 1; }, 50);
   controller.schedule({ query: 'cancel me' });
@@ -45,7 +49,7 @@ test('content search controller cancels a pending debounce', async () => {
 });
 
 test('content search controller reports active request errors', async () => {
-  const { createContentSearchController } = await import('../public/js/components/content-search-controller.js');
+  const { createContentSearchController } = await modPromise;
   const errors = [];
   const controller = createContentSearchController(async () => { throw new Error('search failed'); }, 0);
   controller.schedule({ query: 'failure', onError: (error) => errors.push(error.message) });

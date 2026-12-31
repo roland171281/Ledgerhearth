@@ -83,13 +83,13 @@ body:not(.dark):not([data-theme="contrast"]) .project-desc-card {
   padding: 0 6px 0 0;
 }
 .project-tasks > .day-card-head {
-  height: calc(36px * var(--font-scale)); box-sizing: border-box;
+  padding-block: 0;
   background: var(--dc-work-bg); border-bottom: 0;
 }
 body:not(.dark):not([data-theme="contrast"]) .project-tasks > .day-card-head {
   background: color-mix(in srgb, var(--dc-work-bg) 95%, var(--text));
 }
-.project-tasks > .day-card-head h3 { color: var(--text); }
+.project-tasks > .day-card-head h3 { padding-block: 9px; color: var(--text); }
 .project-overlay-card .project-tasks > .day-card-head:hover { filter: none; }
 .project-desc-toggle {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;

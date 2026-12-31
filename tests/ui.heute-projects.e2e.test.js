@@ -267,7 +267,7 @@ test('UI E2E: Projects — header, search, empty project window and description 
     await page.locator('[data-testid="project-overlay"]').waitFor();
     assert.equal(await page.locator('[data-testid="project-title"]').inputValue(), 'Neues Projekt');
     assert.equal(await page.locator('[data-testid="project-title"]').evaluate((el) => el.selectionStart === 0 && el.selectionEnd === el.value.length), true);
-    assert.equal(await page.locator('[data-el="taskCount"]').textContent(), '0');
+    assert.equal(await page.locator('[data-el="taskCount"]').count(), 0);
     await page.locator('[data-testid="project-title"]').fill('Umzug');
     await page.locator('[data-testid="project-title"]').press('Enter');
     await page.locator('[data-testid="project-row"]', { hasText: 'Umzug' }).waitFor();

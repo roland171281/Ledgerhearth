@@ -101,6 +101,8 @@ body.dark .project-list-icon { color: #9ca3af; }
   display: flex; flex-direction: column;
   container-type: size;
 }
+.project-scroll:has(> .project-desc-card.maximized),
+.project-scroll:has(> .project-tasks.maximized) { container-type: normal; }
 .project-scroll > .project-desc-card { flex: 0 1 auto; min-height: 0; }
 .project-scroll > .project-desc-card.collapsed { flex: 0 0 auto; }
 .project-scroll > .project-desc-card:not(.collapsed) { min-height: max(calc(128px * var(--font-scale)), 33.333cqh); }

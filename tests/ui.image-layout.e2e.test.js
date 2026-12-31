@@ -36,20 +36,7 @@ test('UI E2E: project page text renders before a slow image without a later layo
 
     try {
       await login(page, srv.baseUrl);
-      await page.evaluate(() => {
-        window.__projectPaintProbe = { shifts: [] };
-        if (typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes?.includes('layout-shift')) return;
-        const observer = new PerformanceObserver((list) => {
-          window.__projectPaintProbe.shifts.push(...list.getEntries().map((entry) => ({
-            value: entry.value,
-            hadRecentInput: entry.hadRecentInput,
-          })));
-        });
-        observer.observe({ type: 'layout-shift', buffered: true });
-        window.__projectPaintProbe.observer = observer;
-      });
       await page.locator('[data-testid="nav-projects"]').click();
-      const startedAt = performance.now();
       await page.locator(`[data-testid="project-row"][title="${projectName}"]`).click();
       await page.locator('[data-testid="project-overlay"]').waitFor();
       await requestStartedGate;
@@ -57,7 +44,6 @@ test('UI E2E: project page text renders before a slow image without a later layo
         document.querySelector('.pages-editor .editor')?.textContent || ''
       ));
 
-      const contentReadyMs = performance.now() - startedAt;
       await page.waitForFunction(() => {
         const card = document.querySelector('[data-el="descCard"]');
         return card && card.getAnimations().every((animation) => animation.playState !== 'running');
@@ -83,7 +69,6 @@ test('UI E2E: project page text renders before a slow image without a later layo
         const image = document.querySelector('.pages-editor .editor img');
         return image?.complete && image.naturalWidth > 0;
       });
-      const imageLoadedMs = performance.now() - startedAt;
       await page.waitForFunction(() => {
         const card = document.querySelector('[data-el="descCard"]');
         return card && card.getAnimations().every((animation) => animation.playState !== 'running');
@@ -98,10 +83,8 @@ test('UI E2E: project page text renders before a slow image without a later layo
           editor: rect('.pages-editor .editor'),
           followingHeading: rect('.pages-editor .editor h2:last-of-type'),
           imageLoading: document.querySelector('.pages-editor .editor img').classList.contains('image-loading'),
-          shifts: window.__projectPaintProbe.shifts,
         };
       });
-      console.log('[project-page-performance]', JSON.stringify({ contentReadyMs, imageLoadedMs, beforeImage, afterImage }));
       assert.equal(beforeImage.imageComplete, false, 'the attachment response must still be held');
       assert.equal(beforeImage.imageNaturalWidth, 0);
       assert.equal(beforeImage.imageLoading, true, 'the reserved image area shows its local loading treatment');

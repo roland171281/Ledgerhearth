@@ -2,17 +2,17 @@
 
 Status: Phase 1 baseline inventory; per-file factual and usefulness review is pending.
 
-Snapshot: reconciled from `git ls-files` through the current architecture slices (2026-12-29); refresh it whenever a slice adds, removes, or renames a tracked candidate. This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
+Snapshot: reconciled against the 2026-12-31 merge candidate, including the new project-card layout E2E file in this change. Refresh it whenever a slice adds, removes, or renames a tracked candidate. This inventory is the shared scope ledger for the [module-boundaries ticket](../tickets/2026-12-25-architektur-modulgrenzen.md) and [documentation ticket](../tickets/2026-12-25-code-documentation-standards.md). It records tracked source/config candidates only; new tracked candidates must be added when introduced.
 
 ## Scope decisions
 
-- The 441 tracked JavaScript/CSS files in the current architecture checker scope, 22 SQL files, 13 shell files, and 4 YAML files are maintained source/config candidates and in scope for the appropriate documentation review. SQL, shell, and YAML do not gain file-size caps from this inventory.
+- The 454 tracked JavaScript/CSS files in the current architecture checker scope, 22 SQL files, 13 shell files, and 4 YAML files are maintained source/config candidates and in scope for the appropriate documentation review. SQL, shell, and YAML do not gain file-size caps from this inventory.
 - `.github/workflows/ci.yml` and all tracked `test-env/*.sh` files are explicitly included: they are maintained CI/test-environment configuration or scripts and support comments.
 - The five other tracked JSON files (`.c8-authorization.json`, `.c8rc.json`, `package.json`, `scripts/authorization-coverage-manifest.json`, and `tests/architecture.baseline.json`) are maintained but JSON does not support comments; their relevant contracts need adjacent documentation review, not file headers or new size caps.
 - Exclude four `public/vendor/` files as vendored assets, two `public/locales/` files as data dictionaries, two `docs/audits/*/*.json` files as audit sample data, and `package-lock.json` as generated dependency metadata. Vendor exclusion does not permit removing or rewriting upstream license/copyright notices; preserve them, and keep `LICENSE` and `THIRD_PARTY_NOTICES.md` in packaged distributions as `build-win.sh` does. Keep the linked audit report and package manifest as the adjacent human-readable sources where applicable.
 - Header-marker status below is a mechanical first-line scan after a shebang and, for JavaScript, `use strict`. It does not certify that a header is factual or useful. The automated JSDoc shape check currently covers named ESM `export function` and `export async function` declarations; other export forms remain explicitly pending manual per-file review. Excluded locale and vendor files are not part of that review.
 
-Counts: 494 tracked candidates; 485 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 441 JavaScript/CSS paths. No test or architecture check was run to generate this inventory.
+Counts: 507 tracked candidates; 498 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 454 JavaScript/CSS paths. Counts were cross-checked against the full merge candidate and the architecture checker scope.
 
 ## Tracked candidates
 
@@ -512,6 +512,24 @@ Counts: 494 tracked candidates; 485 maintained/in-scope files when commentless J
 | `tests/upgrade-helper.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `tests/upgrade.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
 | `tests/user-account-policy.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+
+## Candidates added in the 2026-12-31 merge candidate
+
+| Path | Root | Format | Scope decision | Initial documentation status | JSDoc/API status |
+| --- | --- | --- | --- | --- | --- |
+| `public/js/components/content-search-controller.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/pages-editor/page-drag-diagnostics.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/pages-editor/page-order-actions.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/views/project-overlay/project-description-outline.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/views/project-overlay/project-description-search.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `server/db/migrations/025_attachment_image_dimensions.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `server/services/image-dimensions.js` | `server` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `tests/content-search-controller.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `tests/image-dimensions-migration.unit.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `tests/ui.image-layout.e2e.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `tests/ui.project-card-layout.e2e.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `tests/ui.project-outline.e2e.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `tests/ui.project-page-reorder.e2e.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 
 ## Existing generic-name exceptions
 

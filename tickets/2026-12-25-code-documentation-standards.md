@@ -63,6 +63,15 @@ notices and required interpreter/strict-mode directives.
   documented in `AGENTS.md` and `docs/architecture.md`; the empty legacy size
   baseline was re-evaluated with the new metric.
 
+## Progress (2026-12-31)
+
+- The shared inventory was reconciled with the pending merge candidate and the
+  new project-card layout test. It now includes all 507 candidates, 498
+  maintained/in-scope entries, nine explicit exclusions, and 454 JavaScript/CSS
+  paths in the architecture checker scope.
+- The ticket remains open: factual/usefulness and manual JSDoc/API review are
+  still pending for the documented inventory entries.
+
 ## Scope and Standards
 
 - Inventory maintained JavaScript, CSS, SQL, shell, and relevant configuration

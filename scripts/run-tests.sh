@@ -173,6 +173,7 @@ E2E_TESTS=(
   tests/ui.links.e2e.test.js
   tests/ui.search.e2e.test.js
   tests/ui.editor-mermaid.e2e.test.js
+  tests/ui.project-card-layout.e2e.test.js
   tests/ui.project-layout.e2e.test.js
   tests/ui.project-outline.e2e.test.js
   tests/ui.image-layout.e2e.test.js

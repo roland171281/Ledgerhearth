@@ -49,7 +49,12 @@ async function measureProject(page) {
     const history = document.querySelector('[data-el="history"]');
     return {
       viewport: { w: window.innerWidth, h: window.innerHeight },
-      scroll: { clientH: scroll.clientHeight, scrollH: scroll.scrollHeight, overflowY: getComputedStyle(scroll).overflowY },
+      scroll: {
+        clientH: scroll.clientHeight,
+        scrollH: scroll.scrollHeight,
+        overflowY: getComputedStyle(scroll).overflowY,
+        containerType: getComputedStyle(scroll).containerType,
+      },
       desc: {
         rect: rect(desc),
         collapsed: desc.classList.contains('collapsed'),

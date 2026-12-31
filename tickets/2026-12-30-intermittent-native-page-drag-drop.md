@@ -42,10 +42,9 @@ outside the list into a reorder.
   newest batch had 11 attempts, 7 accepted drops and 4 failures.
 - Ten is currently an export threshold, not a hard batch cap: delaying export
   until an active drag ends allowed batches of 11 and 16 attempts.
-- The current opt-in diagnostic writes every event to the browser console with
-  `console.info('[page-drag-debug]', entry)`. Collection is opt-in, but console
-  output is not separately configurable yet, so an enabled diagnostic can
-  clutter the ordinary console while collecting a batch.
+- The opt-in diagnostic downloads structured batches by default. Per-event
+  console logging additionally requires `debugPageDragConsole=1` in the URL or
+  `mytodos.debugPageDragConsole=1` in local storage.
 - All enhanced batches report Chrome/Chromium 159 on Linux. They do not identify
   Wayland versus X11 or establish a Chromium defect.
 - The user reports that Firefox reorders reliably on the same machine. This is
@@ -96,6 +95,7 @@ outside the list into a reorder.
 
 ## Progress
 
+- [x] Per-event console output requires a separate explicit debug flag.
 - [x] Add opt-in drag event logs with browser/platform and final drag-end data.
 - [x] Confirm that failed attempts are not explained by a pending reorder or
       observed list re-render in the captured traces.

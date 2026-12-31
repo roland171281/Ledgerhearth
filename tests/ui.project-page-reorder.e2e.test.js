@@ -232,19 +232,14 @@ test('UI E2E: remote page order cancels keyboard drag and delayed save does not 
     await page.waitForFunction(() => document.querySelector('.pages-order-announcement')?.textContent.startsWith('Seite ausgewählt.'));
     await page.keyboard.press('ArrowDown');
     assert.deepEqual(await visiblePageIds(page), [pages[1].id, pages[0].id, pages[2].id]);
-    await page.evaluate(() => {
-      window.__railMutations = 0;
-      new MutationObserver(() => { window.__railMutations += 1; })
-        .observe(document.querySelector('.pages-list'), { childList: true });
-    });
-    await alice('PATCH', `/api/project-pages/${pages[2].id}`, { content: '<p>Remote content update</p>' });
-    await page.waitForFunction(() => window.__railMutations > 0);
+    await alice('PATCH', `/api/project-pages/${pages[2].id}`, { title: 'Remote title update' });
+    await page.locator(`.page-tab-row[data-page-id="${pages[2].id}"] .page-tab-title`).getByText('Remote title update').waitFor();
     assert.deepEqual(await visiblePageIds(page), [pages[1].id, pages[0].id, pages[2].id]);
     assert.equal(await page.locator('.pages-order-announcement').textContent(), 'Seite ausgewählt. Mit Pfeiltasten verschieben, Leertaste oder Eingabetaste speichern, Escape bricht ab.');
 
-    await page.evaluate(() => { window.__railMutations = 0; });
     await alice('PATCH', `/api/projects/${project.id}/pages/order`, { ids: [pages[2].id, pages[1].id, pages[0].id] });
-    await page.waitForFunction(() => window.__railMutations > 0);
+    await page.waitForFunction((ids) => JSON.stringify([...document.querySelectorAll('.page-tab-row')].map((row) => row.dataset.pageId)) === JSON.stringify(ids),
+      [pages[2].id, pages[1].id, pages[0].id]);
     assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('page-tab')), true);
     assert.deepEqual(await visiblePageIds(page), [pages[2].id, pages[1].id, pages[0].id]);
 
