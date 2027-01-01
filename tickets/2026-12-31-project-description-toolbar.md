@@ -1,6 +1,6 @@
 # Project Description Toolbar Layout
 
-Status: IN PROGRESS
+Status: DONE
 
 ## Goal
 
@@ -23,22 +23,24 @@ preserving the existing search, edit-lock, collapse and maximize behavior.
 
 ## Acceptance criteria
 
-- [ ] **Bearbeiten / Sperren** is centered and does not block collapse or
+- [x] **Bearbeiten / Sperren** is centered and does not block collapse or
       maximize interactions; the remaining header area still collapses the
       description.
-- [ ] In single-description edit mode, the icon-free **Seite hinzufügen**
+- [x] In single-description edit mode, the icon-free **Seite hinzufügen**
       button immediately follows **Einfügen** and creates a new empty page.
-- [ ] Undo/Redo remain right-aligned, the divider follows Redo, and search
+- [x] Undo/Redo remain right-aligned, the divider follows Redo, and search
       remains at the toolbar's right edge in locked and editing states.
-- [ ] Existing project search, page editing and theme behavior remain intact.
-- [ ] Pending page creation stays disabled through lock/unlock and cannot
+- [x] Existing project search, page editing and theme behavior remain intact.
+- [x] Pending page creation stays disabled through lock/unlock and cannot
       update a different project if the overlay switches before the request
       completes; linked instances for the same project update together.
-- [ ] Focused review and relevant browser checks pass.
+- [x] Terra's final read-only review found no remaining concrete defects;
+      relevant browser and full-suite checks pass.
 
 ## Implementation progress
 
 - [x] Center the header edit toggle while retaining the collapse hit area.
 - [x] Move and relabel the page-add action without changing its callback.
 - [x] Place the history divider after Redo and keep search right-aligned.
-- [ ] Complete review and verification.
+- [x] Complete Terra review and verification; the user confirmed native page
+      drag works in the browser.
