@@ -24,7 +24,9 @@ async function assertPageHeaderGeometry(page, mode) {
     return {
       dividerOffset: Math.abs(railHeader.bottom - toolbar.bottom), searchRightGap: toolbar.right - search.right,
       searchBorder: searchStyle.borderTopStyle, searchBorderWidth: searchStyle.borderTopWidth,
-      searchFill: searchStyle.backgroundColor, toolbarFill: getComputedStyle(toolbarEl).backgroundColor,
+      searchBorderColor: searchStyle.borderTopColor, searchFill: searchStyle.backgroundColor,
+      searchHeight: searchStyle.height, searchWeight: searchStyle.fontWeight,
+      labelColor: searchStyle.color, placeholderColor: getComputedStyle(searchWrap.querySelector('input'), '::placeholder').color,
       historyDivider: historyStyle.borderLeftStyle,
       historyDividerWidth: historyStyle.borderLeftWidth,
       historyDisplay: historyStyle.display,
@@ -33,10 +35,7 @@ async function assertPageHeaderGeometry(page, mode) {
       dividerBackground: dividerStyle.backgroundColor,
       iconCenterOffset: Math.abs((icon.top + icon.bottom - field.top - field.bottom) / 2),
       inputCenterOffset: Math.abs((input.top + input.bottom - field.top - field.bottom) / 2),
-      editButtonStyle: {
-        border: editStyle.borderTopColor, fill: editStyle.backgroundColor, radius: editStyle.borderRadius,
-        height: editStyle.height, size: editStyle.fontSize, weight: editStyle.fontWeight, padding: editStyle.padding,
-      },
+      editButtonWeight: editStyle.fontWeight,
       searchStyle: {
         border: searchStyle.borderTopColor, fill: searchStyle.backgroundColor, radius: searchStyle.borderRadius,
         height: searchStyle.height, size: searchStyle.fontSize, weight: searchStyle.fontWeight, padding: searchStyle.padding,
@@ -46,8 +45,13 @@ async function assertPageHeaderGeometry(page, mode) {
   assert.ok(geometry.dividerOffset <= 1, `${mode}: rail and editor dividers align: ${JSON.stringify(geometry)}`);
   assert.ok(geometry.searchRightGap >= 0 && geometry.searchRightGap <= 12,
     `${mode}: project search stays at the toolbar's right edge: ${JSON.stringify(geometry)}`);
-  assert.equal(geometry.searchBorder, 'solid', `${mode}: search has its colored outline`);
+  assert.equal(geometry.searchBorder, 'solid', `${mode}: search keeps its focus border geometry`);
   assert.equal(geometry.searchBorderWidth, '1px');
+  assert.equal(geometry.searchBorderColor, 'rgba(0, 0, 0, 0)', `${mode}: resting search has no visible outline`);
+  assert.equal(geometry.searchFill, 'rgba(0, 0, 0, 0)', `${mode}: resting search has no filled pill`);
+  assert.equal(geometry.searchHeight, '30px', `${mode}: search aligns with the toolbar control row`);
+  assert.equal(geometry.searchWeight, '400', `${mode}: placeholder uses regular weight`);
+  assert.equal(geometry.placeholderColor, geometry.labelColor, `${mode}: placeholder uses the muted toolbar color`);
   assert.equal(geometry.historyDivider, 'none', `${mode}: divider is not attached to the history container`);
   assert.equal(geometry.historyDividerWidth, '0px');
   if (mode === 'editing') {
@@ -60,11 +64,8 @@ async function assertPageHeaderGeometry(page, mode) {
   }
   assert.ok(geometry.iconCenterOffset <= 1, `${mode}: search icon is vertically centered`);
   assert.ok(geometry.inputCenterOffset <= 1, `${mode}: search text field is vertically centered`);
-  const { fill: searchFill, ...searchStyle } = geometry.searchStyle;
-  const { fill: editFill, ...editStyle } = geometry.editButtonStyle;
-  assert.deepEqual(searchStyle, editStyle, `${mode}: search matches the Edit button treatment`);
-  assert.notEqual(searchFill, editFill, `${mode}: search interior remains neutral gray`);
-  assert.notEqual(searchFill, geometry.toolbarFill, `${mode}: gray search interior is distinct from toolbar`);
+  assert.notEqual(geometry.searchWeight, geometry.editButtonWeight,
+    `${mode}: search stays quieter than the Edit button`);
 }
 
 test('UI E2E: project outline hierarchy, navigation and natural rail sizing', async (t) => {
@@ -104,7 +105,10 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
       const toolbar = input.closest('.toolbar').getBoundingClientRect();
       return toolbar.right - input.closest('.project-description-search-wrap').getBoundingClientRect().right <= 12;
     }), 'single-description search stays at the toolbar right edge');
-    assert.equal(await descriptionSearch.evaluate((input) => getComputedStyle(input.closest('.project-description-search')).borderTopStyle), 'solid');
+    await descriptionSearch.focus();
+    assert.notEqual(await descriptionSearch.evaluate((input) =>
+      getComputedStyle(input.closest('.project-description-search')).borderTopColor), 'rgba(0, 0, 0, 0)',
+    'focus shows the accent outline while the resting field stays neutral');
     assert.equal(await descriptionSearch.evaluate((input) => getComputedStyle(input.closest('.toolbar').querySelector('.editor-history-controls')).borderLeftStyle), 'none');
     await descriptionSearch.fill('Ziel');
     await page.locator('[data-testid="description-search-result"]').waitFor();
