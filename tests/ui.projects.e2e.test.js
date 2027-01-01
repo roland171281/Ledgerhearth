@@ -169,7 +169,9 @@ test('UI E2E: project viewer cannot complete a task via the checkbox', async (t)
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
   await srv.store.createUser({ username: 'carol', password: 'geheim', displayName: 'Carol' });
-  const project = (await alice('POST', '/api/projects', { name: 'Nur Lesen' })).data;
+  const project = (await alice('POST', '/api/projects', {
+    name: 'Nur Lesen', description: '<p>Eine lange Vorschau im Beschreibungskopf bleibt für Viewer gut lesbar.</p>',
+  })).data;
   await alice('POST', `/api/projects/${project.id}/members`, { username: 'carol', role: 'viewer' });
   const task = (await alice('POST', '/api/tasks', { title: 'Nicht abhaken', projectId: project.id })).data;
 
@@ -178,6 +180,14 @@ test('UI E2E: project viewer cannot complete a task via the checkbox', async (t)
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'Nur Lesen' }).click();
     await page.locator('[data-testid="project-overlay"]').waitFor();
+    await page.locator('.project-desc-toggle').click();
+    const previewWidth = await page.locator('.project-desc-head').evaluate((head) => {
+      const headWidth = head.getBoundingClientRect().width;
+      const toggleWidth = head.querySelector('.project-desc-toggle').getBoundingClientRect().width;
+      return toggleWidth / headWidth;
+    });
+    assert.ok(previewWidth > 0.75, `read-only preview uses the available header width: ${previewWidth}`);
+    assert.equal(await page.locator('.project-desc-edit').isVisible(), false);
     await page.locator('.project-mini-task .check').click();
     await page.waitForTimeout(300);
     assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 0);

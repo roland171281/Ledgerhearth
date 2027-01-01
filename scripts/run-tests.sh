@@ -160,6 +160,7 @@ E2E_TESTS=(
   tests/ui.projects.e2e.test.js
   tests/ui.project-comments.e2e.test.js
   tests/ui.pages.e2e.test.js
+  tests/ui.project-page-creation.e2e.test.js
   tests/ui.project-page-reorder.e2e.test.js
   tests/ui.editor.e2e.test.js
   tests/ui.editor-formatting.e2e.test.js

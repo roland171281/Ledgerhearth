@@ -6,6 +6,67 @@ const {
   assert, startTestServer, withPage, setupAlice, login, openProject, closeProject,
 } = require('./helpers/project-layout-e2e');
 
+async function assertPageHeaderGeometry(page, mode) {
+  await page.mouse.move(4, 4);
+  const geometry = await page.locator('.pages-shell').evaluate((shell) => {
+    const railHeader = shell.querySelector('.pages-rail-head').getBoundingClientRect();
+    const toolbarEl = shell.querySelector('.pages-editor .toolbar');
+    const toolbar = toolbarEl.getBoundingClientRect();
+    const searchWrap = shell.querySelector('.pages-editor .project-description-search-wrap');
+    const search = searchWrap.getBoundingClientRect();
+    const field = searchWrap.querySelector('.project-description-search').getBoundingClientRect();
+    const icon = searchWrap.querySelector('.search-icon').getBoundingClientRect();
+    const input = searchWrap.querySelector('input').getBoundingClientRect();
+    const searchStyle = getComputedStyle(searchWrap.querySelector('.project-description-search'));
+    const historyStyle = getComputedStyle(toolbarEl.querySelector('.editor-history-controls'));
+    const dividerStyle = getComputedStyle(toolbarEl.querySelector('.editor-history-controls'), '::after');
+    const editStyle = getComputedStyle(document.querySelector('.project-desc-edit'));
+    return {
+      dividerOffset: Math.abs(railHeader.bottom - toolbar.bottom), searchRightGap: toolbar.right - search.right,
+      searchBorder: searchStyle.borderTopStyle, searchBorderWidth: searchStyle.borderTopWidth,
+      searchFill: searchStyle.backgroundColor, toolbarFill: getComputedStyle(toolbarEl).backgroundColor,
+      historyDivider: historyStyle.borderLeftStyle,
+      historyDividerWidth: historyStyle.borderLeftWidth,
+      historyDisplay: historyStyle.display,
+      dividerWidth: dividerStyle.width,
+      dividerHeight: dividerStyle.height,
+      dividerBackground: dividerStyle.backgroundColor,
+      iconCenterOffset: Math.abs((icon.top + icon.bottom - field.top - field.bottom) / 2),
+      inputCenterOffset: Math.abs((input.top + input.bottom - field.top - field.bottom) / 2),
+      editButtonStyle: {
+        border: editStyle.borderTopColor, fill: editStyle.backgroundColor, radius: editStyle.borderRadius,
+        height: editStyle.height, size: editStyle.fontSize, weight: editStyle.fontWeight, padding: editStyle.padding,
+      },
+      searchStyle: {
+        border: searchStyle.borderTopColor, fill: searchStyle.backgroundColor, radius: searchStyle.borderRadius,
+        height: searchStyle.height, size: searchStyle.fontSize, weight: searchStyle.fontWeight, padding: searchStyle.padding,
+      },
+    };
+  });
+  assert.ok(geometry.dividerOffset <= 1, `${mode}: rail and editor dividers align: ${JSON.stringify(geometry)}`);
+  assert.ok(geometry.searchRightGap >= 0 && geometry.searchRightGap <= 12,
+    `${mode}: project search stays at the toolbar's right edge: ${JSON.stringify(geometry)}`);
+  assert.equal(geometry.searchBorder, 'solid', `${mode}: search has its colored outline`);
+  assert.equal(geometry.searchBorderWidth, '1px');
+  assert.equal(geometry.historyDivider, 'none', `${mode}: divider is not attached to the history container`);
+  assert.equal(geometry.historyDividerWidth, '0px');
+  if (mode === 'editing') {
+    assert.notEqual(geometry.historyDisplay, 'none', 'history controls and divider are visible while editing');
+    assert.equal(geometry.dividerWidth, '1px');
+    assert.equal(geometry.dividerHeight, '17px');
+    assert.notEqual(geometry.dividerBackground, 'rgba(0, 0, 0, 0)');
+  } else {
+    assert.equal(geometry.historyDisplay, 'none', 'locked mode hides history controls and divider');
+  }
+  assert.ok(geometry.iconCenterOffset <= 1, `${mode}: search icon is vertically centered`);
+  assert.ok(geometry.inputCenterOffset <= 1, `${mode}: search text field is vertically centered`);
+  const { fill: searchFill, ...searchStyle } = geometry.searchStyle;
+  const { fill: editFill, ...editStyle } = geometry.editButtonStyle;
+  assert.deepEqual(searchStyle, editStyle, `${mode}: search matches the Edit button treatment`);
+  assert.notEqual(searchFill, editFill, `${mode}: search interior remains neutral gray`);
+  assert.notEqual(searchFill, geometry.toolbarFill, `${mode}: gray search interior is distinct from toolbar`);
+}
+
 test('UI E2E: project outline hierarchy, navigation and natural rail sizing', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
@@ -38,7 +99,13 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     assert.equal(await descriptionSearch.getAttribute('aria-label'), 'Inhalte suchen');
     assert.ok(await descriptionSearch.evaluate((input) => input.compareDocumentPosition(
       input.closest('.toolbar').querySelector('.editor-history-controls'),
-    ) & Node.DOCUMENT_POSITION_FOLLOWING));
+    ) & Node.DOCUMENT_POSITION_PRECEDING));
+    assert.ok(await descriptionSearch.evaluate((input) => {
+      const toolbar = input.closest('.toolbar').getBoundingClientRect();
+      return toolbar.right - input.closest('.project-description-search-wrap').getBoundingClientRect().right <= 12;
+    }), 'single-description search stays at the toolbar right edge');
+    assert.equal(await descriptionSearch.evaluate((input) => getComputedStyle(input.closest('.project-description-search')).borderTopStyle), 'solid');
+    assert.equal(await descriptionSearch.evaluate((input) => getComputedStyle(input.closest('.toolbar').querySelector('.editor-history-controls')).borderLeftStyle), 'none');
     await descriptionSearch.fill('Ziel');
     await page.locator('[data-testid="description-search-result"]').waitFor();
     assert.equal(await page.locator('.project-description-search-group').count(), 1);
@@ -126,6 +193,28 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     await openProject(page, paged.name);
     const rail = page.locator('.pages-rail');
     const pageOutline = rail.locator('.project-outline');
+    await assertPageHeaderGeometry(page, 'locked');
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
+    await assertPageHeaderGeometry(page, 'editing');
+    const originalViewport = page.viewportSize();
+    await page.setViewportSize({ width: 600, height: 800 });
+    const narrowToolbar = await page.locator('.pages-editor').evaluate((editor) => {
+      const toolbarEl = editor.querySelector('.toolbar');
+      const toolbar = toolbarEl.getBoundingClientRect();
+      const title = editor.querySelector('.pages-title').getBoundingClientRect();
+      const overflowingControls = [...toolbarEl.querySelectorAll('button, input, .project-description-search-wrap')]
+        .filter((control) => !control.hidden && getComputedStyle(control).display !== 'none')
+        .filter((control) => {
+          const rect = control.getBoundingClientRect();
+          return rect.top < toolbar.top - 1 || rect.bottom > toolbar.bottom + 1;
+        }).length;
+      return { toolbarHeight: toolbar.height, titleTop: title.top, toolbarBottom: toolbar.bottom, overflowingControls };
+    });
+    assert.ok(narrowToolbar.toolbarHeight >= 45 && narrowToolbar.titleTop >= narrowToolbar.toolbarBottom &&
+      narrowToolbar.overflowingControls === 0,
+      `wrapped page toolbar stays above the title: ${JSON.stringify(narrowToolbar)}`);
+    await page.setViewportSize(originalViewport);
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     await pageOutline.waitFor({ state: 'visible' });
     assert.deepEqual(await rail.locator('[data-testid="project-outline-item"]').allTextContents(), ['Planung', 'Termin', 'Details']);
     await pageOutline.locator('[data-testid="project-outline-item"]').nth(1).click();
@@ -280,12 +369,16 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.pages-rail .project-outline')).display === 'none');
     const narrowRail = await rail.evaluate((el) => ({
       rail: el.getBoundingClientRect(),
+      header: el.querySelector('.pages-rail-head').getBoundingClientRect(),
       add: el.querySelector('.pages-add-head').getBoundingClientRect(),
       toggle: el.querySelector('.pages-rail-toggle').getBoundingClientRect(),
     }));
     assert.ok(narrowRail.rail.width <= 170 && narrowRail.add.right <= narrowRail.rail.right + 1);
     assert.ok(narrowRail.add.width >= 24 && narrowRail.add.height >= 24);
     assert.ok(narrowRail.toggle.width >= 24 && narrowRail.toggle.height >= 24);
+    assert.ok(narrowRail.header.height >= 52 && narrowRail.add.bottom <= narrowRail.header.bottom &&
+      narrowRail.toggle.bottom <= narrowRail.header.bottom,
+    `collapsed rail controls fit inside the full header: ${JSON.stringify(narrowRail)}`);
     await page.locator('.pages-rail.collapsed [data-testid="page-add"]').click();
     await page.waitForFunction(() => document.querySelectorAll('.pages-rail [data-testid="page-tab"]').length === 54);
     await page.locator('.pages-rail-toggle').click();

@@ -10,6 +10,7 @@ export function installProjectOverlayRenderer(__ctx) {
         __ctx.dom.disposeMenu?.();
         __ctx.dom.disposeSearch?.();
         __ctx.dom.disposePages?.();
+        __ctx.dom.disposeDescription?.();
         __ctx.dom.root.remove();
         __ctx.dom = null;
       }

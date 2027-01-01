@@ -307,6 +307,7 @@
     'Arbeitstage/Stunden': 'Work days/hours',
     'Beschreibung': 'Description',
     'Beschreibung in Seiten aufteilen': 'Split description into pages',
+    'Seite hinzufügen': 'Add page',
     'Seite': 'Page',
     'Seiten': 'Pages',
     'Neue Seite': 'New page',

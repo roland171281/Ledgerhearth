@@ -147,7 +147,7 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
   
     
         // Description can collapse to a short preview, like the HEUTE cards.
-        __lc.els.descToggle.onclick = () => {
+        const toggleDescriptionCard = () => {
           __ctx.descCollapsed = !__ctx.descCollapsed;
           __lc.els.descCard.classList.toggle('collapsed', __ctx.descCollapsed);
           __lc.els.descToggle.setAttribute('aria-expanded', String(!__ctx.descCollapsed));
@@ -155,6 +155,11 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
           if (!__ctx.descCollapsed) __lc.els.descCard.querySelector('.editor')?.focus();
           else __lc.els.descToggle.focus();
         };
+        __lc.els.descToggle.onclick = toggleDescriptionCard;
+        __lc.els.descCard.querySelector('.project-desc-head').addEventListener('click', (event) => {
+          if (event.target.closest('button')) return;
+          toggleDescriptionCard();
+        });
   
   
         __lc.els.descMax.onclick = (e) => {
