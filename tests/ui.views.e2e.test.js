@@ -26,6 +26,12 @@ test('UI E2E: Day view logs task hours, extras, and inline comments', async (t) 
     await page.locator('.nav-diary-head').click();
     await page.locator('#nav-diary-days .nav-day.today').click();
     await page.locator('#sec-worked .hours-input').waitFor();
+    const headerHeights = await page.evaluate(() =>
+      ['work', 'extras', 'notes'].map((section) => Math.round(
+        document.querySelector(`.day-card[data-card="${section}"] .day-card-head`).getBoundingClientRect().height,
+      )),
+    );
+    assert.deepEqual(headerHeights, [34, 34, 34]);
     assert.equal(
       (await page.locator('.day-card[data-card="work"] .day-card-head h3').textContent()).replace(/\s+/g, ' ').trim(),
       'AUFGABEN (1)',
@@ -43,12 +49,53 @@ test('UI E2E: Day view logs task hours, extras, and inline comments', async (t) 
     assert.match((await page.locator('#day-total').textContent()) || '', /2,5h/);
 
     // Add an extra ("work without a task") entry.
+    assert.equal(await page.locator('#extra-hours, #extra-add').count(), 0);
+    await page.locator('#extra-input').fill('   ');
+    await page.locator('#extra-input').press('Enter');
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('#sec-extras .extra-row').count(), 0);
+
+    await page.locator('#extra-input').fill('IME-Sync');
+    await page.locator('#extra-input').evaluate((input) => input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })));
+    await page.locator('#extra-input').press('Enter');
+    assert.equal(await page.locator('#sec-extras .extra-row').count(), 0);
+    assert.equal(await page.locator('#extra-input').inputValue(), 'IME-Sync');
+    await page.locator('#extra-input').evaluate((input) => input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })));
+    await page.locator('#extra-input').press('Enter');
+    await page.locator('#sec-extras .extra-row', { hasText: 'IME-Sync' }).waitFor();
+    assert.equal(await page.locator('#sec-extras .extra-row').count(), 1);
+
     await page.locator('#extra-input').fill('Team-Sync');
-    await page.locator('#extra-add').click();
-    await page.locator('#sec-extras .extra-row').waitFor();
+    await page.locator('#extra-input').press('Enter');
+    await page.locator('#sec-extras .extra-row', { hasText: 'Team-Sync' }).waitFor();
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('#sec-extras .extra-row').count(), 2);
     assert.match((await page.locator('#sec-extras').textContent()) || '', /Team-Sync/);
-    assert.equal((await page.locator('#extras-count').textContent()).trim(), '(1)');
-    assert.match((await page.locator('.day-card[data-card="extras"] .day-card-head h3').textContent()).replace(/\s+/g, ' ').trim(), /SONSTIGES \(1\)$/);
+    const extraHours = page.locator('#sec-extras .extra-row', { hasText: 'Team-Sync' }).locator('.extra-hours');
+    assert.equal(await extraHours.inputValue(), '0,0');
+    await extraHours.fill('0,5');
+    await extraHours.blur();
+    await page.waitForTimeout(250);
+    assert.equal((await page.locator('#extras-count').textContent()).trim(), '(2)');
+    assert.match((await page.locator('.day-card[data-card="extras"] .day-card-head h3').textContent()).replace(/\s+/g, ' ').trim(), /SONSTIGES \(2\)$/);
+
+    await page.locator('body').evaluate((body) => {
+      body.dataset.projectPickerClicked = 'false';
+      body.addEventListener('click', (event) => {
+        if (event.target.closest('#project-time-toggle')) body.dataset.projectPickerClicked = 'true';
+      }, { once: true });
+    });
+    await page.locator('#extra-input').fill('Blur-Saved');
+    await page.locator('#project-time-toggle').click();
+    await page.locator('#sec-extras .extra-row', { hasText: 'Blur-Saved' }).waitFor();
+    assert.equal(await page.locator('body').getAttribute('data-project-picker-clicked'), 'true');
+    assert.equal(await page.locator('#extra-input').inputValue(), '');
+    assert.equal((await page.locator('#extras-count').textContent()).trim(), '(3)');
+
+    await page.locator('#extra-input').fill('Discarded draft');
+    await page.locator('#extra-input').press('Escape');
+    assert.equal(await page.locator('#extra-input').inputValue(), '');
+    assert.equal(await page.locator('#sec-extras .extra-row', { hasText: 'Discarded draft' }).count(), 0);
 
     // Add inline comment on worked task.
     await page.locator('#sec-worked .c-btn').first().click();
@@ -60,7 +107,10 @@ test('UI E2E: Day view logs task hours, extras, and inline comments', async (t) 
     const savedTask = state.data.tasks.find((x) => x.id === task.data.id);
     assert.equal(savedTask.workHours[today], 2.5);
     assert.ok((savedTask.comments || []).some((c) => c.text === 'Fortschritt dokumentiert'));
-    assert.ok((state.data.days[today]?.extras || []).some((e) => e.title === 'Team-Sync'));
+    const savedExtra = (state.data.days[today]?.extras || []).find((e) => e.title === 'Team-Sync');
+    assert.ok(savedExtra);
+    assert.equal(savedExtra.hours, 0.5);
+    assert.ok((state.data.days[today]?.extras || []).some((e) => e.title === 'Blur-Saved' && e.hours === 0));
   });
 });
 

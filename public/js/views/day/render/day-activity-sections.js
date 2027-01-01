@@ -212,23 +212,55 @@ export function installDayActivitySections(__ctx, __lc) {
       __lc.fillExtras();
   
   
-      __lc.addExtra = () => {
-        const v = __ctx.$('#extra-input').value.trim();
-        if (!v) return;
-        __ctx.getData().days[__lc.dateStr] = __ctx.getData().days[__lc.dateStr] || {};
-        __ctx.getData().days[__lc.dateStr].extras = __ctx.getData().days[__lc.dateStr].extras || [];
-        const hours = Math.max(0, Math.min(24, Math.round((parseFloat(__ctx.$('#extra-hours')?.value) || 0) * 10) / 10));
-        const ex = { id: __ctx.uid(), title: v, hours, projectId: null };
-        __ctx.getData().days[__lc.dateStr].extras.push(ex);
-        __ctx.api.addExtra(__lc.dateStr, ex).catch((e) => console.error('[addExtra]', e));
-        __ctx.render();
-        __ctx.$('#extra-input')?.focus();
+      let blurCommitTimer = null;
+      __lc.addExtra = (title, input, render = true) => {
+        const value = String(title || '').trim();
+        if (!value) return false;
+        const dateStr = __lc.dateStr;
+        __ctx.getData().days[dateStr] = __ctx.getData().days[dateStr] || {};
+        __ctx.getData().days[dateStr].extras = __ctx.getData().days[dateStr].extras || [];
+        const ex = { id: __ctx.uid(), title: value, hours: 0, projectId: null };
+        __ctx.getData().days[dateStr].extras.push(ex);
+        __ctx.api.addExtra(dateStr, ex).catch((e) => console.error('[addExtra]', e));
+        if (render && input?.isConnected && __ctx.$('#extra-input') === input) __lc.fillExtras();
+        return true;
       };
   
   
-      __ctx.$('#extra-add').onclick = __lc.addExtra;
-  
-  
-      __ctx.$('#extra-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); __lc.addExtra(); } };
+      const extraInput = __ctx.$('#extra-input');
+      let isComposing = false;
+      extraInput.addEventListener('compositionstart', () => { isComposing = true; });
+      extraInput.addEventListener('compositionend', () => { isComposing = false; });
+      extraInput.onkeydown = (e) => {
+        if (e.key === 'Escape' && !e.isComposing && !isComposing) {
+          e.preventDefault();
+          e.stopPropagation();
+          clearTimeout(blurCommitTimer);
+          blurCommitTimer = null;
+          extraInput.value = '';
+          return;
+        }
+        if (e.key === 'Enter' && !e.isComposing && !isComposing) {
+          e.preventDefault();
+          clearTimeout(blurCommitTimer);
+          blurCommitTimer = null;
+          const title = extraInput.value;
+          extraInput.value = '';
+          __lc.addExtra(title, extraInput);
+        }
+      };
+      extraInput.onblur = () => {
+        if (isComposing) return;
+        const title = extraInput.value.trim();
+        if (!title) return;
+        extraInput.value = '';
+        clearTimeout(blurCommitTimer);
+        // Let the pointer click finish before adding a row can shift its target.
+        blurCommitTimer = setTimeout(() => {
+          blurCommitTimer = null;
+          __lc.addExtra(title, extraInput, false);
+          if (extraInput.isConnected && __ctx.$('#extra-input') === extraInput) __lc.fillExtras();
+        }, 100);
+      };
   
 }

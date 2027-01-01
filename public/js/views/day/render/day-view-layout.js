@@ -74,8 +74,6 @@ export function installDayViewLayout(__ctx, __lc) {
             <div id="sec-extras"></div>
             <div class="add-extra-row">
               <input id="extra-input" placeholder="${__ctx.tr('Was war es? z.B. SCRUM RETRO, Meeting, Support … (Enter)')}" />
-              <input id="extra-hours" type="number" min="0" max="24" step="0.25" value="0" aria-label="${__ctx.tr('Dauer (Stunden)')}" />
-              <button id="extra-add">${__ctx.tr('+ Eintrag')}</button>
             </div>
             <div class="day-total-row extra-total-row">
               <div class="add-picker project-time-picker">
