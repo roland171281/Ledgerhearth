@@ -193,36 +193,62 @@ export async function navigateInternal(target, sourceAnchor = null) {
 
 /** Handles Escape for the top linked overlay; returns true when consumed. */
 export function handleOverlayStackEscape(event) {
-  if (!stack.length) return false;
-  const confirmations = [...document.querySelectorAll('.confirm-dialog-backdrop')];
-  const mermaid = document.getElementById('mermaid-modal');
-  if (confirmations.length || (mermaid && !mermaid.hidden)) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (confirmations.length) confirmations[confirmations.length - 1].remove();
-    else mermaid.querySelector('[data-mm="close"]')?.click();
-    return true;
-  }
+  if (handleOverlayModalEscape(event)) return true;
+  if (!stack.length) return dismissProjectPicker(baseEntries().find((entry) => entry.kind === 'project')?.api?.getRoot(), event);
   const entry = stack[stack.length - 1];
   const root = rootOf(entry);
+  if (entry.kind === 'project' && dismissProjectPicker(root, event)) return true;
   const linkPop = root?.querySelector('.link-pop');
   if (linkPop) {
-    event.preventDefault();
-    event.stopPropagation();
+    consumeEscape(event);
     linkPop.querySelector('.cancel')?.click();
     return true;
   }
   if (entry.kind === 'task' && entry.api.getOverlay()?.sub) {
-    event.preventDefault();
-    event.stopPropagation();
+    consumeEscape(event);
     entry.api.setOverlay({ ...entry.api.getOverlay(), sub: null });
     entry.api.renderOverlay();
     return true;
   }
-  event.preventDefault();
-  event.stopPropagation();
+  if (entry.kind === 'project' && entry.api.restoreMaximizedCard?.()) {
+    consumeEscape(event);
+    return true;
+  }
+  consumeEscape(event);
   if (entry.kind === 'task') entry.api.closeOverlay();
   else entry.api.close();
   renderOverlayStack();
+  return true;
+}
+
+/** Closes the top modal dialog, if one is open. */
+export function handleOverlayModalEscape(event) {
+  const mermaid = document.getElementById('mermaid-modal');
+  if (mermaid && !mermaid.hidden) {
+    consumeEscape(event);
+    mermaid.querySelector('[data-mm="close"]')?.click();
+    return true;
+  }
+  const dialogs = [...document.querySelectorAll('.confirm-backdrop')];
+  const dialog = dialogs.at(-1);
+  const closeButton = dialog?.querySelector('.c-no, .acc-close, #rev-close');
+  if (!closeButton) return false;
+  consumeEscape(event);
+  closeButton.click();
+  return true;
+}
+
+function consumeEscape(event) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function dismissProjectPicker(root, event) {
+  const panel = root?.querySelector('[data-el="existingPanel"]');
+  if (!panel || panel.style.display === 'none') return false;
+  consumeEscape(event);
+  const toggle = root.querySelector('[data-el="existingToggle"]');
+  toggle?.click();
+  toggle?.focus({ preventScroll: true });
   return true;
 }

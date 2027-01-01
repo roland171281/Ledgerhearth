@@ -135,6 +135,14 @@ test('UI E2E: Task history preview/restore and trash recovery work end-to-end', 
     await page.locator('#h-list .h-item').last().locator('.h-btns button', { hasText: 'Ansehen' }).click();
     await page.locator('.rev-preview-box').waitFor();
     assert.match((await page.locator('.rev-preview-box').textContent()) || '', /Revision #1/);
+    await page.keyboard.press('Escape');
+    await page.locator('.rev-preview-backdrop').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('[data-testid="task-overlay"]').isVisible(), true,
+      'Escape closes revision preview without closing its task overlay');
+    assert.match((await page.evaluate(() => document.activeElement?.textContent?.trim())) || '', /Ansehen/,
+      'Escape returns focus to the revision preview trigger');
+    await page.locator('#h-list .h-item').last().locator('.h-btns button', { hasText: 'Ansehen' }).click();
+    await page.locator('.rev-preview-box').waitFor();
     await page.locator('#rev-restore').click();
     await page.waitForTimeout(300);
 
@@ -148,6 +156,14 @@ test('UI E2E: Task history preview/restore and trash recovery work end-to-end', 
     await page.waitForTimeout(300);
 
     await page.locator('[data-nav="done"]').click();
+    await page.locator('#open-trash-btn').click();
+    await page.locator('.trash-backdrop').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.trash-backdrop').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('[data-nav="done"]').isVisible(), true,
+      'Escape closes the trash window without leaving the Done view');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'open-trash-btn',
+      'Escape returns focus to the trash trigger');
     await page.locator('#open-trash-btn').click();
     await page.locator('.trash-backdrop .tok-row button', { hasText: 'Wiederherstellen' }).click();
     await page.waitForTimeout(300);
@@ -175,6 +191,12 @@ test('UI E2E: deleting actor can permanently purge a trash task', async (t) => {
     await purge.click();
     assert.equal((await page.locator('.confirm-dialog-backdrop .msg').textContent()).trim(),
       'Aufgabe und alle zugehörigen Arbeitszeiten und Anhänge endgültig löschen?');
+    await page.keyboard.press('Escape');
+    await page.locator('.confirm-dialog-backdrop').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.trash-backdrop').isVisible(), true,
+      'Escape cancels a confirmation nested in the trash window without closing the trash window');
+    assert.equal(await row.count(), 1, 'Escape leaves the trash item unchanged');
+    await purge.click();
     await page.locator('.confirm-dialog-backdrop .c-no').click();
     await purge.click();
     await page.locator('.confirm-dialog-backdrop .c-yes').click();

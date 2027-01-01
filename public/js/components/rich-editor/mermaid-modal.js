@@ -27,6 +27,9 @@ function closeModal() {
   if (body) body.innerHTML = '';
   modal.hidden = true;
   document.body.classList.remove('mermaid-modal-open');
+  const returnFocus = modal.__returnFocus;
+  modal.__returnFocus = null;
+  if (returnFocus?.isConnected && !modal.contains(returnFocus)) returnFocus.focus({ preventScroll: true });
 }
 
 function ensureModal() {
@@ -64,8 +67,7 @@ function ensureModal() {
       modal.__pz.fit();
     }
   });
-  // Capture phase: the global overlay Escape staircase must not see this event.
-  document.addEventListener('keydown', (event) => {
+  modal.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || modal.hidden) return;
     event.preventDefault();
     event.stopPropagation();
@@ -77,6 +79,7 @@ function ensureModal() {
 /** Opens an SVG in the zoom modal and initializes pan/zoom when available. */
 export async function openMermaidModal(svgHtml) {
   const modal = ensureModal();
+  modal.__returnFocus = document.activeElement;
   const body = modal.querySelector('[data-mm="body"]');
   if (modal.__pz) {
     try { modal.__pz.destroy(); } catch { /* ignore */ }
@@ -85,6 +88,7 @@ export async function openMermaidModal(svgHtml) {
   body.innerHTML = svgHtml;
   const svg = body.querySelector('svg');
   modal.hidden = false;
+  modal.querySelector('.mermaid-modal-close')?.focus();
   document.body.classList.add('mermaid-modal-open');
   if (!svg) return;
   svg.setAttribute('width', '100%');

@@ -163,7 +163,17 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     await page.locator('.project-desc-max:not(.project-tasks-max)').click();
     assert.equal(await page.locator('.project-desc-card').evaluate((card) => card.classList.contains('maximized')), true);
     assert.equal(await page.locator('.project-description-editor-host .editor').evaluate((editor) => getComputedStyle(editor).maxHeight), 'none');
-    await page.locator('.project-desc-max:not(.project-tasks-max)').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.project-desc-card').evaluate((card) => card.classList.contains('maximized')), false,
+      'Escape restores a maximized description first');
+    assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true,
+      'Escape keeps the project open after restoring its description');
+    await page.locator('[data-el="tasksMax"]').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('[data-el="tasksCard"]').evaluate((card) => card.classList.contains('maximized')), false,
+      'Escape restores a maximized task card first');
+    assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true,
+      'Escape keeps the project open after restoring its task card');
     await singleItems.nth(2).click();
     await page.waitForFunction(() => document.querySelector('.project-description-editor-host .editor h3').getAnimations().length > 0);
     await page.waitForFunction(() => document.querySelector('.project-description-editor-host .editor').scrollTop > 0);

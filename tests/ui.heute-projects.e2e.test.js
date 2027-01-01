@@ -224,7 +224,16 @@ test('UI E2E: HEUTE cockpit groups tasks, collapses done, maximizes notes and ad
     const viewport = page.viewportSize();
     assert.ok(notesBox && viewport && notesBox.width > viewport.width * 0.9,
       'notes overlay should fill the screen like the task overlay');
-    await page.locator('[data-testid="notes-minimize"]').click();
+    const notesEditor = page.locator('#day-editor .editor');
+    await notesEditor.click();
+    await page.keyboard.type('/');
+    const notesMenu = page.locator('#day-editor .editor-menu');
+    await notesMenu.waitFor({ state: 'visible' });
+    await page.keyboard.press('Escape');
+    await notesMenu.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('[data-testid="notes-overlay"]').isVisible(), true,
+      'Escape closes the editor menu without minimizing day notes');
+    await page.keyboard.press('Escape');
     await page.locator('[data-testid="notes-overlay"]').waitFor({ state: 'hidden' });
 
     // Add a task to the day through the existing picker; it lands in WORKED TODAY.

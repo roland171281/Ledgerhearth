@@ -4,7 +4,7 @@
  * App startup: theme/i18n, auth gates, session and live data sync.
  */
 
-import { handleOverlayStackEscape } from '../core/overlay-stack.js';
+import { handleOverlayModalEscape, handleOverlayStackEscape } from '../core/overlay-stack.js';
 
 /** Starts the app against the given context. */
 export async function initApp(__ctx) {
@@ -30,15 +30,20 @@ export async function initApp(__ctx) {
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented) return;
     if (e.key !== 'Escape') return;
-    if (__ctx.palette.isOpen()) { __ctx.palette.close(); return; }
-    if (__ctx.shortcutHelp.isOpen()) { __ctx.shortcutHelp.close(); return; }
+    if (handleOverlayModalEscape(e)) return;
+    if (__ctx.palette.isOpen()) { consumeEscape(e); __ctx.palette.close(); return; }
+    if (__ctx.shortcutHelp.isOpen()) { consumeEscape(e); __ctx.shortcutHelp.close(); return; }
     if (handleOverlayStackEscape(e)) return;
     const ov = __ctx.getOverlay();
     if (ov) {
+      consumeEscape(e);
       if (ov.sub) { __ctx.setOverlay({ ...ov, sub: null }); __ctx.renderOverlay(); } else __ctx.closeOverlay();
     } else if (__ctx.projectOverlay.isOpen()) {
+      if (__ctx.projectOverlay.restoreMaximizedCard?.()) { consumeEscape(e); return; }
+      consumeEscape(e);
       __ctx.projectOverlay.close();
     } else if (__ctx.filterPanelOpen) {
+      consumeEscape(e);
       __ctx.filterPanelOpen = false;
       const pop = document.querySelector('#filter-pop');
       const btn = document.querySelector('#filter-btn');
@@ -108,4 +113,9 @@ export async function initApp(__ctx) {
   });
 
   __ctx.render();
+}
+
+function consumeEscape(event) {
+  event.preventDefault();
+  event.stopPropagation();
 }

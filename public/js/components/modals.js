@@ -3,6 +3,7 @@
 import { tr } from '../core/format.js';
 
 function askConfirm(msg, onYes, yesLabel = 'OK', noLabel) {
+  const returnFocus = document.activeElement;
   // Only replace another confirmation dialog. Settings/account overlays also use
   // `.confirm-backdrop` for their shared backdrop styling and must stay open.
   document.querySelector('.confirm-dialog-backdrop')?.remove();
@@ -21,7 +22,10 @@ function askConfirm(msg, onYes, yesLabel = 'OK', noLabel) {
   d.querySelector('.c-no').textContent = noLabel || tr('Abbrechen');
   d.querySelector('.msg').textContent = msg;
   document.body.appendChild(d);
-  const close = () => d.remove();
+  const close = () => {
+    d.remove();
+    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+  };
   d.querySelector('.c-no').onclick = close;
   d.querySelector('.c-yes').onclick = () => { close(); onYes(); };
   d.addEventListener('mousedown', (e) => { if (e.target === d) close(); });

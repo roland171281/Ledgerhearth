@@ -74,14 +74,14 @@ export function installProjectSharingDialog(__ctx) {
       };
       loadCandidates();
       const handleEscape = (event) => {
-        if (event.key !== 'Escape' || !bd.isConnected) return;
+        if (event.key !== 'Escape' || event.defaultPrevented || !bd.isConnected) return;
         event.preventDefault();
         event.stopPropagation();
         close();
       };
       const close = () => {
         if (!bd.isConnected) return;
-        document.removeEventListener('keydown', handleEscape, true);
+        bd.removeEventListener('keydown', handleEscape);
         bd.remove();
         const target = opener?.isConnected ? opener : __ctx.dom?.builtFor === id
           ? __ctx.dom.els.membersHost?.querySelector('[data-el="membersPanel"]') : null;
@@ -89,7 +89,7 @@ export function installProjectSharingDialog(__ctx) {
       };
       bd.querySelector('.c-no').onclick = close;
       bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
-      document.addEventListener('keydown', handleEscape, true);
+      bd.addEventListener('keydown', handleEscape);
       bd.querySelector('[data-testid="project-share-submit"]').onclick = async () => {
         const username = bd.querySelector('[data-testid="project-share-user"]').value;
         const role = bd.querySelector('[data-testid="project-share-role"]').value;

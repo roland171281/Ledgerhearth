@@ -6,6 +6,7 @@ import { askConfirm } from './modals.js';
 
 export function askPassword({ title, hint }) {
   return new Promise((resolve) => {
+    const returnFocus = document.activeElement;
     document.querySelector('.admin-prompt-backdrop')?.remove();
     const bd = document.createElement('div');
     bd.className = 'confirm-backdrop admin-prompt-backdrop';
@@ -23,7 +24,11 @@ export function askPassword({ title, hint }) {
     bd.querySelector('h3').textContent = title;
     bd.querySelector('.admin-prompt-hint').textContent = hint;
     document.body.appendChild(bd);
-    const close = (value) => { bd.remove(); resolve(value); };
+    const close = (value) => {
+      bd.remove();
+      if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+      resolve(value);
+    };
     bd.querySelector('.c-no').onclick = () => close(null);
     bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(null); });
     bd.querySelector('form').onsubmit = (e) => {

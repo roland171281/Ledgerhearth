@@ -115,7 +115,12 @@ function buildTagEditor(wrap, t) {
       }
       else if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); paint(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(-1, sel - 1); paint(); }
-      else if (e.key === 'Escape') { closeDD(); input.blur(); }
+      else if (e.key === 'Escape' && open) {
+        e.preventDefault();
+        e.stopPropagation();
+        input.value = '';
+        closeDD();
+      }
       else if (e.key === 'Backspace' && !input.value) {
         if ((t.tags || []).length) {
           t.tags.pop();

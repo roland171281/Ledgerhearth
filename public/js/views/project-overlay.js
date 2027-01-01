@@ -85,6 +85,7 @@ export function createProjectOverlay(deps) {
     getOpenId: __ctx.getOpenId,
     renderProjectOverlay: __ctx.renderProjectOverlay,
     getRoot: () => __ctx.dom?.root || null,
+    restoreMaximizedCard: () => __ctx.dom?.restoreMaximizedCard?.() || false,
     flush: () => Promise.all([__ctx.flushDescription(), __ctx.dom?.flushPages?.()]),
     selectPage: (pageId) => __ctx.dom?.selectPage?.(pageId),
   };
