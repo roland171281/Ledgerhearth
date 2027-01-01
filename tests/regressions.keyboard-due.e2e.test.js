@@ -220,12 +220,23 @@ test('regression: due dates render overdue/today/later with accessible labels', 
   });
 });
 
-test('regression: global HEUTE comments toggle shows and hides all panels', async (t) => {
+test('regression: global day comments toggle shows and hides panels in today and date views', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
   const task = await alice('POST', '/api/tasks', { title: 'Comment regression', list: 'working' });
   await alice('POST', `/api/tasks/${task.data.id}/comments`, { text: 'Regression comment' });
+  const yesterday = localDate(new Date(Date.now() - 864e5));
+  const dateTask = await alice('POST', '/api/tasks', { title: 'Date view worked task', list: 'working' });
+  await alice('PUT', `/api/tasks/${dateTask.data.id}/work/${yesterday}`, { hours: 1 });
+  await alice('POST', `/api/tasks/${dateTask.data.id}/comments`, {
+    text: 'Date view work comment', createdAt: `${yesterday}T10:00:00`,
+  });
+  const doneTask = await alice('POST', '/api/tasks', { title: 'Date view done task', list: 'working' });
+  await alice('PATCH', `/api/tasks/${doneTask.data.id}`, { done: true, completedAt: `${yesterday}T11:00:00` });
+  await alice('POST', `/api/tasks/${doneTask.data.id}/comments`, {
+    text: 'Date view done comment', createdAt: `${yesterday}T11:30:00`,
+  });
 
   await withPage(t, async (page) => {
     await openToday(page, srv.baseUrl);
@@ -238,6 +249,19 @@ test('regression: global HEUTE comments toggle shows and hides all panels', asyn
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('#sec-worked .mini-comments').count(), 0);
     assert.equal(await page.locator('[data-card="done"]').count(), 0);
+
+    await page.locator('#d-prev').click();
+    await page.locator('#day-comments-toggle').waitFor();
+    const dateToggle = page.locator('#day-comments-toggle');
+    assert.equal(await dateToggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await dateToggle.locator('.comments-toggle-count').textContent(), '2');
+    await dateToggle.click();
+    assert.equal(await dateToggle.getAttribute('aria-pressed'), 'true');
+    assert.match((await page.locator('#sec-worked').textContent()) || '', /Date view work comment/);
+    assert.match((await page.locator('#sec-done').textContent()) || '', /Date view done comment/);
+    await dateToggle.click();
+    assert.equal(await dateToggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('#sec-worked .mini-comments, #sec-done .mini-comments').count(), 0);
   });
 });
 

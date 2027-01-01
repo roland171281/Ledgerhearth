@@ -23,10 +23,66 @@ test('regression: HEUTE hours update the total and persist', async (t) => {
     await page.waitForTimeout(400);
     assert.equal(await input.inputValue(), '1,5');
     assert.match((await page.locator('#worked-total').textContent()) || '', /1,5h/);
+    assert.equal(await page.locator('#worked-total').getAttribute('role'), 'group');
+    assert.match((await page.locator('#worked-total').getAttribute('aria-label')) || '', /Summe Aufgabenstunden/);
+    await page.locator('#sec-worked .c-count').first().evaluate((el) => { el.textContent = '100'; });
+    await input.press('Enter');
+    const rowUnit = await input.locator('xpath=..').locator('.hours-unit').boundingBox();
+    const totalUnit = await page.locator('#worked-total .hours-unit').boundingBox();
+    assert.ok(rowUnit && totalUnit && Math.abs(rowUnit.x - totalUnit.x) <= 1, `task sum h aligns with row h (${rowUnit?.x} vs ${totalUnit?.x})`);
     const state = await alice('GET', '/api/state');
     const saved = (state.data.tasks || []).find((x) => x.id === task.data.id);
     assert.ok(saved && (saved.workDays || []).includes(localDate()));
     assert.equal(saved.workHours[localDate()], 1.5);
+  });
+});
+
+test('regression: dated task and extras sums align with their row hour units', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const yesterday = localDate(new Date(Date.now() - 864e5));
+  const task = await alice('POST', '/api/tasks', { title: 'Dated alignment task', list: 'working' });
+  await alice('PUT', `/api/tasks/${task.data.id}/work/${yesterday}`, { hours: 1.5 });
+  for (let index = 0; index < 99; index += 1) {
+    await alice('POST', `/api/tasks/${task.data.id}/comments`, {
+      text: `Comment ${index + 1}`, createdAt: `${yesterday}T10:00:00`,
+    });
+  }
+  const doneTask = await alice('POST', '/api/tasks', { title: 'Dated done alignment task', list: 'working' });
+  await alice('PATCH', `/api/tasks/${doneTask.data.id}`, { done: true, completedAt: `${yesterday}T11:00:00` });
+  await alice('PUT', `/api/tasks/${doneTask.data.id}/work/${yesterday}`, { hours: 0.5 });
+  await alice('POST', `/api/days/${yesterday}/extras`, { title: 'Dated alignment extra', hours: 0.5 });
+
+  await withPage(t, async (page) => {
+    await openToday(page, srv.baseUrl);
+    await page.locator('#d-prev').click();
+    const taskRow = page.locator('#sec-worked .mini-task', { hasText: 'Dated alignment task' });
+    await taskRow.waitFor();
+    assert.match((await page.locator('#worked-total').textContent()) || '', /2,0h/);
+    assert.equal((await taskRow.locator('.c-count').textContent())?.trim(), '99');
+    await taskRow.locator('.c-btn').click();
+    const commentInput = page.locator('#sec-worked .mini-comments .mc-input-row input');
+    await commentInput.fill('Comment 100');
+    await commentInput.press('Enter');
+    await page.waitForFunction((id) => document.querySelector(`[data-task-id="${id}"] .c-count`)?.textContent.trim() === '100', task.data.id);
+    const taskUnit = await taskRow.locator('.hours-unit').boundingBox();
+    const taskTotalUnit = await page.locator('#worked-total .hours-unit').boundingBox();
+    assert.ok(taskUnit && taskTotalUnit && Math.abs(taskUnit.x - taskTotalUnit.x) <= 1, `dated task sum h aligns with row h (${taskUnit?.x} vs ${taskTotalUnit?.x})`);
+
+    const doneRow = page.locator('#sec-done .mini-task', { hasText: 'Dated done alignment task' });
+    await doneRow.waitFor();
+    const doneUnit = await doneRow.locator('.hours-unit').boundingBox();
+    assert.ok(doneUnit && taskTotalUnit && Math.abs(doneUnit.x - taskTotalUnit.x) <= 1, `dated completed task h aligns with task sum h (${doneUnit?.x} vs ${taskTotalUnit?.x})`);
+
+    const extraRow = page.locator('#sec-extras .extra-row', { hasText: 'Dated alignment extra' });
+    await extraRow.waitFor();
+    assert.match((await page.locator('#extras-total').textContent()) || '', /0,5h/);
+    const extraUnit = await extraRow.locator('.hours-unit').boundingBox();
+    const extraTotalUnit = await page.locator('#extras-total .hours-unit').boundingBox();
+    assert.ok(extraUnit && extraTotalUnit && Math.abs(extraUnit.x - extraTotalUnit.x) <= 1, `extras sum h aligns with row h (${extraUnit?.x} vs ${extraTotalUnit?.x})`);
+    assert.equal(await page.locator('#extras-total').getAttribute('role'), 'group');
+    assert.match((await page.locator('#extras-total').getAttribute('aria-label')) || '', /Summe Sonstigesstunden/);
   });
 });
 

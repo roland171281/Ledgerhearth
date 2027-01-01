@@ -12,7 +12,7 @@
 }
 .add-extra-row input:focus, .add-extra-row select:focus { outline: none; border-color: var(--accent); }
 .add-extra-row select { border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); padding: 8px 10px; font-size: calc(12px * var(--font-scale)); max-width: 180px; }
-.project-time-picker { margin-top: 8px; max-width: 480px; }
+.project-time-picker { max-width: 480px; }
 #extra-hours { max-width: 76px; }
 .add-extra-row button {
   border: 1px dashed var(--border); background: transparent;
@@ -40,7 +40,23 @@
 .hours-input:focus { outline: none; border-color: var(--accent); }
 .hours-input::-webkit-outer-spin-button,
 .hours-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.add-work-row { margin-top: 8px; max-width: 480px; }
+.add-work-row { margin-top: 8px; }
+.day-total-row { display: flex; align-items: center; gap: 10px; padding-right: 14px; }
+.extra-total-row { margin-top: 8px; }
+.day-total-row .add-picker { flex: 1; min-width: 0; max-width: 480px; }
+.day-total-spacer { flex: 1; min-width: 0; }
+.day-hours-total { position: relative; gap: 3px; color: var(--text); font-weight: 650; }
+.day-hours-total[hidden] { display: none; }
+.day-hours-total::before { content: 'Σ'; position: absolute; right: calc(100% + 5px); color: var(--muted); font-weight: 500; }
+.hours-total-value { display: inline-block; box-sizing: border-box; width: 44px; text-align: right; font-size: calc(12px * var(--font-scale)); font-variant-numeric: tabular-nums; }
+.day-row-actions { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+.day-total-row > .day-row-actions { visibility: hidden; }
+.task-total-actions .c-btn::before { content: ''; width: 17px; height: 17px; flex: none; }
+.day-total-row .mini-x { border: none; background: none; color: var(--muted); font-size: calc(12px * var(--font-scale)); padding: 2px 6px; }
+#sec-worked .c-btn .c-count,
+#sec-done .c-btn .c-count,
+.task-total-actions .c-count { width: var(--day-comment-count-width, 2ch); }
+.extra-row-actions { width: 26px; justify-content: center; }
 .add-toggle {
   width: 100%;
   text-align: left;

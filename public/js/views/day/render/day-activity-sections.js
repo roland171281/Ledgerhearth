@@ -45,11 +45,11 @@ export function installDayActivitySections(__ctx, __lc) {
     
       if (__lc.isToday) {
         __lc.renderTodayGroups();
-        if (__ctx.showAllComments) __lc.renderAllComments();
       } else {
         __lc.fill('#sec-worked', __lc.worked, false);
         __lc.fill('#sec-done', __lc.done, true);
       }
+      if (__ctx.showAllComments) __lc.renderAllComments();
   
   
     
@@ -57,12 +57,21 @@ export function installDayActivitySections(__ctx, __lc) {
     
       // Time tracking: mouse wheel = ±0.5h, typing free-form (rounded to 0.25h)
       __lc.updateHoursTotal = () => {
-        // Task hours (Σ on the TASKS card), including tasks that just got their
-        // first hour today (they are not in the initial `worked` snapshot yet).
+        const commentCountWidth = Math.max(2, ...Array.from(
+          document.querySelectorAll('#sec-worked .c-count, #sec-done .c-count'),
+          (el) => el.textContent.trim().length,
+        ));
+        __lc.main.style.setProperty('--day-comment-count-width', `${commentCountWidth}ch`);
+        // Task hours total, including tasks that just got their first hour today
+        // (they are not in the initial `worked` snapshot yet).
         const workedSum = __ctx.getData().tasks.reduce((sum, t) =>
           sum + ((t.workDays || []).includes(__lc.dateStr) ? __ctx.getHours(t, __lc.dateStr) : 0), 0);
         const el = __ctx.$('#worked-total');
-        if (el) el.textContent = workedSum > 0 ? 'Σ ' + __ctx.fmtHours(workedSum) : '';
+        if (el) {
+          el.hidden = !(workedSum > 0);
+          el.querySelector('.hours-total-value').textContent = workedSum > 0 ? __ctx.fmtHours(workedSum).slice(0, -1) : '';
+          el.setAttribute('aria-label', __ctx.tr('Summe Aufgabenstunden: {hours}', { hours: __ctx.fmtHours(workedSum) }));
+        }
         // Total hours of the day (tasks + extras) - large in the day header
         const total = __ctx.dayHours(__lc.dateStr);
         const tot = __ctx.$('#day-total');
@@ -123,9 +132,11 @@ export function installDayActivitySections(__ctx, __lc) {
   
       __lc.updateExtrasTotal = () => {
         const el = __ctx.$('#extras-total');
+        const sum = __lc.getExtras().reduce((s, x) => s + (x.hours || 0), 0);
         if (el) {
-          const sum = __lc.getExtras().reduce((s, x) => s + (x.hours || 0), 0);
-          el.textContent = sum > 0 ? 'Σ ' + __ctx.fmtHours(sum) : '';
+          el.hidden = !(sum > 0);
+          el.querySelector('.hours-total-value').textContent = sum > 0 ? __ctx.fmtHours(sum).slice(0, -1) : '';
+          el.setAttribute('aria-label', __ctx.tr('Summe Sonstigesstunden: {hours}', { hours: __ctx.fmtHours(sum) }));
         }
         const cnt = __ctx.$('#extras-count');
         if (cnt) cnt.textContent = ` (${__lc.getExtras().length})`;
@@ -147,8 +158,8 @@ export function installDayActivitySections(__ctx, __lc) {
             ${x.projectId ? '<span class="extra-project"></span>' : ''}
             <span class="hours-wrap" title="${__ctx.tr('Stunden (Mausrad = ±0,5h)')}">
               <input class="hours-input extra-hours" type="text" inputmode="decimal" data-xid="${x.id}"
-                     value="${__ctx.fmtHours(x.hours || 0).slice(0, -1)}" ${hist ? 'readonly' : ''} /> h</span>
-            ${hist ? '' : '<button class="mini-x" title="' + __ctx.tr('Eintrag löschen') + '">✕</button>'}`;
+                     value="${__ctx.fmtHours(x.hours || 0).slice(0, -1)}" ${hist ? 'readonly' : ''} /><span class="hours-unit">h</span></span>
+            <span class="day-row-actions extra-row-actions">${hist ? '<span class="day-row-action-spacer" aria-hidden="true"></span>' : '<button class="mini-x" title="' + __ctx.tr('Eintrag löschen') + '">✕</button>'}</span>`;
           const tEl = row.querySelector('.t');
           tEl.textContent = x.title;
           const projectEl = row.querySelector('.extra-project');

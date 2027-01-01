@@ -396,6 +396,10 @@
 
     // Diary
     'Gesamtstunden an diesem Tag (Aufgaben + Sonstiges)': 'Total hours on this day (tasks + extras)',
+    'Summe Aufgabenstunden': 'Task hours total',
+    'Summe Sonstigesstunden': 'Other hours total',
+    'Summe Aufgabenstunden: {hours}': 'Task hours total: {hours}',
+    'Summe Sonstigesstunden: {hours}': 'Other hours total: {hours}',
     'Aufgaben an diesem Tag': 'Tasks on this day',
     'Einträge ohne Aufgabe': 'Entries without a task',
     'Erledigte Aufgaben': 'Completed tasks',
