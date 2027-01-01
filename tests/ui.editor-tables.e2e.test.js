@@ -293,6 +293,7 @@ test('editor: undo/redo covers block, list, divider and paste edits and resets o
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'UndoPages' }).click();
     await page.locator('.pages-shell').waitFor();
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     const editor = page.locator('.pages-editor .editor[contenteditable="true"]');
 
     await clickInText(page, '.pages-editor .editor', 'Seite eins');
@@ -332,6 +333,7 @@ test('editor: project page conflicts are scoped to the page and survive page swi
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'Conflict' }).click();
     await page.locator('.pages-shell').waitFor();
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     const editor = page.locator('.pages-editor .editor[contenteditable="true"]');
     await page.waitForFunction(() => /Start/.test(document.querySelector('.pages-editor .editor')?.innerText || ''));
 

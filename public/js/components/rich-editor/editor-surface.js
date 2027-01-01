@@ -221,10 +221,21 @@ export function initializeEditorSurface(__ctx) {
     __ctx.renderMermaidBlocks(__ctx.ed);
 
 
-    if (__ctx.readOnly) {
-      __ctx.ed.contentEditable = 'false';
-      if (__ctx.toolbarEl) __ctx.toolbarEl.hidden = true;
+    __ctx.applyReadOnlyState = () => {
+      __ctx.ed.contentEditable = String(!__ctx.readOnly);
+      __ctx.setMermaidSourceEditing?.(__ctx.ed, !__ctx.readOnly);
+      if (__ctx.toolbarEl) {
+        __ctx.toolbarEl.hidden = __ctx.readOnly && !__ctx.keepToolbarReadOnly;
+        __ctx.toolbarEl.querySelectorAll('.tb-btn').forEach((button) => {
+          button.hidden = __ctx.readOnly && __ctx.keepToolbarReadOnly;
+          button.disabled = __ctx.readOnly;
+        });
+        const history = __ctx.toolbarEl.querySelector('.editor-history-controls');
+        if (history) history.hidden = __ctx.readOnly && __ctx.keepToolbarReadOnly;
+      }
       const file = __ctx.wrap.querySelector('input[type=file]');
-      if (file) file.hidden = true;
-    }
+      if (file) file.hidden = __ctx.readOnly;
+      __ctx.updateHistoryControls?.();
+    };
+    __ctx.applyReadOnlyState();
 }

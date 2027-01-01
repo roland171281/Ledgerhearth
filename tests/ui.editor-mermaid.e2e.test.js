@@ -67,3 +67,23 @@ test('mermaid: source caret exits upward and Escape closes only zoom', async (t)
     await closeTask(page);
   });
 });
+
+test('mermaid: locked project descriptions cannot select or delete diagrams', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  await alice('POST', '/api/projects', { name: 'Geschütztes Diagramm', description: NOTE });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await page.locator('[data-testid="nav-projects"]').click();
+    await page.locator('[data-testid="project-row"]', { hasText: 'Geschütztes Diagramm' }).click();
+    const preview = page.locator('.project-description-editor-host .mermaid-preview');
+    await preview.locator('svg').waitFor();
+    await preview.locator('.mermaid-preview-body').click();
+    assert.equal(await preview.evaluate((element) => element.classList.contains('mermaid-selected')), false);
+    await page.keyboard.press('Delete');
+    assert.equal(await preview.count(), 1, 'Delete cannot remove a diagram while locked');
+    assert.equal(await page.locator('.project-description-editor-host pre code').textContent(), 'graph TD; A-->B');
+  });
+});

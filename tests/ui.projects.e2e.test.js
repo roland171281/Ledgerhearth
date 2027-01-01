@@ -169,7 +169,9 @@ test('UI E2E: project viewer cannot complete a task via the checkbox', async (t)
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
   await srv.store.createUser({ username: 'carol', password: 'geheim', displayName: 'Carol' });
-  const project = (await alice('POST', '/api/projects', { name: 'Nur Lesen' })).data;
+  const project = (await alice('POST', '/api/projects', {
+    name: 'Nur Lesen', description: '<p>Eine lange Vorschau im Beschreibungskopf bleibt für Viewer gut lesbar.</p>',
+  })).data;
   await alice('POST', `/api/projects/${project.id}/members`, { username: 'carol', role: 'viewer' });
   const task = (await alice('POST', '/api/tasks', { title: 'Nicht abhaken', projectId: project.id })).data;
 
@@ -178,6 +180,14 @@ test('UI E2E: project viewer cannot complete a task via the checkbox', async (t)
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'Nur Lesen' }).click();
     await page.locator('[data-testid="project-overlay"]').waitFor();
+    await page.locator('.project-desc-toggle').click();
+    const previewWidth = await page.locator('.project-desc-head').evaluate((head) => {
+      const headWidth = head.getBoundingClientRect().width;
+      const toggleWidth = head.querySelector('.project-desc-toggle').getBoundingClientRect().width;
+      return toggleWidth / headWidth;
+    });
+    assert.ok(previewWidth > 0.75, `read-only preview uses the available header width: ${previewWidth}`);
+    assert.equal(await page.locator('.project-desc-edit').isVisible(), false);
     await page.locator('.project-mini-task .check').click();
     await page.waitForTimeout(300);
     assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 0);
@@ -189,7 +199,9 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
   const srv = await startTestServer();
   t.after(() => srv.close());
   const alice = await setupAlice(srv);
-  const project = (await alice('POST', '/api/projects', { name: 'Wiki', description: '<p>Basis-Text</p>' })).data;
+  const project = (await alice('POST', '/api/projects', {
+    name: 'Wiki', description: '<p>Basis-Text</p><ul class="checklist"><li>Kontrollpunkt</li></ul><pre><code class="language-mermaid">graph TD; A--&gt;B</code></pre>',
+  })).data;
 
   await withPage(t, async (page) => {
     await loginInBrowser(page, srv.baseUrl);
@@ -201,7 +213,58 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     assert.equal(await page.locator('.pages-shell').count(), 0);
     await page.locator('[data-testid="project-description"] .editor').waitFor();
     assert.match(await page.locator('[data-testid="project-description"] .editor').innerText(), /Basis-Text/);
+    const editToggle = page.locator('[data-testid="project-description-edit-toggle"]');
+    const singleEditor = page.locator('[data-testid="project-description"] .editor');
+    assert.equal(await editToggle.innerText(), 'Bearbeiten');
+    assert.equal(await editToggle.getAttribute('aria-label'), 'Bearbeiten');
+    assert.equal(await editToggle.evaluate((button) => button.firstElementChild?.tagName.toLowerCase()), 'svg',
+      'the edit icon appears before its label');
+    assert.equal(await singleEditor.getAttribute('contenteditable'), 'false');
+    assert.equal(await page.locator('.project-description-editor-host .toolbar').isVisible(), true,
+      'the locked project editor keeps its toolbar so search stays available');
+    assert.equal(await page.locator('.project-description-editor-host .toolbar [data-menu="text"]').isVisible(), false);
+    assert.equal(await page.locator('.project-description-editor-host .editor-history-controls').isVisible(), false);
+    assert.equal(await page.locator('.project-description-editor-host .project-description-search-wrap input').isVisible(), true);
+    assert.equal(await page.locator('[data-testid="project-page-add"]').isVisible(), false);
+    const checklistItem = page.locator('.project-description-editor-host .checklist > li');
+    assert.equal(await checklistItem.evaluate((item) => item.classList.contains('checked')), false);
+    await checklistItem.click();
+    assert.equal(await checklistItem.evaluate((item) => item.classList.contains('checked')), false,
+      'locked checklist items cannot be toggled');
+    let lockedAttachmentRequests = 0;
+    await page.route('**/api/attachments', async (route) => {
+      lockedAttachmentRequests += 1;
+      await route.continue();
+    });
+    await singleEditor.evaluate((element) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(['image'], 'locked.png', { type: 'image/png' }));
+      element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
+      element.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    });
+    await page.waitForTimeout(100);
+    assert.equal(lockedAttachmentRequests, 0, 'locked descriptions do not upload pasted or dropped images');
+    const mermaidPreview = page.locator('.project-description-editor-host .mermaid-preview');
+    await mermaidPreview.locator('svg').waitFor();
+    assert.equal(await mermaidPreview.locator('.mermaid-preview-source').isVisible(), false,
+      'locked project descriptions do not expose Mermaid source editing');
+    await editToggle.click();
+    assert.equal(await editToggle.innerText(), 'Sperren');
+    assert.equal(await editToggle.getAttribute('aria-label'), 'Sperren');
+    assert.equal(await editToggle.locator('svg').count(), 1);
+    assert.equal(await singleEditor.getAttribute('contenteditable'), 'true');
     assert.equal(await page.locator('[data-testid="project-page-add"]').isVisible(), true);
+    assert.equal(await page.locator('.project-description-editor-host .toolbar [data-menu="text"]').isVisible(), true);
+    await mermaidPreview.locator('.mermaid-preview-source').click();
+    assert.equal(await page.locator('.project-description-editor-host pre.mermaid-source-open').getAttribute('contenteditable'), 'true');
+    await editToggle.click();
+    assert.equal(await editToggle.innerText(), 'Bearbeiten');
+    assert.equal(await singleEditor.getAttribute('contenteditable'), 'false');
+    assert.equal(await page.locator('.project-description-editor-host pre.mermaid-source-open').count(), 0,
+      'locking closes an already open Mermaid source editor');
+    assert.equal(await mermaidPreview.locator('.mermaid-preview-source').isVisible(), false);
+    await editToggle.click();
     // The opt-in button sits inside the editor toolbar; the three-dot menu is hidden in descriptions.
     assert.equal(await page.locator('[data-testid="project-description"] .toolbar [data-testid="project-page-add"]').count(), 1);
     assert.equal(await page.locator('[data-testid="project-description"] .toolbar [data-menu="more"]').count(), 0);
@@ -211,6 +274,22 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     await page.locator('.pages-shell').waitFor();
     await page.locator('[data-testid="page-tab"]').waitFor();
     assert.equal(await page.locator('[data-testid="project-page-add"]').isVisible(), false);
+    assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'true');
+    await editToggle.click();
+    assert.equal(await editToggle.innerText(), 'Bearbeiten');
+    assert.equal(await page.locator('[data-testid="page-title"]').getAttribute('readonly'), '');
+    assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'false');
+    assert.equal(await page.locator('[data-testid="page-add"]').isVisible(), false);
+    assert.equal(await page.locator('.pages-rail-title').evaluate((title) => title.hidden), false);
+    assert.equal(await page.locator('[data-testid="page-delete"]').count(), 0);
+    assert.equal(await page.locator('.page-tab-row[draggable="true"]').count(), 0);
+    assert.equal(await page.locator('.pages-editor .project-description-search-wrap input').isVisible(), true);
+    await editToggle.click();
+    assert.equal(await page.locator('[data-testid="page-title"]').getAttribute('readonly'), null);
+    assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'true');
+    assert.equal(await page.locator('[data-testid="page-add"]').isVisible(), true);
+    assert.equal(await page.locator('.pages-rail-title').evaluate((title) => title.hidden), true,
+      'Neue Seite replaces the rail title while editing is enabled');
     // Creation replaces the rail label; collapse stays on the far edge.
     assert.equal(await page.locator('.pages-rail-head [data-testid="page-add"]').count(), 1);
     assert.equal(await page.locator('.pages-rail-head [data-el="railToggle"]').count(), 1);
@@ -272,7 +351,7 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     assert.equal(structure.toolbarBottomBorder, '1px solid');
     let state = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
     assert.equal(state.pages.length, 1);
-    assert.equal(state.description, '<p>Basis-Text</p>');
+    assert.equal(state.description, '<p>Basis-Text</p><ul class="checklist"><li>Kontrollpunkt</li></ul><pre><code class="language-mermaid">graph TD; A--&gt;B</code></pre>');
 
     // Rename + content autosave.
     await page.locator('[data-testid="page-title"]').fill('Anforderungen');
@@ -304,6 +383,10 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'Wiki' }).click();
     await page.locator('.pages-shell').waitFor();
+    assert.equal(await page.locator('[data-testid="project-description-edit-toggle"]').innerText(), 'Bearbeiten',
+      'closing the project resets its page editing state');
+    assert.equal(await page.locator('.pages-editor .editor').getAttribute('contenteditable'), 'false');
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     await page.locator('[data-testid="page-tab"]', { hasText: 'Entscheidungen' }).click();
     await page.waitForFunction(() => /Zweiter Inhalt/.test(document.querySelector('.pages-editor .editor')?.innerText || ''));
 
@@ -319,6 +402,6 @@ test('UI E2E: Project description pages — opt-in, autosave, switch flush and b
     assert.match(await single.innerText(), /Basis-Text/);
     state = (await alice('GET', '/api/state')).data.projects.find((p) => p.id === project.id);
     assert.equal(state.pages.length, 0);
-    assert.equal(state.description, '<p>Basis-Text</p>');
+    assert.equal(state.description, '<p>Basis-Text</p><ul class="checklist"><li>Kontrollpunkt</li></ul><pre><code class="language-mermaid">graph TD; A--&gt;B</code></pre>');
   });
 });

@@ -6,13 +6,13 @@ Snapshot: reconciled against the 2026-12-31 merge candidate, including the new p
 
 ## Scope decisions
 
-- The 454 tracked JavaScript/CSS files in the current architecture checker scope, 22 SQL files, 13 shell files, and 4 YAML files are maintained source/config candidates and in scope for the appropriate documentation review. SQL, shell, and YAML do not gain file-size caps from this inventory.
+- The 456 tracked JavaScript/CSS files in the current architecture checker scope, 22 SQL files, 13 shell files, and 4 YAML files are maintained source/config candidates and in scope for the appropriate documentation review. SQL, shell, and YAML do not gain file-size caps from this inventory.
 - `.github/workflows/ci.yml` and all tracked `test-env/*.sh` files are explicitly included: they are maintained CI/test-environment configuration or scripts and support comments.
 - The five other tracked JSON files (`.c8-authorization.json`, `.c8rc.json`, `package.json`, `scripts/authorization-coverage-manifest.json`, and `tests/architecture.baseline.json`) are maintained but JSON does not support comments; their relevant contracts need adjacent documentation review, not file headers or new size caps.
 - Exclude four `public/vendor/` files as vendored assets, two `public/locales/` files as data dictionaries, two `docs/audits/*/*.json` files as audit sample data, and `package-lock.json` as generated dependency metadata. Vendor exclusion does not permit removing or rewriting upstream license/copyright notices; preserve them, and keep `LICENSE` and `THIRD_PARTY_NOTICES.md` in packaged distributions as `build-win.sh` does. Keep the linked audit report and package manifest as the adjacent human-readable sources where applicable.
 - Header-marker status below is a mechanical first-line scan after a shebang and, for JavaScript, `use strict`. It does not certify that a header is factual or useful. The automated JSDoc shape check currently covers named ESM `export function` and `export async function` declarations; other export forms remain explicitly pending manual per-file review. Excluded locale and vendor files are not part of that review.
 
-Counts: 507 tracked candidates; 498 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 454 JavaScript/CSS paths. Counts were cross-checked against the full merge candidate and the architecture checker scope.
+Counts: 509 tracked candidates; 500 maintained/in-scope files when commentless JSON is included for adjacent-document review; 9 explicit exclusions. Among source formats, the architecture checker currently covers 456 JavaScript/CSS paths. Counts were cross-checked against the full merge candidate and the architecture checker scope.
 
 ## Tracked candidates
 
@@ -81,6 +81,7 @@ Counts: 507 tracked candidates; 498 maintained/in-scope files when commentless J
 | `public/js/components/overlay-section-tabs.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/pages-editor.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/pages-editor/page-collection-actions.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `public/js/components/pages-editor/page-editor-drag-events.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/pages-editor/page-editor-mount.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/pages-editor/page-editor-session.js` | `public` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `public/js/components/rich-editor.js` | `public` | JavaScript | Maintained source; in scope | No leading comment marker; review pending | Export/JSDoc review pending |
@@ -529,6 +530,7 @@ Counts: 507 tracked candidates; 498 maintained/in-scope files when commentless J
 | `tests/ui.image-layout.e2e.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/ui.project-card-layout.e2e.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/ui.project-outline.e2e.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
+| `tests/ui.project-page-creation.e2e.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 | `tests/ui.project-page-reorder.e2e.test.js` | `tests` | JavaScript | Maintained source; in scope | Leading comment marker found; factual/usefulness review pending | Export/JSDoc review pending |
 
 ## Existing generic-name exceptions

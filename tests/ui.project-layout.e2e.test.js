@@ -44,6 +44,162 @@ test('UI E2E: many page tabs scroll inside the reserved description height', asy
   });
 });
 
+test('UI E2E: centered description edit action keeps clear space and the header still collapses', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const project = (await alice('POST', '/api/projects', {
+    name: 'Kompakter Beschreibungskopf', description: '<p>Eine kurze Beschreibung.</p>',
+  })).data;
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await openProject(page, project.name);
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
+    await page.setViewportSize({ width: 600, height: 800 });
+    const geometry = await page.locator('.project-desc-head').evaluate((head) => {
+      const bounds = (selector) => {
+        const { left, right } = head.querySelector(selector).getBoundingClientRect();
+        return { left, right };
+      };
+      return { title: bounds('.project-desc-toggle'), edit: bounds('.project-desc-edit'), max: bounds('.project-desc-max') };
+    });
+    assert.ok(geometry.title.right <= geometry.edit.left + 1 && geometry.edit.right <= geometry.max.left + 1,
+      `the centered action has its own column in a narrow header: ${JSON.stringify(geometry)}`);
+    const head = page.locator('.project-desc-head');
+    const headBox = await head.boundingBox();
+    await head.click({ position: { x: headBox.width * 0.75, y: headBox.height / 2 } });
+    assert.equal(await page.locator('.project-desc-card').evaluate((card) => card.classList.contains('collapsed')), true,
+      'clicking header space beside Edit still collapses the description');
+    await head.click({ position: { x: headBox.width * 0.75, y: headBox.height / 2 } });
+    assert.equal(await page.locator('.project-desc-card').evaluate((card) => card.classList.contains('collapsed')), false);
+  });
+});
+
+test('UI E2E: delayed page creation updates a reopened overlay without mounting into the old one', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const project = (await alice('POST', '/api/projects', { name: 'Wieder geöffnet', description: '<p>Text</p>' })).data;
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await openProject(page, project.name);
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
+    let startRequest;
+    let releaseRequest;
+    const started = new Promise((resolve) => { startRequest = resolve; });
+    const held = new Promise((resolve) => { releaseRequest = resolve; });
+    await page.route(`**/api/projects/${project.id}/pages`, async (route) => {
+      if (route.request().method() === 'POST') {
+        startRequest();
+        await held;
+      }
+      await route.continue();
+    });
+    await page.locator('[data-testid="project-page-add"]').click();
+    await started;
+    await page.locator('[data-testid="project-close"]').click();
+    await openProject(page, project.name);
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
+    assert.equal(await page.locator('[data-testid="project-page-add"]').isDisabled(), true,
+      'reopening the same project cannot start a second page create');
+    const response = page.waitForResponse((result) =>
+      result.url().includes(`/api/projects/${project.id}/pages`) && result.request().method() === 'POST');
+    releaseRequest();
+    await response;
+    await page.locator('.pages-shell').waitFor();
+    await page.unroute(`**/api/projects/${project.id}/pages`);
+    assert.equal(await page.locator('.pages-shell').count(), 1);
+    assert.equal(await page.locator('.pages-editor .project-description-search-wrap').count(), 1);
+    assert.equal((await alice('GET', `/api/projects/${project.id}/pages`)).data.pages.length, 1);
+  });
+});
+
+test('UI E2E: linked overlays share pending page creation state and refresh together', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const project = (await alice('POST', '/api/projects', { name: 'Verknüpftes Projekt' })).data;
+  await alice('PATCH', `/api/projects/${project.id}`, {
+    description: `<p><a href="#project-${project.id}" data-project-id="${project.id}">Projekt erneut öffnen</a></p>`,
+  });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await openProject(page, project.name);
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
+    await page.locator('.project-description-editor-host .editor a[data-project-id]').click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="project-overlay"]').length === 2);
+    const base = page.locator('[data-testid="project-overlay"]').first();
+    const top = page.locator('[data-testid="project-overlay"]').last();
+    await top.locator('[data-testid="project-description-edit-toggle"]').click();
+    assert.equal(await base.locator('[data-testid="project-page-add"]').isDisabled(), false,
+      'the underlying linked overlay is editable before the request starts');
+    let startRequest;
+    let releaseRequest;
+    const started = new Promise((resolve) => { startRequest = resolve; });
+    const held = new Promise((resolve) => { releaseRequest = resolve; });
+    await page.route(`**/api/projects/${project.id}/pages`, async (route) => {
+      if (route.request().method() === 'POST') {
+        startRequest();
+        await held;
+      }
+      await route.continue();
+    });
+    await top.locator('[data-testid="project-page-add"]').click();
+    await started;
+    assert.equal(await base.locator('[data-testid="project-page-add"]').isDisabled(), true,
+    'the underlying linked overlay sees the pending create');
+    const response = page.waitForResponse((result) =>
+      result.url().includes(`/api/projects/${project.id}/pages`) && result.request().method() === 'POST');
+    releaseRequest();
+    await response;
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="project-overlay"]')]
+      .every((overlay) => overlay.querySelector('.pages-shell')));
+    assert.equal(await page.locator('[data-testid="project-overlay"] .pages-shell').count(), 2);
+    await page.unroute(`**/api/projects/${project.id}/pages`);
+  });
+});
+
+test('UI E2E: a refreshed page is not duplicated when its create response arrives late', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const project = (await alice('POST', '/api/projects', { name: 'Verspätete Seitenantwort', description: '<p>Text</p>' })).data;
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await openProject(page, project.name);
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
+    let serverCommitted;
+    let releaseResponse;
+    const committed = new Promise((resolve) => { serverCommitted = resolve; });
+    const held = new Promise((resolve) => { releaseResponse = resolve; });
+    await page.route(`**/api/projects/${project.id}/pages`, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch();
+      serverCommitted();
+      await held;
+      await route.fulfill({ response });
+    });
+    await page.locator('[data-testid="project-page-add"]').click();
+    await committed;
+    const refresh = page.waitForResponse((response) =>
+      response.url().includes('/api/state') && response.request().method() === 'GET');
+    await alice('PATCH', `/api/projects/${project.id}`, { name: 'Verspätete Seitenantwort aktualisiert' });
+    await refresh;
+    await page.locator('.pages-shell').waitFor();
+    const pageId = await page.locator('.page-tab-row').getAttribute('data-page-id');
+    releaseResponse();
+    await page.waitForResponse((response) =>
+      response.url().includes(`/api/projects/${project.id}/pages`) && response.request().method() === 'POST');
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.locator('.page-tab-row').evaluateAll((rows) => rows.map((row) => row.dataset.pageId)), [pageId]);
+    await page.unroute(`**/api/projects/${project.id}/pages`);
+  });
+});
+
 test('UI E2E: image-only legacy project descriptions load for non-owner members', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
@@ -228,6 +384,7 @@ test('UI E2E: Project layout — short/empty description header toggle, single v
     assert.equal(await page.locator('[data-el="descToggle"]').getAttribute('aria-expanded'), 'false');
     await page.locator('[data-el="descToggle"]').click();
     await page.waitForFunction(() => !document.querySelector('[data-el="descCard"]')?.classList.contains('collapsed'));
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     await page.locator('[data-testid="project-quick-add"]').click();
     assert.equal(await page.locator('[data-el="descCard"]').evaluate((el) => el.classList.contains('collapsed')), false);
 

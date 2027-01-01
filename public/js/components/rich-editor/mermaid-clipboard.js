@@ -48,6 +48,7 @@ export function installMermaidClipboard(__ctx) {
   });
 
   __ctx.ed.addEventListener('cut', (event) => {
+    if (__ctx.readOnly) { event.preventDefault(); return; }
     const preview = __ctx.getSelectedMermaidPreview?.(__ctx.ed);
     const ranged = preview ? null : rangeData();
     const data = preview ? clipboardData(preview) : ranged;
@@ -63,6 +64,7 @@ export function installMermaidClipboard(__ctx) {
   });
 
   __ctx.ed.addEventListener('keydown', (event) => {
+    if (__ctx.readOnly) return;
     const selected = !__ctx.imgCur && __ctx.getSelectedMermaidPreview
       ? __ctx.getSelectedMermaidPreview(__ctx.ed)
       : null;

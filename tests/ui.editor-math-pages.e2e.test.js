@@ -35,6 +35,7 @@ test('editor: formulas persist on project pages and rehydrate from blocks AST an
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'Formelprojekt' }).click();
     await page.locator('.pages-shell').waitFor();
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     const editor = page.locator('.pages-editor .editor[contenteditable="true"]');
 
     // Legacy page hydrates on load; edit via click and persist.
@@ -70,6 +71,7 @@ test('editor: formulas persist on project pages and rehydrate from blocks AST an
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'Formelprojekt' }).click();
     await page.locator('.pages-shell').waitFor();
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     await page.waitForFunction(() => {
       const m = document.querySelector('.pages-editor .editor [data-math="inline"]');
       return !!m && m.getAttribute('data-tex') === 'x^3' && !!m.querySelector('.katex');

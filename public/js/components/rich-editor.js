@@ -13,9 +13,10 @@ function buildEditor(wrap, getHtml, setHtml, {
   getLinkContext = null,
   onInternalLink = null,
   readOnly = false,
+  keepToolbarReadOnly = false,
 } = {}) {
   const __ctx = createEditorRuntime(wrap, getHtml, setHtml, {
-    getProjectId, getTaskId, getLinkContext, onInternalLink, readOnly,
+    getProjectId, getTaskId, getLinkContext, onInternalLink, readOnly, keepToolbarReadOnly,
   });
 
   // Reusable handle for hosts that swap content in place (e.g. page tabs)
@@ -41,6 +42,23 @@ function buildEditor(wrap, getHtml, setHtml, {
       __ctx.resetHistory();
     },
     focus() { __ctx.ed.focus(); },
+    setReadOnly(readOnly) {
+      readOnly = !!readOnly;
+      if (__ctx.readOnly === readOnly) return;
+      if (readOnly) {
+        __ctx.clearMermaidSelection(__ctx.ed);
+        __ctx.closeMenu();
+        __ctx.closeLinkPop();
+        __ctx.closeAltPop();
+        __ctx.closeMathPop();
+        __ctx.dismissPaste();
+        __ctx.hideTableBar();
+        __ctx.hideCodeBar();
+        __ctx.bubbleEl.hidden = true;
+      }
+      __ctx.readOnly = readOnly;
+      __ctx.applyReadOnlyState();
+    },
   };
 }
 

@@ -6,10 +6,12 @@
 
 export function installCoreHistory(__ctx) {
     function updateHistoryControls() {
-      const current = __ctx.historyStack[__ctx.historyIndex];
+      const historyStack = __ctx.historyStack || [];
+      const historyIndex = Number.isInteger(__ctx.historyIndex) ? __ctx.historyIndex : 0;
+      const current = historyStack[historyIndex];
       const pending = !!__ctx.historyTimer && !!current && current.html !== __ctx.canonicalHtml();
-      if (__ctx.undoButton) __ctx.undoButton.disabled = !pending && __ctx.historyIndex <= 0;
-      if (__ctx.redoButton) __ctx.redoButton.disabled = pending || __ctx.historyIndex >= __ctx.historyStack.length - 1;
+      if (__ctx.undoButton) __ctx.undoButton.disabled = __ctx.readOnly || (!pending && historyIndex <= 0);
+      if (__ctx.redoButton) __ctx.redoButton.disabled = __ctx.readOnly || pending || historyIndex >= historyStack.length - 1;
     }
 
   
@@ -155,6 +157,7 @@ export function installCoreHistory(__ctx) {
   
   
     function applyHistory(index) {
+      if (__ctx.readOnly) return;
       if (index < 0 || index >= __ctx.historyStack.length) return;
       if (__ctx.historyTimer) { clearTimeout(__ctx.historyTimer); __ctx.historyTimer = null; }
       const snap = __ctx.historyStack[index];
@@ -188,16 +191,18 @@ export function installCoreHistory(__ctx) {
   
   
     function undo() {
+      if (__ctx.readOnly) return;
       __ctx.flushHistory();
       if (__ctx.historyIndex > 0) __ctx.applyHistory(__ctx.historyIndex - 1);
     }
   
   
     function redo() {
+      if (__ctx.readOnly) return;
       __ctx.flushHistory();
       if (__ctx.historyIndex < __ctx.historyStack.length - 1) __ctx.applyHistory(__ctx.historyIndex + 1);
     }
   
   
-  return { insertHtmlAtPoint, placeCaretAtEnd, captureSelectionOffsets, setSelectionOffsets, captureSnapshot, pushHistorySnapshot, resetHistory, scheduleHistory, flushHistory, ensureHistoryBase, commitHistory, applyHistory, undo, redo };
+  return { insertHtmlAtPoint, placeCaretAtEnd, captureSelectionOffsets, setSelectionOffsets, captureSnapshot, pushHistorySnapshot, resetHistory, scheduleHistory, flushHistory, ensureHistoryBase, commitHistory, applyHistory, updateHistoryControls, undo, redo };
 }

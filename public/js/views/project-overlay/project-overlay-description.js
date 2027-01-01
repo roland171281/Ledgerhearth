@@ -8,8 +8,48 @@ import { navigateInternal } from '../../core/overlay-stack.js';
 import { mountProjectDescriptionOutline } from './project-description-outline.js';
 import { mountProjectDescriptionSearch } from './project-description-search.js';
 
+// This module owns pending project IDs and mounted overlay button sync callbacks; dispose removes each callback.
+const pendingPageCreations = new Set();
+const pendingPageButtonSyncs = new Set();
+
+function setProjectPageCreatePending(projectId, pending) {
+  if (pending) pendingPageCreations.add(projectId);
+  else pendingPageCreations.delete(projectId);
+  for (const syncButton of pendingPageButtonSyncs) syncButton(projectId);
+}
+
 /** Installs extracted nested functions. */
 export function installProjectOverlayDescription(__ctx, __lc) {
+        __lc.descriptionEditing = false;
+        __lc.singleEditor = null;
+
+        function syncDescriptionEditMode(canWrite) {
+          if (!canWrite) __lc.descriptionEditing = false;
+          const readOnly = !canWrite || !__lc.descriptionEditing;
+          __lc.els.descCard?.classList.toggle('can-edit', !!canWrite);
+          __lc.singleEditor?.setReadOnly(readOnly);
+          __lc.pagesEditor?.setReadOnly(readOnly);
+          if (__lc.els.descAddPage) {
+            __lc.els.descAddPage.hidden = readOnly;
+            __lc.els.descAddPage.disabled = readOnly || pendingPageCreations.has(__ctx.openId);
+          }
+          const button = __lc.els.descEditToggle;
+          if (!button) return;
+          button.hidden = !canWrite;
+          const label = __ctx.tr(readOnly ? 'Bearbeiten' : 'Sperren');
+          button.innerHTML = `${__ctx.iconSvg(readOnly ? 'pencil-line' : 'lock')}${label}`;
+          button.setAttribute('aria-label', label);
+          button.title = label;
+        }
+
+        function toggleDescriptionEditMode() {
+          const project = __ctx.projectById(__ctx.openId);
+          const canWrite = !!(project?.capabilities?.updateDescription && project?.capabilities?.writePages);
+          if (!canWrite) return;
+          __lc.descriptionEditing = !__lc.descriptionEditing;
+          syncDescriptionEditMode(canWrite);
+        }
+
         function hasDescriptionContent(html) {
           if (__ctx.plainText(html || '').trim()) return true;
           const template = document.createElement('template');
@@ -43,20 +83,26 @@ export function installProjectOverlayDescription(__ctx, __lc) {
           e.stopPropagation();
           const btn = e.currentTarget;
           const p = __ctx.projectById(__ctx.openId);
-          if (!p?.capabilities?.writePages || __lc.descMode !== 'single') return;
+          if (!p?.capabilities?.writePages || pendingPageCreations.has(p.id) || !__lc.descriptionEditing || __lc.descMode !== 'single') return;
+          const projectId = p.id;
+          const overlay = __ctx.dom;
+          setProjectPageCreatePending(projectId, true);
           btn.disabled = true;
           try {
-            const page = await __ctx.api.createProjectPage(p.id, { title: __ctx.tr('Neue Seite'), content: '' });
-            const cur = __ctx.projectById(__ctx.openId);
+            const page = await __ctx.api.createProjectPage(projectId, { title: __ctx.tr('Neue Seite'), content: '' });
+            const cur = __ctx.projectById(projectId);
             if (!cur) return;
-            cur.pages = [...(cur.pages || []), page];
+            if (!(cur.pages || []).some((existing) => existing.id === page.id)) {
+              cur.pages = [...(cur.pages || []), page];
+            }
+            if (__ctx.openId !== projectId || __ctx.dom !== overlay) return;
             __lc.mountDescription(cur);
             __ctx.sync(cur);
             requestAnimationFrame(() => __lc.pagesEditor?.focusTitle());
           } catch (err) {
             console.error('[createProjectPage]', err);
           } finally {
-            btn.disabled = false;
+            setProjectPageCreatePending(projectId, false);
           }
         }
   
@@ -67,8 +113,12 @@ export function installProjectOverlayDescription(__ctx, __lc) {
           const pages = project.pages || [];
           const mode = pages.length ? 'pages' : 'single';
           const canWrite = project.capabilities?.updateDescription && project.capabilities?.writePages;
+          if (__lc.els.descEditToggle && !__lc.editModeToggleBound) {
+            __lc.els.descEditToggle.addEventListener('click', toggleDescriptionEditMode);
+            __lc.editModeToggleBound = true;
+          }
           if (mode === __lc.descMode) {
-            if (__lc.els.descAddPage) __lc.els.descAddPage.hidden = !(canWrite && mode === 'single');
+            syncDescriptionEditMode(canWrite);
             if (mode === 'pages' && __lc.pagesEditor) __lc.pagesEditor.setPages(pages);
             return;
           }
@@ -78,6 +128,8 @@ export function installProjectOverlayDescription(__ctx, __lc) {
           __lc.descriptionSearchCleanup = null;
           __lc.outline?.();
           __lc.outline = null;
+          if (mode === 'single') __lc.pagesEditor?.dispose?.();
+          else __lc.singleEditor = null;
           host.innerHTML = '';
           __lc.els.descAddPage = null;
           if (mode === 'single') {
@@ -91,7 +143,7 @@ export function installProjectOverlayDescription(__ctx, __lc) {
               () => __ctx.projectById(__ctx.openId)?.description || '',
               (html) => {
                 const p = __ctx.projectById(__ctx.openId);
-                if (!p) return;
+                if (!p || !__lc.descriptionEditing) return;
                 p.description = html;
                 __lc.els.descPreview.textContent = __ctx.plainText(html).slice(0, 150) || __ctx.tr('Keine Beschreibung');
                 __lc.updateDescSizeClass();
@@ -101,9 +153,11 @@ export function installProjectOverlayDescription(__ctx, __lc) {
                 getProjectId: () => __ctx.openId,
                 getLinkContext: () => ({ sourceType: 'project', sourceId: __ctx.openId, projectId: __ctx.openId, data: __ctx.getData() }),
                 onInternalLink: navigateInternal,
-                readOnly: !canWrite,
+                readOnly: !(canWrite && __lc.descriptionEditing),
+                keepToolbarReadOnly: true,
               },
             );
+            __lc.singleEditor = editor;
             __lc.descriptionSearchCleanup = mountProjectDescriptionSearch({
               toolbar: host.querySelector('.toolbar'), api: __ctx.api, getProjectId: () => __ctx.openId,
               types: ['project', 'project_page'], selectResult: () => editor.element.focus(), tr: __ctx.tr, iconSvg: __ctx.iconSvg,
@@ -119,14 +173,18 @@ export function installProjectOverlayDescription(__ctx, __lc) {
             if (canWrite) {
               const btn = document.createElement('button');
               btn.type = 'button';
-              btn.className = 'project-desc-add-page';
+              btn.className = 'tb-btn project-desc-add-page';
               btn.dataset.testid = 'project-page-add';
-              btn.title = __ctx.tr('Beschreibung in Seiten aufteilen');
-              btn.innerHTML = `${__ctx.iconSvg('file-text', 'icon-accent button-icon')} ${__ctx.tr('Seite')}`;
-              btn.hidden = false;
+              btn.title = __ctx.tr('Seite hinzufügen');
+              btn.textContent = __ctx.tr('Seite hinzufügen');
+              btn.setAttribute('aria-label', __ctx.tr('Seite hinzufügen'));
+              btn.hidden = !__lc.descriptionEditing;
               btn.onclick = __lc.onDescAddPageClick;
               const toolbar = host.querySelector('.toolbar');
-              if (toolbar) toolbar.appendChild(btn);
+              const insert = toolbar?.querySelector('[data-menu="insert"]');
+              const search = toolbar?.querySelector('.project-description-search-wrap');
+              if (insert) insert.after(btn);
+              else if (toolbar) toolbar.insertBefore(btn, search || null);
               __lc.els.descAddPage = btn;
             }
           } else {
@@ -139,7 +197,8 @@ export function installProjectOverlayDescription(__ctx, __lc) {
             __lc.pagesEditor = __ctx.createPagesEditor({
               host,
               pages,
-              readOnly: !canWrite,
+              readOnly: !(canWrite && __lc.descriptionEditing),
+              keepToolbarReadOnly: true,
               getProjectId: () => __ctx.openId,
               getLinkContext: (pageId) => ({ sourceType: 'project_page', sourceId: pageId, projectId: __ctx.openId, data: __ctx.getData() }),
               onInternalLink: navigateInternal,
@@ -211,8 +270,25 @@ export function installProjectOverlayDescription(__ctx, __lc) {
               tr: __ctx.tr,
             });
           }
+          syncDescriptionEditMode(canWrite);
           __lc.updateDescSizeClass();
         }
 
-  return { hasDescriptionContent, updateDescSizeClass, onDescAddPageClick, mountDescription };
+  function syncPendingPageButton(projectId) {
+    if (__ctx.openId !== projectId) return;
+    if (!pendingPageCreations.has(projectId)) {
+      __ctx.renderProjectOverlay();
+      return;
+    }
+    if (!__lc.els.descAddPage) return;
+    const project = __ctx.projectById(projectId);
+    const canWrite = project?.capabilities?.updateDescription && project?.capabilities?.writePages;
+    __lc.els.descAddPage.disabled = !canWrite || !__lc.descriptionEditing || pendingPageCreations.has(projectId);
+  }
+
+  pendingPageButtonSyncs.add(syncPendingPageButton);
+  return {
+    hasDescriptionContent, updateDescSizeClass, onDescAddPageClick, mountDescription,
+    dispose: () => pendingPageButtonSyncs.delete(syncPendingPageButton),
+  };
 }

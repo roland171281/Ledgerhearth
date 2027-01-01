@@ -29,6 +29,7 @@ export function installProjectOverlayBuilder(__ctx) {
         els: __lc.els,
         flushPages: () => __lc.pagesEditor?.flush?.(),
         disposePages: () => __lc.pagesEditor?.dispose?.(),
+        disposeDescription: () => __lc.dispose?.(),
         disposeSearch: () => __lc.descriptionSearchCleanup?.(),
         disposeMenu: () => __lc.disposeMenu?.(),
         syncDescription: (p) => __lc.mountDescription(p),

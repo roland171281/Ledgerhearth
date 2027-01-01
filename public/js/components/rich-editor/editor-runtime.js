@@ -9,7 +9,7 @@ import * as mathDom from './math-dom.js';
 import * as editorHelpers from './editor-helpers.js';
 import * as screenshot from './screenshot.js';
 import { highlightCodeBlocks } from './syntax-highlight.js';
-import { renderMermaidBlocks, getSelectedMermaidPreview, clearMermaidSelection, selectMermaidPreview, mermaidSourceForPreview, removeMermaidBlock } from './mermaid-render.js';
+import { renderMermaidBlocks, getSelectedMermaidPreview, clearMermaidSelection, selectMermaidPreview, mermaidSourceForPreview, removeMermaidBlock, setMermaidSourceEditing } from './mermaid-render.js';
 import { installMermaidClipboard } from './mermaid-clipboard.js';
 import { installMermaidKeyboard } from './mermaid-keyboard.js';
 import { installCodeKeyboard } from './code-keyboard.js';
@@ -61,10 +61,11 @@ function createEditorRuntime(wrap, getHtml, setHtml, {
   getLinkContext = null,
   onInternalLink = null,
   readOnly = false,
+  keepToolbarReadOnly = false,
 } = {}) {
   const __ctx = {
-    wrap, getHtml, setHtml, getProjectId, getTaskId, getLinkContext, onInternalLink, readOnly,
-    api, iconSvg, tr, highlightCodeBlocks, renderMermaidBlocks,
+    wrap, getHtml, setHtml, getProjectId, getTaskId, getLinkContext, onInternalLink, readOnly, keepToolbarReadOnly,
+    api, iconSvg, tr, highlightCodeBlocks, renderMermaidBlocks, setMermaidSourceEditing,
     getSelectedMermaidPreview, clearMermaidSelection, selectMermaidPreview, mermaidSourceForPreview, removeMermaidBlock,
     ...pasteHelpers, ...mathDom, ...editorHelpers, ...screenshot,
   };

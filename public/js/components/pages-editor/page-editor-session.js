@@ -206,7 +206,11 @@ export function installPageEditorSession(__ctx) {
         __ctx.listEl.appendChild(row);
       }
       __ctx.updateConflictBanner();
-      if (__ctx.addBtn) __ctx.addBtn.disabled = __ctx.reorderPending || __ctx.collectionMutationPending || __ctx.keyboardReorderId;
+      if (__ctx.addBtn) {
+        __ctx.addBtn.hidden = __ctx.readOnly;
+        __ctx.addBtn.disabled = __ctx.reorderPending || __ctx.collectionMutationPending || __ctx.keyboardReorderId;
+      }
+      if (__ctx.titleLabel) __ctx.titleLabel.hidden = !__ctx.readOnly;
     }
 
     function applyActive({ force = false } = {}) {

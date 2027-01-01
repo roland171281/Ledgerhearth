@@ -23,6 +23,7 @@ import { mountPageEditor } from './pages-editor/page-editor-mount.js';
  * @param {Array} opts.pages                  [{ id, title, content }]
  * @param {string} [opts.activeId]
  * @param {boolean} [opts.readOnly]
+ * @param {boolean} [opts.keepToolbarReadOnly] Keep the toolbar mounted while locked.
  * @param {() => string|null} [opts.getProjectId]
  * @param {() => Promise<object>} opts.onCreate
  * @param {(id: string, patch: object) => Promise<any>} opts.onSave
@@ -38,6 +39,7 @@ export function createPagesEditor({
   pages = [],
   activeId = null,
   readOnly = false,
+  keepToolbarReadOnly = false,
   getProjectId = null,
   getLinkContext = null,
   onInternalLink = null,
@@ -56,6 +58,7 @@ export function createPagesEditor({
     pages,
     activeId,
     readOnly,
+    keepToolbarReadOnly,
     getProjectId,
     getLinkContext,
     onInternalLink,
@@ -82,6 +85,15 @@ export function createPagesEditor({
     getEditorElement: () => __ctx.editor.element,
     getRailElement: () => __ctx.railEl,
     setPages: __ctx.setPages,
+    setReadOnly(readOnly) {
+      readOnly = !!readOnly;
+      if (__ctx.readOnly === readOnly) return;
+      if (readOnly && __ctx.keyboardReorderId) __ctx.finishKeyboardReorder(false);
+      __ctx.readOnly = readOnly;
+      __ctx.titleInput.readOnly = __ctx.readOnly;
+      __ctx.editor.setReadOnly(__ctx.readOnly);
+      __ctx.renderList();
+    },
     select: __ctx.select,
     flush: __ctx.flush,
     dispose: () => __ctx.disposePageDragDiagnostics?.(),

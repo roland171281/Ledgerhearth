@@ -85,7 +85,7 @@ export function installPageCollectionActions(__ctx) {
   
   
     async function removePage(page) {
-      if (__ctx.reorderPending || __ctx.collectionMutationPending || __ctx.keyboardReorderId) return;
+      if (__ctx.readOnly || __ctx.reorderPending || __ctx.collectionMutationPending || __ctx.keyboardReorderId) return;
       __ctx.collectionMutationPending = true;
       __ctx.renderList();
       try {

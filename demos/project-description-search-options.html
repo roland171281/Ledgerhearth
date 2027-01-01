@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projektsuche – ruhige Varianten</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #17191e;
+      --panel: #22252b;
+      --head: #263532;
+      --toolbar: #263532;
+      --border: #3a4544;
+      --text: #d7d9de;
+      --muted: #9298a2;
+      --accent: #61c5b2;
+      --hover: #303638;
+      font: 14px/1.45 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; color: var(--text); background: var(--page); }
+    main { max-width: 1030px; margin: 0 auto; }
+    h1 { margin: 0 0 7px; font-size: 23px; font-weight: 650; }
+    .intro { margin: 0 0 24px; color: var(--muted); }
+    .options { display: grid; gap: 18px; }
+    article { overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
+    .option-heading { display: flex; align-items: baseline; gap: 12px; padding: 13px 16px 10px; }
+    .option-heading h2 { margin: 0; font-size: 15px; font-weight: 650; }
+    .option-heading p { margin: 0; color: var(--muted); font-size: 12px; }
+    .description-head { display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 12px; background: var(--head); }
+    .section-label { color: #c8d0ce; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+    .edit-button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border: 1px solid #527f76; border-radius: 6px; color: var(--text); background: #30423f; font: inherit; font-size: 12px; }
+    .edit-button svg { width: 14px; height: 14px; color: var(--accent); }
+    .toolbar { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 12px; border-bottom: 1px solid var(--border); background: var(--toolbar); }
+    .toolbar-spacer { flex: 1; }
+    .history-button, .search { height: 30px; border: 0; color: var(--muted); background: transparent; font: inherit; }
+    .history-button { display: grid; width: 30px; padding: 0; place-items: center; border-radius: 6px; }
+    .history-button:hover { background: var(--hover); }
+    .history-button svg { width: 16px; height: 16px; }
+    .divider { width: 1px; height: 17px; margin: 0 5px 0 6px; background: var(--border); }
+    .search { display: flex; align-items: center; gap: 7px; width: 158px; padding: 0 8px; border-radius: 7px; text-align: left; }
+    .search svg { flex: none; width: 14px; height: 14px; }
+    .search input { min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; color: var(--text); background: transparent; font: inherit; font-size: 12px; }
+    .search input::placeholder { color: var(--muted); opacity: 1; }
+    .ghost .search { padding-left: 7px; }
+    .ghost .search:hover { background: var(--hover); }
+    .outline .search { border: 1px solid #4a5554; }
+    .soft .search { background: #303638; }
+    .search:focus-within { outline: 1px solid var(--accent); outline-offset: 0; }
+    .preview { min-height: 74px; padding: 13px 16px; color: var(--muted); background: var(--panel); }
+    .preview strong { display: block; margin-bottom: 4px; color: var(--text); font-size: 13px; font-weight: 550; }
+    .preview p { margin: 0; font-size: 12px; }
+    .note { margin: 18px 0 0; color: var(--muted); font-size: 12px; }
+    .references { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+    a { color: #a7c7c0; }
+    @media (max-width: 620px) {
+      body { padding: 16px; }
+      .option-heading { display: block; }
+      .option-heading p { margin-top: 3px; }
+      .search { width: 142px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Projektsuche: drei ruhige Varianten</h1>
+    <p class="intro">Gleiche Position, Höhe und Abstände. Die Trennlinie sitzt immer zwischen Redo und Suche; nur die ruhende Darstellung des Suchfelds ändert sich.</p>
+    <section class="options" aria-label="Suchfeldvarianten">
+      <article class="ghost">
+        <header class="option-heading"><h2>1 · Stille Werkzeuglinie</h2><p>Empfehlung · ohne Fläche und Rahmen im Ruhezustand</p></header>
+        <div class="description-head"><span class="section-label">BESCHREIBUNG</span><button class="edit-button" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 11.8 11.5 3.3a1.4 1.4 0 0 1 2 2L5 13.8l-2.5.7.5-2.7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Bearbeiten</button></div>
+        <div class="toolbar"><span class="toolbar-spacer"></span><button class="history-button" aria-label="Rückgängig" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.2 5H11a3 3 0 1 1 0 6H9M5.2 5 7.5 2.8M5.2 5l2.3 2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="history-button" aria-label="Wiederholen" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10.8 5H5a3 3 0 1 0 0 6h2M10.8 5l-2.3-2.2M10.8 5 8.5 7.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="divider" aria-hidden="true"></span><label class="search"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.3" stroke="currentColor" stroke-width="1.4"/><path d="m10.2 10.2 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><input aria-label="In der Projektbeschreibung suchen" placeholder="Suchen …"></label></div>
+        <div class="preview"><strong>Wirkung</strong><p>Die ruhigste Ausführung. Suche bleibt als Eingabe direkt erkennbar, ohne eine zweite Umrandung zum Bearbeiten-Button.</p></div>
+      </article>
+      <article class="outline">
+        <header class="option-heading"><h2>2 · Neutrale Kontur</h2><p>Leichte Umrandung, Akzent erst bei Fokus</p></header>
+        <div class="description-head"><span class="section-label">BESCHREIBUNG</span><button class="edit-button" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 11.8 11.5 3.3a1.4 1.4 0 0 1 2 2L5 13.8l-2.5.7.5-2.7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Bearbeiten</button></div>
+        <div class="toolbar"><span class="toolbar-spacer"></span><button class="history-button" aria-label="Rückgängig" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.2 5H11a3 3 0 1 1 0 6H9M5.2 5 7.5 2.8M5.2 5l2.3 2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="history-button" aria-label="Wiederholen" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10.8 5H5a3 3 0 1 0 0 6h2M10.8 5l-2.3-2.2M10.8 5 8.5 7.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="divider" aria-hidden="true"></span><label class="search"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.3" stroke="currentColor" stroke-width="1.4"/><path d="m10.2 10.2 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><input aria-label="In der Projektbeschreibung suchen" placeholder="Suchen …"></label></div>
+        <div class="preview"><strong>Wirkung</strong><p>Suchfeld bleibt eindeutig, tritt durch den neutralen Rand aber weniger hervor als mit dem bisherigen Akzentrahmen.</p></div>
+      </article>
+      <article class="soft">
+        <header class="option-heading"><h2>3 · Sanftes Endfeld</h2><p>Dezente graue Fläche, ohne ruhenden Rahmen</p></header>
+        <div class="description-head"><span class="section-label">BESCHREIBUNG</span><button class="edit-button" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 11.8 11.5 3.3a1.4 1.4 0 0 1 2 2L5 13.8l-2.5.7.5-2.7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Bearbeiten</button></div>
+        <div class="toolbar"><span class="toolbar-spacer"></span><button class="history-button" aria-label="Rückgängig" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.2 5H11a3 3 0 1 1 0 6H9M5.2 5 7.5 2.8M5.2 5l2.3 2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="history-button" aria-label="Wiederholen" type="button"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10.8 5H5a3 3 0 1 0 0 6h2M10.8 5l-2.3-2.2M10.8 5 8.5 7.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="divider" aria-hidden="true"></span><label class="search"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.3" stroke="currentColor" stroke-width="1.4"/><path d="m10.2 10.2 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><input aria-label="In der Projektbeschreibung suchen" placeholder="Suchen …"></label></div>
+        <div class="preview"><strong>Wirkung</strong><p>Etwas klarer als die Werkzeuglinie, bleibt durch graue Fläche und normale Schrift untergeordnet.</p></div>
+      </article>
+    </section>
+    <p class="note">Alle drei Varianten behalten die bestehende Suche und Toolbar-Geometrie bei. Die einzige Akzentkante der Suche erscheint beim Fokus.</p>
+    <p class="note">Orientierung: ruhige Eingabefelder und sparsame Toolbars aus etablierten Designsystemen.</p>
+    <nav class="references" aria-label="Designreferenzen">
+      <a href="https://primer.style/product/components/text-input/">Primer · Text input</a>
+      <a href="https://primer.style/product/components/action-bar/">Primer · ActionBar</a>
+      <a href="https://atlassian.design/components/textfield/usage">Atlassian · Text field</a>
+      <a href="https://code.visualstudio.com/docs/getstarted/userinterface">VS Code · User interface</a>
+      <a href="https://developer.apple.com/design/human-interface-guidelines/search-fields">Apple · Search fields</a>
+    </nav>
+  </main>
+</body>
+</html>

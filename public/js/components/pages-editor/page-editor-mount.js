@@ -4,6 +4,7 @@
  * Mount the page rail/editor DOM and connect its UI events to the session.
  */
 import { installPageDragDiagnostics } from './page-drag-diagnostics.js';
+import { installPageNativeDragEvents } from './page-editor-drag-events.js';
 
 /** Mounts the page rail, editor, and interaction handlers.
  * @param {object} __ctx page editor context
@@ -41,11 +42,12 @@ export function mountPageEditor(__ctx) {
       <div class="pages-shell">
         <nav class="pages-rail" aria-label="${__ctx.tr('Seiten')}">
           <div class="pages-rail-head">
-            ${__ctx.readOnly ? `<span class="pages-rail-title">${__ctx.tr('Seiten')}</span>` : `<button type="button" class="pages-add-head" data-el="add" data-testid="page-add" title="${__ctx.tr('Neue Seite')}" aria-label="${__ctx.tr('Neue Seite')}"><span class="pages-add-symbol" aria-hidden="true">＋</span><span class="pages-add-label">${__ctx.tr('Neue Seite')}</span></button>`}
+            <span class="pages-rail-title" data-el="titleLabel" ${__ctx.readOnly ? '' : 'hidden'}>${__ctx.tr('Seiten')}</span>
+            <button type="button" class="pages-add-head" data-el="add" data-testid="page-add" title="${__ctx.tr('Neue Seite')}" aria-label="${__ctx.tr('Neue Seite')}" ${__ctx.readOnly ? 'hidden' : ''}><span class="pages-add-symbol" aria-hidden="true">＋</span><span class="pages-add-label">${__ctx.tr('Neue Seite')}</span></button>
             <button type="button" class="pages-rail-toggle" data-el="railToggle" title="${__ctx.tr('Seitenleiste einklappen')}" aria-label="${__ctx.tr('Seitenleiste einklappen')}" aria-expanded="true">«</button>
           </div>
           <div class="pages-list" data-el="list" role="tablist" aria-orientation="vertical"></div>
-          ${__ctx.onReorder && !__ctx.readOnly ? `<div class="pages-order-announcement" data-el="orderStatus" role="status" aria-live="polite"></div>` : ''}
+          ${__ctx.onReorder ? `<div class="pages-order-announcement" data-el="orderStatus" role="status" aria-live="polite"></div>` : ''}
         </nav>
         <div class="pages-content" data-el="panel" role="tabpanel">
           <input class="pages-title" data-el="title" data-testid="page-title" aria-label="${__ctx.tr('Seitentitel')}" autocomplete="off" spellcheck="false" ${__ctx.readOnly ? 'readonly' : ''} />
@@ -75,7 +77,7 @@ export function mountPageEditor(__ctx) {
     __ctx.editorHost = __ctx.host.querySelector('[data-el="editor"]');
   
   
-    __ctx.addBtn = __ctx.host.querySelector('[data-el="add"]');
+    __ctx.addBtn = __ctx.host.querySelector('[data-el="add"]'); __ctx.titleLabel = __ctx.host.querySelector('[data-el="titleLabel"]');
 
     __ctx.orderStatusEl = __ctx.host.querySelector('[data-el="orderStatus"]');
   
@@ -95,20 +97,19 @@ export function mountPageEditor(__ctx) {
   
   
   
-    if (!__ctx.readOnly) {
-      __ctx.titleInput.addEventListener('input', () => {
-        const p = __ctx.current();
-        if (!p) return;
-        p.title = __ctx.titleInput.value;
-        __ctx.schedule(p.id, { title: p.title });
-        __ctx.renderList();
-        __ctx.emitLocal();
-      });
-      __ctx.titleInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); __ctx.titleInput.blur(); }
-        if (e.key === 'Escape') { e.stopPropagation(); __ctx.titleInput.blur(); }
-      });
-    }
+    __ctx.titleInput.addEventListener('input', () => {
+      if (__ctx.readOnly) return;
+      const p = __ctx.current();
+      if (!p) return;
+      p.title = __ctx.titleInput.value;
+      __ctx.schedule(p.id, { title: p.title });
+      __ctx.renderList();
+      __ctx.emitLocal();
+    });
+    __ctx.titleInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); __ctx.titleInput.blur(); }
+      if (e.key === 'Escape' && !__ctx.readOnly) { e.stopPropagation(); __ctx.titleInput.blur(); }
+    });
   
   
   
@@ -152,107 +153,7 @@ export function mountPageEditor(__ctx) {
       else if (e.key === 'ArrowUp') { e.preventDefault(); __ctx.moveSelection(-1); }
     });
 
-    __ctx.listEl.addEventListener('dragstart', (e) => {
-      const row = e.target.closest('.page-tab-row');
-      const refusal = __ctx.reorderPending ? 'reorder-pending' : __ctx.keyboardReorderId ? 'keyboard-reorder' :
-        __ctx.collectionMutationPending ? 'collection-pending' : null;
-      if (!row || refusal) {
-        __ctx.logPageDragDiagnostic?.('dragstart-refused', {
-          sourceId: row?.dataset.pageId || null,
-          reason: refusal || 'no-page-row',
-        });
-        return e.preventDefault();
-      }
-      __ctx.nativeDragPageId = row.dataset.pageId;
-      e.dataTransfer?.setData('text/plain', row.dataset.pageId);
-      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-      __ctx.nativeDragDropObserved = false;
-      __ctx.nativeDragDropAccepted = false;
-      __ctx.markPageDragPointerStarted?.(__ctx.nativeDragPageId);
-      __ctx.markPageDragNativeStarted?.();
-      __ctx.logPageDragDiagnostic?.('dragstart', {
-        sourceId: __ctx.nativeDragPageId,
-        rowConnected: row.isConnected,
-        draggable: row.draggable,
-        transferTypes: e.dataTransfer ? [...e.dataTransfer.types] : [],
-        effectAllowed: e.dataTransfer?.effectAllowed || null,
-        order: __ctx.list.map((page) => page.id),
-      });
-      row?.classList.add('dragging');
-    });
-    __ctx.listEl.addEventListener('dragover', (e) => {
-      __ctx.notePageDragNativeActivity?.();
-      const row = e.target.closest('.page-tab-row');
-      if (!row || __ctx.reorderPending || __ctx.keyboardReorderId || __ctx.collectionMutationPending) return;
-      e.preventDefault();
-      __ctx.listEl.querySelectorAll('.drop-before, .drop-after').forEach((el) => el.classList.remove('drop-before', 'drop-after'));
-      const after = e.clientY >= row.getBoundingClientRect().top + row.offsetHeight / 2;
-      row.classList.add(after ? 'drop-after' : 'drop-before');
-      const marker = `${row.dataset.pageId}:${after ? 'after' : 'before'}`;
-      if (marker !== __ctx.nativeDragMarker) {
-        __ctx.nativeDragMarker = marker;
-        __ctx.logPageDragDiagnostic?.('drop-marker', {
-          sourceId: __ctx.nativeDragPageId,
-          targetId: row.dataset.pageId,
-          position: after ? 'after' : 'before',
-          clientY: e.clientY,
-          rowTop: row.getBoundingClientRect().top,
-          rowHeight: row.offsetHeight,
-        });
-      }
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    });
-    __ctx.listEl.addEventListener('drop', (e) => {
-      const row = e.target.closest('.page-tab-row');
-      const sourceId = e.dataTransfer?.getData('text/plain');
-      __ctx.nativeDragDropObserved = true;
-      __ctx.logPageDragDiagnostic?.('drop-received', {
-        sourceId: sourceId || null,
-        targetId: row?.dataset.pageId || null,
-        targetTag: e.target.tagName,
-        targetClass: typeof e.target.className === 'string' ? e.target.className : '',
-        transferTypes: e.dataTransfer ? [...e.dataTransfer.types] : [],
-        effect: e.dataTransfer?.dropEffect || null,
-      });
-      if (!row || !sourceId) {
-        __ctx.logPageDragDiagnostic?.('drop-rejected', { reason: !row ? 'no-page-row' : 'missing-source-id' });
-        return;
-      }
-      e.preventDefault();
-      const after = row.classList.contains('drop-after');
-      __ctx.nativeDragDropAccepted = true;
-      __ctx.logPageDragDiagnostic?.('drop', {
-        sourceId,
-        targetId: row.dataset.pageId,
-        position: after ? 'after' : 'before',
-        effect: e.dataTransfer?.dropEffect,
-        order: __ctx.list.map((page) => page.id),
-      });
-      __ctx.reorderPage(sourceId, row.dataset.pageId, after);
-    });
-    __ctx.listEl.addEventListener('dragend', () => {
-      const shouldRender = __ctx.nativeDragRenderPending;
-      __ctx.logPageDragDiagnostic?.('dragend', {
-        sourceId: __ctx.nativeDragPageId,
-        dropEventReceived: !!__ctx.nativeDragDropObserved,
-        dropAccepted: !!__ctx.nativeDragDropAccepted,
-        renderWasDeferred: shouldRender,
-        orderPending: !!__ctx.reorderPending,
-        order: __ctx.list.map((page) => page.id),
-      });
-      __ctx.markPageDragDiagnosticCounted?.();
-      __ctx.markPageDragNativeEnded?.();
-      __ctx.nativeDragPageId = null;
-      __ctx.nativeDragMarker = null;
-      __ctx.nativeDragDropObserved = false;
-      __ctx.nativeDragDropAccepted = false;
-      __ctx.nativeDragRenderPending = false;
-      if (shouldRender) {
-        __ctx.renderList();
-        return;
-      }
-      __ctx.listEl.querySelectorAll('.dragging, .drop-before, .drop-after').forEach((el) => el.classList.remove('dragging', 'drop-before', 'drop-after'));
-    });
+    installPageNativeDragEvents(__ctx);
   
   
   
@@ -279,6 +180,7 @@ export function mountPageEditor(__ctx) {
         getLinkContext: __ctx.getLinkContext ? () => __ctx.getLinkContext(__ctx.currentId) : null,
         onInternalLink: __ctx.onInternalLink,
         readOnly: __ctx.readOnly,
+        keepToolbarReadOnly: __ctx.keepToolbarReadOnly,
       },
     );
   

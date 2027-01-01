@@ -27,7 +27,7 @@ export function mountProjectDescriptionSearch({
   if (!toolbar || !history) return () => {};
   const { field, input, results } = createSearchElements(tr, iconSvg);
   input.value = initialQuery;
-  toolbar.insertBefore(field, history);
+  toolbar.appendChild(field);
   const controller = createContentSearchController((options) => api.searchContent({
     q: options.query, types: options.types, projectId: options.projectId,
     limit: options.limit, offset: options.offset, signal: options.signal,

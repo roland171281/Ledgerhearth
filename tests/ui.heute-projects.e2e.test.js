@@ -310,6 +310,7 @@ test('UI E2E: Projects — header, search, empty project window and description 
     await page.locator('.project-share-box .c-no').click();
 
     await page.locator('[data-el="descToggle"]').click();
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     await page.locator('[data-testid="project-description"] .editor').fill('Umzug-Basis');
     await page.locator('[data-el="descMax"]').click();
     assert.equal(await page.locator('[data-el="descCard"]').evaluate((el) => el.classList.contains('maximized')), true);

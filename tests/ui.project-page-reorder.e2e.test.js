@@ -18,6 +18,7 @@ async function openProject(page, baseUrl, name) {
   await page.locator('[data-testid="nav-projects"]').click();
   await page.locator('[data-testid="project-row"]', { hasText: name }).click();
   await page.locator('.pages-shell').waitFor();
+  await page.locator('[data-testid="project-description-edit-toggle"]').click();
 }
 
 async function visiblePageIds(page) {
@@ -40,6 +41,35 @@ test('UI E2E: project pages reorder by drag and keyboard and persist without los
     await openProject(page, srv.baseUrl, 'Seitenreihenfolge');
     const hintId = await page.locator('[data-testid="page-tab"]').first().getAttribute('aria-describedby');
     assert.match(await page.locator(`[id="${hintId}"]`).textContent(), /Leertaste.*Pfeiltasten.*Escape/);
+    const textDrop = await page.locator('.page-tab-row').first().evaluate((target, sourceId) => {
+      const transfer = new DataTransfer(); transfer.setData('text/plain', sourceId);
+      const y = target.getBoundingClientRect().top + 1;
+      const over = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer, clientY: y });
+      target.dispatchEvent(over);
+      const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer, clientY: y });
+      target.dispatchEvent(drop);
+      return [over.defaultPrevented, drop.defaultPrevented, target.closest('.pages-list').querySelectorAll('.drop-before, .drop-after').length];
+    }, pages[1].id);
+    assert.deepEqual(textDrop, [false, false, 0], 'selected text cannot show a page reorder marker or act as a page drag');
+    assert.deepEqual(await visiblePageIds(page), pages.map((item) => item.id));
+    const leaveMarker = await page.locator('.page-tab-row').nth(1).evaluate((target, sourceId) => {
+      const list = target.closest('.pages-list');
+      const source = list.querySelector('.page-tab-row');
+      const transfer = new DataTransfer(); transfer.setData('application/x-mytodos-page-id', sourceId);
+      source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: transfer }));
+      target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer,
+        clientY: target.getBoundingClientRect().top + 1 }));
+      const marked = target.classList.contains('drop-before') || target.classList.contains('drop-after');
+      list.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      const blankSpaceCleared = list.querySelectorAll('.drop-before, .drop-after').length === 0;
+      target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer,
+        clientY: target.getBoundingClientRect().top + 1 }));
+      list.dispatchEvent(new DragEvent('dragleave', { bubbles: true, dataTransfer: transfer }));
+      const remaining = list.querySelectorAll('.drop-before, .drop-after').length;
+      source.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: transfer }));
+      return [marked, blankSpaceCleared, remaining];
+    }, pages[0].id);
+    assert.deepEqual(leaveMarker, [true, true, 0], 'blank list space and leaving the list clear a real page marker');
     const markerCenters = await page.locator('.page-tab-row').evaluateAll((rows) => {
       const [previous, next] = rows;
       previous.classList.add('drop-after');

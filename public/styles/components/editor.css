@@ -22,6 +22,7 @@
   border: 1px solid transparent; border-radius: 7px;
   cursor: pointer; white-space: nowrap;
 }
+.toolbar .tb-btn[hidden], .toolbar .editor-history-controls[hidden], .toolbar .tb-spacer[hidden] { display: none; }
 .toolbar .tb-btn:hover, .toolbar .tb-btn.open {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);

@@ -17,6 +17,7 @@ test('editor: slash menu escapes the description card and scrolls when space is 
     await login(page, srv.baseUrl);
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'SlashOverlay' }).click();
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     const editor = page.locator('[data-testid="project-description"] .editor');
     await editor.waitFor();
     await editor.click();
@@ -84,6 +85,7 @@ test('editor: toolbar dropdown also overlays the description card without clippi
     await login(page, srv.baseUrl);
     await page.locator('[data-testid="nav-projects"]').click();
     await page.locator('[data-testid="project-row"]', { hasText: 'MenuOverlay' }).click();
+    await page.locator('[data-testid="project-description-edit-toggle"]').click();
     const editor = page.locator('[data-testid="project-description"] .editor');
     await editor.waitFor();
     await editor.click();
