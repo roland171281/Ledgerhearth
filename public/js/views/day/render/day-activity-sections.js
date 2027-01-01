@@ -163,7 +163,14 @@ export function installDayActivitySections(__ctx, __lc) {
           const tEl = row.querySelector('.t');
           tEl.textContent = x.title;
           const projectEl = row.querySelector('.extra-project');
-          if (projectEl) projectEl.textContent = (__ctx.getData().projects || []).find((p) => p.id === x.projectId)?.name || '';
+          if (projectEl) projectEl.innerHTML = __ctx.projectBadge?.({ projectId: x.projectId }) || '';
+          const projectChip = projectEl?.querySelector('.project-chip');
+          if (projectChip && __ctx.openProject) {
+            projectChip.onclick = (event) => {
+              event.stopPropagation();
+              __ctx.openProject(x.projectId);
+            };
+          }
           if (hist) {
             tEl.title = __ctx.tr('Historische Arbeit an einer nicht mehr sichtbaren Aufgabe');
           } else {
