@@ -35,8 +35,9 @@ This directory contains the canonical documentation. The top-level
 
 ### I want to use the app
 
-- [Using Ledgerhearth](using-ledgerhearth.md) — global search, rich-text
-  formatting, project pages, internal links, backlinks and Mermaid diagrams.
+- [Using Ledgerhearth](using-ledgerhearth.md) — global and project-scoped search,
+  rich-text formatting, project pages and outlines, sharing, internal links,
+  backlinks and Mermaid diagrams.
 
 ### I want to understand the long-term direction
 
@@ -54,7 +55,7 @@ This directory contains the canonical documentation. The top-level
 | [mcp.md](mcp.md) | MCP setup and tool reference |
 | [desktop.md](desktop.md) | Electron thin client and packaging |
 | [keyboard.md](keyboard.md) | Keyboard shortcuts, command palette and focus rules |
-| [using-ledgerhearth.md](using-ledgerhearth.md) | User workflows for search, the editor, project pages and links |
+| [using-ledgerhearth.md](using-ledgerhearth.md) | User workflows for search, the editor, project pages, outlines and sharing |
 | [api.md](api.md) | REST API, error codes, SSE events |
 | [migration-json.md](migration-json.md) | Import the legacy local `data.json` |
 | [troubleshooting.md](troubleshooting.md) | Symptom → cause → fix |
