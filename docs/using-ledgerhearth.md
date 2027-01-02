@@ -29,7 +29,7 @@ Choose a result to open its task, project, project page or diary day. A comment
 result opens its parent item and moves to the matching comment.
 
 The **Suchen …** field in a project editor is separate from the global search:
-it stays scoped to the open project's description and pages.
+it searches the open project's name, description and pages.
 
 ## Edit rich text
 
@@ -119,9 +119,10 @@ colors, icons and sort order remain owner-only.
 
 ![Project page with the page rail, heading outline and task section](screenshots/project-pages.png)
 
-Use the **Suchen …** field in the description or page toolbar to search within
-the open project. Results are grouped by description or page and can be
-selected to navigate to a match.
+Use the **Suchen …** field in the description or page toolbar to search the
+open project name, description and pages. Results are grouped by project name,
+description or page. Selecting a project-name or description result focuses
+the current editor; selecting a page result opens that page.
 
 ![Project-scoped search showing a result from the project description](screenshots/project-description-search.png)
 

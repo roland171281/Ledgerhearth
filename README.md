@@ -139,8 +139,8 @@ Start here: [docs/README.md](docs/README.md).
 - Projects open in a window like tasks; the collapsible, maximizable rich-text
   description sits above the project's tasks.
 - Headings in the description or active page create a clickable outline. The
-  editor toolbar's search stays scoped to the open project's description and
-  pages.
+  editor toolbar's search stays scoped to the open project name, description
+  and pages.
 - Project descriptions and pages open locked for owners and editors. Choose
   **Bearbeiten** to change text or page structure; choose **Sperren** to leave
   edit mode. Viewers remain read-only.
