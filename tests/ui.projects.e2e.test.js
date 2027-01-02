@@ -155,12 +155,18 @@ test('UI E2E: project task picker and private project time', async (t) => {
     await page.locator('#project-time-list .add-item', { hasText: 'Umzug' }).click();
     const extraRow = page.locator('#sec-extras .extra-row', { hasText: 'Umzug' });
     await extraRow.waitFor();
+    assert.equal((await extraRow.locator('.extra-project .project-chip').textContent()).trim(), 'Umzug');
+    assert.equal(await extraRow.locator('.extra-project .project-chip .project-chip-icon').count(), 1);
     await extraRow.locator('.extra-hours').fill('2');
     await extraRow.locator('.extra-hours').blur();
     await page.waitForTimeout(300);
     const extra = (await alice('GET', '/api/state')).data.days[today].extras.find((x) => x.projectId === project.id);
     assert.equal(extra.projectId, project.id);
     assert.equal(extra.hours, 2);
+    await extraRow.locator('.extra-project .project-chip').click();
+    await page.locator('[data-testid="project-overlay"]').waitFor();
+    assert.equal(await page.locator('[data-testid="project-title"]').inputValue(), 'Umzug');
+    await page.locator('[data-testid="project-close"]').click();
   });
 });
 

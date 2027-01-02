@@ -69,7 +69,10 @@ export function installDayNotesOverlay(__ctx, __lc) {
   
   
       __lc.notesOverlay?.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') __lc.closeNotes();
+        if (e.key !== 'Escape' || e.defaultPrevented || __lc.notesOverlay.hidden) return;
+        e.preventDefault();
+        e.stopPropagation();
+        __lc.closeNotes();
       });
   
 }

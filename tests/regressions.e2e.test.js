@@ -43,7 +43,27 @@ test('regression: admin UI creates users and forces the first password change', 
   await withPage(t, async (page) => {
     await login(page, srv.baseUrl, { toInbox: false });
     await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('.account-backdrop').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.account-backdrop').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('#main h1').isVisible(), true,
+      'Escape closes account settings without dismissing the underlying app view');
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset?.testid), 'account-btn',
+      'Escape returns focus to the account trigger');
+    await page.locator('[data-testid="account-btn"]').click();
+    await page.locator('[data-testid="account-title"]').waitFor();
     assert.match((await page.locator('[data-testid="account-title"]').textContent()) || '', /alice/);
+
+    for (const tab of ['appearance', 'security']) {
+      await page.locator(`[data-settings-tab="${tab}"]`).click();
+      assert.equal(await page.locator(`[data-settings-pane="${tab}"]`).isVisible(), true);
+      await page.keyboard.press('Escape');
+      await page.locator('.account-backdrop').waitFor({ state: 'detached' });
+      assert.equal(await page.locator('#main h1').isVisible(), true,
+        `Escape from the ${tab} settings pane closes settings, not the underlying view`);
+      await page.locator('[data-testid="account-btn"]').click();
+      await page.locator('[data-testid="account-title"]').waitFor();
+    }
 
     // Phase 1 System tab: read-only version/schema contract.
     await page.locator('[data-settings-tab="system"]').click();
@@ -59,6 +79,15 @@ test('regression: admin UI creates users and forces the first password change', 
     assert.equal(await page.locator('[data-testid="system-upgrade-now"]').count(), 1);
     assert.equal(await page.locator('[data-testid="system-backup-dir"]').count(), 1);
     assert.equal(await page.locator('[data-testid="system-backup-now"]').count(), 1);
+
+    await page.locator('[data-testid="system-upgrade-now"]').click();
+    await page.locator('.admin-prompt-backdrop').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.admin-prompt-backdrop').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.account-backdrop').isVisible(), true,
+      'Escape cancels the system password prompt but leaves settings open');
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset?.testid), 'system-upgrade-now',
+      'Escape returns focus to the system action that opened the password prompt');
 
     await page.locator('[data-settings-tab="admin"]').click();
     await page.locator('.admin-pane').waitFor();
@@ -89,6 +118,14 @@ test('regression: admin UI creates users and forces the first password change', 
     await page.locator('#admin-create button[type="submit"]').click();
     const carolRow = page.locator('.admin-user', { hasText: '@carol' });
     await carolRow.waitFor();
+    await carolRow.locator('[data-act="delete"]').click();
+    await page.locator('.confirm-dialog-backdrop').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.confirm-dialog-backdrop').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.account-backdrop').isVisible(), true,
+      'Escape cancels an admin confirmation without closing settings');
+    assert.equal(await page.locator('.admin-user', { hasText: '@carol' }).count(), 1,
+      'Escape leaves the user unchanged');
     await carolRow.locator('[data-act="delete"]').click();
     await page.locator('.confirm-dialog-backdrop .c-yes').click();
     await page.waitForTimeout(350);

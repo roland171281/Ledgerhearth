@@ -59,10 +59,14 @@ test('mermaid: source caret exits upward and Escape closes only zoom', async (t)
     assert.equal(await pre.evaluate((element) => element.contains(window.getSelection().anchorNode)), false);
 
     await preview.locator('.mermaid-preview-diagram').click();
+    const editor = page.locator('#overlay-root .editor');
+    await editor.focus();
     await preview.locator('.mermaid-preview-body').dblclick();
     await page.locator('#mermaid-modal').waitFor({ state: 'visible' });
     await page.keyboard.press('Escape');
     await page.locator('#mermaid-modal').waitFor({ state: 'hidden' });
+    assert.equal(await editor.evaluate((element) => document.activeElement === element), true,
+      'Escape returns focus to the editor that opened the Mermaid zoom modal');
     assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 1);
     await closeTask(page);
   });

@@ -187,6 +187,7 @@ const dayView = createDayView({
   openTask,
   subBadge,
   projectBadge,
+  openProject: (projectId) => projectOverlay.open(projectId),
   queueMutation,
   cancelMutation,
   afterTaskCreated,

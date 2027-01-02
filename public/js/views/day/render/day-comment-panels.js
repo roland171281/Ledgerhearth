@@ -9,8 +9,11 @@ export function installDayCommentPanels(__ctx, __lc) {
   
     
       function countCommentTasks() {
-        if (!__lc.todayGroups) return 0;
-        return [...__lc.todayGroups.overdue, ...__lc.todayGroups.dueToday, ...__lc.todayGroups.working, ...__lc.todayGroups.worked, ...__lc.done]
+        const tasks = __lc.isToday
+          ? [...__lc.todayGroups.overdue, ...__lc.todayGroups.dueToday, ...__lc.todayGroups.working,
+            ...__lc.todayGroups.worked, ...__lc.worked.filter((t) => t.owned === false && t.projectId), ...__lc.done]
+          : [...__lc.worked, ...__lc.done];
+        return [...new Map(tasks.map((task) => [task.id, task])).values()]
           .filter((t) => (t.comments || []).some((c) => c.createdAt.startsWith(__lc.dateStr))).length;
       }
   
@@ -22,6 +25,7 @@ export function installDayCommentPanels(__ctx, __lc) {
         const count = __lc.countCommentTasks();
         btn.querySelector('.comments-toggle-count').textContent = count;
         btn.classList.toggle('empty', count === 0);
+        __lc.updateHoursTotal?.();
       }
   
   
@@ -92,16 +96,20 @@ export function installDayCommentPanels(__ctx, __lc) {
   
     
       function renderAllComments() {
-        const root = __ctx.$('#sec-worked');
-        if (!root) return;
-        root.querySelectorAll('.mini-comments').forEach((x) => x.remove());
-        root.querySelectorAll('.c-btn.active').forEach((x) => x.classList.remove('active'));
+        const roots = [...document.querySelectorAll('#sec-worked, #sec-done')];
+        if (!roots.length) return;
+        roots.forEach((root) => {
+          root.querySelectorAll('.mini-comments').forEach((panel) => panel.remove());
+          root.querySelectorAll('.c-btn.active').forEach((button) => button.classList.remove('active'));
+        });
         if (!__ctx.showAllComments) return;
-        for (const row of root.querySelectorAll('.mini-task[data-task-id]')) {
-          const t = __ctx.getTask(row.dataset.taskId);
-          if (!t) continue;
-          const count = (t.comments || []).filter((c) => c.createdAt.startsWith(__lc.dateStr)).length;
-          if (count) __lc.openCommentPanel(row, t);
+        for (const root of roots) {
+          for (const row of root.querySelectorAll('.mini-task[data-task-id]')) {
+            const task = __ctx.getTask(row.dataset.taskId);
+            if ((task?.comments || []).some((comment) => comment.createdAt.startsWith(__lc.dateStr))) {
+              __lc.openCommentPanel(row, task);
+            }
+          }
         }
       }
 

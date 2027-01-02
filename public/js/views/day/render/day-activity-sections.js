@@ -45,11 +45,11 @@ export function installDayActivitySections(__ctx, __lc) {
     
       if (__lc.isToday) {
         __lc.renderTodayGroups();
-        if (__ctx.showAllComments) __lc.renderAllComments();
       } else {
         __lc.fill('#sec-worked', __lc.worked, false);
         __lc.fill('#sec-done', __lc.done, true);
       }
+      if (__ctx.showAllComments) __lc.renderAllComments();
   
   
     
@@ -57,12 +57,21 @@ export function installDayActivitySections(__ctx, __lc) {
     
       // Time tracking: mouse wheel = ±0.5h, typing free-form (rounded to 0.25h)
       __lc.updateHoursTotal = () => {
-        // Task hours (Σ on the TASKS card), including tasks that just got their
-        // first hour today (they are not in the initial `worked` snapshot yet).
+        const commentCountWidth = Math.max(2, ...Array.from(
+          document.querySelectorAll('#sec-worked .c-count, #sec-done .c-count'),
+          (el) => el.textContent.trim().length,
+        ));
+        __lc.main.style.setProperty('--day-comment-count-width', `${commentCountWidth}ch`);
+        // Task hours total, including tasks that just got their first hour today
+        // (they are not in the initial `worked` snapshot yet).
         const workedSum = __ctx.getData().tasks.reduce((sum, t) =>
           sum + ((t.workDays || []).includes(__lc.dateStr) ? __ctx.getHours(t, __lc.dateStr) : 0), 0);
         const el = __ctx.$('#worked-total');
-        if (el) el.textContent = workedSum > 0 ? 'Σ ' + __ctx.fmtHours(workedSum) : '';
+        if (el) {
+          el.hidden = !(workedSum > 0);
+          el.querySelector('.hours-total-value').textContent = workedSum > 0 ? __ctx.fmtHours(workedSum).slice(0, -1) : '';
+          el.setAttribute('aria-label', __ctx.tr('Summe Aufgabenstunden: {hours}', { hours: __ctx.fmtHours(workedSum) }));
+        }
         // Total hours of the day (tasks + extras) - large in the day header
         const total = __ctx.dayHours(__lc.dateStr);
         const tot = __ctx.$('#day-total');
@@ -123,9 +132,11 @@ export function installDayActivitySections(__ctx, __lc) {
   
       __lc.updateExtrasTotal = () => {
         const el = __ctx.$('#extras-total');
+        const sum = __lc.getExtras().reduce((s, x) => s + (x.hours || 0), 0);
         if (el) {
-          const sum = __lc.getExtras().reduce((s, x) => s + (x.hours || 0), 0);
-          el.textContent = sum > 0 ? 'Σ ' + __ctx.fmtHours(sum) : '';
+          el.hidden = !(sum > 0);
+          el.querySelector('.hours-total-value').textContent = sum > 0 ? __ctx.fmtHours(sum).slice(0, -1) : '';
+          el.setAttribute('aria-label', __ctx.tr('Summe Sonstigesstunden: {hours}', { hours: __ctx.fmtHours(sum) }));
         }
         const cnt = __ctx.$('#extras-count');
         if (cnt) cnt.textContent = ` (${__lc.getExtras().length})`;
@@ -147,12 +158,19 @@ export function installDayActivitySections(__ctx, __lc) {
             ${x.projectId ? '<span class="extra-project"></span>' : ''}
             <span class="hours-wrap" title="${__ctx.tr('Stunden (Mausrad = ±0,5h)')}">
               <input class="hours-input extra-hours" type="text" inputmode="decimal" data-xid="${x.id}"
-                     value="${__ctx.fmtHours(x.hours || 0).slice(0, -1)}" ${hist ? 'readonly' : ''} /> h</span>
-            ${hist ? '' : '<button class="mini-x" title="' + __ctx.tr('Eintrag löschen') + '">✕</button>'}`;
+                     value="${__ctx.fmtHours(x.hours || 0).slice(0, -1)}" ${hist ? 'readonly' : ''} /><span class="hours-unit">h</span></span>
+            <span class="day-row-actions extra-row-actions">${hist ? '<span class="day-row-action-spacer" aria-hidden="true"></span>' : '<button class="mini-x" title="' + __ctx.tr('Eintrag löschen') + '">✕</button>'}</span>`;
           const tEl = row.querySelector('.t');
           tEl.textContent = x.title;
           const projectEl = row.querySelector('.extra-project');
-          if (projectEl) projectEl.textContent = (__ctx.getData().projects || []).find((p) => p.id === x.projectId)?.name || '';
+          if (projectEl) projectEl.innerHTML = __ctx.projectBadge?.({ projectId: x.projectId }) || '';
+          const projectChip = projectEl?.querySelector('.project-chip');
+          if (projectChip && __ctx.openProject) {
+            projectChip.onclick = (event) => {
+              event.stopPropagation();
+              __ctx.openProject(x.projectId);
+            };
+          }
           if (hist) {
             tEl.title = __ctx.tr('Historische Arbeit an einer nicht mehr sichtbaren Aufgabe');
           } else {
@@ -201,23 +219,55 @@ export function installDayActivitySections(__ctx, __lc) {
       __lc.fillExtras();
   
   
-      __lc.addExtra = () => {
-        const v = __ctx.$('#extra-input').value.trim();
-        if (!v) return;
-        __ctx.getData().days[__lc.dateStr] = __ctx.getData().days[__lc.dateStr] || {};
-        __ctx.getData().days[__lc.dateStr].extras = __ctx.getData().days[__lc.dateStr].extras || [];
-        const hours = Math.max(0, Math.min(24, Math.round((parseFloat(__ctx.$('#extra-hours')?.value) || 0) * 10) / 10));
-        const ex = { id: __ctx.uid(), title: v, hours, projectId: null };
-        __ctx.getData().days[__lc.dateStr].extras.push(ex);
-        __ctx.api.addExtra(__lc.dateStr, ex).catch((e) => console.error('[addExtra]', e));
-        __ctx.render();
-        __ctx.$('#extra-input')?.focus();
+      let blurCommitTimer = null;
+      __lc.addExtra = (title, input, render = true) => {
+        const value = String(title || '').trim();
+        if (!value) return false;
+        const dateStr = __lc.dateStr;
+        __ctx.getData().days[dateStr] = __ctx.getData().days[dateStr] || {};
+        __ctx.getData().days[dateStr].extras = __ctx.getData().days[dateStr].extras || [];
+        const ex = { id: __ctx.uid(), title: value, hours: 0, projectId: null };
+        __ctx.getData().days[dateStr].extras.push(ex);
+        __ctx.api.addExtra(dateStr, ex).catch((e) => console.error('[addExtra]', e));
+        if (render && input?.isConnected && __ctx.$('#extra-input') === input) __lc.fillExtras();
+        return true;
       };
   
   
-      __ctx.$('#extra-add').onclick = __lc.addExtra;
-  
-  
-      __ctx.$('#extra-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); __lc.addExtra(); } };
+      const extraInput = __ctx.$('#extra-input');
+      let isComposing = false;
+      extraInput.addEventListener('compositionstart', () => { isComposing = true; });
+      extraInput.addEventListener('compositionend', () => { isComposing = false; });
+      extraInput.onkeydown = (e) => {
+        if (e.key === 'Escape' && !e.isComposing && !isComposing) {
+          e.preventDefault();
+          e.stopPropagation();
+          clearTimeout(blurCommitTimer);
+          blurCommitTimer = null;
+          extraInput.value = '';
+          return;
+        }
+        if (e.key === 'Enter' && !e.isComposing && !isComposing) {
+          e.preventDefault();
+          clearTimeout(blurCommitTimer);
+          blurCommitTimer = null;
+          const title = extraInput.value;
+          extraInput.value = '';
+          __lc.addExtra(title, extraInput);
+        }
+      };
+      extraInput.onblur = () => {
+        if (isComposing) return;
+        const title = extraInput.value.trim();
+        if (!title) return;
+        extraInput.value = '';
+        clearTimeout(blurCommitTimer);
+        // Let the pointer click finish before adding a row can shift its target.
+        blurCommitTimer = setTimeout(() => {
+          blurCommitTimer = null;
+          __lc.addExtra(title, extraInput, false);
+          if (extraInput.isConnected && __ctx.$('#extra-input') === extraInput) __lc.fillExtras();
+        }, 100);
+      };
   
 }

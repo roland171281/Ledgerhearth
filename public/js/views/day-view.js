@@ -19,7 +19,7 @@ import { byPriority } from './day/helpers.js';
 /** Factory createDayView (decomposed into ./day). */
 export function createDayView({
   getData, setView, render, LISTS, dayTasks, dayHours, getHours, toggleWorkDay,
-  addComment, getTask, openTask, subBadge, projectBadge, queueMutation, cancelMutation,
+  addComment, getTask, openTask, subBadge, projectBadge, openProject, queueMutation, cancelMutation,
   afterTaskCreated, makeDraggable,
 }) {
   const __ctx = {
@@ -36,6 +36,7 @@ export function createDayView({
     openTask,
     subBadge,
     projectBadge,
+    openProject,
     queueMutation,
     cancelMutation,
     afterTaskCreated,

@@ -159,10 +159,24 @@ test('UI E2E: Project existing-task picker — fixed overlay, no reflow, no spur
     // Escape closes and returns focus to the toggle.
     await toggle.click();
     await panel.waitFor();
+    await page.keyboard.press('Control+k');
+    await page.locator('#command-palette').waitFor({ state: 'visible' });
+    await page.keyboard.press('Escape');
+    await page.locator('#command-palette').waitFor({ state: 'hidden' });
+    assert.equal(await panel.isVisible(), true,
+      'Escape closes the command palette before the underlying project picker');
     await page.keyboard.press('Escape');
     await panel.waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => document.activeElement?.dataset?.el), 'existingToggle');
     assert.equal(await page.locator('[data-testid="project-overlay"]').count(), 1, 'Escape only closes the picker');
+
+    await toggle.click();
+    await panel.waitFor();
+    await page.locator('[data-testid="project-quick-add"]').evaluate((input) => input.focus());
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset?.el), 'existingToggle',
+      'Escape returns focus to the picker trigger even when focus left the panel');
 
     // Toggle closes again on second click; panel can be reopened afterwards.
     await toggle.click();

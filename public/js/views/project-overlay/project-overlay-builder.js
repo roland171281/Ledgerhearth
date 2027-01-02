@@ -32,6 +32,7 @@ export function installProjectOverlayBuilder(__ctx) {
         disposeDescription: () => __lc.dispose?.(),
         disposeSearch: () => __lc.descriptionSearchCleanup?.(),
         disposeMenu: () => __lc.disposeMenu?.(),
+        restoreMaximizedCard: () => __lc.restoreMaximizedCard?.() || false,
         syncDescription: (p) => __lc.mountDescription(p),
         getActivePageId: () => __lc.pagesEditor?.getActiveId?.() || null,
         selectPage: (pageId) => __lc.pagesEditor?.select?.(pageId),

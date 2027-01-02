@@ -14,36 +14,42 @@ export function mountProjectDescriptionOutline({ editor, host, layoutHost = host
 
   function render() {
     const headings = [...editor.querySelectorAll('h1, h2, h3')]
-      .map((heading) => ({ heading, title: heading.textContent.replace(/\s+/g, ' ').trim() }))
+      .map((heading) => ({ heading, title: heading.innerText.replace(/\s+/g, ' ').trim() }))
       .filter((entry) => entry.title);
     outline.hidden = headings.length === 0;
     layoutHost.classList.toggle('has-project-outline', headings.length > 0);
-    const activeItem = list.contains(document.activeElement) ? document.activeElement : null;
+    const buttons = [...list.querySelectorAll('.project-outline-item')];
+    const activeItem = buttons.includes(document.activeElement) ? document.activeElement : null;
     const activeHeading = activeItem?.heading;
-    const activeIndex = activeItem
-      ? [...list.children].indexOf(document.activeElement)
-      : -1;
-    const current = new Map([...list.children].map((item) => [item.heading, item]));
-    const next = headings.map(({ heading, title }) => {
-      const item = current.get(heading) || document.createElement('button');
-      item.type = 'button';
-      item.className = `project-outline-item project-outline-${heading.tagName.toLowerCase()}`;
-      item.dataset.testid = 'project-outline-item';
-      item.heading = heading;
-      if (item.textContent !== title) item.textContent = title;
-      item.onclick = () => navigateToHeading(heading);
-      return item;
-    });
-    for (const item of [...list.children]) {
-      if (!next.includes(item)) item.remove();
-    }
-    next.forEach((item, index) => {
-      if (list.children[index] !== item) list.insertBefore(item, list.children[index] || null);
-    });
+    const activeIndex = activeItem ? buttons.indexOf(activeItem) : -1;
+    const current = new Map(buttons.map((item) => [item.heading, item]));
+    const tree = buildOutlineTree(headings);
+    list.replaceChildren(...tree.map((node) => renderNode(node, current)));
     if (activeIndex >= 0) {
+      const next = [...list.querySelectorAll('.project-outline-item')];
       (next.find((item) => item.heading === activeHeading) || next[activeIndex] || next.at(-1))
         ?.focus({ preventScroll: true });
     }
+  }
+
+  function renderNode(node, current) {
+    const wrapper = document.createElement('div');
+    wrapper.className = `project-outline-node project-outline-node-h${node.level}`;
+    const item = current.get(node.heading) || document.createElement('button');
+    item.type = 'button';
+    item.className = `project-outline-item project-outline-h${node.level}`;
+    item.dataset.testid = 'project-outline-item';
+    item.heading = node.heading;
+    if (item.textContent !== node.title) item.textContent = node.title;
+    item.onclick = () => navigateToHeading(node.heading);
+    wrapper.appendChild(item);
+    if (node.children.length) {
+      const children = document.createElement('div');
+      children.className = 'project-outline-children';
+      children.append(...node.children.map((child) => renderNode(child, current)));
+      wrapper.appendChild(children);
+    }
+    return wrapper;
   }
 
   function navigateToHeading(heading) {
@@ -69,4 +75,17 @@ export function mountProjectDescriptionOutline({ editor, host, layoutHost = host
     layoutHost.classList.remove('has-project-outline');
     outline.remove();
   };
+}
+
+function buildOutlineTree(headings) {
+  const roots = [];
+  const parents = [];
+  for (const entry of headings) {
+    const level = Number(entry.heading.tagName.slice(1));
+    while (parents.length && parents.at(-1).level >= level) parents.pop();
+    const node = { ...entry, level, children: [] };
+    (parents.at(-1)?.children || roots).push(node);
+    parents.push(node);
+  }
+  return roots;
 }

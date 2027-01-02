@@ -11,6 +11,7 @@ export function installTaskTrashModal(__ctx) {
   
   
   async function openTrashModal() {
+    const returnFocus = document.activeElement;
     document.querySelector('.trash-backdrop')?.remove();
     const bd = document.createElement('div');
     bd.className = 'confirm-backdrop trash-backdrop';
@@ -24,7 +25,10 @@ export function installTaskTrashModal(__ctx) {
       </div>
     `;
     document.body.appendChild(bd);
-    const close = () => bd.remove();
+    const close = () => {
+      bd.remove();
+      if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    };
     bd.querySelector('.acc-close').onclick = close;
     bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
   

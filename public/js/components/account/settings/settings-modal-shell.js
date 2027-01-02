@@ -11,6 +11,7 @@ export function initializeSettingsModalShell(__ctx, __lc) {
   
   
       __lc.me = __ctx.getUser() || {};
+      __lc.returnFocus = document.activeElement;
   
   
       __lc.isAdmin = __lc.me.role === 'admin';
@@ -126,7 +127,10 @@ export function initializeSettingsModalShell(__ctx, __lc) {
       document.body.appendChild(__lc.bd);
   
   
-      __lc.close = () => __lc.bd.remove();
+      __lc.close = () => {
+        __lc.bd.remove();
+        if (__lc.returnFocus?.isConnected) __lc.returnFocus.focus({ preventScroll: true });
+      };
   
   
       __lc.bd.querySelector('.acc-close').onclick = __lc.close;

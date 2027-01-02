@@ -52,7 +52,7 @@ export function mountProjectDescriptionSearch({
   const handleKeydown = (event) => {
     if (field.contains(event.target)) handleSearchKey(event, input, results, deps);
   };
-  document.addEventListener('keydown', handleKeydown, true);
+  field.addEventListener('keydown', handleKeydown);
   const closeOutside = (event) => {
     if (field.contains(event.target) || !state.open) return;
     state.open = false;
@@ -62,7 +62,7 @@ export function mountProjectDescriptionSearch({
   if (input.value) search(deps, input.value);
   return () => {
     controller.cancel();
-    document.removeEventListener('keydown', handleKeydown, true);
+    field.removeEventListener('keydown', handleKeydown);
     document.removeEventListener('pointerdown', closeOutside, true);
   };
 }

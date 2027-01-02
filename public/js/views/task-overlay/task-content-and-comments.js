@@ -82,7 +82,9 @@ export function installTaskContentAndComments(__ctx) {
       readOnly: !t.capabilities?.edit,
     });
     // "created on" on the right in the editor toolbar next to the image buttons
-    c.querySelector('#editor-wrap .toolbar')?.insertAdjacentHTML('beforeend',
+    const toolbar = c.querySelector('#editor-wrap .toolbar');
+    toolbar?.classList.add('has-created-at');
+    toolbar?.insertAdjacentHTML('beforeend',
       `<span class="created-at" title="${__ctx.tr('Angelegt am')}">${__ctx.tr('angelegt: {time}', { time: __ctx.fmtTime(t.createdAt) })}</span>`);
   }
   

@@ -190,6 +190,54 @@ test('internal links: A → B → C stack, Escape and close return one level', a
   });
 });
 
+test('Escape closes a linked task before restoring a maximized linked project', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  const alice = await setupAlice(srv);
+  const target = (await alice('POST', '/api/tasks', { title: 'Projekt-Linkziel' })).data;
+  await alice('POST', `/api/tasks/${target.id}/subtasks`, { title: 'Projekt-Link-Unteraufgabe' });
+  const project = (await alice('POST', '/api/projects', {
+    name: 'Verlinktes Projekt mit Aufgabe', description: `<p>${taskLink(target, 'Ziel öffnen')}</p>`,
+  })).data;
+  await alice('POST', '/api/tasks', {
+    title: 'Projekt-Quelle', note: `<p><a href="#project-${project.id}" data-project-id="${project.id}">Projekt öffnen</a></p>`,
+  });
+
+  await withPage(t, async (page) => {
+    await login(page, srv.baseUrl);
+    await openTask(page, 'Projekt-Quelle');
+    await page.locator('[data-testid="task-overlay"] a[data-project-id]').click();
+    await page.locator('[data-testid="project-overlay"]').waitFor();
+    await page.locator('[data-el="descMax"]').click();
+    assert.equal(await page.locator('[data-el="descCard"]').evaluate((card) => card.classList.contains('maximized')), true);
+
+    await page.locator('.project-description-editor-host a[data-task-id]').click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="task-overlay"]').length === 2);
+    const linkedTask = page.locator('[data-testid="task-overlay"]').last();
+    await linkedTask.locator('#ov-rail .rail-item[data-sub]').click();
+    await linkedTask.locator('#sub-title').waitFor();
+    await page.keyboard.press('Escape');
+    await linkedTask.locator('#sub-title').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('[data-testid="task-overlay"]').count(), 2,
+      'Escape closes the linked subtask before the linked task');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="task-overlay"]').length === 1);
+    assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true);
+    assert.equal(await page.locator('[data-el="descCard"]').evaluate((card) => card.classList.contains('maximized')), true,
+      'Escape closes the linked task without changing the maximized linked project');
+
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('[data-el="descCard"]').evaluate((card) => card.classList.contains('maximized')), false);
+    await page.locator('[data-el="tasksMax"]').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('[data-el="tasksCard"]').evaluate((card) => card.classList.contains('maximized')), false,
+      'Escape also restores the linked project task card before closing the project');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-testid="project-overlay"]').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('#detail-title').inputValue(), 'Projekt-Quelle');
+  });
+});
+
 test('internal links: project pages, page-editor picker and return to active page', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
@@ -207,7 +255,12 @@ test('internal links: project pages, page-editor picker and return to active pag
     await page.locator('[data-testid="task-overlay"] a[data-project-id]').click();
     await page.locator('[data-testid="project-overlay"]').waitFor();
     assert.equal(await page.locator('[data-testid="project-title"]').inputValue(), 'Projekt P');
-    await page.locator('[data-testid="project-close"]').click();
+    await page.locator('.project-desc-max:not(.project-tasks-max)').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.project-desc-card').evaluate((card) => card.classList.contains('maximized')), false,
+      'Escape restores the linked project description before closing the linked project');
+    assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true);
+    await page.keyboard.press('Escape');
     await page.locator('[data-testid="project-overlay"]').waitFor({ state: 'detached' });
     assert.equal(await page.locator('#detail-title').inputValue(), 'Aufgabe A');
 

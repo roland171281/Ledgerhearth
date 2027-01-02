@@ -8,6 +8,8 @@
   border-radius: 0; border-left: none; border-right: none; border-top: none;
   background: var(--dc-notes-head); border-color: var(--dc-notes-border);
 }
+.dc-notes .editor-history-controls,
+.notes-overlay-body .editor-history-controls { border-left: none; }
 .dc-notes .toolbar button,
 .notes-overlay-body .toolbar button { color: var(--dc-notes-accent); }
 .dc-notes .toolbar button:hover,

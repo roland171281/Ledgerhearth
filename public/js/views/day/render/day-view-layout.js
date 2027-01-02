@@ -46,12 +46,11 @@ export function installDayViewLayout(__ctx, __lc) {
             <span class="dc-chev" aria-hidden="true">▾</span>
             <h3>${__ctx.iconSvg('wrench', 'icon-working section-icon')}<span>${__ctx.tr('AUFGABEN')}</span><span class="day-inline-count"> (${__lc.isToday ? __lc.todayGroups.total + __lc.done.length : __lc.worked.length})</span></h3>
             <span class="dc-spacer"></span>
-            <span class="dc-badge" id="worked-total"></span>
-            ${__lc.isToday ? `<button type="button" class="pill comments-toggle${__ctx.showAllComments ? ' active' : ''}${__lc.countCommentTasks() === 0 ? ' empty' : ''}" id="day-comments-toggle" aria-pressed="${__ctx.showAllComments}" title="${__ctx.tr('Alle Kommentare ein-/ausblenden')}">${__ctx.iconSvg('message-square', 'icon-comments button-icon')} ${__ctx.tr('Kommentare')}<span class="comments-toggle-count">${__lc.countCommentTasks()}</span></button>` : ''}
+            <button type="button" class="pill comments-toggle${__ctx.showAllComments ? ' active' : ''}${__lc.countCommentTasks() === 0 ? ' empty' : ''}" id="day-comments-toggle" aria-pressed="${__ctx.showAllComments}" title="${__ctx.tr('Alle Kommentare ein-/ausblenden')}">${__ctx.iconSvg('message-square', 'icon-comments button-icon')} ${__ctx.tr('Kommentare')}<span class="comments-toggle-count">${__lc.countCommentTasks()}</span></button>
           </div>
           <div class="day-card-body">
             <div id="sec-worked"></div>
-            <div class="add-work-row">
+            <div class="add-work-row day-total-row">
               <div class="add-picker" id="add-picker">
                 <button class="add-toggle" id="add-toggle">${__ctx.tr('+ Aufgabe zu diesem Tag hinzufügen …')}</button>
                 <div class="add-panel" id="add-panel" style="display:none">
@@ -59,6 +58,9 @@ export function installDayViewLayout(__ctx, __lc) {
                   <div id="add-groups"></div>
                 </div>
               </div>
+              <span class="day-total-spacer"></span>
+              <span class="hours-wrap day-hours-total" id="worked-total" role="group" aria-label="${__ctx.tr('Summe Aufgabenstunden')}" hidden><span class="hours-total-value"></span><span class="hours-unit">h</span></span>
+              <span class="day-row-actions task-total-actions" aria-hidden="true"><span class="c-btn"><span class="c-count"></span></span><span class="mini-x">✕</span></span>
             </div>
           </div>
         </section>
@@ -67,21 +69,23 @@ export function installDayViewLayout(__ctx, __lc) {
             <span class="dc-chev" aria-hidden="true">▾</span>
             <h3>${__ctx.iconSvg('globe', 'icon-overview section-icon')}<span>${__ctx.tr('SONSTIGES')}</span><span class="day-inline-count" id="extras-count"> (${((__ctx.getData().days[__lc.dateStr] || {}).extras || []).length})</span></h3>
             <span class="dc-spacer"></span>
-            <span class="dc-badge" id="extras-total"></span>
           </div>
           <div class="day-card-body">
             <div id="sec-extras"></div>
             <div class="add-extra-row">
               <input id="extra-input" placeholder="${__ctx.tr('Was war es? z.B. SCRUM RETRO, Meeting, Support … (Enter)')}" />
-              <input id="extra-hours" type="number" min="0" max="24" step="0.25" value="0" aria-label="${__ctx.tr('Dauer (Stunden)')}" />
-              <button id="extra-add">${__ctx.tr('+ Eintrag')}</button>
             </div>
-            <div class="add-picker project-time-picker">
+            <div class="day-total-row extra-total-row">
+              <div class="add-picker project-time-picker">
               <button type="button" class="add-toggle" id="project-time-toggle">${__ctx.tr('+ Projekt zu diesem Tag hinzufügen …')}</button>
               <div class="add-panel" id="project-time-panel" style="display:none">
                 <input id="project-time-search" placeholder="${__ctx.tr('Projekte suchen …')}" autocomplete="off" spellcheck="false" />
                 <div id="project-time-list"></div>
               </div>
+              </div>
+              <span class="day-total-spacer"></span>
+              <span class="hours-wrap day-hours-total" id="extras-total" role="group" aria-label="${__ctx.tr('Summe Sonstigesstunden')}" hidden><span class="hours-total-value"></span><span class="hours-unit">h</span></span>
+              <span class="day-row-actions extra-row-actions" aria-hidden="true"><span class="mini-x">✕</span></span>
             </div>
           </div>
         </section>
@@ -171,7 +175,7 @@ export function installDayViewLayout(__ctx, __lc) {
         // time is recorded, and it then only appears in the ERLEDIGT section.
         const hours = `<span class="hours-wrap" title="${__ctx.tr('Stunden an diesem Tag (Mausrad = ±0,5h)')}">
           <input class="hours-input" type="text" inputmode="decimal" data-id="${t.id}" data-date="${__lc.dateStr}"
-                 value="${__ctx.fmtHours(__ctx.getHours(t, __lc.dateStr)).slice(0, -1)}" /> h</span>`;
+                 value="${__ctx.fmtHours(__ctx.getHours(t, __lc.dateStr)).slice(0, -1)}" /><span class="hours-unit">h</span></span>`;
         const cCount = (t.comments || []).filter((c) => c.createdAt.startsWith(__lc.dateStr)).length;
         // Done tasks keep their comments too: the button also reserves the same
         // width as open rows so the hours inputs stay aligned.
@@ -179,7 +183,7 @@ export function installDayViewLayout(__ctx, __lc) {
         const subsBadge = __ctx.subBadge(t);
         const projBadge = __ctx.projectBadge ? __ctx.projectBadge(t, true) : ''; // compact dot: HEUTE rows stay compact
         // Keep the due badge directly left of the hours input, even when subtasks are present.
-        row.innerHTML = `<span class="t"></span>${projBadge}${stamp}${subsBadge}${due.html}${hours}${cBtn}<button class="mini-x" title="${__ctx.tr('Aus diesem Tag ausblenden')}">✕</button>`;
+        row.innerHTML = `<span class="t"></span>${projBadge}${stamp}${subsBadge}${due.html}${hours}<span class="day-row-actions">${cBtn}<button class="mini-x" title="${__ctx.tr('Aus diesem Tag ausblenden')}">✕</button></span>`;
         row.querySelector('.t').textContent = t.title;
         row.querySelector('.mini-x').onclick = (e) => {
           e.stopPropagation();

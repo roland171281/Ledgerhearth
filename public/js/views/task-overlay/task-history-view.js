@@ -103,6 +103,7 @@ export function installTaskHistoryView(__ctx) {
   
   
   function openRevisionPreview(t, entry) {
+    const returnFocus = document.activeElement;
     document.querySelector('.rev-preview-backdrop')?.remove();
     const s = entry.snapshot || {};
     const displayRev = entry.displayRev ?? entry.rev;
@@ -155,7 +156,10 @@ export function installTaskHistoryView(__ctx) {
     }
   
     document.body.appendChild(bd);
-    const close = () => bd.remove();
+    const close = () => {
+      bd.remove();
+      if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    };
     bd.querySelector('#rev-close').onclick = close;
     bd.addEventListener('mousedown', (e) => { if (e.target === bd) close(); });
     bd.querySelector('#rev-restore').hidden = entry.action === 'delete' || !t.capabilities?.restoreHistory;

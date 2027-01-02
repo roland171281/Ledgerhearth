@@ -148,14 +148,14 @@ export function initializeProjectOverlayTaskPicker(__ctx, __lc) {
           document.addEventListener('pointerdown', (e) => {
             if (!__lc.existingPanel.contains(e.target) && !__lc.existingToggle.contains(e.target)) __lc.hideExistingPanel();
           }, { capture: true, signal: ac.signal });
-          document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
+          __lc.existingPanel.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !e.defaultPrevented) {
               e.preventDefault();
               e.stopPropagation();
               __lc.hideExistingPanel();
               __lc.existingToggle.focus();
             }
-          }, { capture: true, signal: ac.signal });
+          }, { signal: ac.signal });
         };
 
 

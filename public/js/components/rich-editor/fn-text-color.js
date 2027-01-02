@@ -169,8 +169,8 @@ export function installTextColor(__ctx) {
       applyTextColor(button.dataset.textColorChoice || '');
       close();
     });
-    document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || menu.hidden) return;
+    __ctx.wrap.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || menu.hidden) return;
       event.preventDefault();
       event.stopPropagation();
       close();

@@ -294,6 +294,19 @@ test('UI E2E: personal tag registry rename/merge leaves shared task labels uncha
 
     // Add tag chip "#neu-tag" via overlay tag input.
     const tagInp = page.locator('#f-tags-editor .tag-input');
+    await tagInp.fill('neu');
+    await page.locator('#f-tags-editor .tag-dd').waitFor({ state: 'visible' });
+    await tagInp.press('Escape');
+    await page.locator('#f-tags-editor .tag-dd').waitFor({ state: 'hidden' });
+    assert.equal(await tagInp.inputValue(), '', 'Escape discards the unaccepted tag draft');
+    assert.equal(await page.locator('#f-tags-editor .tag-chip').count(), 0,
+      'Escape dismisses suggestions without accepting the typed tag');
+    assert.equal(await page.locator('[data-testid="task-overlay"]').isVisible(), true,
+      'Escape closes tag suggestions without closing the task overlay');
+    await tagInp.evaluate((input) => input.blur());
+    await page.waitForTimeout(160);
+    const afterEscape = (await alice('GET', `/api/tasks/${secondId}`)).data;
+    assert.deepEqual(afterEscape.tags || [], [], 'blur after Escape does not save the discarded draft');
     await tagInp.fill('neu-tag');
     await tagInp.press('Enter');
     await page.locator('#f-tags-editor .tag-chip', { hasText: 'neu-tag' }).waitFor();

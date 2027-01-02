@@ -215,6 +215,15 @@ export function initializeProjectOverlayShell(__ctx, __lc) {
           __lc.els.tasksMax.title = label;
           __lc.els.tasksMax.setAttribute('aria-label', label);
         };
+
+        __lc.restoreMaximizedCard = () => {
+          const button = __lc.els.descCard.classList.contains('maximized')
+            ? __lc.els.descMax
+            : __lc.els.tasksCard.classList.contains('maximized') ? __lc.els.tasksMax : null;
+          if (!button) return false;
+          button.click();
+          return true;
+        };
   
   
         __lc.els.taskCommentsToggle.onclick = (e) => {

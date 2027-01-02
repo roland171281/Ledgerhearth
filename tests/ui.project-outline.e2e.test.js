@@ -95,6 +95,7 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     const singleItems = page.locator('.project-description-outline-host [data-testid="project-outline-item"]');
     await page.locator('.project-description-outline-host .project-outline').waitFor({ state: 'visible' });
     assert.deepEqual(await singleItems.allTextContents(), ['Überblick', 'Ziel', 'Etappe']);
+    assert.equal(await singleItems.first().evaluate((item) => getComputedStyle(item).borderTopWidth), '0px');
     const descriptionSearch = page.locator('.project-desc-body .project-description-search input');
     assert.equal(await page.locator('.project-desc-head .project-search-btn').count(), 0);
     assert.equal(await descriptionSearch.getAttribute('aria-label'), 'Inhalte suchen');
@@ -154,16 +155,24 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
     assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true,
       'Escape closes the search results without closing the project');
     const hierarchy = await singleItems.evaluateAll((items) => items.map((item) => {
-      const style = getComputedStyle(item);
-      return { size: parseFloat(style.fontSize), margin: parseFloat(style.marginLeft), padding: parseFloat(style.paddingLeft) };
+      return { size: parseFloat(getComputedStyle(item).fontSize), left: item.getBoundingClientRect().left };
     }));
     assert.ok(hierarchy[0].size > hierarchy[1].size && hierarchy[1].size > hierarchy[2].size);
-    assert.ok(hierarchy[0].margin + hierarchy[0].padding < hierarchy[1].margin + hierarchy[1].padding);
-    assert.ok(hierarchy[1].margin + hierarchy[1].padding < hierarchy[2].margin + hierarchy[2].padding);
+    assert.ok(hierarchy[0].left < hierarchy[1].left && hierarchy[1].left < hierarchy[2].left);
     await page.locator('.project-desc-max:not(.project-tasks-max)').click();
     assert.equal(await page.locator('.project-desc-card').evaluate((card) => card.classList.contains('maximized')), true);
     assert.equal(await page.locator('.project-description-editor-host .editor').evaluate((editor) => getComputedStyle(editor).maxHeight), 'none');
-    await page.locator('.project-desc-max:not(.project-tasks-max)').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.project-desc-card').evaluate((card) => card.classList.contains('maximized')), false,
+      'Escape restores a maximized description first');
+    assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true,
+      'Escape keeps the project open after restoring its description');
+    await page.locator('[data-el="tasksMax"]').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('[data-el="tasksCard"]').evaluate((card) => card.classList.contains('maximized')), false,
+      'Escape restores a maximized task card first');
+    assert.equal(await page.locator('[data-testid="project-overlay"]').isVisible(), true,
+      'Escape keeps the project open after restoring its task card');
     await singleItems.nth(2).click();
     await page.waitForFunction(() => document.querySelector('.project-description-editor-host .editor h3').getAnimations().length > 0);
     await page.waitForFunction(() => document.querySelector('.project-description-editor-host .editor').scrollTop > 0);
@@ -319,7 +328,7 @@ test('UI E2E: project outline hierarchy, navigation and natural rail sizing', as
       inserted.textContent = 'Neuer Abschnitt';
       heading.after(inserted);
     });
-    await page.waitForFunction(() => document.querySelector('.pages-rail [data-testid="project-outline-item"]:nth-child(2)')?.textContent === 'Neuer Abschnitt');
+    await page.waitForFunction(() => [...document.querySelectorAll('.pages-rail [data-testid="project-outline-item"]')].some((item) => item.textContent === 'Neuer Abschnitt'));
     assert.equal(await focusedItem.evaluate((item) => item === document.activeElement), true);
     await page.locator('.pages-editor .editor').evaluate((editor) => {
       for (let index = 1; index <= 20; index++) {
