@@ -120,9 +120,10 @@ colors, icons and sort order remain owner-only.
 ![Project page with the page rail, heading outline and task section](screenshots/project-pages.png)
 
 Use the **Suchen …** field in the description or page toolbar to search the
-open project name, description and pages. Results are grouped by project name,
-description or page. Selecting a project-name or description result focuses
-the current editor; selecting a page result opens that page.
+open project name, description and pages. Project-name and description results
+are shown together; page results are grouped by page. Selecting a page result
+opens that page. Results preview matching text but do not jump to its exact
+position in the document.
 
 ![Project-scoped search showing a result from the project description](screenshots/project-description-search.png)
 
