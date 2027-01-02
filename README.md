@@ -141,6 +141,9 @@ Start here: [docs/README.md](docs/README.md).
 - Headings in the description or active page create a clickable outline. The
   editor toolbar's search stays scoped to the open project's description and
   pages.
+- Project descriptions and pages open locked for owners and editors. Choose
+  **Bearbeiten** to change text or page structure; choose **Sperren** to leave
+  edit mode. Viewers remain read-only.
 - Projects can also contain a navigable set of rich-text pages. Owners and
   editors create, edit and delete pages; viewers can read them. On desktop,
   pages can be reordered by dragging a page row or with the keyboard.

@@ -95,12 +95,20 @@ the outline to jump to that section. The description and task cards can each be
 collapsed or expanded, and each can be maximized. The outline follows headings
 H1–H3 and is hidden when the active document has no headings.
 
+Project descriptions and pages open locked for owners and editors. Choose
+**Bearbeiten** in the description header to edit the description, page titles
+and page structure; choose **Sperren** to leave edit mode. Closing the project
+or opening another project starts it locked again. Viewers stay read-only and
+do not see the edit control. In the locked state, page navigation, the outline
+and project-scoped search remain available.
+
 Projects with pages show a page rail beside the active document. Select a page
-to switch documents. To create the first page, use **Seite** in the
-description toolbar; once pages exist, use **+ Neue Seite** in the rail to add
-more. The outline below the page list follows the active page and appears when
-that page has headings. Use the **«** control to collapse the page rail. When a
-project has pages, its description is hidden while a page is active.
+to switch documents. After choosing **Bearbeiten**, create the first page with
+**Seite hinzufügen** in the description toolbar. Once pages exist, use
+**+ Neue Seite** in the rail to add more. The outline below the page list
+follows the active page and appears when that page has headings. Use the **«**
+control to collapse the page rail. When a project has pages, its description is
+hidden while a page is active.
 
 On desktop, owners and editors can reorder pages by dragging a page row.
 Keyboard users can focus a page row, press `Space`, move it with `ArrowUp` or
