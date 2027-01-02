@@ -27,6 +27,15 @@ test('UI E2E: many page tabs scroll inside the reserved description height', asy
   await withPage(t, async (page) => {
     await login(page, srv.baseUrl);
     await openProject(page, project.name);
+    const surfaces = await page.locator('.pages-shell').evaluate((shell) => {
+      const read = () => ['.pages-rail', '.pages-title', '.pages-editor .editor'].map((selector) =>
+        getComputedStyle(shell.querySelector(selector)).backgroundColor);
+      const wasDark = document.body.classList.contains('dark'); document.body.classList.remove('dark'); const light = read();
+      document.body.classList.add('dark'); const dark = read();
+      document.body.classList.toggle('dark', wasDark); return [light, dark];
+    });
+    for (const [rail, title, editor] of surfaces) { assert.equal(rail, title); assert.notEqual(rail, editor); }
+    assert.notEqual(surfaces[0][0], surfaces[1][0]);
     const sizes = await page.evaluate(() => {
       const scroll = document.querySelector('.project-scroll');
       const description = document.querySelector('[data-el="descCard"]');

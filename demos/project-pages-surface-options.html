@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projektseiten: Hintergrundflächen</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #17191e;
+      --card: #22252b;
+      --hover: #303638;
+      --dc-notes-bg: #212b2b;
+      --dc-notes-head: #263333;
+      --dc-notes-border: #324343;
+      --dc-notes-accent: #6ccfba;
+      --text: #d7d9de;
+      --muted: #9da3ac;
+      --pages-title-color: color-mix(in srgb, var(--muted) 65%, var(--text));
+      --page-surface-accent: 5%;
+      --line: #394342;
+      font: 14px/1.45 system-ui, sans-serif;
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --page: #f2f4f3;
+      --card: #fff;
+      --hover: #eceae4;
+      --dc-notes-bg: #eefaf7;
+      --dc-notes-head: #dcf2ed;
+      --dc-notes-border: #c6e6df;
+      --dc-notes-accent: #2a9d8f;
+      --text: #2c2f36;
+      --muted: #8a8f98;
+      --pages-title-color: color-mix(in srgb, var(--muted) 68%, var(--text));
+      --page-surface-accent: 7%;
+      --line: #d8dddc;
+    }
+    :root[data-theme="contrast"] {
+      color-scheme: light;
+      --page: #fff;
+      --card: #fff;
+      --hover: #f2f2f2;
+      --dc-notes-bg: #fff;
+      --dc-notes-head: #f2f2f2;
+      --dc-notes-border: #000;
+      --dc-notes-accent: #004d00;
+      --text: #000;
+      --muted: #222;
+      --pages-title-color: color-mix(in srgb, var(--muted) 68%, var(--text));
+      --page-surface-accent: 7%;
+      --line: #000;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 26px; color: var(--text); background: var(--page); }
+    main { max-width: 1360px; margin: 0 auto; }
+    h1 { margin: 0 0 7px; font-size: 24px; font-weight: 650; }
+    .intro { max-width: 940px; margin: 0 0 16px; color: var(--muted); }
+    .theme-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 17px; color: var(--muted); font-size: 12px; }
+    .theme-picker button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--card); font: inherit; cursor: pointer; }
+    .theme-picker button[aria-pressed="true"] { border-color: var(--dc-notes-accent); }
+    .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    article { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+    .option-head { min-height: 53px; padding: 10px 14px; }
+    .option-head h2 { margin: 0; font-size: 14px; font-weight: 650; }
+    .option-head p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+    .description-head { height: 30px; display: flex; align-items: center; padding: 0 12px; background: var(--dc-notes-head); color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .06em; }
+    .toolbar { height: 32px; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; border-bottom: 1px solid var(--dc-notes-border); background: var(--dc-notes-head); color: var(--muted); font-size: 11px; }
+    .mock { display: flex; height: 245px; min-width: 0; overflow: hidden; border-top: 1px solid var(--line); }
+    .rail { width: 144px; flex: 0 0 144px; overflow: hidden; border-right: 1px solid var(--dc-notes-border); background: color-mix(in srgb, var(--dc-notes-bg) 40%, var(--card)); }
+    .rail-label, .outline-label { padding: 9px 10px 5px; color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .08em; }
+    .page { padding: 5px 10px; overflow: hidden; color: var(--pages-title-color); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .page.active { background: color-mix(in srgb, var(--dc-notes-accent) 12%, transparent); font-weight: 650; }
+    .outline { margin-top: 8px; border-top: 1px solid var(--dc-notes-border); }
+    .outline-item { padding: 4px 10px; color: var(--dc-notes-accent); font-size: 10px; font-weight: 650; }
+    .page-content { min-width: 0; flex: 1; background: var(--card); }
+    .page-title { min-height: 42px; padding: 9px 14px 8px; overflow: hidden; border-bottom: 1px solid var(--dc-notes-border); color: var(--pages-title-color); font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; background: var(--card); }
+    .editor { min-height: 0; height: calc(100% - 42px); overflow: hidden; padding: 0 16px 14px; background: var(--card); }
+    .editor h3 { margin: 14px 0 8px; color: var(--text); font-size: 20px; line-height: 1.25; font-weight: 750; }
+    .editor p { margin: 0 0 11px; color: var(--text); font-size: 12px; }
+    .editor h4 { margin: 13px 0 4px; color: var(--text); font-size: 14px; font-weight: 700; }
+    .current { --surface: var(--card); }
+    .neutral { --surface: color-mix(in srgb, var(--hover) 20%, var(--card)); }
+    .notes-75 { --surface: color-mix(in srgb, var(--dc-notes-head) 75%, var(--card)); }
+    .notes-accent { --surface: color-mix(in srgb, var(--dc-notes-accent) var(--page-surface-accent), var(--card)); }
+    .neutral .rail, .neutral .page-title,
+    .notes-75 .rail, .notes-75 .page-title,
+    .notes-accent .rail, .notes-accent .page-title { background: var(--surface); }
+    .caption { padding: 9px 13px 11px; color: var(--muted); font-size: 11px; }
+    .caption strong { color: var(--text); }
+    .note { margin: 15px 0 0; color: var(--muted); font-size: 11px; }
+    @media (max-width: 920px) { .options { grid-template-columns: 1fr; } }
+    @media (max-width: 520px) {
+      body { padding: 14px; }
+      .rail { width: 112px; flex-basis: 112px; }
+      .editor { padding-right: 11px; padding-left: 11px; }
+      .editor h3 { font-size: 18px; }
+      .page-title { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Hintergrund für Seitenleiste und Seitentitelleiste</h1>
+    <p class="intro">Jede Variante färbt den gesamten linken Seitenbereich mit Seitenliste und Inhaltsverzeichnis sowie die Titelzeile über dem Dokument mit derselben dezenten Fläche. Der Dokumenttext bleibt auf der normalen Kartenfläche. Über die Theme-Auswahl lassen sich die Mischungen in Hell, Dunkel und Kontrast vergleichen.</p>
+    <div class="theme-picker" role="group" aria-label="Theme-Vorschau">
+      <span>Theme:</span>
+      <button type="button" data-theme-choice="dark" aria-pressed="true">Dunkel</button>
+      <button type="button" data-theme-choice="light" aria-pressed="false">Hell</button>
+      <button type="button" data-theme-choice="contrast" aria-pressed="false">Kontrast</button>
+    </div>
+    <section class="options" aria-label="Hintergrundvarianten">
+      <article class="current">
+        <header class="option-head"><h2>1 · Aktueller Stand</h2><p>Rail mit Notiz-Tönung, Titelleiste auf Kartenfläche</p></header>
+        <div class="description-head">BESCHREIBUNG</div><div class="toolbar">⌕&nbsp; Suchen …</div>
+        <div class="mock"><aside class="rail"><div class="rail-label">SEITEN</div><div class="page">Santorini – Weiß, Blau</div><div class="page">Mykonos – Windmühlen</div><div class="page active">Naxos – Kykladen-Geheimtipp</div><div class="outline"><div class="outline-label">INHALTSVERZEICHNIS</div><div class="outline-item">Naxos: Die grüne Überraschung</div></div></aside><section class="page-content"><div class="page-title">Naxos – Kykladen-Geheimtipp mit Bergdörfern und langen Stränden</div><div class="editor"><h3>Naxos: Die grüne Überraschung der Kykladen</h3><p>Die Insel verbindet Bergdörfer, alte Wege und lange Strände.</p><h4>Warum Naxos?</h4></div></section></div>
+        <div class="caption"><strong>Wirkung:</strong> Referenz: Seitenleiste und Titelleiste haben noch unterschiedliche Flächen.</div>
+      </article>
+      <article class="neutral">
+        <header class="option-head"><h2>2 · Neutrale Tönung</h2><p>Seitenleiste + Titelleiste · `color-mix(--hover 20%, --card)`</p></header>
+        <div class="description-head">BESCHREIBUNG</div><div class="toolbar">⌕&nbsp; Suchen …</div>
+        <div class="mock"><aside class="rail"><div class="rail-label">SEITEN</div><div class="page">Santorini – Weiß, Blau</div><div class="page">Mykonos – Windmühlen</div><div class="page active">Naxos – Kykladen-Geheimtipp</div><div class="outline"><div class="outline-label">INHALTSVERZEICHNIS</div><div class="outline-item">Naxos: Die grüne Überraschung</div></div></aside><section class="page-content"><div class="page-title">Naxos – Kykladen-Geheimtipp mit Bergdörfern und langen Stränden</div><div class="editor"><h3>Naxos: Die grüne Überraschung der Kykladen</h3><p>Die Insel verbindet Bergdörfer, alte Wege und lange Strände.</p><h4>Warum Naxos?</h4></div></section></div>
+        <div class="caption"><strong>Wirkung:</strong> sehr leichte gemeinsame Absetzung, neutral zu den Notizenfarben.</div>
+      </article>
+      <article class="notes-75">
+        <header class="option-head"><h2>3 · Deutlicher Beschreibungs-Ton</h2><p>Seitenleiste + Titelleiste · `color-mix(--dc-notes-head 75%, --card)`</p></header>
+        <div class="description-head">BESCHREIBUNG</div><div class="toolbar">⌕&nbsp; Suchen …</div>
+        <div class="mock"><aside class="rail"><div class="rail-label">SEITEN</div><div class="page">Santorini – Weiß, Blau</div><div class="page">Mykonos – Windmühlen</div><div class="page active">Naxos – Kykladen-Geheimtipp</div><div class="outline"><div class="outline-label">INHALTSVERZEICHNIS</div><div class="outline-item">Naxos: Die grüne Überraschung</div></div></aside><section class="page-content"><div class="page-title">Naxos – Kykladen-Geheimtipp mit Bergdörfern und langen Stränden</div><div class="editor"><h3>Naxos: Die grüne Überraschung der Kykladen</h3><p>Die Insel verbindet Bergdörfer, alte Wege und lange Strände.</p><h4>Warum Naxos?</h4></div></section></div>
+        <div class="caption"><strong>Wirkung:</strong> klar erkennbar, aber weiterhin ruhig.</div>
+      </article>
+      <article class="notes-accent">
+        <header class="option-head"><h2>4 · Dezent grünlicher Ton</h2><p>Seitenleiste + Titelleiste · `color-mix(--dc-notes-accent 7%, --card)`</p></header>
+        <div class="description-head">BESCHREIBUNG</div><div class="toolbar">⌕&nbsp; Suchen …</div>
+        <div class="mock"><aside class="rail"><div class="rail-label">SEITEN</div><div class="page">Santorini – Weiß, Blau</div><div class="page">Mykonos – Windmühlen</div><div class="page active">Naxos – Kykladen-Geheimtipp</div><div class="outline"><div class="outline-label">INHALTSVERZEICHNIS</div><div class="outline-item">Naxos: Die grüne Überraschung</div></div></aside><section class="page-content"><div class="page-title">Naxos – Kykladen-Geheimtipp mit Bergdörfern und langen Stränden</div><div class="editor"><h3>Naxos: Die grüne Überraschung der Kykladen</h3><p>Die Insel verbindet Bergdörfer, alte Wege und lange Strände.</p><h4>Warum Naxos?</h4></div></section></div>
+        <div class="caption"><strong>Wirkung:</strong> grünlicher als die neutrale Variante, aber zurückhaltender als die vorige Vorschau.</div>
+      </article>
+    </section>
+    <p class="note">Statische Demo, keine Produktänderung. Die stärkeren Varianten mischen den Beschreibungs-Kopfton statt der sehr ähnlichen Grundfläche ein. Im Kontrast-Theme bleibt die Tönung dezent grünlich. Die gewählte Stärke lässt sich anschließend fein abstimmen.</p>
+  </main>
+  <script>
+    for (const button of document.querySelectorAll('[data-theme-choice]')) {
+      button.addEventListener('click', () => {
+        document.documentElement.dataset.theme = button.dataset.themeChoice;
+        for (const option of document.querySelectorAll('[data-theme-choice]')) {
+          option.setAttribute('aria-pressed', String(option === button));
+        }
+      });
+    }
+  </script>
+</body>
+</html>

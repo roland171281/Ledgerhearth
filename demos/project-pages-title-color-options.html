@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projektseiten: Schriftfarben</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #17191e;
+      --panel: #22252b;
+      --rail: #202a2a;
+      --head: #263532;
+      --line: #394342;
+      --text: #d7d9de;
+      --muted: #9298a2;
+      --accent: #61c5b2;
+      --gray-title: #a7adb7;
+      --green-title: #6ccfba;
+      font: 14px/1.45 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; color: var(--text); background: var(--page); }
+    main { max-width: 1240px; margin: 0 auto; }
+    h1 { margin: 0 0 7px; font-size: 24px; font-weight: 650; }
+    .intro { max-width: 900px; margin: 0 0 22px; color: var(--muted); }
+    .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    article { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+    .option-head { padding: 13px 15px 11px; }
+    .option-head h2 { margin: 0; font-size: 15px; font-weight: 650; }
+    .option-head p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .mock { display: flex; min-height: 270px; overflow: hidden; border-top: 1px solid var(--line); }
+    .rail { width: 168px; flex: 0 0 168px; padding: 10px 0; border-right: 1px solid var(--line); background: var(--rail); }
+    .rail-label, .outline-label { padding: 0 10px 7px; color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .08em; }
+    .page { padding: 6px 10px; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .page.active { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 650; }
+    .outline { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .outline-item { padding: 3px 10px; color: var(--accent); font-size: 10px; font-weight: 650; }
+    .content { min-width: 0; flex: 1; background: var(--panel); }
+    .toolbar { height: 34px; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--head); color: var(--muted); font-size: 11px; }
+    .title-field { padding: 10px 14px 9px; border-bottom: 1px solid var(--line); color: var(--text); font-size: 16px; font-weight: 650; }
+    .body { padding: 0 16px 16px; }
+    .body h3 { margin: 16px 0 9px; color: var(--text); font-size: 24px; line-height: 1.25; font-weight: 750; letter-spacing: -.01em; }
+    .body p { margin: 0 0 12px; color: var(--text); }
+    .body h4 { margin: 15px 0 5px; color: var(--text); font-size: 16px; font-weight: 700; }
+    .gray .title-field, .gray .page.active { color: var(--gray-title); }
+    .green .title-field, .green .page.active { color: var(--green-title); }
+    .caption { padding: 11px 15px 13px; color: var(--muted); font-size: 12px; }
+    .caption strong { color: var(--text); }
+    .note { margin: 16px 0 0; color: var(--muted); font-size: 12px; }
+    @media (max-width: 850px) { .options { grid-template-columns: 1fr; } }
+    @media (max-width: 520px) {
+      body { padding: 14px; }
+      .rail { width: 120px; flex-basis: 120px; }
+      .body { padding-right: 12px; padding-left: 12px; }
+      .body h3 { font-size: 20px; }
+      .title-field { font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Schriftfarbe für Projektseiten</h1>
+    <p class="intro">Gleicher Seitenaufbau, gleiche Schriftgrößen, Abstände und Hintergründe. Nur der aktive Seitentitel in der linken Seitenleiste und derselbe Titel oben im Editor wechseln zwischen Grau und Grün. H1 und Fließtext bleiben neutral.</p>
+    <section class="options" aria-label="Vergleich der Schriftfarben">
+      <article class="gray">
+        <header class="option-head"><h2>1 · Grau</h2><p>Seitentitel in Seitenleiste und Kopfzeile</p></header>
+        <div class="mock">
+          <aside class="rail"><div class="rail-label">SEITEN</div><div class="page">Santorini – Weiß, Blau und Meer</div><div class="page">Mykonos – Windmühlen</div><div class="page active">Naxos – Kykladen-Geheimtipp</div><div class="outline"><div class="outline-label">INHALTSVERZEICHNIS</div><div class="outline-item">Naxos: Die grüne Überraschung</div></div></aside>
+          <section class="content"><div class="toolbar">⌕&nbsp; Suchen …</div><div class="title-field">Naxos – Kykladen-Geheimtipp mit Bergdörfern und langen Stränden</div><div class="body"><h3>Naxos: Die grüne Überraschung der Kykladen</h3><p>Die Insel verbindet Bergdörfer, alte Wege und lange Strände. Nur die beiden Seitentitel sind grau; H1 und Fließtext behalten ihre normale Farbe.</p><h4>Warum Naxos?</h4></div></section>
+        </div>
+        <div class="caption"><strong>Wirkung:</strong> dezente Abhebung von der H1, ohne zusätzliche Flächen oder Linien.</div>
+      </article>
+      <article class="green">
+        <header class="option-head"><h2>2 · Grün</h2><p>Seitentitel in Seitenleiste und Kopfzeile</p></header>
+        <div class="mock">
+          <aside class="rail"><div class="rail-label">SEITEN</div><div class="page">Santorini – Weiß, Blau und Meer</div><div class="page">Mykonos – Windmühlen</div><div class="page active">Naxos – Kykladen-Geheimtipp</div><div class="outline"><div class="outline-label">INHALTSVERZEICHNIS</div><div class="outline-item">Naxos: Die grüne Überraschung</div></div></aside>
+          <section class="content"><div class="toolbar">⌕&nbsp; Suchen …</div><div class="title-field">Naxos – Kykladen-Geheimtipp mit Bergdörfern und langen Stränden</div><div class="body"><h3>Naxos: Die grüne Überraschung der Kykladen</h3><p>Die Insel verbindet Bergdörfer, alte Wege und lange Strände. Nur die beiden Seitentitel sind grün; H1 und Fließtext behalten ihre normale Farbe.</p><h4>Warum Naxos?</h4></div></section>
+        </div>
+        <div class="caption"><strong>Wirkung:</strong> deutlichere Abhebung; der vorhandene Theme-Akzent färbt beide Seitentitel.</div>
+      </article>
+    </section>
+    <p class="note">Statische Demo, keine Produktänderung. Die Musterfarben dienen dem Vergleich; in der App müsste die gewählte Farbe aus den bestehenden Theme-Tokens kommen.</p>
+  </main>
+</body>
+</html>

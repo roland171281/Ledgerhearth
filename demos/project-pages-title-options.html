@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projektseiten: Seitentitel und H1</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #17191e;
+      --panel: #22252b;
+      --rail: #202a2a;
+      --head: #263532;
+      --line: #394342;
+      --text: #d7d9de;
+      --muted: #9298a2;
+      --accent: #61c5b2;
+      --hover: #303638;
+      font: 14px/1.45 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; color: var(--text); background: var(--page); }
+    main { max-width: 1240px; margin: 0 auto; }
+    h1 { margin: 0 0 7px; font-size: 24px; font-weight: 650; }
+    .intro { max-width: 850px; margin: 0 0 24px; color: var(--muted); }
+    .options { display: grid; gap: 20px; }
+    article { overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+    .option-head { display: flex; align-items: baseline; gap: 12px; padding: 13px 16px 10px; }
+    .option-head h2 { margin: 0; font-size: 15px; font-weight: 650; }
+    .option-head p { margin: 0; color: var(--muted); font-size: 12px; }
+    .mock { display: flex; min-height: 232px; overflow: hidden; border-top: 1px solid var(--line); }
+    .rail { width: 210px; flex: 0 0 210px; padding: 10px 0; border-right: 1px solid var(--line); background: var(--rail); }
+    .rail-label, .outline-label { padding: 0 12px 7px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; }
+    .page { padding: 6px 12px; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .page.active { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 650; }
+    .outline { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .outline-item { padding: 3px 12px; color: var(--accent); font-size: 11px; font-weight: 650; }
+    .content { min-width: 0; flex: 1; background: var(--panel); }
+    .toolbar { height: 34px; display: flex; align-items: center; justify-content: flex-end; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--head); color: var(--muted); font-size: 11px; }
+    .title-field { min-width: 0; padding: 10px 16px 9px; border-bottom: 1px solid var(--line); color: var(--text); font-weight: 650; }
+    .body { padding: 0 22px 18px; }
+    .body h3 { margin: 16px 0 9px; color: var(--text); font-size: 26px; line-height: 1.25; font-weight: 750; letter-spacing: -.01em; }
+    .body p { max-width: 780px; margin: 0 0 10px; color: #b7bbc2; }
+    .body .subhead { margin-top: 17px; color: var(--text); font-size: 17px; font-weight: 700; }
+    .copy { padding: 11px 16px 14px; color: var(--muted); font-size: 12px; }
+    .copy strong { color: var(--text); }
+
+    /* Option 1: a distinct, theme-token title surface; the content H1 stays intact. */
+    .band .title-field { display: flex; align-items: center; gap: 10px; padding-left: 13px; border-bottom: 0; border-left: 3px solid var(--accent); background: var(--head); }
+    .band .title-field .doc-icon { width: 16px; height: 16px; flex: none; color: var(--accent); }
+    .band .body { padding-top: 10px; }
+    .band .body h3 { margin-top: 16px; }
+
+    /* Option 2: identify page metadata without adding another colored panel. */
+    .eyebrow .title-field { padding: 11px 22px 0; border: 0; color: var(--text); font-size: 16px; font-weight: 600; }
+    .eyebrow .page-type { display: block; margin-bottom: 2px; color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .1em; }
+    .eyebrow .body { padding-top: 12px; }
+    .eyebrow .body h3 { margin-top: 9px; }
+
+    /* Option 3: the page title owns the main-title role; content H1 becomes a section heading. */
+    .document-title .title-field { padding: 13px 22px 12px; border-bottom: 0; font-size: 23px; font-weight: 700; }
+    .document-title .body { padding-top: 6px; }
+    .document-title .body h3 { margin-top: 12px; padding-bottom: 7px; border-bottom: 1px solid var(--line); font-size: 20px; font-weight: 700; }
+    .references { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 18px 2px 0; font-size: 12px; }
+    a { color: #a7c7c0; }
+    @media (max-width: 680px) {
+      body { padding: 15px; }
+      .option-head { display: block; }
+      .option-head p { margin-top: 3px; }
+      .rail { width: 130px; flex-basis: 130px; }
+      .body { padding-right: 14px; padding-left: 14px; }
+      .body h3 { font-size: 22px; }
+      .document-title .title-field { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Projektseiten: Seitentitel und H1</h1>
+    <p class="intro">Drei statische Entwürfe für die Trennung von Seitentitel, Inhaltsüberschrift und Rail. Inhalte und Seitenstruktur bleiben gleich; Fläche, Abstand und Gewichtung zeigen unterschiedliche Hierarchien.</p>
+    <section class="options" aria-label="Varianten für Seitentitel und H1">
+      <article class="band">
+        <header class="option-head"><h2>1 · Seitentitel als eigene Kopfkarte</h2><p>Empfehlung · klare Trennung über Fläche und Akzent</p></header>
+        <div class="mock">
+          <aside class="rail"><div class="rail-label">SEITEN</div><div class="page">Santorini – Weiß, Blau und Meer</div><div class="page">Mykonos – Windmühlen</div><div class="page active">Naxos – Kykladen-Geheimtipp</div><div class="outline"><div class="outline-label">INHALTSVERZEICHNIS</div><div class="outline-item">Naxos: Die grüne Überraschung</div></div></aside>
+          <section class="content"><div class="toolbar">⌕&nbsp; Suchen …</div><div class="title-field"><svg class="doc-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 1.8h5l3 3v9.4H4zM9 2v3h3M6 8h4M6 10.5h4" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>Naxos – Kykladen-Geheimtipp mit Bergdörfern und langen Stränden</div><div class="body"><h3>Naxos: Die grüne Überraschung der Kykladen</h3><p>Die Insel verbindet Bergdörfer, alte Wege und lange Strände. Der Seitentitel beschreibt die Seite; die H1 eröffnet den eigentlichen Inhalt.</p><div class="subhead">Warum Naxos?</div></div></section>
+        </div>
+        <div class="copy"><strong>Wirkung:</strong> Der Titel wirkt wie Seiten-Chrome, die H1 bleibt die große Inhaltsüberschrift. Das zusätzliche Flächensignal kommt aus dem bestehenden Theme-Ton.</div>
+      </article>
+      <article class="eyebrow">
+        <header class="option-head"><h2>2 · Titel als Kontextzeile</h2><p>Zurückhaltend · Struktur statt zusätzlicher Fläche</p></header>
+        <div class="mock">
+          <aside class="rail"><div class="rail-label">SEITEN</div><div class="page">Santorini – Weiß, Blau und Meer</div><div class="page">Mykonos – Windmühlen</div><div class="page active">Naxos – Kykladen-Geheimtipp</div><div class="outline"><div class="outline-label">INHALTSVERZEICHNIS</div><div class="outline-item">Naxos: Die grüne Überraschung</div></div></aside>
+          <section class="content"><div class="toolbar">⌕&nbsp; Suchen …</div><div class="title-field"><span class="page-type">SEITENTITEL</span>Naxos – Kykladen-Geheimtipp mit Bergdörfern und langen Stränden</div><div class="body"><h3>Naxos: Die grüne Überraschung der Kykladen</h3><p>Die Insel verbindet Bergdörfer, alte Wege und lange Strände. Der Seitentitel beschreibt die Seite; die H1 eröffnet den eigentlichen Inhalt.</p><div class="subhead">Warum Naxos?</div></div></section>
+        </div>
+        <div class="copy"><strong>Wirkung:</strong> Die kleine Kennzeichnung macht den Titel als Seiteneigenschaft lesbar. Ohne getönte Fläche bleibt die Inhalts-H1 klar im Vordergrund.</div>
+      </article>
+      <article class="document-title">
+        <header class="option-head"><h2>3 · Seitentitel als Dokumenttitel</h2><p>Stärkere Rollentrennung · Body-H1 wird Abschnittsüberschrift</p></header>
+        <div class="mock">
+          <aside class="rail"><div class="rail-label">SEITEN</div><div class="page">Santorini – Weiß, Blau und Meer</div><div class="page">Mykonos – Windmühlen</div><div class="page active">Naxos – Kykladen-Geheimtipp</div><div class="outline"><div class="outline-label">INHALTSVERZEICHNIS</div><div class="outline-item">Naxos: Die grüne Überraschung</div></div></aside>
+          <section class="content"><div class="toolbar">⌕&nbsp; Suchen …</div><div class="title-field">Naxos – Kykladen-Geheimtipp mit Bergdörfern und langen Stränden</div><div class="body"><h3>Naxos: Die grüne Überraschung der Kykladen</h3><p>Die Insel verbindet Bergdörfer, alte Wege und lange Strände. Der Seitentitel übernimmt die Dokumentrolle; H1s im Text gliedern Abschnitte.</p><div class="subhead">Warum Naxos?</div></div></section>
+        </div>
+        <div class="copy"><strong>Wirkung:</strong> Seitentitel klar primär, Inhalts-H1 sichtbar als Abschnitt. Das verändert die Darstellung vorhandener Body-H1s stärker.</div>
+      </article>
+    </section>
+    <nav class="references" aria-label="Produktreferenzen">
+      <a href="https://www.notion.com/help/columns-headings-and-dividers">Notion · Titel und Überschriften</a>
+      <a href="https://linear.app/docs/editor">Linear · Dokumenteditor</a>
+      <a href="https://support.google.com/docs/answer/116338?hl=en-ws">Google Docs · Titel- und Heading-Stile</a>
+      <a href="https://confluence.atlassian.com/doc/confluence-storage-format-790796544.html">Confluence · Überschriften im Seiteninhalt</a>
+    </nav>
+  </main>
+</body>
+</html>
